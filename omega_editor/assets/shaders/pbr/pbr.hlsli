@@ -14,6 +14,7 @@ float3 evaluate_pbr_light(PbrSurface surface, LightSample light)
 
 float3 evaluate_pbr_lighting(
     PbrSurface surface,
+    float camera_depth,
     StructuredBuffer<DirectionalLight> directional_lights,
     uint directional_light_count,
     StructuredBuffer<PointLight> point_lights,
@@ -24,6 +25,7 @@ float3 evaluate_pbr_lighting(
     StructuredBuffer<ShadowLookup> spot_shadow_lookup,
     StructuredBuffer<ShadowLookup> point_shadow_lookup,
     StructuredBuffer<DirectionalShadow> directional_shadow_data,
+    StructuredBuffer<DirectionalCascade> cascade_data,
     StructuredBuffer<SpotShadow> spot_shadow_data,
     StructuredBuffer<PointShadow> point_shadow_data,
     Texture2D<float> directional_shadow_maps[],
@@ -44,8 +46,10 @@ float3 evaluate_pbr_lighting(
             i,
             surface.position,
             surface.normal,
+            camera_depth,
             directional_shadow_lookup,
             directional_shadow_data,
+            cascade_data,
             directional_shadow_maps,
             shadow_sampler,
             shadow_depth_sampler,

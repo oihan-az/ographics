@@ -106,6 +106,64 @@ struct ShadowTextureTable
     }
 };
 
+struct DirectionalCascadeKey
+{
+    Entity light;
+    uint32_t cascade = 0;
+
+    bool operator==(const DirectionalCascadeKey&) const = default;
+};
+
+struct DirectionalCascadeKeyHash
+{
+    size_t operator()(const DirectionalCascadeKey& key) const
+    {
+        size_t hash = EntityHash{}(key.light);
+        const size_t value = std::hash<uint32_t>{}(key.cascade);
+
+        hash ^= value + size_t{0x9e3779b9} + (hash << 6) + (hash >> 2);
+
+        return hash;
+    }
+};
+
+struct DirectionalCascadeTextureTable
+{
+    using Entry = ShadowTextureTable::Entry;
+
+    std::unordered_map<DirectionalCascadeKey, Entry, DirectionalCascadeKeyHash> entries;
+
+    std::unordered_set<DirectionalCascadeKey, DirectionalCascadeKeyHash> pending;
+
+    std::vector<uint32_t> free_indices;
+    uint32_t next_index = 0;
+
+    std::optional<uint32_t> find(Entity light, uint32_t cascade) const
+    {
+        const auto it = entries.find({light, cascade});
+
+        if (it == entries.end())
+            return std::nullopt;
+
+        return it->second.index;
+    }
+
+    std::optional<uint32_t> allocate_slot(uint32_t maximum)
+    {
+        if (!free_indices.empty())
+        {
+            const uint32_t index = free_indices.back();
+            free_indices.pop_back();
+            return index;
+        }
+
+        if (next_index >= maximum)
+            return std::nullopt;
+
+        return next_index++;
+    }
+};
+
 struct ShadowResourceArray
 {
     uint32_t capacity = 1;
@@ -177,7 +235,8 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
         ComponentGpuBuffer<PointLight> point_lights;
         ComponentGpuBuffer<SpotLight> spot_lights;
 
-        ComponentGpuBuffer<DirectionalShadow> directional_shadows;
+        DynamicBuffer directional_shadows;
+        DynamicBuffer directional_cascades;
         ComponentGpuBuffer<PointShadow> point_shadows;
         ComponentGpuBuffer<SpotShadow> spot_shadows;
 
@@ -190,6 +249,7 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
         orendergraph::ResourceWriteDesc spot_buffer_write;
 
         orendergraph::ResourceWriteDesc directional_shadow_buffer_write;
+        orendergraph::ResourceWriteDesc directional_cascade_buffer_write;
         orendergraph::ResourceWriteDesc point_shadow_buffer_write;
         orendergraph::ResourceWriteDesc spot_shadow_buffer_write;
 
@@ -203,7 +263,7 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
         ShadowResourceArray spot_shadow_resources;
         ShadowResourceArray point_shadow_resources;
 
-        ShadowTextureTable directional_shadow_textures;
+        DirectionalCascadeTextureTable directional_shadow_textures;
         ShadowTextureTable point_shadow_textures;
         ShadowTextureTable spot_shadow_textures;
 
@@ -214,7 +274,7 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
 
         FrameResources(ComponentSystem& components, EventSystem& events)
             : directional_lights(components), point_lights(components), spot_lights(components),
-              directional_shadows(components), point_shadows(components), spot_shadows(components)
+              point_shadows(components), spot_shadows(components)
         {}
     };
 

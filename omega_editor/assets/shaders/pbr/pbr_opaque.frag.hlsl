@@ -86,6 +86,10 @@ SamplerComparisonState shadow_sampler;
 [[vk::binding(7, 4)]]
 SamplerState shadow_depth_sampler;
 
+// Directional cascade records
+[[vk::binding(8, 4)]]
+StructuredBuffer<DirectionalCascade> directional_cascades;
+
 // Shadow textures
 [[vk::binding(0, 5)]]
 Texture2D<float> directional_shadow_maps[];
@@ -117,6 +121,7 @@ struct FragmentConstants
     uint padding2;
     
     float4 camera_position;
+    float4 camera_forward;
 };
 
 [[vk::push_constant]]
@@ -182,8 +187,10 @@ PSOutput PSMain(PSInput input)
     surface.view_direction = normalize(constants.camera_position.xyz - input.world_position);
 
     // Direct lighting
+    const float camera_depth = dot(surface.position - constants.camera_position.xyz, constants.camera_forward.xyz);
     float3 direct_lighting  = evaluate_pbr_lighting(
         surface,
+        camera_depth,
         directional_lights,
         constants.directional_light_count,
         point_lights,
@@ -194,6 +201,7 @@ PSOutput PSMain(PSInput input)
         spot_shadow_lookup,
         point_shadow_lookup,
         directional_shadow_data,
+        directional_cascades,
         spot_shadow_data,
         point_shadow_data,
         directional_shadow_maps,

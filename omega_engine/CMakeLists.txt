@@ -25,6 +25,8 @@ target_sources(
         src/camera/matrix_camera.cpp
         src/camera/camera_system.cpp
 
+        src/frustum/frustum.cpp
+
         src/mesh/mesh_asset.cpp
         src/mesh/vertex_layout_registry.cpp
         src/mesh/mesh_page_base.cpp
@@ -63,7 +65,7 @@ target_sources(
 
         src/model/model_system.cpp
 
- )
+  "src/shadows/shadow_cascades.cpp")
 
 if(BUILD_TESTING)
     add_subdirectory(tests)

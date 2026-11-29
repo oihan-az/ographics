@@ -6,6 +6,7 @@
 #include <omega/shadows/shadow_map.hpp>
 #include <omega/shadows/shadow_compare.hpp>
 #include <omega/shadows/shadow_filter.hpp>
+#include <omega/shadows/shadow_cascades.hpp>
 
 #include <cstdint>
 
@@ -17,6 +18,7 @@ struct DirectionalShadow
     ShadowMapSettings map{2048};
     ShadowCompare compare{};
     ShadowFilter filter{};
+    ShadowCascadeSettings cascades{};
 };
 
 template<>

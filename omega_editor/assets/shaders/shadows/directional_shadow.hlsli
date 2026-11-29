@@ -6,10 +6,39 @@
 
 struct DirectionalShadow
 {
-    float4x4 view_projection;
-    float4 parameters; // depth bias, normal bias, near plane, resolution
+    // x = first cascade record
+    // y = number of cascades
+    // z/w = reserved
+    uint4 cascade_range;
+
+    // x = depth bias
+    // y = normal bias
+    // z/w = reserved
+    float4 parameters;
+
+    // Shared filtering parameters
     ShadowFilter filter;
-    float4 projection_parameters; // near plane, far plane, unused, unused
+};
+
+struct DirectionalCascade
+{
+    float4x4 view_projection;
+
+    // x = logical near distance
+    // y = logical far distance
+    // z = extended rendering far distance
+    // w = shadow map resolution
+    float4 distances;
+
+    // x = projection near plane
+    // y = projection far plane
+    // z = light-space to UV projection scale
+    // w = reserved
+    float4 projection_parameters;
+
+    // x = shadow texture descriptor index
+    // y/z/w = reserved
+    uint4 resource_indices;
 };
 
 float sample_directional_shadow(
@@ -17,24 +46,28 @@ float sample_directional_shadow(
     SamplerComparisonState shadow_sampler,
     SamplerState shadow_depth_sampler,
     DirectionalShadow shadow,
+    DirectionalCascade cascade,
     float3 world_position,
     float3 normal,
     float2 screen_position)
 {
+    ShadowFilter filter = shadow.filter;
+    filter.parameters.w = cascade.projection_parameters.z;
+
     return sample_shadow_2d(
         shadow_map,
         shadow_sampler,
         shadow_depth_sampler,
-        shadow.view_projection,
+        cascade.view_projection,
         world_position,
         normal,
         shadow.parameters.x,
         shadow.parameters.y,
-        shadow.projection_parameters.x,
-        shadow.projection_parameters.y,
+        cascade.projection_parameters.x,
+        cascade.projection_parameters.y,
         false,
-        shadow.parameters.w,
-        shadow.filter,
+        cascade.distances.w,
+        filter,
         screen_position
     );
 }

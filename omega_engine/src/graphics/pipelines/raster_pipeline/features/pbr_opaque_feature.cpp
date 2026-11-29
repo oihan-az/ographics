@@ -11,6 +11,7 @@
 #include <omega/core/math/matrix4.hpp>
 #include <omega/core/math/vector4.hpp>
 #include <omega/core/math/vector3.hpp>
+#include <omega/core/math/matrix_transform.hpp>
 #include <omega/loader/loader.hpp>
 
 #include <omega/core/component/component_system.hpp>
@@ -259,6 +260,109 @@ ShadowTextureSyncResult sync_shadow_texture_table(ShadowMapGen& shadows,
     return result;
 }
 
+ShadowTextureSyncResult sync_directional_cascade_textures(ShadowMapGen& shadows, const ComponentSystem& components,
+                                                          DirectionalCascadeTextureTable& table,
+                                                          uint32_t allocated_capacity, uint32_t maximum_capacity)
+{
+    ShadowTextureSyncResult result{};
+    result.required_capacity = allocated_capacity;
+
+    const auto fallback = shadows.fallback_view(ShadowMapType::Directional);
+
+    if (!fallback.is_valid())
+        throw std::runtime_error("Invalid directional shadow fallback");
+
+    using Key = DirectionalCascadeKey;
+
+    std::unordered_map<Key, orendergraph::ResourceHandle<ogfx::ImageView>, DirectionalCascadeKeyHash> desired;
+
+    for (Entity light : components.entities_with<DirectionalShadow>())
+    {
+        if (!components.get<DirectionalLight>(light))
+            continue;
+
+        const uint32_t count = shadows.cascade_count(light);
+
+        for (uint32_t i = 0; i < count; ++i)
+        {
+            const auto view = shadows.sampled_view(ShadowMapType::Directional, light, i);
+
+            if (view.is_valid())
+                desired.emplace(Key{light, i}, view);
+        }
+    }
+
+    auto append_write = [&](uint32_t index, orendergraph::ResourceHandle<ogfx::ImageView> view)
+    {
+        orendergraph::ImageBinding write{};
+        write.binding = 0;
+        write.array_element = index;
+        write.image_view = view;
+        write.image_state = ogfx::ImageState::ShaderRead;
+
+        result.descriptor_writes.push_back(write);
+    };
+
+    // Release cascades that no longer exist
+    for (auto it = table.entries.begin(); it != table.entries.end();)
+    {
+        if (desired.contains(it->first))
+        {
+            ++it;
+            continue;
+        }
+
+        const uint32_t index = it->second.index;
+
+        append_write(index, fallback);
+        table.free_indices.push_back(index);
+
+        result.lookup_changed = true;
+        it = table.entries.erase(it);
+    }
+
+    // Forget pending cascades that no longer exist
+    for (auto it = table.pending.begin(); it != table.pending.end();)
+    {
+        if (!desired.contains(*it))
+            it = table.pending.erase(it);
+        else
+            ++it;
+    }
+
+    // Update existing descriptors and allocate missing cascades
+    for (const auto& [key, view] : desired)
+    {
+        auto it = table.entries.find(key);
+        if (it == table.entries.end())
+        {
+            const auto slot = table.allocate_slot(maximum_capacity);
+
+            if (!slot)
+            {
+                table.pending.insert(key);
+                continue;
+            }
+
+            it = table.entries.emplace(key, DirectionalCascadeTextureTable::Entry{*slot, {}}).first;
+            result.lookup_changed = true;
+        }
+
+        table.pending.erase(key);
+
+        if (it->second.view != view)
+        {
+            it->second.view = view;
+            append_write(it->second.index, view);
+        }
+    }
+
+    result.required_capacity = std::max(allocated_capacity, table.next_index);
+    result.capacity_changed = result.required_capacity > allocated_capacity;
+
+    return result;
+}
+
 void write_shadow_texture_changes(orendergraph::RenderGraph& rg, orendergraph::RasterContext& context,
                                   uint32_t resource_set_index, const ShadowTextureSyncResult& changes)
 {
@@ -368,9 +472,24 @@ void PbrOpaqueRenderFeature::build(orenderer::RenderFeatureContext& ctx)
         frame.directional_lights.create(rg);
         frame.point_lights.create(rg);
         frame.spot_lights.create(rg);
-        frame.directional_shadows.create(rg);
         frame.point_shadows.create(rg);
         frame.spot_shadows.create(rg);
+
+        ogfx::BufferDesc directional_desc{};
+        directional_desc.size = sizeof(GpuComponentData<DirectionalShadow>);
+        directional_desc.usage = ogfx::BufferUsage::Storage;
+        directional_desc.memory_properties = ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent;
+
+        if (!frame.directional_shadows.create(rg, directional_desc))
+            throw std::runtime_error("Failed to create directional shadow buffer");
+
+        ogfx::BufferDesc cascade_desc{};
+        cascade_desc.size = sizeof(GpuCascade);
+        cascade_desc.usage = ogfx::BufferUsage::Storage;
+        cascade_desc.memory_properties = ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent;
+
+        if (!frame.directional_cascades.create(rg, cascade_desc))
+            throw std::runtime_error("Failed to create directional cascade buffer");
 
         ogfx::BufferDesc lookup_desc{};
         lookup_desc.size = sizeof(GpuShadowLookup);
@@ -670,7 +789,7 @@ void PbrOpaqueRenderFeature::add_node(orendergraph::RenderGraph& rg)
             // Fragment shader constants
             ogfx::InlineConstantRange fragment_constants_range;
             fragment_constants_range.offset = sizeof(DrawConstants);
-            fragment_constants_range.size = sizeof(LightingConstants) + sizeof(MaterialConstants) + sizeof(Vector4);
+            fragment_constants_range.size = sizeof(LightingConstants) + sizeof(MaterialConstants) + 2 * sizeof(Vector4);
             fragment_constants_range.stages = ogfx::ShaderStageFlags::Fragment;
 
             desc.inline_constants_ranges.push_back(fragment_constants_range);
@@ -782,6 +901,7 @@ void PbrOpaqueRenderFeature::add_node(orendergraph::RenderGraph& rg)
             // Comparison sampler
             add_shadow_data_binding(6, ogfx::ResourceType::Sampler);
             add_shadow_data_binding(7, ogfx::ResourceType::Sampler);
+            add_shadow_data_binding(8, ogfx::ResourceType::StorageBuffer);
 
             desc.resource_set_layouts_desc.push_back(shadow_data_layout_desc);
 
@@ -936,7 +1056,8 @@ void PbrOpaqueRenderFeature::add_node(orendergraph::RenderGraph& rg)
                     return result;
                 };
 
-                const auto directional_data = make_buffer_binding(0, frame.directional_shadows.get_buffer());
+                const auto directional_data = make_buffer_binding(0, frame.directional_shadows);
+                const auto cascade_data = make_buffer_binding(8, frame.directional_cascades);
                 const auto spot_data = make_buffer_binding(1, frame.spot_shadows.get_buffer());
                 const auto point_data = make_buffer_binding(2, frame.point_shadows.get_buffer());
                 const auto directional_lookup = make_buffer_binding(3, frame.directional_shadow_lookup);
@@ -960,6 +1081,7 @@ void PbrOpaqueRenderFeature::add_node(orendergraph::RenderGraph& rg)
                 };
 
                 frame.directional_shadow_buffer_write = make_write(directional_data);
+                frame.directional_cascade_buffer_write = make_write(cascade_data);
                 frame.spot_shadow_buffer_write = make_write(spot_data);
                 frame.point_shadow_buffer_write = make_write(point_data);
 
@@ -971,7 +1093,8 @@ void PbrOpaqueRenderFeature::add_node(orendergraph::RenderGraph& rg)
                 shadow_write.resource_set_idx = shadow_data_set_index;
                 shadow_write.write_info.samplers = {sampler_binding, depth_sampler_binding};
                 shadow_write.write_info.buffers = {directional_data,   spot_data,   point_data,
-                                                   directional_lookup, spot_lookup, point_lookup};
+                                                   directional_lookup, spot_lookup, point_lookup,
+                                                   cascade_data};
 
                 desc.resource_writes_desc.push_back(shadow_write);
 
@@ -1131,44 +1254,12 @@ void PbrOpaqueRenderFeature::add_node(orendergraph::RenderGraph& rg)
             {
                 const ShadowProjectionSettings& settings = m_desc.shadows.projection_settings();
 
-                // Update directional light when camera moves
-                {
-                    m_transform_events.capture(m_desc.events);
-
-                    const auto& transform_events = m_transform_events.get_events(frame_index);
-
-                    const bool camera_moved = std::any_of(
-                        transform_events.begin(), transform_events.end(), [this](const ComponentEvent<Transform>& event)
-                        { return event.entity == m_desc.camera && event.type == ComponentEventType::Modified; });
-
-                    if (camera_moved)
-                    {
-                        auto& storage = m_desc.components.get_storage<DirectionalShadow>();
-                        const std::vector<Entity> entities = m_desc.components.entities_with<DirectionalShadow>();
-                        for (Entity entity : entities)
-                        {
-                            frame.directional_shadows.write_component(storage, entity, rg, m_desc.transforms,
-                                                                      m_desc.camera, settings);
-                        }
-                    }
-
-                    m_transform_events.clear(frame_index);
-                }
-
                 m_directional_shadow_events.capture(m_desc.events);
                 m_point_shadow_events.capture(m_desc.events);
                 m_spot_shadow_events.capture(m_desc.events);
 
-                auto directional_shadow_events = m_directional_shadow_events.get_events(frame_index);
                 auto point_shadow_events = m_point_shadow_events.get_events(frame_index);
                 auto spot_shadow_events = m_spot_shadow_events.get_events(frame_index);
-
-                if (frame.directional_shadows.process_frame(cmd, rg, directional_shadow_events,
-                                                            m_desc.transforms, m_desc.camera, settings))
-                {
-                    frame.directional_shadow_buffer_write.write_info.buffers[0].range = frame.directional_shadows.get_buffer().get_capacity();
-                    node.context().update_resource_set(rg, frame.directional_shadow_buffer_write);
-                }
 
                 if (frame.point_shadows.process_frame(cmd, rg, point_shadow_events, 
                                                      m_desc.components, m_desc.transforms, settings))
@@ -1203,14 +1294,137 @@ void PbrOpaqueRenderFeature::add_node(orendergraph::RenderGraph& rg)
                     return changes.lookup_changed;
                 };
 
-                const bool directional_slots_changed = sync_array(
-                    directional_shadow_events,
-                    frame.directional_shadow_textures,
-                    frame.directional_shadow_resources,
-                    ShadowMapType::Directional, 5,
-                    m_max_directional_shadow_descriptors
-                );
+                ShadowTextureSyncResult directional_changes = sync_directional_cascade_textures(
+                    m_desc.shadows, m_desc.components, frame.directional_shadow_textures,
+                    frame.directional_shadow_resources.capacity, m_max_directional_shadow_descriptors);
+
+                if (directional_changes.capacity_changed)
+                {
+                    const uint32_t new_capacity = grow_shadow_capacity(frame.directional_shadow_resources.capacity,
+                                                                       directional_changes.required_capacity,
+                                                                       m_max_directional_shadow_descriptors);
+
+                    resize_shadow_texture_set(rg, node.context(), frame.directional_shadow_resources, 5, new_capacity);
+
+                    orendergraph::ResourceWriteDesc write{};
+                    write.resource_set_idx = frame.directional_shadow_resources.resource_set_index;
+
+                    for (const auto& [key, entry] : frame.directional_shadow_textures.entries)
+                    {
+                        orendergraph::ImageBinding binding{};
+                        binding.binding = 0;
+                        binding.array_element = entry.index;
+                        binding.image_view = entry.view;
+                        binding.image_state = ogfx::ImageState::ShaderRead;
+
+                        write.write_info.textures.push_back(binding);
+                    }
+
+                    if (!write.write_info.textures.empty())
+                        node.context().update_resource_set(rg, write);
+                }
+                else
+                {
+                    std::unordered_map<uint32_t, orendergraph::ImageBinding> final_writes;
+                    for (const auto& write : directional_changes.descriptor_writes)
+                        final_writes[write.array_element] = write;
+
+                    directional_changes.descriptor_writes.clear();
+
+                    for (const auto& [index, write] : final_writes)
+                        directional_changes.descriptor_writes.push_back(write);
+
+                    write_shadow_texture_changes(rg, node.context(), frame.directional_shadow_resources.resource_set_index, directional_changes);
+                }
                 
+                auto& shadow_storage = m_desc.components.get_storage<DirectionalShadow>();
+                std::vector<GpuComponentData<DirectionalShadow>> headers(std::max<size_t>(shadow_storage.size(), 1));
+
+                constexpr uint32_t dflt_cascade_count = 32;
+                std::vector<GpuCascade> cascades;
+                cascades.reserve(dflt_cascade_count);
+                for (uint32_t i = 0; i < shadow_storage.size(); ++i)
+                {
+                    const Entity light = shadow_storage.entity_at(i);
+                    const DirectionalShadow* shadow = m_desc.components.get<DirectionalShadow>(light);
+                    if (!shadow || !m_desc.components.get<DirectionalLight>(light))
+                        continue;
+
+                    const uint32_t count = m_desc.shadows.cascade_count(light);
+                    if (count == 0)
+                        continue;
+
+                    bool complete = true;
+                    for (uint32_t c = 0; c < count; ++c)
+                    {
+                        if (!frame.directional_shadow_textures.find(light, c))
+                        {
+                            complete = false;
+                            break;
+                        }
+                    }
+
+                    if (!complete)
+                        continue;
+
+                    const uint32_t first_cascade = static_cast<uint32_t>(cascades.size());
+                    for (uint32_t c = 0; c < count; ++c)
+                    {
+                        const auto* info = m_desc.shadows.cascade_info(light, c);
+                        if (!info)
+                            throw std::runtime_error("Missing directional cascade data");
+
+                        const ShadowCascade& cascade = info->cascade;
+                        const ShadowCascadeProjection& projection = info->projection;
+
+                        GpuCascade gpu{};
+
+                        gpu.view_projection = projection.view_projection;
+
+                        gpu.distances = Vector4(cascade.near_distance, cascade.far_distance,
+                                                cascade.render_far_distance, static_cast<float>(cascade.resolution));
+
+                        gpu.projection_parameters = Vector4(projection.near_plane, projection.far_plane,
+                                                            1.0f / (2.0f * projection.half_extent), 0.0f);
+
+                        gpu.resource_indices[0] = *frame.directional_shadow_textures.find(light, c);
+                        cascades.push_back(gpu);
+                    }
+
+                    headers[i] = gpu_component_data(*shadow, first_cascade, count);
+                }
+
+                if (cascades.empty())
+                    cascades.emplace_back();
+
+                auto upload_buffer = [&](DynamicBuffer& buffer, orendergraph::ResourceWriteDesc& descriptor_write,
+                                         const void* data, uint64_t size)
+                {
+                    const uint64_t previous_capacity = buffer.get_capacity();
+
+                    if (!buffer.ensure_capacity(rg, size))
+                        throw std::runtime_error("Failed to grow directional shadow GPU buffer");
+
+                    ogfx::BufferWriteInfo write{};
+                    write.data = data;
+                    write.size = size;
+                    write.offset = 0;
+
+                    rg.get_resource(buffer.get_handle())->write(write);
+                    if (buffer.get_capacity() != previous_capacity)
+                    {
+                        descriptor_write.write_info.buffers[0].buffer = buffer.get_handle();
+                        descriptor_write.write_info.buffers[0].range = buffer.get_capacity();
+                        node.context().update_resource_set(rg, descriptor_write);
+                    }
+                };
+
+                upload_buffer(frame.directional_shadows, frame.directional_shadow_buffer_write, headers.data(),
+                              headers.size() * sizeof(headers[0]));
+
+                upload_buffer(frame.directional_cascades, frame.directional_cascade_buffer_write, cascades.data(),
+                              cascades.size() * sizeof(cascades[0]));
+
                 const bool spot_slots_changed = sync_array(
                     spot_shadow_events,
                     frame.spot_shadow_textures,
@@ -1227,11 +1441,46 @@ void PbrOpaqueRenderFeature::add_node(orendergraph::RenderGraph& rg)
                     m_max_point_shadow_descriptors
                 );
 
-                if (directional_slots_changed || directional_lights_changed)
                 {
-                    const bool resized = update_shadow_lookup<DirectionalLight, DirectionalShadow>(rg, m_desc.components, frame.directional_shadow_lookup, [&](Entity entity) { return frame.directional_shadow_textures.find(entity); });
-                    if (resized)
+                    auto& lights = m_desc.components.get_storage<DirectionalLight>();
+
+                    std::vector<GpuShadowLookup> lookups(std::max<size_t>(lights.size(), 1));
+
+                    for (uint32_t i = 0; i < lights.size(); ++i)
                     {
+                        const Entity light = lights.entity_at(i);
+
+                        if (!m_desc.components.get<DirectionalShadow>(light))
+                            continue;
+
+                        const uint32_t data_index = shadow_storage.get_index(light);
+                        if (headers[data_index].cascade_range[1] == 0)
+                            continue;
+
+                        lookups[i].data_index = data_index;
+
+                        // Deliberately invalid: directional texture indices
+                        // are stored in the individual cascade records
+                        lookups[i].texture_index = UINT32_MAX;
+                    }
+
+                    const uint64_t required_size = lookups.size() * sizeof(GpuShadowLookup);
+                    const uint64_t previous_capacity = frame.directional_shadow_lookup.get_capacity();
+                    if (!frame.directional_shadow_lookup.ensure_capacity(rg, required_size))
+                    {
+                        throw std::runtime_error("Failed to resize directional shadow lookup");
+                    }
+
+                    ogfx::BufferWriteInfo write{};
+                    write.data = lookups.data();
+                    write.size = required_size;
+                    write.offset = 0;
+
+                    rg.get_resource(frame.directional_shadow_lookup.get_handle())->write(write);
+
+                    if (frame.directional_shadow_lookup.get_capacity() != previous_capacity)
+                    {
+                        frame.directional_shadow_lookup_write.write_info.buffers[0].buffer = frame.directional_shadow_lookup.get_handle();
                         frame.directional_shadow_lookup_write.write_info.buffers[0].range = frame.directional_shadow_lookup.get_capacity();
                         node.context().update_resource_set(rg, frame.directional_shadow_lookup_write);
                     }
@@ -1537,14 +1786,22 @@ void PbrOpaqueRenderFeature::add_node(orendergraph::RenderGraph& rg)
             // Camera
             const CameraData camera = m_desc.cameras.get_camera_data(m_desc.camera, m_desc.camera_type);
             Transform* transform = m_desc.components.get<Transform>(m_desc.camera);
-            const Vector4 camera_position = Vector4(transform->position, 1.0f);
+
+            struct CameraConstants
+            {
+                Vector4 position;
+                Vector4 forward;
+            } camera_constants;
+
+            camera_constants.position = Vector4(Vector3(transform->position), 1.0f);
+            camera_constants.forward = Vector4(normalize(Vector3(mtx_rotate(transform->rotation) * Vector4(0.0f, 0.0f, -1.0f, 0.0f))), 0.0f);
 
             ogfx::InlineConstantsInfo camera_constants_info{};
             camera_constants_info.layout = ctx.pipeline_layout;
             camera_constants_info.stages = ogfx::ShaderStageFlags::Fragment;
             camera_constants_info.offset = sizeof(DrawConstants) + sizeof(LightingConstants) + sizeof(MaterialConstants);
-            camera_constants_info.size = sizeof(Vector4);
-            camera_constants_info.data = &camera_position;
+            camera_constants_info.size = sizeof(CameraConstants);
+            camera_constants_info.data = &camera_constants;
 
             cmd.set_inline_constants(camera_constants_info);
 

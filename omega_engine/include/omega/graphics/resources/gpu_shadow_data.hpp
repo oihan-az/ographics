@@ -20,6 +20,7 @@
 
 #include <array>
 #include <cstdint>
+#include <limits>
 
 namespace omega
 {
@@ -28,10 +29,6 @@ class TransformSystem;
 
 struct ShadowProjectionSettings
 {
-    float directional_half_extent = 50.0f;
-    float directional_near_plane = 0.05f;
-    float directional_far_plane = 1000.0f;
-
     float spot_near_plane = 0.05f;
     float point_near_plane = 0.05f;
 };
@@ -55,11 +52,19 @@ inline GpuShadowFilter gpu_shadow_filter(const ShadowFilter& filter)
 {
     GpuShadowFilter result{};
 
-    result.parameters = Vector4(std::max(filter.radius, 0.0f), std::max(filter.light_size, 0.0f),
-                                std::max(filter.max_radius, 0.0f), 0.0f);
+    result.parameters = Vector4(
+        std::max(filter.radius, 0.0f),                             
+        std::max(filter.light_size, 0.0f),                             
+        std::max(filter.max_radius, 0.0f),                           
+        0.0f
+    );
 
-    result.options = {static_cast<uint32_t>(filter.mode), std::clamp(filter.blocker_samples, 1u, 64u),
-                      std::clamp(filter.filter_samples, 1u, 64u), 0u};
+    result.options = {
+        static_cast<uint32_t>(filter.mode), 
+        std::clamp(filter.blocker_samples, 1u, 64u),
+        std::clamp(filter.filter_samples, 1u, 64u), 
+        0u
+    };
 
     return result;
 }
@@ -67,17 +72,53 @@ inline GpuShadowFilter gpu_shadow_filter(const ShadowFilter& filter)
 template<> 
 struct GpuComponentData<DirectionalShadow>
 {
-    Matrix4 view_projection;
-    Vector4 parameters{0.0f}; // depth bias, normal bias, unused, resolution
+    // x = first cascade record
+    // y = number of cascades
+    // z/w = reserved
+    std::array<uint32_t, 4> cascade_range{};
+
+    // x = depth bias
+    // y = normal bias
+    // z/w = reserved
+    Vector4 parameters{0.0f};
+
+    // Shared filtering settings for every cascade
+    // parameters.w is overridden per cascade
     GpuShadowFilter filter{};
+};
+
+struct GpuCascade
+{
+    Matrix4 view_projection{1.0f};
+
+    // x = logical near distance
+    // y = logical far distance
+    // z = extended rendering far distance
+    // w = shadow map resolution
+    Vector4 distances{0.0f};
+
+    // x = projection near plane
+    // y = projection far plane
+    // z = projection UV scale
+    // w = reserved
     Vector4 projection_parameters{0.0f};
+
+    // x = shadow texture descriptor index
+    // y/z/w = reserved
+    std::array<uint32_t, 4> resource_indices{std::numeric_limits<uint32_t>::max(), 0u, 0u, 0u};
 };
 
 template<> 
 struct GpuComponentData<SpotShadow>
 {
     Matrix4 view_projection;
-    Vector4 parameters{0.0f}; // depth bias, normal bias, near plane, resolution
+
+    // x = depth bias
+    // y = normal bias
+    // z = near plane
+    // w = reserved
+    Vector4 parameters{0.0f};
+
     GpuShadowFilter filter{};
     Vector4 projection_parameters{0.0f};
 };
@@ -86,54 +127,26 @@ template<>
 struct GpuComponentData<PointShadow>
 {
     std::array<Matrix4, 6> view_projections;
-    Vector4 parameters{0.0f}; // depth bias, normal bias, near plane, resolution
+
+    // x = depth bias
+    // y = normal bias
+    // z = near plane
+    // w = reserved
+    Vector4 parameters{0.0f};
+
     GpuShadowFilter filter{};
 };
 
-inline GpuComponentData<DirectionalShadow> gpu_component_data(const DirectionalShadow& shadow, Entity entity,
-                                                              TransformSystem& transforms, Entity camera,
-                                                              const ShadowProjectionSettings& settings)
+inline GpuComponentData<DirectionalShadow> gpu_component_data(const DirectionalShadow& shadow,
+                                                              uint32_t first_cascade, uint32_t cascade_count)
 {
-    const Matrix4& world = transforms.get_world_matrix(entity);
-    const Matrix4& camera_world = transforms.get_world_matrix(camera);
-    const Vector3 camera_position = Vector3(camera_world[3]);
-
-    const Vector3 direction = normalize(Vector3(world * Vector4(0.0f, 0.0f, -1.0f, 0.0f)));
-
-    const Vector3 up_hint = normalize(Vector3(world[1]));
-    const Vector3 right = normalize(cross(direction, up_hint));
-    const Vector3 up = normalize(cross(right, direction));
-
-    const float extent = settings.directional_half_extent;
-    const float texel_size = (extent * 2.0f) / static_cast<float>(shadow.map.resolution);
-    const float light_x = dot(camera_position, right);
-    const float light_y = dot(camera_position, up);
-    const float snapped_x = std::round(light_x / texel_size) * texel_size;
-    const float snapped_y = std::round(light_y / texel_size) * texel_size;
-    const Vector3 snapped_camera_position = camera_position + right * (snapped_x - light_x) + up * (snapped_y - light_y);
-
-    // Position the shadow camera behind the scene region centered on the active camera
-    Matrix4 shadow_world = world;
-    const float depth_center = (settings.directional_near_plane + settings.directional_far_plane) * 0.5f;
-    shadow_world[3] = Vector4(snapped_camera_position - direction * depth_center, 1.0f);
-    const Matrix4 view = inverse(shadow_world);
-
-    OrthogonalProjection projection{};
-    projection.left = -extent;
-    projection.right = extent;
-    projection.bottom = -extent;
-    projection.top = extent;
-    projection.near_plane = settings.directional_near_plane;
-    projection.far_plane = settings.directional_far_plane;
-
-    Matrix4 projection_matrix = orthogonal_projection(projection);
-
     GpuComponentData<DirectionalShadow> result{};
-    result.view_projection = projection_matrix * view;
-    result.parameters = Vector4(shadow.compare.depth_bias, shadow.compare.normal_bias, settings.directional_near_plane, static_cast<float>(shadow.map.resolution));
+
+    result.cascade_range = {first_cascade, cascade_count, 0u, 0u};
+
+    result.parameters = Vector4(shadow.compare.depth_bias, shadow.compare.normal_bias, 0.0f, 0.0f);
+
     result.filter = gpu_shadow_filter(shadow.filter);
-    result.filter.parameters.w = 1.0f / (2.0f * settings.directional_half_extent);
-    result.projection_parameters = Vector4(settings.directional_near_plane, settings.directional_far_plane, 0.0f, 0.0f);
 
     return result;
 }

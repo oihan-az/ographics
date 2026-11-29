@@ -2,7 +2,7 @@
 #define OMEGA_SHADOWS_HLSLI
 
 #include "shadow_lookup.hlsli"
-#include "directional_shadow.hlsli"
+#include "shadow_cascade.hlsli"
 #include "point_shadow.hlsli"
 #include "spot_shadow.hlsli"
 
@@ -10,24 +10,28 @@ float evaluate_directional_shadow(
     uint light_index,
     float3 world_position,
     float3 normal,
+    float camera_depth,
     StructuredBuffer<ShadowLookup> shadow_lookup,
     StructuredBuffer<DirectionalShadow> shadow_data,
+    StructuredBuffer<DirectionalCascade> cascade_data,
     Texture2D<float> shadow_maps[],
     SamplerComparisonState shadow_sampler,
     SamplerState shadow_depth_sampler,
     float2 screen_position)
 {
     const ShadowLookup lookup = shadow_lookup[light_index];
-    if (!has_shadow(lookup))
+    if (lookup.data_index == 0xffffffffu)
         return 1.0f;
 
     const DirectionalShadow shadow = shadow_data[lookup.data_index];
 
-    return sample_directional_shadow(
-        shadow_maps[NonUniformResourceIndex(lookup.texture_index)],
+    return sample_shadow_cascades(
+        shadow_maps,
         shadow_sampler,
         shadow_depth_sampler,
         shadow,
+        cascade_data,
+        camera_depth,
         world_position,
         normal,
         screen_position

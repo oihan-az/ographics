@@ -57,6 +57,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         desc.components,
         desc.events,
         desc.transforms,
+        desc.cameras,
         desc.graphics
     };
 

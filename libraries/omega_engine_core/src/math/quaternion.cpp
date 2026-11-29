@@ -10,6 +10,11 @@ Quaternion normalize(const Quaternion& quat)
     return glm::normalize(quat);
 }
 
+Quaternion inverse(const Quaternion& quat)
+{
+    return glm::inverse(quat);
+}
+
 Quaternion angle_axis(float angle, const Vector3& axis)
 {
     return glm::angleAxis(angle, axis);
