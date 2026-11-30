@@ -24,13 +24,11 @@ float3 evaluate_pbr_lighting(
     StructuredBuffer<ShadowLookup> directional_shadow_lookup,
     StructuredBuffer<ShadowLookup> spot_shadow_lookup,
     StructuredBuffer<ShadowLookup> point_shadow_lookup,
-    StructuredBuffer<DirectionalShadow> directional_shadow_data,
-    StructuredBuffer<DirectionalCascade> cascade_data,
-    StructuredBuffer<SpotShadow> spot_shadow_data,
-    StructuredBuffer<PointShadow> point_shadow_data,
-    Texture2D<float> directional_shadow_maps[],
-    Texture2D<float> spot_shadow_maps[],
-    TextureCube<float> point_shadow_maps[],
+    StructuredBuffer<AtlasShadowHeader> directional_shadow_data,
+    StructuredBuffer<AtlasShadowHeader> spot_shadow_data,
+    StructuredBuffer<AtlasShadowHeader> point_shadow_data,
+    StructuredBuffer<AtlasShadowView> shadow_views,
+    Texture2D<float> shadow_atlases[],
     SamplerComparisonState shadow_sampler,
     SamplerState shadow_depth_sampler,
     float2 screen_position)
@@ -41,19 +39,11 @@ float3 evaluate_pbr_lighting(
     {
         const DirectionalLight light = directional_lights[i];
         const LightSample sample = sample_directional_light(light);
-
         const float visibility = evaluate_directional_shadow(
-            i,
-            surface.position,
-            surface.normal,
-            camera_depth,
-            directional_shadow_lookup,
-            directional_shadow_data,
-            cascade_data,
-            directional_shadow_maps,
-            shadow_sampler,
-            shadow_depth_sampler,
-            screen_position
+            i, surface.position, surface.normal, camera_depth,
+            directional_shadow_lookup, directional_shadow_data,
+            shadow_views, shadow_atlases,
+            shadow_sampler, shadow_depth_sampler, screen_position
         );
 
         result += evaluate_pbr_light(surface, sample) * visibility;
@@ -63,19 +53,12 @@ float3 evaluate_pbr_lighting(
     {
         const PointLight light = point_lights[i];
         const LightSample sample = sample_point_light(light, surface.position);
-
         const float visibility = evaluate_point_shadow(
-            i,
-            light.position_range.xyz,
-            light.position_range.w,
-            surface.position,
-            surface.normal,
-            point_shadow_lookup,
-            point_shadow_data,
-            point_shadow_maps,
-            shadow_sampler,
-            shadow_depth_sampler,
-            screen_position
+            i, light.position_range.xyz, light.position_range.w,
+            surface.position, surface.normal,
+            point_shadow_lookup, point_shadow_data,
+            shadow_views, shadow_atlases,
+            shadow_sampler, shadow_depth_sampler, screen_position
         );
 
         result += evaluate_pbr_light(surface, sample) * visibility;
@@ -85,17 +68,11 @@ float3 evaluate_pbr_lighting(
     {
         const SpotLight light = spot_lights[i];
         const LightSample sample = sample_spot_light(light, surface.position);
-
         const float visibility = evaluate_spot_shadow(
-            i,
-            surface.position,
-            surface.normal,
-            spot_shadow_lookup,
-            spot_shadow_data,
-            spot_shadow_maps,
-            shadow_sampler,
-            shadow_depth_sampler,
-            screen_position
+            i, surface.position, surface.normal,
+            spot_shadow_lookup, spot_shadow_data,
+            shadow_views, shadow_atlases,
+            shadow_sampler, shadow_depth_sampler, screen_position
         );
 
         result += evaluate_pbr_light(surface, sample) * visibility;

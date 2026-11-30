@@ -2,45 +2,53 @@
 #include <omega/graphics/pipelines/raster_pipeline/features/shadow_map_gen.hpp>
 
 #include <orenderer/render_feature_context.hpp>
+#include <orendergraph/node_context/raster_context.hpp>
 #include <orendergraph/render_graph.hpp>
+
+#include <ogfx/command_buffer.hpp>
 #include <ogfx/image.hpp>
 #include <ogfx/image_view.hpp>
 #include <ogfx/resource_allocator.hpp>
 #include <ogfx/swapchain.hpp>
 
-#include <omega/core/math/matrix4.hpp>
-#include <omega/core/math/vector4.hpp>
-#include <omega/core/math/vector3.hpp>
-#include <omega/core/math/matrix_transform.hpp>
-#include <omega/loader/loader.hpp>
-
-#include <omega/core/component/component_system.hpp>
-#include <omega/transform/transform_system.hpp>
 #include <omega/camera/camera_system.hpp>
+#include <omega/core/component/component_system.hpp>
+#include <omega/core/math/matrix4.hpp>
+#include <omega/core/math/matrix_transform.hpp>
+#include <omega/core/math/vector3.hpp>
+#include <omega/core/math/vector4.hpp>
+#include <omega/graphics/graphics_system.hpp>
+#include <omega/graphics/resources/gpu_light_data.hpp>
+#include <omega/graphics/resources/gpu_shadow_atlas_data.hpp>
+#include <omega/loader/loader.hpp>
+#include <omega/material/material_system.hpp>
 #include <omega/mesh/gpu_mesh_system.hpp>
 #include <omega/mesh/vertex.hpp>
 #include <omega/texture/gpu_texture_system.hpp>
-#include <omega/material/material_system.hpp>
+#include <omega/transform/transform_system.hpp>
 
-#include <omega/graphics/graphics_system.hpp>
-#include <omega/graphics/resources/gpu_light_data.hpp>
-#include <omega/graphics/resources/gpu_shadow_data.hpp>
-
-#include <filesystem>
+#include <algorithm>
 #include <array>
+#include <filesystem>
+#include <limits>
+#include <stdexcept>
+#include <type_traits>
+#include <utility>
 
 namespace omega
 {
-
 namespace
 {
-
 constexpr uint32_t material_texture_count = 5;
 
-std::array<TextureHandle, material_texture_count> get_material_textures(const PbrOpaqueMaterial& material)
+std::array<TextureHandle, material_texture_count> get_material_textures(const PbrOpaqueMaterial& m)
 {
-    return {material.base_color_texture, material.metallic_roughness_texture, material.normal_texture,
-            material.occlusion_texture, material.emissive_texture};
+    return {m.base_color_texture, m.metallic_roughness_texture, m.normal_texture, m.occlusion_texture, m.emissive_texture};
+}
+
+constexpr uint32_t shadow_type_index(ShadowMapType type)
+{
+    return static_cast<uint32_t>(type);
 }
 
 struct DrawConstants
@@ -62,11 +70,16 @@ struct MaterialConstants
     Vector4 factors;
     Vector4 base_color;
     Vector4 emissive;
-
     uint32_t texture_flags = 0;
     uint32_t padding0 = 0;
     uint32_t padding1 = 0;
     uint32_t padding2 = 0;
+};
+
+struct CameraConstants
+{
+    Vector4 position;
+    Vector4 forward;
 };
 
 constexpr uint32_t has_base_color = 1u << 0;
@@ -75,555 +88,252 @@ constexpr uint32_t has_normal = 1u << 2;
 constexpr uint32_t has_occlusion = 1u << 3;
 constexpr uint32_t has_emissive = 1u << 4;
 
-struct GpuShadowLookup
+orendergraph::BufferBinding buffer_binding(uint32_t binding, const DynamicBuffer& buffer)
 {
-    uint32_t data_index = UINT32_MAX;
-    uint32_t texture_index = UINT32_MAX;
-};
+    orendergraph::BufferBinding result{};
+    result.binding = binding;
+    result.buffer = buffer.get_handle();
+    result.offset = 0;
+    result.range = buffer.get_capacity();
+    return result;
+}
 
-template <typename TLight, typename TShadow, typename TGetTextureIndex>
-bool update_shadow_lookup(orendergraph::RenderGraph& rg, ComponentSystem& components, DynamicBuffer& buffer, TGetTextureIndex&& get_texture_index)
+orendergraph::ResourceWriteDesc single_buffer_write(uint32_t set_index, const orendergraph::BufferBinding& binding)
 {
-    auto& lights = components.get_storage<TLight>();
-    auto& shadows = components.get_storage<TShadow>();
+    orendergraph::ResourceWriteDesc write{};
+    write.resource_set_idx = set_index;
+    write.write_info.buffers = {binding};
+    return write;
+}
 
-    std::vector<GpuShadowLookup> lookups(std::max<size_t>(lights.size(), 1));
-    for (uint32_t i = 0; i < lights.size(); ++i)
-    {
-        const Entity entity = lights.entity_at(i);
+template <typename T>
+void upload_modified_records(orendergraph::RenderGraph& rg, orendergraph::RasterContext& ctx, DynamicBuffer& buffer,
+                             orendergraph::ResourceWriteDesc& descriptor, const std::vector<T>& records,
+                             std::vector<uint32_t>& dirty)
+{
+    if (records.empty())
+        return;
 
-        if (!components.get<TShadow>(entity))
-            continue;
-
-        const auto texture_index = get_texture_index(entity);
-        if (!texture_index.has_value())
-            continue;
-
-        lookups[i].data_index = shadows.get_index(entity);
-        lookups[i].texture_index = *texture_index;
-    }
-
-    const uint64_t required_size = lookups.size() * sizeof(GpuShadowLookup);
+    const auto previous_handle = buffer.get_handle();
     const uint64_t previous_capacity = buffer.get_capacity();
-
+    const uint64_t required_size = records.size() * sizeof(T);
     if (!buffer.ensure_capacity(rg, required_size))
-        throw std::runtime_error("Failed to resize shadow lookup buffer");
+        throw std::runtime_error("Unable to grow shadow metadata buffer");
 
-    ogfx::BufferWriteInfo write_info{};
-    write_info.data = lookups.data();
-    write_info.size = required_size;
-    write_info.offset = 0;
+    const bool reallocated = previous_handle != buffer.get_handle() || previous_capacity != buffer.get_capacity();
 
-    rg.get_resource(buffer.get_handle())->write(write_info);
-
-    return buffer.get_capacity() != previous_capacity;
-}
-
-uint32_t grow_shadow_capacity(uint32_t current, uint32_t required, uint32_t maximum)
-{
-    uint32_t capacity = std::min(std::max(current, 1u), maximum);
-    while (capacity < required)
+    auto write_range = [&](uint32_t first, uint32_t count)
     {
-        if (capacity >= maximum / 2)
-            return maximum;
+        ogfx::BufferWriteInfo write{};
+        write.offset = uint64_t(first) * sizeof(T);
+        write.size = uint64_t(count) * sizeof(T);
+        write.data = records.data() + first;
 
-        capacity *= 2;
+        rg.get_resource(buffer.get_handle())->write(write);
+    };
+
+    if (reallocated)
+    {
+        write_range(0, static_cast<uint32_t>(records.size()));
+
+        descriptor.write_info.buffers[0].buffer = buffer.get_handle();
+        descriptor.write_info.buffers[0].range = buffer.get_capacity();
+
+        ctx.update_resource_set(rg, descriptor);
+        return;
     }
 
-    return capacity;
-}
+    if (dirty.empty())
+        return;
 
-struct ShadowTextureSyncResult
-{
-    bool lookup_changed = false;
-    bool capacity_changed = false;
-    uint32_t required_capacity = 0;
+    std::sort(dirty.begin(), dirty.end());
+    dirty.erase(std::unique(dirty.begin(), dirty.end()), dirty.end());
 
-    std::vector<orendergraph::ImageBinding> descriptor_writes;
-};
-
-template <typename TShadow>
-ShadowTextureSyncResult sync_shadow_texture_table(ShadowMapGen& shadows,
-                                                  const std::vector<ComponentEvent<TShadow>>& events,
-                                                  ShadowTextureTable& table, ShadowMapType type,
-                                                  uint32_t allocated_capacity, uint32_t maximum_capacity)
-{
-    ShadowTextureSyncResult result{};
-    result.required_capacity = allocated_capacity;
-
-    const auto fallback_view = shadows.fallback_view(type);
-
-    if (!fallback_view.is_valid())
-        throw std::runtime_error("Shadow fallback image view is invalid");
-
-    bool slots_freed = false;
-
-    auto append_write = [&](uint32_t index, orendergraph::ResourceHandle<ogfx::ImageView> view)
+    uint32_t first = dirty.front();
+    uint32_t previous = first;
+    for (size_t i = 1; i < dirty.size(); ++i)
     {
-        orendergraph::ImageBinding write{};
-        write.binding = 0;
-        write.array_element = index;
-        write.image_view = view;
-        write.image_state = ogfx::ImageState::ShaderRead;
-
-        result.descriptor_writes.push_back(write);
-    };
-
-    auto acquire_shadow = [&](Entity entity, orendergraph::ResourceHandle<ogfx::ImageView> view)
-    {
-        auto it = table.entries.find(entity);
-        if (it == table.entries.end())
+        const uint32_t current = dirty[i];
+        if (current == previous + 1)
         {
-            const auto slot = table.allocate_slot(maximum_capacity);
-            if (!slot.has_value())
-            {
-                table.pending.insert(entity);
-                result.lookup_changed = true;
-                return;
-            }
-
-            it = table.entries.emplace(entity, ShadowTextureTable::Entry{*slot, {}}).first;
-
-            result.lookup_changed = true;
-        }
-
-        table.pending.erase(entity);
-
-        if (it->second.view == view)
-            return;
-
-        it->second.view = view;
-        append_write(it->second.index, view);
-    };
-
-    // Process current shadow events first
-    for (const auto& event : events)
-    {
-        const auto view = event.type == ComponentEventType::Removed ? orendergraph::ResourceHandle<ogfx::ImageView>{}
-                                                                    : shadows.sampled_view(type, event.entity);
-        if (!view.is_valid())
-        {
-            table.pending.erase(event.entity);
-
-            const auto it = table.entries.find(event.entity);
-            if (it == table.entries.end())
-                continue;
-
-            const uint32_t index = it->second.index;
-
-            table.free_indices.push_back(index);
-            table.entries.erase(it);
-
-            slots_freed = true;
-            result.lookup_changed = true;
-
-            append_write(index, fallback_view);
+            previous = current;
             continue;
         }
 
-        acquire_shadow(event.entity, view);
+        write_range(first, previous - first + 1);
+        first = previous = current;
     }
 
-    // Retry pending shadows only when slots have been freed
-    if (slots_freed && !table.pending.empty())
-    {
-        for (auto it = table.pending.begin(); it != table.pending.end();)
-        {
-            const Entity entity = *it;
+    write_range(first, previous - first + 1);
+}
 
-            // Verify that the shadow still exists
-            const auto view = shadows.sampled_view(type, entity);
-            if (!view.is_valid())
-            {
-                it = table.pending.erase(it);
-                continue;
-            }
+template <typename T> 
+Vector4 projection_parameters_if_available(const T& old_gpu)
+{
+    if constexpr (requires { old_gpu.projection_parameters; })
+        return old_gpu.projection_parameters;
+    else
+        return Vector4(0.0f);
+}
 
-            const auto slot = table.allocate_slot(maximum_capacity);
-            if (!slot.has_value())
-                break;
-
-            table.entries.emplace(entity, ShadowTextureTable::Entry{*slot, view});
-
-            append_write(*slot, view);
-
-            result.lookup_changed = true;
-
-            it = table.pending.erase(it);
-        }
-    }
-
-    // Calculate the required allocation size
-    result.required_capacity = std::max(allocated_capacity, table.next_index);
-    result.capacity_changed = result.required_capacity > allocated_capacity;
-
+orendergraph::ImageBinding atlas_binding(uint32_t index, orendergraph::ResourceHandle<ogfx::ImageView> view)
+{
+    orendergraph::ImageBinding result{};
+    result.binding = 0;
+    result.array_element = index;
+    result.image_view = view;
+    result.image_state = ogfx::ImageState::ShaderRead;
     return result;
 }
 
-ShadowTextureSyncResult sync_directional_cascade_textures(ShadowMapGen& shadows, const ComponentSystem& components,
-                                                          DirectionalCascadeTextureTable& table,
-                                                          uint32_t allocated_capacity, uint32_t maximum_capacity)
+void bind_set(ogfx::CommandBuffer& cmd, orendergraph::RasterContext& ctx, uint32_t set_index, uint32_t physical_index)
 {
-    ShadowTextureSyncResult result{};
-    result.required_capacity = allocated_capacity;
-
-    const auto fallback = shadows.fallback_view(ShadowMapType::Directional);
-
-    if (!fallback.is_valid())
-        throw std::runtime_error("Invalid directional shadow fallback");
-
-    using Key = DirectionalCascadeKey;
-
-    std::unordered_map<Key, orendergraph::ResourceHandle<ogfx::ImageView>, DirectionalCascadeKeyHash> desired;
-
-    for (Entity light : components.entities_with<DirectionalShadow>())
-    {
-        if (!components.get<DirectionalLight>(light))
-            continue;
-
-        const uint32_t count = shadows.cascade_count(light);
-
-        for (uint32_t i = 0; i < count; ++i)
-        {
-            const auto view = shadows.sampled_view(ShadowMapType::Directional, light, i);
-
-            if (view.is_valid())
-                desired.emplace(Key{light, i}, view);
-        }
-    }
-
-    auto append_write = [&](uint32_t index, orendergraph::ResourceHandle<ogfx::ImageView> view)
-    {
-        orendergraph::ImageBinding write{};
-        write.binding = 0;
-        write.array_element = index;
-        write.image_view = view;
-        write.image_state = ogfx::ImageState::ShaderRead;
-
-        result.descriptor_writes.push_back(write);
-    };
-
-    // Release cascades that no longer exist
-    for (auto it = table.entries.begin(); it != table.entries.end();)
-    {
-        if (desired.contains(it->first))
-        {
-            ++it;
-            continue;
-        }
-
-        const uint32_t index = it->second.index;
-
-        append_write(index, fallback);
-        table.free_indices.push_back(index);
-
-        result.lookup_changed = true;
-        it = table.entries.erase(it);
-    }
-
-    // Forget pending cascades that no longer exist
-    for (auto it = table.pending.begin(); it != table.pending.end();)
-    {
-        if (!desired.contains(*it))
-            it = table.pending.erase(it);
-        else
-            ++it;
-    }
-
-    // Update existing descriptors and allocate missing cascades
-    for (const auto& [key, view] : desired)
-    {
-        auto it = table.entries.find(key);
-        if (it == table.entries.end())
-        {
-            const auto slot = table.allocate_slot(maximum_capacity);
-
-            if (!slot)
-            {
-                table.pending.insert(key);
-                continue;
-            }
-
-            it = table.entries.emplace(key, DirectionalCascadeTextureTable::Entry{*slot, {}}).first;
-            result.lookup_changed = true;
-        }
-
-        table.pending.erase(key);
-
-        if (it->second.view != view)
-        {
-            it->second.view = view;
-            append_write(it->second.index, view);
-        }
-    }
-
-    result.required_capacity = std::max(allocated_capacity, table.next_index);
-    result.capacity_changed = result.required_capacity > allocated_capacity;
-
-    return result;
-}
-
-void write_shadow_texture_changes(orendergraph::RenderGraph& rg, orendergraph::RasterContext& context,
-                                  uint32_t resource_set_index, const ShadowTextureSyncResult& changes)
-{
-    if (changes.descriptor_writes.empty())
-        return;
-
-    orendergraph::ResourceWriteDesc write{};
-    write.resource_set_idx = resource_set_index;
-    write.write_info.textures = changes.descriptor_writes;
-
-    context.update_resource_set(rg, write);
-}
-
-void populate_shadow_texture_set(orendergraph::RenderGraph& rg, orendergraph::RasterContext& context,
-                                 const ShadowTextureTable& table, uint32_t resource_set_index)
-{
-    orendergraph::ResourceWriteDesc write{};
-    write.resource_set_idx = resource_set_index;
-
-    write.write_info.textures.reserve(table.entries.size());
-
-    for (const auto& [entity, entry] : table.entries)
-    {
-        orendergraph::ImageBinding binding{};
-        binding.binding = 0;
-        binding.array_element = entry.index;
-        binding.image_view = entry.view;
-        binding.image_state = ogfx::ImageState::ShaderRead;
-
-        write.write_info.textures.push_back(binding);
-    }
-
-    if (!write.write_info.textures.empty())
-        context.update_resource_set(rg, write);
-}
-
-void resize_shadow_texture_set(orendergraph::RenderGraph& rg, orendergraph::RasterContext& context,
-                               ShadowResourceArray& resources, uint32_t layout_index, uint32_t new_capacity)
-{
-    if (new_capacity <= resources.capacity)
-        return;
-
-    orendergraph::ResourceSetDesc desc{};
-    desc.resource_set_layout_idx = layout_index;
-    desc.variable_descriptor_count = new_capacity;
-
-    context.replace_resource_set(rg, desc, resources.resource_set_index);
-
-    resources.capacity = new_capacity;
+    ogfx::ResourceSetBindInfo binding{};
+    binding.layout = ctx.pipeline_layout;
+    binding.pipeline_type = ogfx::PipelineType::Graphics;
+    binding.set_index = set_index;
+    binding.resource_set = ctx.resource_sets[physical_index];
+    cmd.bind_resource_set(binding);
 }
 
 } // namespace
 
 PbrOpaqueRenderFeature::PbrOpaqueRenderFeature(const PbrOpaqueRenderFeatureDesc& desc)
-    : m_desc(desc), 
-      m_renderable_events(m_desc.graphics.max_frames_in_flight()), 
-      m_directional_light_events(m_desc.graphics.max_frames_in_flight()),
-      m_point_light_events(m_desc.graphics.max_frames_in_flight()),
-      m_spot_light_events(m_desc.graphics.max_frames_in_flight()),
-      m_directional_shadow_events(m_desc.graphics.max_frames_in_flight()),
-      m_point_shadow_events(m_desc.graphics.max_frames_in_flight()),
-      m_spot_shadow_events(m_desc.graphics.max_frames_in_flight()),
-      m_transform_events(m_desc.graphics.max_frames_in_flight())
-{}
-
-void PbrOpaqueRenderFeature::build(orenderer::RenderFeatureContext& ctx)
+    : m_desc(desc), m_renderable_events(desc.graphics.max_frames_in_flight()),
+      m_directional_light_events(desc.graphics.max_frames_in_flight()),
+      m_point_light_events(desc.graphics.max_frames_in_flight()),
+      m_spot_light_events(desc.graphics.max_frames_in_flight())
 {
-    orendergraph::RenderGraph& rg = ctx.render_graph();
+}
 
-    // Determine shadow limits
+void PbrOpaqueRenderFeature::validate_shadow_limits(orendergraph::RenderGraph& rg)
+{
+    const auto& limits = rg.device().resource_limits();
+    if (limits.max_bound_resource_sets < 6)
+        throw std::runtime_error("PBR atlas shadows require six descriptor sets");
+
+    // Material set 1 contains 5 textures. IBL set 3 contains 3
+    constexpr uint32_t fixed_sampled_images = 8;
+    const uint32_t total = std::min(limits.max_per_stage_sampled_images, limits.max_resource_set_sampled_images);
+    const uint32_t requested = m_desc.shadows.atlas_settings().max_atlases;
+    if (requested == 0 || total < fixed_sampled_images || requested > total - fixed_sampled_images)
     {
-        const auto& limits = rg.device().resource_limits();
-
-        if (limits.max_bound_resource_sets < 8)
-        {
-            throw std::runtime_error("PBR requires at least 8 descriptor sets");
-        }
-
-        // Existing sampled-image descriptors accessible to the fragment shader:
-        // Material set 1: 5 textures
-        // IBL set 3:      3 textures
-        constexpr uint32_t fixed_sampled_images = 8;
-
-        const uint32_t total_limit = std::min(limits.max_per_stage_sampled_images, limits.max_resource_set_sampled_images);
-        if (total_limit < fixed_sampled_images + 3)
-        {
-            throw std::runtime_error("Insufficient sampled-image descriptors for PBR shadows");
-        }
-
-        const uint32_t shadow_budget = total_limit - fixed_sampled_images;
-
-        // Divide the available layout budget between the three arrays
-        const uint32_t base = shadow_budget / 3;
-        const uint32_t remainder = shadow_budget % 3;
-        m_max_directional_shadow_descriptors = base + (remainder > 0 ? 1u : 0u);
-        m_max_spot_shadow_descriptors = base + (remainder > 1 ? 1u : 0u);
-        m_max_point_shadow_descriptors = base;
+        throw std::runtime_error("PBR atlas page count exceeds sampled-image descriptor limits");
     }
+    m_max_atlas_descriptors = requested;
+}
 
-    m_frame_resources.reserve(m_desc.graphics.max_frames_in_flight());
-    for (uint32_t i = 0; i < m_desc.graphics.max_frames_in_flight(); i++)
+void PbrOpaqueRenderFeature::create_frame_resources(orendergraph::RenderGraph& rg)
+{
+    const uint32_t count = m_desc.graphics.max_frames_in_flight();
+    m_frame_resources.reserve(count);
+
+    auto make_buffer = [&rg](DynamicBuffer& buffer, uint64_t initial_size)
     {
-        m_frame_resources.emplace_back(m_desc.components, m_desc.events);
+        ogfx::BufferDesc desc{};
+        desc.size = initial_size;
+        desc.usage = ogfx::BufferUsage::Storage;
+        desc.memory_properties = ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent;
+        if (!buffer.create(rg, desc))
+            throw std::runtime_error("PBR: Failed to create GPU shadow buffer");
+    };
 
-        FrameResources& frame = m_frame_resources[i];
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        m_frame_resources.emplace_back(m_desc.components);
+        FrameResources& frame = m_frame_resources.back();
 
         frame.directional_lights.create(rg);
         frame.point_lights.create(rg);
         frame.spot_lights.create(rg);
-        frame.point_shadows.create(rg);
-        frame.spot_shadows.create(rg);
 
-        ogfx::BufferDesc directional_desc{};
-        directional_desc.size = sizeof(GpuComponentData<DirectionalShadow>);
-        directional_desc.usage = ogfx::BufferUsage::Storage;
-        directional_desc.memory_properties = ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent;
+        for (DynamicBuffer* b : {&frame.directional_shadows, &frame.spot_shadows, &frame.point_shadows})
+            make_buffer(*b, sizeof(GpuAtlasShadowHeader));
 
-        if (!frame.directional_shadows.create(rg, directional_desc))
-            throw std::runtime_error("Failed to create directional shadow buffer");
+        make_buffer(frame.shadow_views, sizeof(GpuAtlasShadowView));
+        for (DynamicBuffer* b :
+             {&frame.directional_shadow_lookup, &frame.spot_shadow_lookup, &frame.point_shadow_lookup})
+            make_buffer(*b, sizeof(GpuAtlasShadowLookup));
 
-        ogfx::BufferDesc cascade_desc{};
-        cascade_desc.size = sizeof(GpuCascade);
-        cascade_desc.usage = ogfx::BufferUsage::Storage;
-        cascade_desc.memory_properties = ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent;
-
-        if (!frame.directional_cascades.create(rg, cascade_desc))
-            throw std::runtime_error("Failed to create directional cascade buffer");
-
-        ogfx::BufferDesc lookup_desc{};
-        lookup_desc.size = sizeof(GpuShadowLookup);
-        lookup_desc.usage = ogfx::BufferUsage::Storage;
-        lookup_desc.memory_properties = ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent;
-
-        if (!frame.directional_shadow_lookup.create(rg, lookup_desc) ||
-            !frame.point_shadow_lookup.create(rg, lookup_desc) || !frame.spot_shadow_lookup.create(rg, lookup_desc))
-        {
-            throw std::runtime_error("Failed to create shadow lookup buffers");
-        }
-
-        const GpuShadowLookup invalid_lookup{};
-        for (DynamicBuffer* buffer : {&frame.directional_shadow_lookup, &frame.point_shadow_lookup, &frame.spot_shadow_lookup})
+        const GpuAtlasShadowLookup invalid{};
+        for (DynamicBuffer* b :
+             {&frame.directional_shadow_lookup, &frame.spot_shadow_lookup, &frame.point_shadow_lookup})
         {
             ogfx::BufferWriteInfo write{};
-            write.data = &invalid_lookup;
-            write.size = sizeof(invalid_lookup);
-            rg.get_resource(buffer->get_handle())->write(write);
+            write.data = &invalid;
+            write.size = sizeof(invalid);
+            rg.get_resource(b->get_handle())->write(write);
         }
+
+        frame.atlas_bindings.resize(m_max_atlas_descriptors);
     }
+}
 
+void PbrOpaqueRenderFeature::build(orenderer::RenderFeatureContext& ctx)
+{
+    orendergraph::RenderGraph& rg = ctx.render_graph();
+    validate_shadow_limits(rg);
+    create_frame_resources(rg);
     create_resources(rg);
-
     m_default_material = m_desc.graphics.materials().create(PbrOpaqueMaterial{});
-
     add_node(rg);
 }
 
-void PbrOpaqueRenderFeature::on_swapchain_recreated(orenderer::RenderFeatureContext& ctx)
-{
-    create_output_resources(ctx.render_graph());
-
-    ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
-    orendergraph::RasterContext& raster_ctx = m_pbr_node->context();
-    orendergraph::RasterContext::Desc& raster_desc = m_pbr_node->descriptor();
-
-    // Update frame buffer
-    ogfx::FramebufferDesc framebuffer_desc;
-    framebuffer_desc.attachments = 
-    {
-        ctx.render_graph().get_resource(m_out_image_view),                             
-        ctx.render_graph().get_resource(m_depth_image_view)
-    };
-    framebuffer_desc.width = swapchain.width();
-    framebuffer_desc.height = swapchain.height();
-    raster_desc.framebuffers_desc = {framebuffer_desc};
-
-    raster_ctx.create_framebuffers(ctx.render_graph(), raster_desc);
-
-    // Update viewport
-    ogfx::Viewport viewport;
-    viewport.x = 0.0f;
-    viewport.y = 0.0f;
-    viewport.width = static_cast<float>(swapchain.width());
-    viewport.height = static_cast<float>(swapchain.height());
-    viewport.min_depth = 0.0f;
-    viewport.max_depth = 1.0f;
-
-    // Update scissor
-    raster_desc.viewport.viewports = {viewport};
-
-    ogfx::Scissor scissor;
-    scissor.x = 0;
-    scissor.y = 0;
-    scissor.width = swapchain.width();
-    scissor.height = swapchain.height();
-
-    raster_desc.viewport.scissors = {scissor};
-
-    // Update the pipeline
-    raster_ctx.create_pipeline(ctx.render_graph(), raster_desc);
-
-    // Update renderpass rendering width and height
-    raster_desc.width = swapchain.width();
-    raster_desc.height = swapchain.height();
-}
-
-void PbrOpaqueRenderFeature::set_camera(omega::Entity camera, CameraType camera_type)
+void PbrOpaqueRenderFeature::set_camera(Entity camera, CameraType camera_type)
 {
     m_desc.camera = camera;
     m_desc.camera_type = camera_type;
+    m_desc.shadows.set_camera(camera);
 }
 
 void PbrOpaqueRenderFeature::create_output_resources(orendergraph::RenderGraph& rg)
 {
     ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
-
-    // Output image
     {
-        ogfx::ImageDesc image_desc{};
-        image_desc.width = swapchain.width();
-        image_desc.height = swapchain.height();
-        image_desc.format = ogfx::Format::RGBA16_FLOAT;
-        image_desc.usage = ogfx::ImageUsage::ColorAttachment | ogfx::ImageUsage::Sampled | ogfx::ImageUsage::TransferSrc;
+        ogfx::ImageDesc desc{};
+        desc.width = swapchain.width();
+        desc.height = swapchain.height();
+        desc.format = ogfx::Format::RGBA16_FLOAT;
+        desc.usage = ogfx::ImageUsage::ColorAttachment | ogfx::ImageUsage::Sampled | ogfx::ImageUsage::TransferSrc;
+
         if (!m_out_image.is_valid())
-            m_out_image = rg.create_resource<ogfx::Image>(image_desc);
-        else if(!rg.replace_resource<ogfx::Image>(m_out_image, image_desc)) 
-            throw std::runtime_error("Failed to recreate output image");
+            m_out_image = rg.create_resource<ogfx::Image>(desc);
+        else if (!rg.replace_resource<ogfx::Image>(m_out_image, desc))
+            throw std::runtime_error("Failed to recreate PBR output image");
         else
             rg.reset_resource_state(m_out_image);
 
-        ogfx::ImageViewDesc image_view_desc{};
-        image_view_desc.image = rg.get_resource(m_out_image);
-        image_view_desc.aspect = ogfx::ImageAspect::Color;
+        ogfx::ImageViewDesc view{};
+        view.image = rg.get_resource(m_out_image);
+        view.aspect = ogfx::ImageAspect::Color;
         if (!m_out_image_view.is_valid())
-            m_out_image_view = rg.create_resource<ogfx::ImageView>(image_view_desc);
-        else if (!rg.replace_resource<ogfx::ImageView>(m_out_image_view, image_view_desc))
-            throw std::runtime_error("Failed to recreate output image view");
+            m_out_image_view = rg.create_resource<ogfx::ImageView>(view);
+        else if (!rg.replace_resource<ogfx::ImageView>(m_out_image_view, view))
+            throw std::runtime_error("Failed to recreate PBR output view");
         else
             rg.reset_resource_state(m_out_image_view);
     }
-
-    // Depth
     {
-        ogfx::ImageDesc image_desc{};
-        image_desc.width = swapchain.width();
-        image_desc.height = swapchain.height();
-        image_desc.format = ogfx::Format::D32_FLOAT;
-        image_desc.usage = ogfx::ImageUsage::DepthStencil;
+        ogfx::ImageDesc desc{};
+        desc.width = swapchain.width();
+        desc.height = swapchain.height();
+        desc.format = ogfx::Format::D32_FLOAT;
+        desc.usage = ogfx::ImageUsage::DepthStencil;
+
         if (!m_depth_image.is_valid())
-            m_depth_image = rg.create_resource<ogfx::Image>(image_desc);
-        else if (!rg.replace_resource<ogfx::Image>(m_depth_image, image_desc))
-            throw std::runtime_error("Failed to recreate depth image");
+            m_depth_image = rg.create_resource<ogfx::Image>(desc);
+        else if (!rg.replace_resource<ogfx::Image>(m_depth_image, desc))
+            throw std::runtime_error("Failed to recreate PBR depth image");
         else
             rg.reset_resource_state(m_depth_image);
 
-        ogfx::ImageViewDesc image_view_desc{};
-        image_view_desc.image = rg.get_resource(m_depth_image);
-        image_view_desc.aspect = ogfx::ImageAspect::Depth;
+        ogfx::ImageViewDesc view{};
+        view.image = rg.get_resource(m_depth_image);
+        view.aspect = ogfx::ImageAspect::Depth;
         if (!m_depth_image_view.is_valid())
-            m_depth_image_view = rg.create_resource<ogfx::ImageView>(image_view_desc);
-        else if (!rg.replace_resource<ogfx::ImageView>(m_depth_image_view, image_view_desc))
-            throw std::runtime_error("Failed to recreate depth image view");
+            m_depth_image_view = rg.create_resource<ogfx::ImageView>(view);
+        else if (!rg.replace_resource<ogfx::ImageView>(m_depth_image_view, view))
+            throw std::runtime_error("Failed to recreate PBR depth view");
         else
             rg.reset_resource_state(m_depth_image_view);
     }
@@ -633,1312 +343,1143 @@ void PbrOpaqueRenderFeature::create_resources(orendergraph::RenderGraph& rg)
 {
     create_output_resources(rg);
 
-    // Sampler
+    m_sampler = rg.create_resource<ogfx::Sampler>(ogfx::SamplerDesc{});
+
+    ogfx::SamplerDesc environment{};
+    environment.min_filter = ogfx::Filter::Linear;
+    environment.mag_filter = ogfx::Filter::Linear;
+    environment.mip_filter = ogfx::MipmapFilter::Linear;
+    environment.address_u = ogfx::AddressMode::ClampToEdge;
+    environment.address_v = ogfx::AddressMode::ClampToEdge;
+    environment.address_w = ogfx::AddressMode::ClampToEdge;
+    m_environment_sampler = rg.create_resource<ogfx::Sampler>(environment);
+
+    ogfx::SamplerDesc lut = environment;
+    m_brdf_lut_sampler = rg.create_resource<ogfx::Sampler>(lut);
+
+    ogfx::SamplerDesc compare = environment;
+    compare.compare_enable = true;
+    compare.compare_op = ogfx::CompareOp::LessOrEqual;
+    m_shadow_sampler = rg.create_resource<ogfx::Sampler>(compare);
+
+    ogfx::SamplerDesc raw = environment;
+    raw.min_filter = ogfx::Filter::Nearest;
+    raw.mag_filter = ogfx::Filter::Nearest;
+    raw.compare_enable = false;
+    m_shadow_depth_sampler = rg.create_resource<ogfx::Sampler>(raw);
+}
+
+void PbrOpaqueRenderFeature::on_swapchain_recreated(orenderer::RenderFeatureContext& ctx)
+{
+    orendergraph::RenderGraph& rg = ctx.render_graph();
+    create_output_resources(rg);
+
+    ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
+    auto& raster = m_pbr_node->context();
+    auto& desc = m_pbr_node->descriptor();
+
+    ogfx::FramebufferDesc framebuffer{};
+    framebuffer.attachments = {rg.get_resource(m_out_image_view), rg.get_resource(m_depth_image_view)};
+    framebuffer.width = swapchain.width();
+    framebuffer.height = swapchain.height();
+    desc.framebuffers_desc = {framebuffer};
+    raster.create_framebuffers(rg, desc);
+
+    ogfx::Viewport viewport{};
+    viewport.width = static_cast<float>(swapchain.width());
+    viewport.height = static_cast<float>(swapchain.height());
+    viewport.max_depth = 1.0f;
+    desc.viewport.viewports = {viewport};
+
+    ogfx::Scissor scissor{};
+    scissor.width = swapchain.width();
+    scissor.height = swapchain.height();
+    desc.viewport.scissors = {scissor};
+
+    raster.create_pipeline(rg, desc);
+    desc.width = swapchain.width();
+    desc.height = swapchain.height();
+}
+
+void PbrOpaqueRenderFeature::describe_resource_layouts(orendergraph::RasterContext::Desc& desc)
+{
+    // set 0: light buffers
+    ogfx::ResourceSetLayoutDesc lights{};
+    for (uint32_t binding = 0; binding < 3; ++binding)
     {
-        ogfx::SamplerDesc desc{};
-        m_sampler = rg.create_resource<ogfx::Sampler>(desc);
+        ogfx::ResourceBindingDesc b{};
+        b.binding = binding;
+        b.type = ogfx::ResourceType::StorageBuffer;
+        b.stages = ogfx::ShaderStageFlags::Fragment;
+        lights.bindings.push_back(b);
+    }
+    desc.resource_set_layouts_desc.push_back(lights);
+
+    // set 1: 5 material textures
+    ogfx::ResourceSetLayoutDesc materials{};
+    for (uint32_t binding = 0; binding < material_texture_count; ++binding)
+    {
+        ogfx::ResourceBindingDesc b{};
+        b.binding = binding;
+        b.type = ogfx::ResourceType::SampledTexture;
+        b.stages = ogfx::ShaderStageFlags::Fragment;
+        materials.bindings.push_back(b);
+    }
+    desc.resource_set_layouts_desc.push_back(materials);
+
+    // set 2: material sampler
+    ogfx::ResourceSetLayoutDesc sampler{};
+    ogfx::ResourceBindingDesc sb{};
+    sb.binding = 0;
+    sb.type = ogfx::ResourceType::Sampler;
+    sb.stages = ogfx::ShaderStageFlags::Fragment;
+    sampler.bindings.push_back(sb);
+    desc.resource_set_layouts_desc.push_back(sampler);
+
+    // set 3: IBL
+    ogfx::ResourceSetLayoutDesc ibl{};
+    for (uint32_t binding = 0; binding < 5; ++binding)
+    {
+        ogfx::ResourceBindingDesc b{};
+        b.binding = binding;
+        b.type = (binding == 1 || binding == 3) ? ogfx::ResourceType::Sampler : ogfx::ResourceType::SampledTexture;
+        b.stages = ogfx::ShaderStageFlags::Fragment;
+        ibl.bindings.push_back(b);
+    }
+    desc.resource_set_layouts_desc.push_back(ibl);
+
+    // set 4: three identical shadow header arrays, three light-to-shadow
+    // lookups, two samplers, and ONE shared atlas shadow-view array
+    ogfx::ResourceSetLayoutDesc shadow{};
+    for (uint32_t binding = 0; binding <= 8; ++binding)
+    {
+        ogfx::ResourceBindingDesc b{};
+        b.binding = binding;
+        b.type = (binding == 6 || binding == 7) ? ogfx::ResourceType::Sampler : ogfx::ResourceType::StorageBuffer;
+        b.stages = ogfx::ShaderStageFlags::Fragment;
+        shadow.bindings.push_back(b);
+    }
+    desc.resource_set_layouts_desc.push_back(shadow);
+
+    // set 5: all physical atlas pages
+    // Fixed count avoids replacing descriptor sets as pages are added
+    ogfx::ResourceSetLayoutDesc atlases{};
+    ogfx::ResourceBindingDesc pages{};
+    pages.binding = 0;
+    pages.type = ogfx::ResourceType::SampledTexture;
+    pages.array_count = m_max_atlas_descriptors;
+    pages.stages = ogfx::ShaderStageFlags::Fragment;
+    atlases.bindings.push_back(pages);
+    desc.resource_set_layouts_desc.push_back(atlases);
+}
+
+void PbrOpaqueRenderFeature::describe_resource_sets(orendergraph::RenderGraph& rg,
+                                                    orendergraph::RasterContext::Desc& desc)
+{
+    uint32_t index = 0;
+
+    // Set 0: one light descriptor set per frame
+    for (FrameResources& frame : m_frame_resources)
+    {
+        orendergraph::ResourceSetDesc set{};
+        set.resource_set_layout_idx = 0;
+        desc.resource_sets_desc.push_back(set);
+        const uint32_t set_index = index++;
+
+        const auto directional = buffer_binding(0, frame.directional_lights.get_buffer());
+        const auto point = buffer_binding(1, frame.point_lights.get_buffer());
+        const auto spot = buffer_binding(2, frame.spot_lights.get_buffer());
+        frame.directional_light_write = single_buffer_write(set_index, directional);
+        frame.point_light_write = single_buffer_write(set_index, point);
+        frame.spot_light_write = single_buffer_write(set_index, spot);
+
+        orendergraph::ResourceWriteDesc initial{};
+        initial.resource_set_idx = set_index;
+        initial.write_info.buffers = {directional, point, spot};
+        desc.resource_writes_desc.push_back(initial);
     }
 
-    // Environment sampler
+    // Set 2: global material sampler
     {
-        ogfx::SamplerDesc desc{};
-        desc.min_filter = ogfx::Filter::Linear;
-        desc.mag_filter = ogfx::Filter::Linear;
-        desc.mip_filter = ogfx::MipmapFilter::Linear;
-        desc.address_u = ogfx::AddressMode::ClampToEdge;
-        desc.address_v = ogfx::AddressMode::ClampToEdge;
-        desc.address_w = ogfx::AddressMode::ClampToEdge;
-        m_environment_sampler = rg.create_resource<ogfx::Sampler>(desc);
+        orendergraph::ResourceSetDesc set{};
+        set.resource_set_layout_idx = 2;
+        desc.resource_sets_desc.push_back(set);
+
+        orendergraph::SamplerBinding binding{};
+        binding.binding = 0;
+        binding.sampler = m_sampler;
+
+        orendergraph::ResourceWriteDesc write{};
+        write.resource_set_idx = index++;
+        write.write_info.samplers = {binding};
+        desc.resource_writes_desc.push_back(write);
     }
 
-    // BRDF LUT sampler
+    // Set 3: global environment resources
     {
-        ogfx::SamplerDesc desc{};
-        desc.min_filter = ogfx::Filter::Linear;
-        desc.mag_filter = ogfx::Filter::Linear;
-        desc.mip_filter = ogfx::MipmapFilter::Linear;
-        desc.address_u = ogfx::AddressMode::ClampToEdge;
-        desc.address_v = ogfx::AddressMode::ClampToEdge;
-        desc.address_w = ogfx::AddressMode::ClampToEdge;
-        m_brdf_lut_sampler = rg.create_resource<ogfx::Sampler>(desc);
+        orendergraph::ResourceSetDesc set{};
+        set.resource_set_layout_idx = 3;
+        desc.resource_sets_desc.push_back(set);
+
+        orendergraph::ResourceWriteDesc write{};
+        write.resource_set_idx = index++;
+        auto ibl_image = [](uint32_t binding, auto view)
+        {
+            orendergraph::ImageBinding result{};
+            result.binding = binding;
+            result.image_view = view;
+            result.image_state = ogfx::ImageState::ShaderRead;
+            return result;
+        };
+
+        write.write_info.textures = {ibl_image(0, m_desc.environment_map_view), 
+                                     ibl_image(2, m_desc.brdf_lut_view),
+                                     ibl_image(4, m_desc.irradiance_map_view)};
+
+        orendergraph::SamplerBinding env{};
+        env.binding = 1;
+        env.sampler = m_environment_sampler;
+
+        orendergraph::SamplerBinding lut{};
+        lut.binding = 3;
+        lut.sampler = m_brdf_lut_sampler;
+
+        write.write_info.samplers = {env, lut};
+
+        desc.resource_writes_desc.push_back(write);
     }
 
-    // Shadow comparison sampler
+    const auto fallback = m_desc.shadows.fallback_view(ShadowMapType::Directional);
+    if (!fallback.is_valid())
+        throw std::runtime_error("ShadowMapGen must be built before PBR Opaque");
+
+    for (FrameResources& frame : m_frame_resources)
     {
-        ogfx::SamplerDesc desc{};
-        desc.min_filter = ogfx::Filter::Linear;
-        desc.mag_filter = ogfx::Filter::Linear;
-        desc.address_u = ogfx::AddressMode::ClampToEdge;
-        desc.address_v = ogfx::AddressMode::ClampToEdge;
-        desc.address_w = ogfx::AddressMode::ClampToEdge;
-        desc.compare_enable = true;
-        desc.compare_op = ogfx::CompareOp::LessOrEqual;
+        // Set 4: per-frame shadow metadata
+        orendergraph::ResourceSetDesc data_set{};
+        data_set.resource_set_layout_idx = 4;
+        desc.resource_sets_desc.push_back(data_set);
+        frame.shadow_data_set_index = index++;
 
-        m_shadow_sampler = rg.create_resource<ogfx::Sampler>(desc);
+        const auto directional = buffer_binding(0, frame.directional_shadows);
+        const auto spot = buffer_binding(1, frame.spot_shadows);
+        const auto point = buffer_binding(2, frame.point_shadows);
+        const auto directional_lookup = buffer_binding(3, frame.directional_shadow_lookup);
+        const auto spot_lookup = buffer_binding(4, frame.spot_shadow_lookup);
+        const auto point_lookup = buffer_binding(5, frame.point_shadow_lookup);
+        const auto views = buffer_binding(8, frame.shadow_views);
+
+        frame.directional_shadow_write = single_buffer_write(frame.shadow_data_set_index, directional);
+        frame.spot_shadow_write = single_buffer_write(frame.shadow_data_set_index, spot);
+        frame.point_shadow_write = single_buffer_write(frame.shadow_data_set_index, point);
+        frame.directional_lookup_write = single_buffer_write(frame.shadow_data_set_index, directional_lookup);
+        frame.spot_lookup_write = single_buffer_write(frame.shadow_data_set_index, spot_lookup);
+        frame.point_lookup_write = single_buffer_write(frame.shadow_data_set_index, point_lookup);
+        frame.shadow_views_write = single_buffer_write(frame.shadow_data_set_index, views);
+
+        orendergraph::SamplerBinding comparison_sampler{};
+        comparison_sampler.binding = 6;
+        comparison_sampler.sampler = m_shadow_sampler;
+
+        orendergraph::SamplerBinding depth_sampler{};
+        depth_sampler.binding = 7;
+        depth_sampler.sampler = m_shadow_depth_sampler;
+
+        orendergraph::ResourceWriteDesc data_write{};
+        data_write.resource_set_idx = frame.shadow_data_set_index;
+        data_write.write_info.buffers = {directional, spot,         point, directional_lookup,
+                                         spot_lookup, point_lookup, views};
+        data_write.write_info.samplers = {comparison_sampler, depth_sampler};
+        desc.resource_writes_desc.push_back(data_write);
+
+        // Set 5: fixed-size atlas array
+        orendergraph::ResourceSetDesc atlas_set{};
+        atlas_set.resource_set_layout_idx = 5;
+        desc.resource_sets_desc.push_back(atlas_set);
+        frame.atlas_set_index = index++;
+
+        orendergraph::ResourceWriteDesc atlas_write{};
+        atlas_write.resource_set_idx = frame.atlas_set_index;
+        atlas_write.write_info.textures.reserve(m_max_atlas_descriptors);
+        for (uint32_t i = 0; i < m_max_atlas_descriptors; ++i)
+            atlas_write.write_info.textures.push_back(atlas_binding(i, fallback));
+        desc.resource_writes_desc.push_back(atlas_write);
     }
+}
 
-    // Shadow depth sampler for PCSS blocker searches.
-    {
-        ogfx::SamplerDesc desc{};
-        desc.min_filter = ogfx::Filter::Nearest;
-        desc.mag_filter = ogfx::Filter::Nearest;
-        desc.address_u = ogfx::AddressMode::ClampToEdge;
-        desc.address_v = ogfx::AddressMode::ClampToEdge;
-        desc.address_w = ogfx::AddressMode::ClampToEdge;
-        desc.compare_enable = false;
+void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, orendergraph::RasterContext::Desc& desc)
+{
+    rg.read(m_desc.irradiance_map, ogfx::ImageState::ShaderRead);
+    rg.read(m_desc.environment_map, ogfx::ImageState::ShaderRead);
+    rg.read(m_desc.brdf_lut, ogfx::ImageState::ShaderRead);
+    rg.write(m_out_image, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color}, ogfx::ImageState::RenderTarget, true);
+    rg.write(m_depth_image, ogfx::ImageState::DepthStencil, {ogfx::ImageAspect::Depth}, ogfx::ImageState::DepthStencil, true);
 
-        m_shadow_depth_sampler = rg.create_resource<ogfx::Sampler>(desc);
-    }
+    ogfx::RenderPassAttachmentDesc color{};
+    color.format = ogfx::Format::RGBA16_FLOAT;
+    color.load_op = ogfx::LoadOp::Clear;
+    color.store_op = ogfx::StoreOp::Store;
+    color.initial_state = ogfx::ImageState::RenderTarget;
+    color.final_state = ogfx::ImageState::RenderTarget;
+    color.image_aspect = ogfx::ImageAspect::Color;
+
+    ogfx::RenderPassAttachmentDesc depth{};
+    depth.format = ogfx::Format::D32_FLOAT;
+    depth.load_op = ogfx::LoadOp::Clear;
+    depth.store_op = ogfx::StoreOp::Store;
+    depth.initial_state = ogfx::ImageState::DepthStencil;
+    depth.final_state = ogfx::ImageState::DepthStencil;
+    depth.image_aspect = ogfx::ImageAspect::Depth;
+    desc.render_pass_desc.attachments = {color, depth};
+
+    ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
+    ogfx::FramebufferDesc framebuffer{};
+    framebuffer.attachments = {rg.get_resource(m_out_image_view), rg.get_resource(m_depth_image_view)};
+    framebuffer.width = swapchain.width();
+    framebuffer.height = swapchain.height();
+    desc.framebuffers_desc = {framebuffer};
+
+    const std::filesystem::path shader_dir = "shaders";
+    ogfx::ShaderDesc vertex{};
+    vertex.stage = ogfx::ShaderStage::Vertex;
+    vertex.entry_point = "VSMain";
+    vertex.bytecode = load_shader(shader_dir / ("pbr/pbr_opaque.vert." OGRAPHICS_SHADER_FORMAT));
+    desc.vertex_shader_desc = vertex;
+
+    ogfx::ShaderDesc fragment{};
+    fragment.stage = ogfx::ShaderStage::Fragment;
+    fragment.entry_point = "PSMain";
+    fragment.bytecode = load_shader(shader_dir / ("pbr/pbr_opaque.frag." OGRAPHICS_SHADER_FORMAT));
+    desc.fragment_shader_desc = fragment;
+
+    desc.viewport.dynamic_viewport = false;
+    desc.viewport.dynamic_scissor = false;
+    ogfx::Viewport viewport{};
+    viewport.width = static_cast<float>(swapchain.width());
+    viewport.height = static_cast<float>(swapchain.height());
+    viewport.max_depth = 1.0f;
+    desc.viewport.viewports = {viewport};
+    ogfx::Scissor scissor{};
+    scissor.width = swapchain.width();
+    scissor.height = swapchain.height();
+    desc.viewport.scissors = {scissor};
+
+    ogfx::InlineConstantRange vertex_constants{};
+    vertex_constants.offset = 0;
+    vertex_constants.size = sizeof(DrawConstants);
+    vertex_constants.stages = ogfx::ShaderStageFlags::Vertex;
+    desc.inline_constants_ranges.push_back(vertex_constants);
+
+    ogfx::InlineConstantRange fragment_constants{};
+    fragment_constants.offset = sizeof(DrawConstants);
+    fragment_constants.size = sizeof(LightingConstants) + sizeof(MaterialConstants) + sizeof(CameraConstants);
+    fragment_constants.stages = ogfx::ShaderStageFlags::Fragment;
+    desc.inline_constants_ranges.push_back(fragment_constants);
+
+    describe_resource_layouts(desc);
+    describe_resource_sets(rg, desc);
+
+    desc.vertex_input = standard_vertex_layout();
+    desc.input_assembly.topology = ogfx::PrimitiveTopology::TriangleList;
+    desc.input_assembly.primitive_restart_enable = false;
+    desc.rasterization.polygon_mode = ogfx::PolygonMode::Fill;
+    desc.rasterization.cull_mode = ogfx::CullMode::Back;
+    desc.rasterization.front_face = ogfx::FrontFace::CounterClockwise;
+    desc.multisampling.rasterization_samples = ogfx::SampleCount::Count1;
+    desc.depth_stencil.depth_test_enable = true;
+    desc.depth_stencil.depth_write_enable = true;
+    desc.depth_stencil.depth_compare_op = ogfx::CompareOp::Less;
+    desc.depth_stencil.stencil_test_enable = false;
+    ogfx::ColorBlendAttachmentDesc blend{};
+    blend.blend_enable = false;
+    blend.write_mask = ogfx::ColorComponent::All;
+    desc.color_blend.attachments = {blend};
+    desc.width = swapchain.width();
+    desc.height = swapchain.height();
+    desc.clear_values = {{.type = ogfx::ClearValueType::Color, .color = {0.0f, 0.0f, 0.0f, 1.0f}},
+                         {.type = ogfx::ClearValueType::DepthStencil, .depth = 1.0f, .stencil = 0}};
 }
 
 void PbrOpaqueRenderFeature::add_node(orendergraph::RenderGraph& rg)
 {
-    m_pbr_node = rg.add_node<orendergraph::RasterContext>
-    (
-        "PBR Opaque",
-        [this](orendergraph::RenderGraph& rg, orendergraph::RasterContext::Desc& desc)
-        {
-            // Dependencies
-            rg.read(m_desc.irradiance_map, ogfx::ImageState::ShaderRead);
-            rg.read(m_desc.environment_map, ogfx::ImageState::ShaderRead);
-            rg.read(m_desc.brdf_lut, ogfx::ImageState::ShaderRead);
-            rg.write(m_out_image, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color}, ogfx::ImageState::RenderTarget, true);
-            rg.write(m_depth_image, ogfx::ImageState::DepthStencil, {ogfx::ImageAspect::Depth}, ogfx::ImageState::DepthStencil, true);
-
-            // Render pass
-            ogfx::RenderPassAttachmentDesc color_attachment;
-            color_attachment.format = ogfx::Format::RGBA16_FLOAT;
-            color_attachment.load_op = ogfx::LoadOp::Clear;
-            color_attachment.store_op = ogfx::StoreOp::Store;
-            color_attachment.initial_state = ogfx::ImageState::RenderTarget;
-            color_attachment.final_state = ogfx::ImageState::RenderTarget;
-            color_attachment.image_aspect = ogfx::ImageAspect::Color;
-
-            ogfx::RenderPassAttachmentDesc depth_attachment;
-            depth_attachment.format = ogfx::Format::D32_FLOAT;
-            depth_attachment.load_op = ogfx::LoadOp::Clear;
-            depth_attachment.store_op = ogfx::StoreOp::Store;
-            depth_attachment.initial_state = ogfx::ImageState::DepthStencil;
-            depth_attachment.final_state = ogfx::ImageState::DepthStencil;
-            depth_attachment.image_aspect = ogfx::ImageAspect::Depth;
-
-            desc.render_pass_desc.attachments = {color_attachment, depth_attachment};
-
-            // Framebuffer
-            ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
-            ogfx::FramebufferDesc framebuffer_desc;
-            framebuffer_desc.attachments = 
-            {
-                rg.get_resource(m_out_image_view),                             
-                rg.get_resource(m_depth_image_view)
-            };
-            framebuffer_desc.width = swapchain.width();
-            framebuffer_desc.height = swapchain.height();
-            desc.framebuffers_desc = {framebuffer_desc};
-
-            // Shaders
-            const std::filesystem::path shader_dir = "shaders/";
-            const std::filesystem::path vertex_shader_path = shader_dir / ("pbr/pbr_opaque.vert." OGRAPHICS_SHADER_FORMAT);
-            const std::filesystem::path fragment_shader_path = shader_dir / ("pbr/pbr_opaque.frag." OGRAPHICS_SHADER_FORMAT);
-            const std::vector<uint8_t> vertex_bytecode = load_shader(vertex_shader_path);
-            const std::vector<uint8_t> fragment_bytecode = load_shader(fragment_shader_path);
-
-            ogfx::ShaderDesc vertex_shader_desc;
-            vertex_shader_desc.stage = ogfx::ShaderStage::Vertex;
-            vertex_shader_desc.entry_point = "VSMain";
-            vertex_shader_desc.bytecode = vertex_bytecode;
-
-            ogfx::ShaderDesc fragment_shader_desc;
-            fragment_shader_desc.stage = ogfx::ShaderStage::Fragment;
-            fragment_shader_desc.entry_point = "PSMain";
-            fragment_shader_desc.bytecode = fragment_bytecode;
-
-            desc.vertex_shader_desc = vertex_shader_desc;
-            desc.fragment_shader_desc = fragment_shader_desc;
-
-            // Viewport and scissor
-            desc.viewport.dynamic_viewport = false;
-            desc.viewport.dynamic_scissor = false;
-
-            ogfx::Viewport viewport;
-            viewport.x = 0.0f;
-            viewport.y = 0.0f;
-            viewport.width = static_cast<float>(swapchain.width());
-            viewport.height = static_cast<float>(swapchain.height());
-            viewport.min_depth = 0.0f;
-            viewport.max_depth = 1.0f;
-
-            desc.viewport.viewports = {viewport};
-
-            ogfx::Scissor scissor;
-            scissor.x = 0;
-            scissor.y = 0;
-            scissor.width = swapchain.width();
-            scissor.height = swapchain.height();
-
-            desc.viewport.scissors = {scissor};
-
-            // Vertex shader constants
-            ogfx::InlineConstantRange vertex_constants_range;
-            vertex_constants_range.offset = 0;
-            vertex_constants_range.size = sizeof(DrawConstants);
-            vertex_constants_range.stages = ogfx::ShaderStageFlags::Vertex;
-
-            desc.inline_constants_ranges.push_back(vertex_constants_range);
-
-            // Fragment shader constants
-            ogfx::InlineConstantRange fragment_constants_range;
-            fragment_constants_range.offset = sizeof(DrawConstants);
-            fragment_constants_range.size = sizeof(LightingConstants) + sizeof(MaterialConstants) + 2 * sizeof(Vector4);
-            fragment_constants_range.stages = ogfx::ShaderStageFlags::Fragment;
-
-            desc.inline_constants_ranges.push_back(fragment_constants_range);
-
-            // Resource set bindings
-            ogfx::ResourceSetLayoutDesc set_layout_desc;
-
-            ogfx::ResourceBindingDesc directional_light_binding;
-            directional_light_binding.binding = 0;
-            directional_light_binding.type = ogfx::ResourceType::StorageBuffer;
-            directional_light_binding.stages = ogfx::ShaderStageFlags::Fragment;
-            set_layout_desc.bindings.push_back(directional_light_binding);
-
-            ogfx::ResourceBindingDesc point_light_binding;
-            point_light_binding.binding = 1;
-            point_light_binding.type = ogfx::ResourceType::StorageBuffer;
-            point_light_binding.stages = ogfx::ShaderStageFlags::Fragment;
-            set_layout_desc.bindings.push_back(point_light_binding);
-
-            ogfx::ResourceBindingDesc spot_light_binding;
-            spot_light_binding.binding = 2;
-            spot_light_binding.type = ogfx::ResourceType::StorageBuffer;
-            spot_light_binding.stages = ogfx::ShaderStageFlags::Fragment;
-            set_layout_desc.bindings.push_back(spot_light_binding);
-
-            desc.resource_set_layouts_desc.push_back(set_layout_desc);
-
-            ogfx::ResourceSetLayoutDesc material_set_layout_desc;
-
-            for (uint32_t i = 0; i < material_texture_count; ++i)
-            {
-                ogfx::ResourceBindingDesc texture_binding{};
-                texture_binding.binding = i;
-                texture_binding.type = ogfx::ResourceType::SampledTexture;
-                texture_binding.stages = ogfx::ShaderStageFlags::Fragment;
-
-                material_set_layout_desc.bindings.push_back(texture_binding);
-            }
-
-            desc.resource_set_layouts_desc.push_back(material_set_layout_desc);
-
-            ogfx::ResourceSetLayoutDesc sampler_set_layout_desc;
-
-            ogfx::ResourceBindingDesc sampler_binding;
-            sampler_binding.binding = 0;
-            sampler_binding.type = ogfx::ResourceType::Sampler;
-            sampler_binding.stages = ogfx::ShaderStageFlags::Fragment;
-            sampler_set_layout_desc.bindings.push_back(sampler_binding);
-
-            desc.resource_set_layouts_desc.push_back(sampler_set_layout_desc);
-
-            // Environment resource set layout (set 3)
-            ogfx::ResourceSetLayoutDesc ibl_layout_desc{};
-
-            ogfx::ResourceBindingDesc environment_texture_binding{};
-            environment_texture_binding.binding = 0;
-            environment_texture_binding.type = ogfx::ResourceType::SampledTexture;
-            environment_texture_binding.stages = ogfx::ShaderStageFlags::Fragment;
-
-            ogfx::ResourceBindingDesc environment_sampler_binding{};
-            environment_sampler_binding.binding = 1;
-            environment_sampler_binding.type = ogfx::ResourceType::Sampler;
-            environment_sampler_binding.stages = ogfx::ShaderStageFlags::Fragment;
-
-            ogfx::ResourceBindingDesc brdf_lut_texture_binding{};
-            brdf_lut_texture_binding.binding = 2;
-            brdf_lut_texture_binding.type = ogfx::ResourceType::SampledTexture;
-            brdf_lut_texture_binding.stages = ogfx::ShaderStageFlags::Fragment;
-
-            ogfx::ResourceBindingDesc brdf_lut_sampler_binding{};
-            brdf_lut_sampler_binding.binding = 3;
-            brdf_lut_sampler_binding.type = ogfx::ResourceType::Sampler;
-            brdf_lut_sampler_binding.stages = ogfx::ShaderStageFlags::Fragment;
-
-            ogfx::ResourceBindingDesc irradiance_map_texture_binding{};
-            irradiance_map_texture_binding.binding = 4;
-            irradiance_map_texture_binding.type = ogfx::ResourceType::SampledTexture;
-            irradiance_map_texture_binding.stages = ogfx::ShaderStageFlags::Fragment;
-
-            ibl_layout_desc.bindings = {environment_texture_binding, environment_sampler_binding,
-                                        brdf_lut_texture_binding, brdf_lut_sampler_binding,
-                                        irradiance_map_texture_binding};
-
-            desc.resource_set_layouts_desc.push_back(ibl_layout_desc);
-
-            // Shadow metadata and lookups (set 4)
-            ogfx::ResourceSetLayoutDesc shadow_data_layout_desc{};
-
-            auto add_shadow_data_binding = [&](uint32_t binding, ogfx::ResourceType type)
-            {
-                ogfx::ResourceBindingDesc resource{};
-                resource.binding = binding;
-                resource.type = type;
-                resource.stages = ogfx::ShaderStageFlags::Fragment;
-
-                shadow_data_layout_desc.bindings.push_back(resource);
-            };
-
-            // Shadow metadata
-            add_shadow_data_binding(0, ogfx::ResourceType::StorageBuffer); // Directional
-            add_shadow_data_binding(1, ogfx::ResourceType::StorageBuffer); // Spot
-            add_shadow_data_binding(2, ogfx::ResourceType::StorageBuffer); // Point
-
-            // Light-to-shadow lookups
-            add_shadow_data_binding(3, ogfx::ResourceType::StorageBuffer); // Directional
-            add_shadow_data_binding(4, ogfx::ResourceType::StorageBuffer); // Spot
-            add_shadow_data_binding(5, ogfx::ResourceType::StorageBuffer); // Point
-
-            // Comparison sampler
-            add_shadow_data_binding(6, ogfx::ResourceType::Sampler);
-            add_shadow_data_binding(7, ogfx::ResourceType::Sampler);
-            add_shadow_data_binding(8, ogfx::ResourceType::StorageBuffer);
-
-            desc.resource_set_layouts_desc.push_back(shadow_data_layout_desc);
-
-            // Variable-sized texture arrays (sets 5, 6 and 7)
-            auto add_shadow_texture_layout = [&](uint32_t max_count)
-            {
-                ogfx::ResourceSetLayoutDesc layout{};
-
-                ogfx::ResourceBindingDesc textures{};
-                textures.binding = 0;
-                textures.type = ogfx::ResourceType::SampledTexture;
-                textures.array_count = max_count;
-                textures.stages = ogfx::ShaderStageFlags::Fragment;
-                textures.flags = ogfx::ResourceBindingFlags::PartiallyBound | ogfx::ResourceBindingFlags::VariableDescriptorCount;
-
-                layout.bindings.push_back(textures);
-                desc.resource_set_layouts_desc.push_back(layout);
-            };
-
-            add_shadow_texture_layout(m_max_directional_shadow_descriptors); // Set 5
-            add_shadow_texture_layout(m_max_spot_shadow_descriptors);        // Set 6
-            add_shadow_texture_layout(m_max_point_shadow_descriptors);       // Set 7
-
-            // Resource sets
-            uint32_t resource_set_idx = 0;
-
-            // One light resource set per frame (set 0)
-            for (uint32_t i = 0; i < m_desc.graphics.max_frames_in_flight(); ++i)
-            {
-                FrameResources& frame = m_frame_resources[i];
-
-                orendergraph::ResourceSetDesc set_desc{};
-                set_desc.resource_set_layout_idx = 0;
-
-                const uint32_t set_index = resource_set_idx++;
-
-                desc.resource_sets_desc.push_back(set_desc);
-
-                auto make_buffer_binding = [](uint32_t binding, const DynamicBuffer& buffer)
-                {
-                    orendergraph::BufferBinding result{};
-                    result.binding = binding;
-                    result.buffer = buffer.get_handle();
-                    result.offset = 0;
-                    result.range = buffer.get_capacity();
-                    return result;
-                };
-
-                const auto directional_binding = make_buffer_binding(0, frame.directional_lights.get_buffer());
-                const auto point_binding = make_buffer_binding(1, frame.point_lights.get_buffer());
-                const auto spot_binding = make_buffer_binding(2, frame.spot_lights.get_buffer());
-
-                auto make_write = [&](const orendergraph::BufferBinding& binding)
-                {
-                    orendergraph::ResourceWriteDesc write{};
-                    write.resource_set_idx = set_index;
-                    write.write_info.buffers = {binding};
-                    return write;
-                };
-
-                frame.directional_buffer_write = make_write(directional_binding);
-                frame.point_buffer_write = make_write(point_binding);
-                frame.spot_buffer_write = make_write(spot_binding);
-
-                // Initial descriptor writes
-                orendergraph::ResourceWriteDesc initial_write{};
-                initial_write.resource_set_idx = set_index;
-                initial_write.write_info.buffers = {directional_binding, point_binding, spot_binding};
-
-                desc.resource_writes_desc.push_back(initial_write);
-            }
-
-            // Sampler (set 2)
-            orendergraph::ResourceSetDesc resource_set_desc;
-            resource_set_desc.resource_set_layout_idx = 2;
-
-            desc.resource_sets_desc.push_back(resource_set_desc);
-
-            orendergraph::SamplerBinding resource_sampler_binding;
-            resource_sampler_binding.sampler = m_sampler;
-
-            orendergraph::ResourceWriteDesc write_desc;
-            write_desc.resource_set_idx = resource_set_idx++;
-            write_desc.write_info.samplers = {resource_sampler_binding};
-
-            desc.resource_writes_desc.push_back(write_desc);
-
-            // Environment resource set (set 3)
-            orendergraph::ResourceSetDesc environment_set_desc{};
-            environment_set_desc.resource_set_layout_idx = 3;
-
-            desc.resource_sets_desc.push_back(environment_set_desc);
-
-            // Environment cubemap binding
-            orendergraph::ImageBinding environment_image_binding{};
-            environment_image_binding.binding = 0;
-            environment_image_binding.image_view = m_desc.environment_map_view;
-            environment_image_binding.image_state = ogfx::ImageState::ShaderRead;
-
-            // Environment sampler binding
-            orendergraph::SamplerBinding environment_sampler_binding_write{};
-            environment_sampler_binding_write.binding = 1;
-            environment_sampler_binding_write.sampler = m_environment_sampler;
-
-            // BRDF LUT binding
-            orendergraph::ImageBinding brdf_lut_image_binding{};
-            brdf_lut_image_binding.binding = 2;
-            brdf_lut_image_binding.image_view = m_desc.brdf_lut_view;
-            brdf_lut_image_binding.image_state = ogfx::ImageState::ShaderRead;
-
-            // BRDF LUT sampler binding
-            orendergraph::SamplerBinding brdf_lut_sampler_binding_write{};
-            brdf_lut_sampler_binding_write.binding = 3;
-            brdf_lut_sampler_binding_write.sampler = m_brdf_lut_sampler;
-
-            // Irradiance map binding
-            orendergraph::ImageBinding irradiance_map_binding{};
-            irradiance_map_binding.binding = 4;
-            irradiance_map_binding.image_view = m_desc.irradiance_map_view;
-            irradiance_map_binding.image_state = ogfx::ImageState::ShaderRead;
-
-            // Resource set write
-            orendergraph::ResourceWriteDesc ibl_write_desc{};
-            ibl_write_desc.resource_set_idx = resource_set_idx++;
-
-            ibl_write_desc.write_info.textures = {environment_image_binding, brdf_lut_image_binding, irradiance_map_binding};
-            ibl_write_desc.write_info.samplers = {environment_sampler_binding_write, brdf_lut_sampler_binding_write};
-
-            desc.resource_writes_desc.push_back(ibl_write_desc);
-
-            // One shadow data set and three texture-array sets per frame
-            for (uint32_t i = 0; i < m_desc.graphics.max_frames_in_flight(); ++i)
-            {
-                FrameResources& frame = m_frame_resources[i];
-
-                // Fixed shadow data set (set 4)
-                orendergraph::ResourceSetDesc shadow_set_desc{};
-                shadow_set_desc.resource_set_layout_idx = 4;
-
-                const uint32_t shadow_data_set_index = resource_set_idx++;
-                frame.shadow_data_resource_set_index = shadow_data_set_index;
-
-                desc.resource_sets_desc.push_back(shadow_set_desc);
-
-                auto make_buffer_binding = [](uint32_t binding, const DynamicBuffer& buffer)
-                {
-                    orendergraph::BufferBinding result{};
-                    result.binding = binding;
-                    result.buffer = buffer.get_handle();
-                    result.offset = 0;
-                    result.range = buffer.get_capacity();
-                    return result;
-                };
-
-                const auto directional_data = make_buffer_binding(0, frame.directional_shadows);
-                const auto cascade_data = make_buffer_binding(8, frame.directional_cascades);
-                const auto spot_data = make_buffer_binding(1, frame.spot_shadows.get_buffer());
-                const auto point_data = make_buffer_binding(2, frame.point_shadows.get_buffer());
-                const auto directional_lookup = make_buffer_binding(3, frame.directional_shadow_lookup);
-                const auto spot_lookup = make_buffer_binding(4, frame.spot_shadow_lookup);
-                const auto point_lookup = make_buffer_binding(5, frame.point_shadow_lookup);
-
-                orendergraph::SamplerBinding sampler_binding{};
-                sampler_binding.binding = 6;
-                sampler_binding.sampler = m_shadow_sampler;
-
-                orendergraph::SamplerBinding depth_sampler_binding{};
-                depth_sampler_binding.binding = 7;
-                depth_sampler_binding.sampler = m_shadow_depth_sampler;
-
-                auto make_write = [&](const orendergraph::BufferBinding& buffer)
-                {
-                    orendergraph::ResourceWriteDesc write{};
-                    write.resource_set_idx = shadow_data_set_index;
-                    write.write_info.buffers = {buffer};
-                    return write;
-                };
-
-                frame.directional_shadow_buffer_write = make_write(directional_data);
-                frame.directional_cascade_buffer_write = make_write(cascade_data);
-                frame.spot_shadow_buffer_write = make_write(spot_data);
-                frame.point_shadow_buffer_write = make_write(point_data);
-
-                frame.directional_shadow_lookup_write = make_write(directional_lookup);
-                frame.spot_shadow_lookup_write = make_write(spot_lookup);
-                frame.point_shadow_lookup_write = make_write(point_lookup);
-
-                orendergraph::ResourceWriteDesc shadow_write{};
-                shadow_write.resource_set_idx = shadow_data_set_index;
-                shadow_write.write_info.samplers = {sampler_binding, depth_sampler_binding};
-                shadow_write.write_info.buffers = {directional_data,   spot_data,   point_data,
-                                                   directional_lookup, spot_lookup, point_lookup,
-                                                   cascade_data};
-
-                desc.resource_writes_desc.push_back(shadow_write);
-
-                // Variable-sized shadow texture sets (sets 5, 6, 7).
-                auto add_texture_set = [&](uint32_t layout_index, ShadowResourceArray& array)
-                {
-                    orendergraph::ResourceSetDesc resource_set{};
-                    resource_set.resource_set_layout_idx = layout_index;
-                    resource_set.variable_descriptor_count = array.capacity;
-
-                    array.resource_set_index = resource_set_idx++;
-
-                    desc.resource_sets_desc.push_back(resource_set);
-                };
-
-                add_texture_set(5, frame.directional_shadow_resources);
-                add_texture_set(6, frame.spot_shadow_resources);
-                add_texture_set(7, frame.point_shadow_resources);
-            }
-
-            // Vertex input
-            desc.vertex_input = standard_vertex_layout();
-
-            // Input assembly
-            desc.input_assembly.topology = ogfx::PrimitiveTopology::TriangleList;
-            desc.input_assembly.primitive_restart_enable = false;
-
-            // Rasterization
-            desc.rasterization.polygon_mode = ogfx::PolygonMode::Fill;
-            desc.rasterization.cull_mode = ogfx::CullMode::Back;
-            desc.rasterization.front_face = ogfx::FrontFace::CounterClockwise;
-
-            // Multisampling
-            desc.multisampling.rasterization_samples = ogfx::SampleCount::Count1;
-
-            // Depth stencil
-            desc.depth_stencil.depth_test_enable = true;
-            desc.depth_stencil.depth_write_enable = true;
-            desc.depth_stencil.depth_compare_op = ogfx::CompareOp::Less;
-            desc.depth_stencil.stencil_test_enable = false;
-
-            // Color blending
-            ogfx::ColorBlendAttachmentDesc color_blend;
-            color_blend.blend_enable = false;
-            color_blend.write_mask = ogfx::ColorComponent::All;
-
-            desc.color_blend.attachments = {color_blend};
-
-            // Runtime render settings
-            desc.width = swapchain.width();
-            desc.height = swapchain.height();
-            desc.clear_values = 
-            {
-                // Color
-                {
-                    .type = ogfx::ClearValueType::Color,
-                    .color = {0.0f, 0.0f, 0.0f, 1.0f}
-                },
-
-                // Depth
-                {
-                    .type = ogfx::ClearValueType::DepthStencil,
-                    .depth = 1.0f,
-                    .stencil = 0
-                }
-            };
+    m_pbr_node = rg.add_node<orendergraph::RasterContext>(
+        "PBR Opaque", [this](orendergraph::RenderGraph& graph, orendergraph::RasterContext::Desc& desc)
+        { 
+            describe_pipeline(graph, desc); 
         }
     );
 
-    auto& ctx = m_pbr_node->context();
+    auto& context = m_pbr_node->context();
     for (FrameResources& frame : m_frame_resources)
     {
-        frame.material_resource_sets = std::make_unique<ResourceSetCache<PbrMaterialHandle, PbrMaterialHash>>(rg.device(), rg.get_resource_allocator(), *ctx.resource_set_layouts[1]);
-
-        // TODO: handle default pbr material
-        //if (!frame.m_texture_resource_sets->acquire(m_desc.graphics.missing_texture()))
-        //    continue;
-        //
-        //// Request residency if necessary
-        //if (!m_desc.graphics.gpu_textures().is_resident(m_desc.graphics.missing_texture()) &&
-        //    !m_desc.graphics.gpu_textures().is_pending(m_desc.graphics.missing_texture()) &&
-        //    !m_desc.graphics.gpu_textures().is_uploading(m_desc.graphics.missing_texture()))
-        //{
-        //    m_desc.graphics.gpu_textures().make_resident(m_desc.graphics.missing_texture());
-        //}
-        //
-        //// Update the resource set
-        //ogfx::ImageBinding texture_binding{};
-        //texture_binding.binding = 0;
-        //texture_binding.image_state = ogfx::ImageState::ShaderRead;
-        //texture_binding.image_view = m_desc.graphics.gpu_textures().get_view(m_desc.graphics.missing_texture_view());
-        //
-        //ogfx::ResourceSetWriteInfo write_info{};
-        //write_info.textures.push_back(texture_binding);
-        //frame.m_texture_resource_sets->update(m_desc.graphics.missing_texture(), write_info);
+        frame.material_resource_sets = std::make_unique<ResourceSetCache<PbrMaterialHandle, PbrMaterialHash>>(
+            rg.device(), rg.get_resource_allocator(), *context.resource_set_layouts[1]
+        );
     }
 
-    m_pbr_node->set_pre_execute
-    (
-        [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
-            orendergraph::RenderGraphNode<orendergraph::RasterContext>& node)
-        {
-            const uint32_t frame_index = m_desc.graphics.current_frame();
-            FrameResources& frame = m_frame_resources[frame_index];
-
-            auto has_structural_changes = [](const auto& events)
-            {
-                return std::any_of(
-                    events.begin(), events.end(), [](const auto& event)
-                    { return event.type == ComponentEventType::Added || event.type == ComponentEventType::Removed; });
-            };
-
-            bool directional_lights_changed = false;
-            bool point_lights_changed = false;
-            bool spot_lights_changed = false;
-
-            // Update light buffers
-            {
-                m_directional_light_events.capture(m_desc.events);
-                m_point_light_events.capture(m_desc.events);
-                m_spot_light_events.capture(m_desc.events);
-
-                directional_lights_changed = has_structural_changes(m_directional_light_events.get_events(frame_index));
-                point_lights_changed = has_structural_changes(m_point_light_events.get_events(frame_index));
-                spot_lights_changed = has_structural_changes(m_spot_light_events.get_events(frame_index));
-
-                if (frame.directional_lights.process_frame(cmd, rg,
-                                                           m_directional_light_events.get_events(frame_index),
-                                                           m_desc.transforms))
-                {
-                    frame.directional_buffer_write.write_info.buffers[0].range = frame.directional_lights.get_buffer().get_capacity();
-                    node.context().update_resource_set(rg, frame.directional_buffer_write);
-                }
-
-                if (frame.point_lights.process_frame(cmd, rg, 
-                                                     m_point_light_events.get_events(frame_index), 
-                                                     m_desc.transforms))
-                {
-                    frame.point_buffer_write.write_info.buffers[0].range = frame.point_lights.get_buffer().get_capacity();
-                    node.context().update_resource_set(rg, frame.point_buffer_write);
-                }
-
-                if (frame.spot_lights.process_frame(cmd, rg, 
-                                                    m_spot_light_events.get_events(frame_index),
-                                                    m_desc.transforms))
-                {
-                    frame.spot_buffer_write.write_info.buffers[0].range = frame.spot_lights.get_buffer().get_capacity();
-                    node.context().update_resource_set(rg, frame.spot_buffer_write);
-                }
-
-                m_directional_light_events.clear(frame_index);
-                m_point_light_events.clear(frame_index);
-                m_spot_light_events.clear(frame_index);
-            }
-
-            // Update shadow buffers
-            {
-                const ShadowProjectionSettings& settings = m_desc.shadows.projection_settings();
-
-                m_directional_shadow_events.capture(m_desc.events);
-                m_point_shadow_events.capture(m_desc.events);
-                m_spot_shadow_events.capture(m_desc.events);
-
-                auto point_shadow_events = m_point_shadow_events.get_events(frame_index);
-                auto spot_shadow_events = m_spot_shadow_events.get_events(frame_index);
-
-                if (frame.point_shadows.process_frame(cmd, rg, point_shadow_events, 
-                                                     m_desc.components, m_desc.transforms, settings))
-                {
-                    frame.point_shadow_buffer_write.write_info.buffers[0].range = frame.point_shadows.get_buffer().get_capacity();
-                    node.context().update_resource_set(rg, frame.point_shadow_buffer_write);
-                }
-
-                if (frame.spot_shadows.process_frame(cmd, rg, spot_shadow_events,
-                                                     m_desc.components, m_desc.transforms, settings))
-                {
-                    frame.spot_shadow_buffer_write.write_info.buffers[0].range = frame.spot_shadows.get_buffer().get_capacity();
-                    node.context().update_resource_set(rg, frame.spot_shadow_buffer_write);
-                }
-
-                auto sync_array = [&](const auto& events, ShadowTextureTable& table, ShadowResourceArray& resources,
-                                      ShadowMapType type, uint32_t layout_index, uint32_t maximum)
-                {
-                    ShadowTextureSyncResult changes = sync_shadow_texture_table(m_desc.shadows, events, table, type, resources.capacity, maximum);
-
-                    if (changes.capacity_changed)
-                    {
-                        const uint32_t new_capacity = grow_shadow_capacity(resources.capacity, changes.required_capacity, maximum);
-                        resize_shadow_texture_set(rg, node.context(), resources, layout_index, new_capacity);
-                        populate_shadow_texture_set(rg, node.context(), table, resources.resource_set_index);
-                    }
-                    else
-                    {
-                        write_shadow_texture_changes(rg, node.context(), resources.resource_set_index, changes);
-                    }
-
-                    return changes.lookup_changed;
-                };
-
-                ShadowTextureSyncResult directional_changes = sync_directional_cascade_textures(
-                    m_desc.shadows, m_desc.components, frame.directional_shadow_textures,
-                    frame.directional_shadow_resources.capacity, m_max_directional_shadow_descriptors);
-
-                if (directional_changes.capacity_changed)
-                {
-                    const uint32_t new_capacity = grow_shadow_capacity(frame.directional_shadow_resources.capacity,
-                                                                       directional_changes.required_capacity,
-                                                                       m_max_directional_shadow_descriptors);
-
-                    resize_shadow_texture_set(rg, node.context(), frame.directional_shadow_resources, 5, new_capacity);
-
-                    orendergraph::ResourceWriteDesc write{};
-                    write.resource_set_idx = frame.directional_shadow_resources.resource_set_index;
-
-                    for (const auto& [key, entry] : frame.directional_shadow_textures.entries)
-                    {
-                        orendergraph::ImageBinding binding{};
-                        binding.binding = 0;
-                        binding.array_element = entry.index;
-                        binding.image_view = entry.view;
-                        binding.image_state = ogfx::ImageState::ShaderRead;
-
-                        write.write_info.textures.push_back(binding);
-                    }
-
-                    if (!write.write_info.textures.empty())
-                        node.context().update_resource_set(rg, write);
-                }
-                else
-                {
-                    std::unordered_map<uint32_t, orendergraph::ImageBinding> final_writes;
-                    for (const auto& write : directional_changes.descriptor_writes)
-                        final_writes[write.array_element] = write;
-
-                    directional_changes.descriptor_writes.clear();
-
-                    for (const auto& [index, write] : final_writes)
-                        directional_changes.descriptor_writes.push_back(write);
-
-                    write_shadow_texture_changes(rg, node.context(), frame.directional_shadow_resources.resource_set_index, directional_changes);
-                }
-                
-                auto& shadow_storage = m_desc.components.get_storage<DirectionalShadow>();
-                std::vector<GpuComponentData<DirectionalShadow>> headers(std::max<size_t>(shadow_storage.size(), 1));
-
-                constexpr uint32_t dflt_cascade_count = 32;
-                std::vector<GpuCascade> cascades;
-                cascades.reserve(dflt_cascade_count);
-                for (uint32_t i = 0; i < shadow_storage.size(); ++i)
-                {
-                    const Entity light = shadow_storage.entity_at(i);
-                    const DirectionalShadow* shadow = m_desc.components.get<DirectionalShadow>(light);
-                    if (!shadow || !m_desc.components.get<DirectionalLight>(light))
-                        continue;
-
-                    const uint32_t count = m_desc.shadows.cascade_count(light);
-                    if (count == 0)
-                        continue;
-
-                    bool complete = true;
-                    for (uint32_t c = 0; c < count; ++c)
-                    {
-                        if (!frame.directional_shadow_textures.find(light, c))
-                        {
-                            complete = false;
-                            break;
-                        }
-                    }
-
-                    if (!complete)
-                        continue;
-
-                    const uint32_t first_cascade = static_cast<uint32_t>(cascades.size());
-                    for (uint32_t c = 0; c < count; ++c)
-                    {
-                        const auto* info = m_desc.shadows.cascade_info(light, c);
-                        if (!info)
-                            throw std::runtime_error("Missing directional cascade data");
-
-                        const ShadowCascade& cascade = info->cascade;
-                        const ShadowCascadeProjection& projection = info->projection;
-
-                        GpuCascade gpu{};
-
-                        gpu.view_projection = projection.view_projection;
-
-                        gpu.distances = Vector4(cascade.near_distance, cascade.far_distance,
-                                                cascade.render_far_distance, static_cast<float>(cascade.resolution));
-
-                        gpu.projection_parameters = Vector4(projection.near_plane, projection.far_plane,
-                                                            1.0f / (2.0f * projection.half_extent), 0.0f);
-
-                        gpu.resource_indices[0] = *frame.directional_shadow_textures.find(light, c);
-                        cascades.push_back(gpu);
-                    }
-
-                    headers[i] = gpu_component_data(*shadow, first_cascade, count);
-                }
-
-                if (cascades.empty())
-                    cascades.emplace_back();
-
-                auto upload_buffer = [&](DynamicBuffer& buffer, orendergraph::ResourceWriteDesc& descriptor_write,
-                                         const void* data, uint64_t size)
-                {
-                    const uint64_t previous_capacity = buffer.get_capacity();
-
-                    if (!buffer.ensure_capacity(rg, size))
-                        throw std::runtime_error("Failed to grow directional shadow GPU buffer");
-
-                    ogfx::BufferWriteInfo write{};
-                    write.data = data;
-                    write.size = size;
-                    write.offset = 0;
-
-                    rg.get_resource(buffer.get_handle())->write(write);
-                    if (buffer.get_capacity() != previous_capacity)
-                    {
-                        descriptor_write.write_info.buffers[0].buffer = buffer.get_handle();
-                        descriptor_write.write_info.buffers[0].range = buffer.get_capacity();
-                        node.context().update_resource_set(rg, descriptor_write);
-                    }
-                };
-
-                upload_buffer(frame.directional_shadows, frame.directional_shadow_buffer_write, headers.data(),
-                              headers.size() * sizeof(headers[0]));
-
-                upload_buffer(frame.directional_cascades, frame.directional_cascade_buffer_write, cascades.data(),
-                              cascades.size() * sizeof(cascades[0]));
-
-                const bool spot_slots_changed = sync_array(
-                    spot_shadow_events,
-                    frame.spot_shadow_textures,
-                    frame.spot_shadow_resources,
-                    ShadowMapType::Spot, 6,
-                    m_max_spot_shadow_descriptors
-                );
-                
-                const bool point_slots_changed = sync_array(
-                    point_shadow_events,
-                    frame.point_shadow_textures,
-                    frame.point_shadow_resources,
-                    ShadowMapType::Point, 7,
-                    m_max_point_shadow_descriptors
-                );
-
-                {
-                    auto& lights = m_desc.components.get_storage<DirectionalLight>();
-
-                    std::vector<GpuShadowLookup> lookups(std::max<size_t>(lights.size(), 1));
-
-                    for (uint32_t i = 0; i < lights.size(); ++i)
-                    {
-                        const Entity light = lights.entity_at(i);
-
-                        if (!m_desc.components.get<DirectionalShadow>(light))
-                            continue;
-
-                        const uint32_t data_index = shadow_storage.get_index(light);
-                        if (headers[data_index].cascade_range[1] == 0)
-                            continue;
-
-                        lookups[i].data_index = data_index;
-
-                        // Deliberately invalid: directional texture indices
-                        // are stored in the individual cascade records
-                        lookups[i].texture_index = UINT32_MAX;
-                    }
-
-                    const uint64_t required_size = lookups.size() * sizeof(GpuShadowLookup);
-                    const uint64_t previous_capacity = frame.directional_shadow_lookup.get_capacity();
-                    if (!frame.directional_shadow_lookup.ensure_capacity(rg, required_size))
-                    {
-                        throw std::runtime_error("Failed to resize directional shadow lookup");
-                    }
-
-                    ogfx::BufferWriteInfo write{};
-                    write.data = lookups.data();
-                    write.size = required_size;
-                    write.offset = 0;
-
-                    rg.get_resource(frame.directional_shadow_lookup.get_handle())->write(write);
-
-                    if (frame.directional_shadow_lookup.get_capacity() != previous_capacity)
-                    {
-                        frame.directional_shadow_lookup_write.write_info.buffers[0].buffer = frame.directional_shadow_lookup.get_handle();
-                        frame.directional_shadow_lookup_write.write_info.buffers[0].range = frame.directional_shadow_lookup.get_capacity();
-                        node.context().update_resource_set(rg, frame.directional_shadow_lookup_write);
-                    }
-                }
-
-                if (spot_slots_changed || spot_lights_changed)
-                {
-                    const bool resized = update_shadow_lookup<SpotLight, SpotShadow>(rg, m_desc.components, frame.spot_shadow_lookup, [&](Entity entity) { return frame.spot_shadow_textures.find(entity); });
-                    if (resized)
-                    {
-                        frame.spot_shadow_lookup_write.write_info.buffers[0].range = frame.spot_shadow_lookup.get_capacity();
-                        node.context().update_resource_set(rg, frame.spot_shadow_lookup_write);
-                    }
-                }
-
-                if (point_slots_changed || point_lights_changed)
-                {
-                    const bool resized = update_shadow_lookup<PointLight, PointShadow>(rg, m_desc.components, frame.point_shadow_lookup,[&](Entity entity) { return frame.point_shadow_textures.find(entity); });
-                    if (resized)
-                    {
-                        frame.point_shadow_lookup_write.write_info.buffers[0].range = frame.point_shadow_lookup.get_capacity();
-                        node.context().update_resource_set(rg, frame.point_shadow_lookup_write);
-                    }
-                }
-
-                m_directional_shadow_events.clear(frame_index);
-                m_point_shadow_events.clear(frame_index);
-                m_spot_shadow_events.clear(frame_index);
-            }
-
-            // Update texture resource sets
-            {
-                m_renderable_events.capture(m_desc.events);
-
-                auto* material_resource_sets = frame.material_resource_sets.get();
-                auto release_renderable = [&](Entity entity)
-                {
-                    const auto it = frame.renderable_materials.find(entity);
-                    if (it == frame.renderable_materials.end())
-                        return;
-
-                    const PbrMaterialHandle previous_material = it->second;
-
-                    frame.renderable_materials.erase(it);
-
-                    material_resource_sets->release(previous_material);
-
-                    if (material_resource_sets->reference_count(previous_material) == 0)
-                        frame.pending_materials.erase(previous_material);
-                };
-
-                const auto& frame_events = m_renderable_events.get_events(frame_index);
-                for (const auto& event : frame_events)
-                {
-                    switch (event.type)
-                    {
-                    case ComponentEventType::Removed:
-                    {
-                        release_renderable(event.entity);
-                        break;
-                    }
-
-                    case ComponentEventType::Added:
-                    case ComponentEventType::Modified:
-                    {
-                        const PbrOpaqueRenderable* renderable = m_desc.components.get<PbrOpaqueRenderable>(event.entity);
-
-                        if (!renderable || !m_desc.graphics.materials().get(renderable->material))
-                        {
-                            release_renderable(event.entity);
-                            break;
-                        }
-
-                        const PbrMaterialHandle material = renderable->material;
-
-                        const auto it = frame.renderable_materials.find(event.entity);
-                        if (it != frame.renderable_materials.end())
-                        {
-                            if (it->second == material)
-                            {
-                                if (event.type == ComponentEventType::Modified)
-                                    frame.pending_materials.insert(material);
-
-                                break;
-                            }
-
-                            release_renderable(event.entity);
-                        }
-
-                        const bool needs_update = material_resource_sets->reference_count(material) == 0;
-                        if (!material_resource_sets->acquire(material))
-                            break;
-
-                        frame.renderable_materials[event.entity] = material;
-
-                        if (needs_update)
-                            frame.pending_materials.insert(material);
-
-                        break;
-                    }
-                    }
-                }
-
-                m_renderable_events.clear(frame_index);
-
-                auto& gpu_textures = m_desc.graphics.gpu_textures();
-
-                const std::vector<PbrMaterialHandle> pending_materials(frame.pending_materials.begin(), frame.pending_materials.end());
-                for (PbrMaterialHandle material_handle : pending_materials)
-                {
-                    const PbrOpaqueMaterial* material = m_desc.graphics.materials().get(material_handle);
-                    if (!material)
-                        continue;
-
-                    const auto textures = get_material_textures(*material);
-
-                    bool all_views_ready = true;
-
-                    ogfx::ResourceSetWriteInfo write_info{};
-
-                    for (uint32_t i = 0; i < textures.size(); ++i)
-                    {
-                        TextureHandle texture = textures[i];
-
-                        // Missing optional textures use the default texture
-                        if (!texture.is_valid())
-                        {
-                            texture = m_desc.graphics.missing_texture();
-                        }
-
-                        // Request residency if necessary
-                        if (!gpu_textures.is_resident(texture) && 
-                            !gpu_textures.is_pending(texture) &&
-                            !gpu_textures.is_uploading(texture))
-                        {
-                            gpu_textures.make_resident(texture);
-                        }
-
-                        const ogfx::ImageView* image_view = nullptr;
-                        if (texture == m_desc.graphics.missing_texture())
-                        {
-                            image_view = gpu_textures.get_view(m_desc.graphics.missing_texture_view());
-                        }
-                        else
-                        {
-                            // Request a view if it doesn't exist yet
-                            auto view_it = m_texture_views.find(texture);
-                            if (view_it == m_texture_views.end() || !gpu_textures.is_view_valid(view_it->second))
-                            {
-                                const ogfx::Image* image = gpu_textures.get_image(texture);
-                                if (image)
-                                {
-                                    TextureViewDesc view_desc{};
-                                    view_desc.mip_level_count = image->mip_levels();
-                                    const TextureViewHandle view = gpu_textures.create_view(texture, view_desc);
-                                    if (view.is_valid())
-                                        m_texture_views[texture] = view;
-                                }
-                            }
-
-                            view_it = m_texture_views.find(texture);
-                            if (view_it != m_texture_views.end())
-                                image_view = gpu_textures.get_view(view_it->second);
-                        }
-
-                        // This texture isn't ready yet
-                        if (!image_view)
-                        {
-                            all_views_ready = false;
-                            continue;
-                        }
-
-                        // This texture is ready
-                        ogfx::ImageBinding binding{};
-                        binding.binding = i;
-                        binding.image_state = ogfx::ImageState::ShaderRead;
-                        binding.image_view = image_view;
-
-                        write_info.textures.push_back(binding);
-                    }
-
-                    // Update every texture binding that is ready
-                    if (!write_info.textures.empty())
-                    {
-                        frame.material_resource_sets->update(material_handle, write_info);
-                    }
-
-                    // The material is ready only when all bindings have been initialized
-                    if (all_views_ready)
-                    {
-                        frame.pending_materials.erase(material_handle);
-                    }
-                }
-
-            }
-
-            orendergraph::NodePreExecute<orendergraph::RasterContext>::execute(rg, cmd, node);
+    m_pbr_node->set_pre_execute([this](orendergraph::RenderGraph& graph, ogfx::CommandBuffer& cmd,
+                                       orendergraph::RenderGraphNode<orendergraph::RasterContext>& node)
+        { 
+            pre_execute(graph, cmd, node); 
         }
     );
 
-    m_pbr_node->set_execute
-    (
-        [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
-            orendergraph::RenderGraphNode<orendergraph::RasterContext>& node)
-        {
-            orendergraph::RasterContext& ctx = node.context();
-            const uint32_t frame_index = m_desc.graphics.current_frame();
-            FrameResources& frame = m_frame_resources[frame_index];
-
-            // Fragment constants
-            LightingConstants lighting_constants{};
-            lighting_constants.directional_light_count = static_cast<uint32_t>(m_desc.components.get_storage<DirectionalLight>().size());
-            lighting_constants.point_light_count = static_cast<uint32_t>(m_desc.components.get_storage<PointLight>().size());
-            lighting_constants.spot_light_count = static_cast<uint32_t>(m_desc.components.get_storage<SpotLight>().size());
-
-            ogfx::InlineConstantsInfo lighting_constants_info{};
-            lighting_constants_info.layout = ctx.pipeline_layout;
-            lighting_constants_info.stages = ogfx::ShaderStageFlags::Fragment;
-            lighting_constants_info.offset = sizeof(DrawConstants);
-            lighting_constants_info.size = sizeof(LightingConstants);
-            lighting_constants_info.data = &lighting_constants;
-
-            cmd.set_inline_constants(lighting_constants_info);
-
-            // Light resources
-            {
-                ogfx::ResourceSetBindInfo resource_set_info{};
-                resource_set_info.layout = ctx.pipeline_layout;
-                resource_set_info.pipeline_type = ogfx::PipelineType::Graphics;
-                resource_set_info.set_index = 0;
-                resource_set_info.resource_set = ctx.resource_sets[m_desc.graphics.current_frame()];
-
-                cmd.bind_resource_set(resource_set_info);
-            }
-
-            // Environment resources
-            {
-                ogfx::ResourceSetBindInfo resource_set_info{};
-                resource_set_info.layout = ctx.pipeline_layout;
-                resource_set_info.pipeline_type = ogfx::PipelineType::Graphics;
-                resource_set_info.set_index = 2;
-                resource_set_info.resource_set = ctx.resource_sets[m_desc.graphics.max_frames_in_flight()];
-
-                cmd.bind_resource_set(resource_set_info);
-            }
-
-            // Prefiltered environment cubemap
-            {
-                ogfx::ResourceSetBindInfo resource_set_info{};
-                resource_set_info.layout = ctx.pipeline_layout;
-                resource_set_info.pipeline_type = ogfx::PipelineType::Graphics;
-                resource_set_info.set_index = 3;
-                resource_set_info.resource_set = ctx.resource_sets[m_desc.graphics.max_frames_in_flight() + 1];
-
-                cmd.bind_resource_set(resource_set_info);
-            }
-
-            // Shadow data and lookup buffers (set 4)
-            {
-                ogfx::ResourceSetBindInfo resource_set_info{};
-                resource_set_info.layout = ctx.pipeline_layout;
-                resource_set_info.pipeline_type = ogfx::PipelineType::Graphics;
-                resource_set_info.set_index = 4;
-                resource_set_info.resource_set = ctx.resource_sets[frame.shadow_data_resource_set_index];
-
-                cmd.bind_resource_set(resource_set_info);
-            }
-
-            // Directional shadow textures (set 5)
-            {
-                ogfx::ResourceSetBindInfo resource_set_info{};
-                resource_set_info.layout = ctx.pipeline_layout;
-                resource_set_info.pipeline_type = ogfx::PipelineType::Graphics;
-                resource_set_info.set_index = 5;
-                resource_set_info.resource_set =
-                    ctx.resource_sets[frame.directional_shadow_resources.resource_set_index];
-
-                cmd.bind_resource_set(resource_set_info);
-            }
-
-            // Spot shadow textures (set 6)
-            {
-                ogfx::ResourceSetBindInfo resource_set_info{};
-                resource_set_info.layout = ctx.pipeline_layout;
-                resource_set_info.pipeline_type = ogfx::PipelineType::Graphics;
-                resource_set_info.set_index = 6;
-                resource_set_info.resource_set = ctx.resource_sets[frame.spot_shadow_resources.resource_set_index];
-
-                cmd.bind_resource_set(resource_set_info);
-            }
-
-            // Point shadow textures (set 7)
-            {
-                ogfx::ResourceSetBindInfo resource_set_info{};
-                resource_set_info.layout = ctx.pipeline_layout;
-                resource_set_info.pipeline_type = ogfx::PipelineType::Graphics;
-                resource_set_info.set_index = 7;
-                resource_set_info.resource_set = ctx.resource_sets[frame.point_shadow_resources.resource_set_index];
-
-                cmd.bind_resource_set(resource_set_info);
-            }
-
-            // Camera
-            const CameraData camera = m_desc.cameras.get_camera_data(m_desc.camera, m_desc.camera_type);
-            Transform* transform = m_desc.components.get<Transform>(m_desc.camera);
-
-            struct CameraConstants
-            {
-                Vector4 position;
-                Vector4 forward;
-            } camera_constants;
-
-            camera_constants.position = Vector4(Vector3(transform->position), 1.0f);
-            camera_constants.forward = Vector4(normalize(Vector3(mtx_rotate(transform->rotation) * Vector4(0.0f, 0.0f, -1.0f, 0.0f))), 0.0f);
-
-            ogfx::InlineConstantsInfo camera_constants_info{};
-            camera_constants_info.layout = ctx.pipeline_layout;
-            camera_constants_info.stages = ogfx::ShaderStageFlags::Fragment;
-            camera_constants_info.offset = sizeof(DrawConstants) + sizeof(LightingConstants) + sizeof(MaterialConstants);
-            camera_constants_info.size = sizeof(CameraConstants);
-            camera_constants_info.data = &camera_constants;
-
-            cmd.set_inline_constants(camera_constants_info);
-
-            // Renderables
-            const std::vector<Entity> entities = m_desc.components.entities_with<PbrOpaqueRenderable>();
-            for (Entity entity : entities)
-            {
-                const PbrOpaqueRenderable* renderable = m_desc.components.get<PbrOpaqueRenderable>(entity);
-
-                // GPU mesh
-                if (!m_desc.graphics.gpu_meshes().is_resident(renderable->mesh))
-                {
-                    m_desc.graphics.gpu_meshes().make_resident(renderable->mesh);
-                    continue;
-                }
-
-                // Draw data
-                const GpuMeshDrawData draw_data = m_desc.graphics.gpu_meshes().get_draw_data(renderable->mesh);
-                if (!draw_data.is_valid())
-                    continue;
-
-                // Bind vertex buffers
-                for (const GpuMeshVertexBinding& binding : draw_data.vertex_bindings)
-                {
-                    ogfx::VertexBufferBindInfo bind_info{};
-                    bind_info.buffer = binding.buffer;
-                    bind_info.binding = binding.binding;
-                    bind_info.offset = binding.offset;
-
-                    cmd.bind_vertex_buffer(bind_info);
-                }
-
-                // Index buffer
-                if (draw_data.is_indexed())
-                {
-                    ogfx::IndexBufferBindInfo bind_info{};
-                    bind_info.buffer = draw_data.index_buffer;
-                    bind_info.offset = draw_data.index_offset;
-                    bind_info.index_type = draw_data.index_type;
-
-                    cmd.bind_index_buffer(bind_info);
-                }
-
-                // Draw constants
-                DrawConstants constants{};
-                constants.model = m_desc.transforms.get_world_matrix(entity);
-                constants.view_projection = camera.view_projection;
-
-                ogfx::InlineConstantsInfo constants_info{};
-                constants_info.layout = ctx.pipeline_layout;
-                constants_info.stages = ogfx::ShaderStageFlags::Vertex;
-                constants_info.offset = 0;
-                constants_info.size = sizeof(DrawConstants);
-                constants_info.data = &constants;
-
-                cmd.set_inline_constants(constants_info);
-
-                const PbrOpaqueMaterial* material = m_desc.graphics.materials().get(renderable->material);
-                if (!material)
-                    continue;
-
-                PbrMaterialHandle material_handle = renderable->material;
-
-                // An unresolved material uses the default material instead
-                if (frame.pending_materials.contains(material_handle) || !frame.material_resource_sets->get(material_handle))
-                {
-                    material_handle = m_default_material;
-                }
-
-                const ogfx::ResourceSet* material_resource_set = frame.material_resource_sets->get(material_handle);
-                if (!material_resource_set)
-                    continue;
-
-                ogfx::ResourceSetBindInfo texture_resource_set_info{};
-                texture_resource_set_info.layout = ctx.pipeline_layout;
-                texture_resource_set_info.pipeline_type = ogfx::PipelineType::Graphics;
-                texture_resource_set_info.set_index = 1;
-                texture_resource_set_info.resource_set = const_cast<ogfx::ResourceSet*>(material_resource_set);
-
-                cmd.bind_resource_set(texture_resource_set_info);
-
-                // Material constants
-                PbrOpaqueMaterial* draw_material = m_desc.graphics.materials().get(material_handle);
-                MaterialConstants material_constants{};
-
-                material_constants.base_color = draw_material->base_color_factor;
-
-                material_constants.factors = Vector4(draw_material->metallic_factor, draw_material->roughness_factor,
-                                                     draw_material->normal_scale, draw_material->occlusion_strength);
-
-                material_constants.emissive = Vector4(draw_material->emissive_factor.x, draw_material->emissive_factor.y,
-                                                      draw_material->emissive_factor.z, 0.0f);
-
-                if (draw_material->base_color_texture.is_valid())
-                    material_constants.texture_flags |= has_base_color;
-
-                if (draw_material->metallic_roughness_texture.is_valid())
-                    material_constants.texture_flags |= has_metallic_roughness;
-
-                if (draw_material->normal_texture.is_valid())
-                    material_constants.texture_flags |= has_normal;
-
-                if (draw_material->occlusion_texture.is_valid())
-                    material_constants.texture_flags |= has_occlusion;
-
-                if (draw_material->emissive_texture.is_valid())
-                    material_constants.texture_flags |= has_emissive;
-
-                ogfx::InlineConstantsInfo material_info{};
-                material_info.layout = ctx.pipeline_layout;
-                material_info.stages = ogfx::ShaderStageFlags::Fragment;
-                material_info.offset = sizeof(DrawConstants) + sizeof(LightingConstants);
-                material_info.size = sizeof(MaterialConstants);
-                material_info.data = &material_constants;
-
-                cmd.set_inline_constants(material_info);
-
-                // Draw
-                if (draw_data.is_indexed())
-                {
-                    ogfx::DrawIndexedInfo draw_info{};
-                    draw_info.index_count = draw_data.index_count;
-                    draw_info.first_index = 0;
-
-                    cmd.draw_indexed(draw_info);
-                }
-                else
-                {
-                    ogfx::DrawInfo draw_info{};
-                    draw_info.vertex_count = draw_data.vertex_count;
-                    draw_info.first_vertex = 0;
-
-                    cmd.draw(draw_info);
-                }
-            }
+    m_pbr_node->set_execute([this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
+                                   orendergraph::RenderGraphNode<orendergraph::RasterContext>&)
+        { 
+            execute(cmd, m_frame_resources[m_desc.graphics.current_frame()]); 
         }
     );
 }
 
-} // omega
+void PbrOpaqueRenderFeature::pre_execute(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
+                                         orendergraph::RenderGraphNode<orendergraph::RasterContext>& node)
+{
+    FrameResources& frame = m_frame_resources[m_desc.graphics.current_frame()];
+    update_lights(rg, cmd, frame);
+    update_shadows(rg, frame);
+    update_materials(frame);
+    orendergraph::NodePreExecute<orendergraph::RasterContext>::execute(rg, cmd, node);
+}
+
+void PbrOpaqueRenderFeature::update_lights(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
+                                           FrameResources& frame)
+{
+    const uint32_t frame_index = m_desc.graphics.current_frame();
+    auto& context = m_pbr_node->context();
+    m_directional_light_events.capture(m_desc.events);
+    m_point_light_events.capture(m_desc.events);
+    m_spot_light_events.capture(m_desc.events);
+
+    if (frame.directional_lights.process_frame(cmd, rg, m_directional_light_events.get_events(frame_index), m_desc.transforms))
+    {
+        auto& buffer = frame.directional_lights.get_buffer();
+        frame.directional_light_write.write_info.buffers[0].buffer = buffer.get_handle();
+        frame.directional_light_write.write_info.buffers[0].range = buffer.get_capacity();
+        context.update_resource_set(rg, frame.directional_light_write);
+    }
+
+    if (frame.point_lights.process_frame(cmd, rg, m_point_light_events.get_events(frame_index), m_desc.transforms))
+    {
+        auto& buffer = frame.point_lights.get_buffer();
+        frame.point_light_write.write_info.buffers[0].buffer = buffer.get_handle();
+        frame.point_light_write.write_info.buffers[0].range = buffer.get_capacity();
+        context.update_resource_set(rg, frame.point_light_write);
+    }
+
+    if (frame.spot_lights.process_frame(cmd, rg, m_spot_light_events.get_events(frame_index), m_desc.transforms))
+    {
+        auto& buffer = frame.spot_lights.get_buffer();
+        frame.spot_light_write.write_info.buffers[0].buffer = buffer.get_handle();
+        frame.spot_light_write.write_info.buffers[0].range = buffer.get_capacity();
+        context.update_resource_set(rg, frame.spot_light_write);
+    }
+
+    m_directional_light_events.clear(frame_index);
+    m_point_light_events.clear(frame_index);
+    m_spot_light_events.clear(frame_index);
+}
+
+void PbrOpaqueRenderFeature::update_atlas_descriptors(orendergraph::RenderGraph& rg, FrameResources& frame)
+{
+    const auto fallback = m_desc.shadows.fallback_view(ShadowMapType::Directional);
+    const auto pages = m_desc.shadows.atlas_pages();
+    const uint32_t maximum = m_max_atlas_descriptors;
+
+    std::vector<FrameResources::PageBinding> desired(maximum);
+    for (const auto& page : pages)
+    {
+        if (page.handle.index >= maximum)
+            throw std::runtime_error("Shadow atlas page index is outside PBR descriptor array");
+
+        if (!page.sampled_view.is_valid())
+            throw std::runtime_error("Shadow atlas page has an invalid sampled view");
+
+        desired[page.handle.index] = {page.handle.generation, page.sampled_view};
+    }
+
+    orendergraph::ResourceWriteDesc write{};
+    write.resource_set_idx = frame.atlas_set_index;
+    for (uint32_t i = 0; i < maximum; ++i)
+    {
+        const auto& wanted = desired[i];
+        const auto& current = frame.atlas_bindings[i];
+        if (wanted.generation == current.generation && wanted.view == current.view)
+            continue;
+
+        write.write_info.textures.push_back(atlas_binding(i, wanted.view.is_valid() ? wanted.view : fallback));
+    }
+
+    if (!write.write_info.textures.empty())
+        m_pbr_node->context().update_resource_set(rg, write);
+
+    frame.atlas_bindings = std::move(desired);
+}
+
+
+void PbrOpaqueRenderFeature::update_shadow_light(FrameResources& frame, ShadowMapType type, Entity light,
+                                                 ShadowDirtyRecords& dirty)
+{
+    const uint32_t type_index = shadow_type_index(type);
+
+    auto& slots = frame.shadow_header_slots[type_index];
+    auto& headers = frame.shadow_header_data[type_index];
+    auto& lookups = frame.shadow_lookup_data[type_index];
+
+    const auto& settings = m_desc.shadows.projection_settings();
+
+    GpuAtlasShadowHeader header{};
+    Vector4 projection_parameters(0.0f);
+
+    uint32_t light_index = 0;
+    uint32_t count = 0;
+    bool has_light = false;
+
+    switch (type)
+    {
+    case ShadowMapType::Directional:
+    {
+        const auto* directional = m_desc.components.get<DirectionalLight>(light);
+        const auto* shadow = m_desc.components.get<DirectionalShadow>(light);
+
+        if (directional)
+        {
+            has_light = true;
+            light_index = m_desc.components.get_storage<DirectionalLight>().get_index(light);
+
+            if (shadow)
+            {
+                count = m_desc.shadows.view_count(type, light);
+                header = make_shadow_header(*shadow, 0, count);
+            }
+        }
+        break;
+    }
+
+    case ShadowMapType::Spot:
+    {
+        const auto* spot = m_desc.components.get<SpotLight>(light);
+        const auto* shadow = m_desc.components.get<SpotShadow>(light);
+
+        if (spot)
+        {
+            has_light = true;
+            light_index = m_desc.components.get_storage<SpotLight>().get_index(light);
+
+            if (shadow)
+            {
+                count = m_desc.shadows.view_count(type, light);
+                header = make_shadow_header(*shadow, 0, count);
+
+                const float near_plane = std::max(settings.spot_near_plane, 0.001f);
+                const float far_plane = std::max(spot->range, near_plane + 0.01f);
+                const float projection_scale = 0.5f / std::tan(spot->outer_angle * 0.5f);
+
+                projection_parameters = Vector4(near_plane, far_plane, projection_scale, 0.0f);
+            }
+        }
+        break;
+    }
+
+    case ShadowMapType::Point:
+    {
+        const auto* point = m_desc.components.get<PointLight>(light);
+        const auto* shadow = m_desc.components.get<PointShadow>(light);
+
+        if (point)
+        {
+            has_light = true;
+            light_index = m_desc.components.get_storage<PointLight>().get_index(light);
+
+            if (shadow)
+            {
+                count = m_desc.shadows.view_count(type, light);
+                header = make_shadow_header(*shadow, 0, count);
+
+                const float near_plane = std::max(settings.point_near_plane, 0.001f);
+                const float far_plane = std::max(point->range, near_plane + 0.01f);
+
+                projection_parameters = Vector4(near_plane, far_plane, 0.0f, 0.0f);
+            }
+        }
+        break;
+    }
+
+    default:
+        throw std::logic_error("Invalid shadow map type");
+    }
+
+    if (count == 0)
+    {
+        frame.shadow_view_ranges.release(type, light);
+        if (const auto index = slots.find(light))
+        {
+            headers[*index] = {};
+            dirty.headers[type_index].push_back(*index);
+
+            slots.release(light);
+        }
+    }
+    else
+    {
+        std::vector<GpuAtlasShadowView> views;
+        views.reserve(count);
+
+        for (uint32_t j = 0; j < count; ++j)
+        {
+            const auto view = m_desc.shadows.shadow_view(type, light, j);
+            if (!view)
+                throw std::logic_error("Missing shadow atlas view");
+
+            const auto page = m_desc.shadows.atlas_page(view->placement.handle.page);
+            if (!page || page->handle.index >= m_max_atlas_descriptors)
+                throw std::logic_error("Invalid shadow atlas page");
+
+            const auto& tile = view->placement.tile;
+            const float inverse_atlas = 1.0f / static_cast<float>(page->resolution);
+
+            GpuAtlasShadowView gpu{};
+            gpu.view_projection = view->view_projection;
+            gpu.atlas_uv = Vector4(tile.x * inverse_atlas, tile.y * inverse_atlas, tile.size * inverse_atlas, tile.size * inverse_atlas);
+            gpu.distances.w = static_cast<float>(view->resolution);
+            gpu.projection_parameters = projection_parameters;
+            gpu.indices = {page->handle.index, static_cast<uint32_t>(type), j, 0u};
+
+            if (type == ShadowMapType::Directional)
+            {
+                const auto* cascade = m_desc.shadows.cascade_info(light, j);
+                if (!cascade)
+                    throw std::logic_error("Missing cascade metadata");
+
+                gpu.distances = Vector4(cascade->cascade.near_distance, cascade->cascade.far_distance,
+                                        cascade->cascade.render_far_distance, static_cast<float>(view->resolution));
+
+                gpu.projection_parameters = Vector4(cascade->projection.near_plane, cascade->projection.far_plane,
+                                                    1.0f / (2.0f * cascade->projection.half_extent), 0.0f);
+            }
+
+            views.push_back(gpu);
+        }
+
+        // Allocate or reuse view range
+        const auto range = frame.shadow_view_ranges.acquire(type, light, count);
+        if (!range)
+            throw std::runtime_error("Shadow view metadata capacity exhausted");
+
+        const uint32_t header_index = slots.acquire(light);
+        if (headers.size() <= header_index)
+            headers.resize(size_t(header_index) + 1);
+
+        header.view_range = {range->first, range->count, 0u, 0u};
+        headers[header_index] = header;
+        dirty.headers[type_index].push_back(header_index);
+
+        auto& records = frame.shadow_view_data;
+        const size_t required = size_t(range->first) + range->count;
+        if (records.size() < required)
+            records.resize(required);
+
+        for (uint32_t j = 0; j < count; ++j)
+        {
+            const uint32_t record_index = range->first + j;
+            records[record_index] = views[j];
+            dirty.views.push_back(record_index);
+        }
+    }
+
+    // Lookups follow the light component's ECS storage index
+    if (has_light)
+    {
+        if (lookups.size() <= light_index)
+            lookups.resize(size_t(light_index) + 1);
+
+        GpuAtlasShadowLookup lookup{};
+        if (const auto header_index = slots.find(light))
+            lookup.data_index = *header_index;
+
+        lookups[light_index] = lookup;
+        dirty.lookups[type_index].push_back(light_index);
+    }
+}
+
+void PbrOpaqueRenderFeature::reconcile_light_lookups(FrameResources& frame, ShadowDirtyRecords& dirty, bool force_all)
+{
+    auto reconcile = [&]<typename TLight>(ShadowMapType type)
+    {
+        const uint32_t type_index = shadow_type_index(type);
+        if (!force_all && !frame.light_order_dirty[type_index])
+            return;
+
+        auto& storage = m_desc.components.get_storage<TLight>();
+        auto& previous = frame.light_order[type_index];
+        auto& lookups = frame.shadow_lookup_data[type_index];
+        auto& slots = frame.shadow_header_slots[type_index];
+
+        std::vector<Entity> current;
+        current.reserve(storage.size());
+        for (uint32_t i = 0; i < storage.size(); ++i)
+            current.push_back(storage.entity_at(i));
+
+        const size_t count = std::max({previous.size(), current.size(), size_t{1}});
+        if (lookups.size() < count)
+            lookups.resize(count);
+
+        for (size_t i = 0; i < count; ++i)
+        {
+            const bool old_exists = i < previous.size();
+            const bool new_exists = i < current.size();
+            const bool changed = force_all || old_exists != new_exists || (old_exists && new_exists && previous[i] != current[i]);
+            if (!changed)
+                continue;
+
+            GpuAtlasShadowLookup lookup{};
+            if (new_exists)
+            {
+                if (const auto header = slots.find(current[i]))
+                    lookup.data_index = *header;
+            }
+
+            lookups[i] = lookup;
+            dirty.lookups[type_index].push_back(static_cast<uint32_t>(i));
+        }
+
+        previous = std::move(current);
+        frame.light_order_dirty[type_index] = false;
+    };
+
+    reconcile.template operator()<DirectionalLight>(ShadowMapType::Directional);
+    reconcile.template operator()<SpotLight>(ShadowMapType::Spot);
+    reconcile.template operator()<PointLight>(ShadowMapType::Point);
+}
+
+void PbrOpaqueRenderFeature::upload_shadow_changes(orendergraph::RenderGraph& rg, FrameResources& frame,
+                                                   ShadowDirtyRecords& dirty)
+{
+    auto& context = m_pbr_node->context();
+
+    upload_modified_records(rg, context, frame.directional_shadows, frame.directional_shadow_write, frame.shadow_header_data[0], 
+                            dirty.headers[0]);
+
+    upload_modified_records(rg, context, frame.spot_shadows, frame.spot_shadow_write, frame.shadow_header_data[1],
+                            dirty.headers[1]);
+
+    upload_modified_records(rg, context, frame.point_shadows, frame.point_shadow_write, frame.shadow_header_data[2],
+                            dirty.headers[2]);
+
+    upload_modified_records(rg, context, frame.shadow_views, frame.shadow_views_write, frame.shadow_view_data,
+                            dirty.views);
+
+    upload_modified_records(rg, context, frame.directional_shadow_lookup, frame.directional_lookup_write, frame.shadow_lookup_data[0], 
+                            dirty.lookups[0]);
+
+    upload_modified_records(rg, context, frame.spot_shadow_lookup, frame.spot_lookup_write, frame.shadow_lookup_data[1],
+                            dirty.lookups[1]);
+
+    upload_modified_records(rg, context, frame.point_shadow_lookup, frame.point_lookup_write, frame.shadow_lookup_data[2], 
+                            dirty.lookups[2]);
+}
+
+void PbrOpaqueRenderFeature::update_shadows(orendergraph::RenderGraph& rg, FrameResources& frame)
+{
+    const auto batch = m_desc.shadows.changes_since(frame.last_shadow_change_sequence);
+    const bool full_snapshot = !frame.shadows_initialized || batch.requires_snapshot;
+    const bool light_order_changed = std::any_of(frame.light_order_dirty.begin(), frame.light_order_dirty.end(),
+                                                 [](bool changed) { return changed; });
+
+    if (!full_snapshot && batch.changes.empty() && !light_order_changed)
+    {
+        return;
+    }
+
+    ShadowDirtyRecords dirty{};
+    bool atlas_pages_changed = full_snapshot;
+    if (full_snapshot)
+    {
+        frame.shadow_view_ranges = ShadowViewRangeTable{};
+        frame.shadow_header_slots = {};
+        frame.shadow_header_data = {};
+        frame.shadow_lookup_data = {};
+        frame.light_order = {};
+        frame.shadow_view_data.clear();
+
+        for (Entity light : m_desc.components.entities_with<DirectionalShadow>())
+        {
+            update_shadow_light(frame, ShadowMapType::Directional, light, dirty);
+        }
+
+        for (Entity light : m_desc.components.entities_with<SpotShadow>())
+        {
+            update_shadow_light(frame, ShadowMapType::Spot, light, dirty);
+        }
+
+        for (Entity light : m_desc.components.entities_with<PointShadow>())
+        {
+            update_shadow_light(frame, ShadowMapType::Point, light, dirty);
+        }
+    }
+    else
+    {
+        std::unordered_set<ShadowViewOwner, ShadowViewOwnerHash> changed_lights;
+        for (const ShadowChange& change : batch.changes)
+        {
+            switch (change.kind)
+            {
+            case ShadowChangeKind::LightUpdated:
+            case ShadowChangeKind::LightRemoved:
+                changed_lights.insert({change.light_type, change.light});
+                break;
+
+            case ShadowChangeKind::PageCreated:
+            case ShadowChangeKind::PageRemoved:
+                atlas_pages_changed = true;
+                break;
+            }
+        }
+
+        for (const ShadowViewOwner& owner : changed_lights)
+        {
+            update_shadow_light(frame, owner.type, owner.light, dirty);
+        }
+    }
+
+    // Atlas descriptors change only when pages change
+    if (atlas_pages_changed)
+        update_atlas_descriptors(rg, frame);
+
+    // Repairs ECS light indices
+    reconcile_light_lookups(frame, dirty, full_snapshot);
+
+    // Upload affected ranges, restoring complete buffers only
+    // when their underlying allocation has grown/replaced
+    upload_shadow_changes(rg, frame, dirty);
+
+    // Advance only after every upload succeeds
+    frame.last_shadow_change_sequence = batch.latest_sequence;
+    frame.shadows_initialized = true;
+
+    // Every frame-in-flight slot must consume an entry before the producer may discard it
+    const bool all_initialized = std::all_of(m_frame_resources.begin(), m_frame_resources.end(),
+                                             [](const FrameResources& value) { return value.shadows_initialized; });
+
+    if (all_initialized)
+    {
+        uint64_t minimum = batch.latest_sequence;
+        for (const FrameResources& value : m_frame_resources)
+        {
+            minimum = std::min(minimum, value.last_shadow_change_sequence);
+        }
+
+        m_desc.shadows.prune_changes_through(minimum);
+    }
+}
+
+void PbrOpaqueRenderFeature::update_materials(FrameResources& frame)
+{
+    const uint32_t frame_index = m_desc.graphics.current_frame();
+    m_renderable_events.capture(m_desc.events);
+    const auto& events = m_renderable_events.get_events(frame_index);
+    auto& cache = *frame.material_resource_sets;
+    auto& materials = m_desc.graphics.materials();
+
+    const auto release_renderable = [&](Entity entity)
+    {
+        const auto it = frame.renderable_materials.find(entity);
+        if (it == frame.renderable_materials.end())
+            return;
+
+        const PbrMaterialHandle old = it->second;
+        frame.renderable_materials.erase(it);
+
+        cache.release(old);
+        if (cache.reference_count(old) == 0)
+            frame.pending_materials.erase(old);
+    };
+
+    const auto acquire_renderable = [&](Entity entity, bool modified)
+    {
+        const PbrOpaqueRenderable* renderable = m_desc.components.get<PbrOpaqueRenderable>(entity);
+        if (!renderable || !materials.get(renderable->material))
+        {
+            release_renderable(entity);
+            return;
+        }
+
+        const PbrMaterialHandle material = renderable->material;
+        auto it = frame.renderable_materials.find(entity);
+        if (it != frame.renderable_materials.end())
+        {
+            if (it->second == material)
+            {
+                if (modified)
+                    frame.pending_materials.insert(material);
+                return;
+            }
+
+            release_renderable(entity);
+        }
+
+        const bool first_reference = cache.reference_count(material) == 0;
+        if (!cache.acquire(material))
+            return;
+
+        frame.renderable_materials[entity] = material;
+
+        if (first_reference)
+            frame.pending_materials.insert(material);
+    };
+
+    if (!frame.materials_initialized)
+    {
+        for (Entity entity : m_desc.components.entities_with<PbrOpaqueRenderable>())
+            acquire_renderable(entity, false);
+
+        frame.materials_initialized = true;
+    }
+
+    for (const auto& event : events)
+    {
+        if (event.type == ComponentEventType::Removed)
+            release_renderable(event.entity);
+        else
+            acquire_renderable(event.entity, event.type == ComponentEventType::Modified);
+    }
+    m_renderable_events.clear(frame_index);
+
+    // Acquire the default material exactly once per frame resource set
+    if (!frame.default_material_acquired && cache.acquire(m_default_material))
+    {
+        frame.default_material_acquired = true;
+        frame.pending_materials.insert(m_default_material);
+    }
+
+    auto& textures = m_desc.graphics.gpu_textures();
+    const std::vector<PbrMaterialHandle> pending(frame.pending_materials.begin(), frame.pending_materials.end());
+
+    for (PbrMaterialHandle handle : pending)
+    {
+        const PbrOpaqueMaterial* material = materials.get(handle);
+        if (!material)
+        {
+            frame.pending_materials.erase(handle);
+            continue;
+        }
+
+        const auto material_textures = get_material_textures(*material);
+        ogfx::ResourceSetWriteInfo writes{};
+        bool all_ready = true;
+
+        for (uint32_t binding = 0; binding < material_texture_count; ++binding)
+        {
+            TextureHandle texture = material_textures[binding];
+            if (!texture.is_valid())
+                texture = m_desc.graphics.missing_texture();
+
+            if (!textures.is_resident(texture) && !textures.is_pending(texture) && !textures.is_uploading(texture))
+                textures.make_resident(texture);
+
+            const ogfx::ImageView* image_view = nullptr;
+            if (texture == m_desc.graphics.missing_texture())
+            {
+                image_view = textures.get_view(m_desc.graphics.missing_texture_view());
+            }
+            else
+            {
+                auto it = m_texture_views.find(texture);
+                if (it == m_texture_views.end() || !textures.is_view_valid(it->second))
+                {
+                    const ogfx::Image* image = textures.get_image(texture);
+                    if (image)
+                    {
+                        TextureViewDesc desc{};
+                        desc.mip_level_count = image->mip_levels();
+                        const TextureViewHandle view = textures.create_view(texture, desc);
+                        if (view.is_valid())
+                            m_texture_views[texture] = view;
+                    }
+                }
+                it = m_texture_views.find(texture);
+                if (it != m_texture_views.end())
+                    image_view = textures.get_view(it->second);
+            }
+
+            if (!image_view)
+            {
+                all_ready = false;
+                continue;
+            }
+
+            ogfx::ImageBinding write{};
+            write.binding = binding;
+            write.image_state = ogfx::ImageState::ShaderRead;
+            write.image_view = image_view;
+            writes.textures.push_back(write);
+        }
+
+        if (!writes.textures.empty())
+            cache.update(handle, writes);
+
+        if (all_ready)
+            frame.pending_materials.erase(handle);
+    }
+}
+
+void PbrOpaqueRenderFeature::bind_frame_sets(ogfx::CommandBuffer& cmd, const FrameResources& frame)
+{
+    auto& ctx = m_pbr_node->context();
+    const uint32_t frame_index = m_desc.graphics.current_frame();
+    const uint32_t frame_count = m_desc.graphics.max_frames_in_flight();
+
+    bind_set(cmd, ctx, 0, frame_index);
+    bind_set(cmd, ctx, 2, frame_count);
+    bind_set(cmd, ctx, 3, frame_count + 1);
+    bind_set(cmd, ctx, 4, frame.shadow_data_set_index);
+    bind_set(cmd, ctx, 5, frame.atlas_set_index);
+}
+
+void PbrOpaqueRenderFeature::push_frame_constants(ogfx::CommandBuffer& cmd)
+{
+    auto& ctx = m_pbr_node->context();
+    LightingConstants lights{};
+    lights.directional_light_count = static_cast<uint32_t>(m_desc.components.get_storage<DirectionalLight>().size());
+    lights.point_light_count = static_cast<uint32_t>(m_desc.components.get_storage<PointLight>().size());
+    lights.spot_light_count = static_cast<uint32_t>(m_desc.components.get_storage<SpotLight>().size());
+
+    ogfx::InlineConstantsInfo push{};
+    push.layout = ctx.pipeline_layout;
+    push.stages = ogfx::ShaderStageFlags::Fragment;
+    push.offset = sizeof(DrawConstants);
+    push.size = sizeof(lights);
+    push.data = &lights;
+    cmd.set_inline_constants(push);
+
+    const Matrix4& camera_world = m_desc.transforms.get_world_matrix(m_desc.camera);
+    CameraConstants camera{};
+    camera.position = Vector4(Vector3(camera_world[3]), 1.0f);
+    camera.forward = Vector4(normalize(Vector3(camera_world * Vector4(0.0f, 0.0f, -1.0f, 0.0f))), 0.0f);
+    push.offset = sizeof(DrawConstants) + sizeof(LightingConstants) + sizeof(MaterialConstants);
+    push.size = sizeof(camera);
+    push.data = &camera;
+    cmd.set_inline_constants(push);
+}
+
+void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd, FrameResources& frame)
+{
+    auto& ctx = m_pbr_node->context();
+    const CameraData camera = m_desc.cameras.get_camera_data(m_desc.camera, m_desc.camera_type);
+    auto& meshes = m_desc.graphics.gpu_meshes();
+    auto& materials = m_desc.graphics.materials();
+
+    for (Entity entity : m_desc.components.entities_with<PbrOpaqueRenderable>())
+    {
+        const PbrOpaqueRenderable* renderable = m_desc.components.get<PbrOpaqueRenderable>(entity);
+        if (!renderable)
+            continue;
+
+        if (!meshes.is_resident(renderable->mesh))
+        {
+            meshes.make_resident(renderable->mesh);
+            continue;
+        }
+
+        const GpuMeshDrawData draw = meshes.get_draw_data(renderable->mesh);
+        if (!draw.is_valid())
+            continue;
+
+        const PbrOpaqueMaterial* original = materials.get(renderable->material);
+        if (!original)
+            continue;
+
+        PbrMaterialHandle material_handle = renderable->material;
+        if (frame.pending_materials.contains(material_handle) || !frame.material_resource_sets->get(material_handle))
+            material_handle = m_default_material;
+
+        const PbrOpaqueMaterial* material = materials.get(material_handle);
+        const ogfx::ResourceSet* material_set = frame.material_resource_sets->get(material_handle);
+        if (!material || !material_set || frame.pending_materials.contains(material_handle))
+            continue;
+
+        for (const GpuMeshVertexBinding& vertex : draw.vertex_bindings)
+        {
+            ogfx::VertexBufferBindInfo bind{};
+            bind.buffer = vertex.buffer;
+            bind.binding = vertex.binding;
+            bind.offset = vertex.offset;
+            cmd.bind_vertex_buffer(bind);
+        }
+
+        if (draw.is_indexed())
+        {
+            ogfx::IndexBufferBindInfo bind{};
+            bind.buffer = draw.index_buffer;
+            bind.offset = draw.index_offset;
+            bind.index_type = draw.index_type;
+            cmd.bind_index_buffer(bind);
+        }
+
+        DrawConstants draw_constants{};
+        draw_constants.model = m_desc.transforms.get_world_matrix(entity);
+        draw_constants.view_projection = camera.view_projection;
+        ogfx::InlineConstantsInfo push{};
+        push.layout = ctx.pipeline_layout;
+        push.stages = ogfx::ShaderStageFlags::Vertex;
+        push.offset = 0;
+        push.size = sizeof(draw_constants);
+        push.data = &draw_constants;
+        cmd.set_inline_constants(push);
+
+        ogfx::ResourceSetBindInfo bind_material{};
+        bind_material.layout = ctx.pipeline_layout;
+        bind_material.pipeline_type = ogfx::PipelineType::Graphics;
+        bind_material.set_index = 1;
+        bind_material.resource_set = const_cast<ogfx::ResourceSet*>(material_set);
+        cmd.bind_resource_set(bind_material);
+
+        MaterialConstants material_constants{};
+        material_constants.base_color = material->base_color_factor;
+        material_constants.factors = Vector4(material->metallic_factor, material->roughness_factor,
+                                             material->normal_scale, material->occlusion_strength);
+        material_constants.emissive =Vector4(material->emissive_factor.x, material->emissive_factor.y, 
+                                             material->emissive_factor.z, 0.0f);
+
+        if (material->base_color_texture.is_valid())
+            material_constants.texture_flags |= has_base_color;
+        if (material->metallic_roughness_texture.is_valid())
+            material_constants.texture_flags |= has_metallic_roughness;
+        if (material->normal_texture.is_valid())
+            material_constants.texture_flags |= has_normal;
+        if (material->occlusion_texture.is_valid())
+            material_constants.texture_flags |= has_occlusion;
+        if (material->emissive_texture.is_valid())
+            material_constants.texture_flags |= has_emissive;
+
+        push.stages = ogfx::ShaderStageFlags::Fragment;
+        push.offset = sizeof(DrawConstants) + sizeof(LightingConstants);
+        push.size = sizeof(material_constants);
+        push.data = &material_constants;
+        cmd.set_inline_constants(push);
+
+        if (draw.is_indexed())
+        {
+            ogfx::DrawIndexedInfo info{};
+            info.index_count = draw.index_count;
+            info.first_index = 0;
+            cmd.draw_indexed(info);
+        }
+        else
+        {
+            ogfx::DrawInfo info{};
+            info.vertex_count = draw.vertex_count;
+            info.first_vertex = 0;
+            cmd.draw(info);
+        }
+    }
+}
+
+void PbrOpaqueRenderFeature::execute(ogfx::CommandBuffer& cmd, FrameResources& frame)
+{
+    push_frame_constants(cmd);
+    bind_frame_sets(cmd, frame);
+    draw_renderables(cmd, frame);
+}
+
+} // namespace omega

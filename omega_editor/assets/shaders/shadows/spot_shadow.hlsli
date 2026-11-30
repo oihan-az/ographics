@@ -2,41 +2,27 @@
 #define OMEGA_SPOT_SHADOW_HLSLI
 
 #include "shadow_map_2D.hlsli"
-#include "shadow_filter.hlsli"
-
-struct SpotShadow
-{
-    float4x4 view_projection;
-    float4 parameters; // depth bias, normal bias, near plane, resolution
-    ShadowFilter filter;
-    float4 projection_parameters; // near plane, far plane, unused, unused
-};
 
 float sample_spot_shadow(
-    Texture2D<float> shadow_map,
+    Texture2D<float> shadow_atlases[],
     SamplerComparisonState shadow_sampler,
     SamplerState shadow_depth_sampler,
-    SpotShadow shadow,
+    AtlasShadowHeader shadow,
+    AtlasShadowView view,
     float3 world_position,
     float3 normal,
     float2 screen_position)
 {
+    if (view.indices.x == INVALID_SHADOW_INDEX)
+        return 1.0f;
+
+    // Projection scale
+    shadow.filter.parameters.w = view.projection_parameters.z;
+
     return sample_shadow_2d(
-        shadow_map,
-        shadow_sampler,
-        shadow_depth_sampler,
-        shadow.view_projection,
-        world_position,
-        normal,
-        shadow.parameters.x,
-        shadow.parameters.y,
-        shadow.projection_parameters.x,
-        shadow.projection_parameters.y,
-        true,
-        shadow.parameters.w,
-        shadow.filter,
-        screen_position
-    );
+        shadow_atlases[NonUniformResourceIndex(view.indices.x)],
+        shadow_sampler, shadow_depth_sampler,
+        shadow, view, world_position, normal, true, screen_position);
 }
 
 #endif // OMEGA_SPOT_SHADOW_HLSLI

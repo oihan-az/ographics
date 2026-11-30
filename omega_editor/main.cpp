@@ -67,42 +67,42 @@ int main()
         engine.components().add(directional_light_entity, shadow);
     }
     
-    //// Create point light
-    //omega::Entity point_light_entity = engine.entities().create_entity();
-    //{
-    //    omega::Transform transform;
-    //    transform.position = {6.0f, 1.0f, 0.0f};
-    //    engine.components().add(point_light_entity, transform);
-    //
-    //    omega::PointLight point_light;
-    //    point_light.color = {1.0f, 0.2f, 0.2f};
-    //    point_light.intensity = 5.0f;
-    //    point_light.range = 8.0f;
-    //    engine.components().add(point_light_entity, point_light);
-    //
-    //    omega::PointShadow shadow{};
-    //    engine.components().add(point_light_entity, shadow);
-    //}
-    //
-    //// Create spot light
-    //omega::Entity spot_light_entity = engine.entities().create_entity();
-    //{
-    //    omega::Transform transform;
-    //    transform.position = {5.0f, 1.4f, 0.0f};
-    //    transform.rotation = omega::Quaternion{1.0f, 0.0f, 0.0f, 0.0f};
-    //    engine.components().add(spot_light_entity, transform);
-    //
-    //    omega::SpotLight spot_light;
-    //    spot_light.color = {0.2f, 1.0f, 0.2f};
-    //    spot_light.intensity = 30.0f;
-    //    spot_light.range = 100.0f;
-    //    spot_light.inner_angle = omega::radians(20.0f);
-    //    spot_light.outer_angle = omega::radians(35.0f);
-    //    engine.components().add(spot_light_entity, spot_light);
-    //
-    //    omega::SpotShadow shadow{};
-    //    engine.components().add(spot_light_entity, shadow);
-    //}
+    // Create point light
+    omega::Entity point_light_entity = engine.entities().create_entity();
+    {
+        omega::Transform transform;
+        transform.position = {6.0f, 1.0f, 0.0f};
+        engine.components().add(point_light_entity, transform);
+    
+        omega::PointLight point_light;
+        point_light.color = {1.0f, 0.2f, 0.2f};
+        point_light.intensity = 5.0f;
+        point_light.range = 8.0f;
+        engine.components().add(point_light_entity, point_light);
+    
+        omega::PointShadow shadow{};
+        engine.components().add(point_light_entity, shadow);
+    }
+    
+    // Create spot light
+    omega::Entity spot_light_entity = engine.entities().create_entity();
+    {
+        omega::Transform transform;
+        transform.position = {5.0f, 1.4f, 0.0f};
+        transform.rotation = omega::Quaternion{1.0f, 0.0f, 0.0f, 0.0f};
+        engine.components().add(spot_light_entity, transform);
+    
+        omega::SpotLight spot_light;
+        spot_light.color = {0.2f, 1.0f, 0.2f};
+        spot_light.intensity = 30.0f;
+        spot_light.range = 100.0f;
+        spot_light.inner_angle = omega::radians(20.0f);
+        spot_light.outer_angle = omega::radians(35.0f);
+        engine.components().add(spot_light_entity, spot_light);
+    
+        omega::SpotShadow shadow{};
+        engine.components().add(spot_light_entity, shadow);
+    }
 
     // Editor
     omega_editor::ImGuiLayer imgui_layer;

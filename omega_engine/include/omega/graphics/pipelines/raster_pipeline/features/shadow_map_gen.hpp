@@ -8,6 +8,8 @@
 #include <omega/core/entity/entity.hpp>
 #include <omega/frames_in_flight/frame_event_queue.hpp>
 
+#include <omega/shadows/atlas/shadow_atlas_manager.hpp>
+#include <omega/shadows/atlas/shadow_change_journal.hpp>
 #include <omega/shadows/directional_shadow.hpp>
 #include <omega/shadows/point_shadow.hpp>
 #include <omega/shadows/shadow_cascades.hpp>
@@ -18,11 +20,14 @@
 #include <omega/lighting/point_light.hpp>
 #include <omega/lighting/spot_light.hpp>
 
-#include <omega/graphics/resources/gpu_shadow_data.hpp>
+#include <omega/camera/camera_system.hpp>
+#include <omega/transform/transform.hpp>
 
 #include <cstdint>
 #include <deque>
+#include <optional>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace ogfx
@@ -55,6 +60,12 @@ enum class ShadowMapType : uint8_t
     Point
 };
 
+struct ShadowProjectionSettings
+{
+    float spot_near_plane = 0.05f;
+    float point_near_plane = 0.05f;
+};
+
 struct ShadowMapGenDesc
 {
     Entity camera;
@@ -66,28 +77,19 @@ struct ShadowMapGenDesc
     GraphicsSystem& graphics;
 
     ShadowProjectionSettings proj_setting{};
+    ShadowAtlasSettings atlas_settings{};
 };
 
 class ShadowMapGen : public orenderer::IRenderFeature
 {
   public:
-    explicit ShadowMapGen(const ShadowMapGenDesc& desc);
+    ShadowMapGen(const ShadowMapGenDesc& desc);
 
     void build(orenderer::RenderFeatureContext& ctx) override;
 
-    void set_camera(Entity camera)
-    {
-        m_desc.camera = camera;
-    }
+    void set_camera(Entity camera) { m_desc.camera = camera; m_camera_dirty = true; }
 
-    orendergraph::RenderGraphNode<orendergraph::RasterContext>* node() const
-    {
-        return m_shadow_node;
-    }
-
-    orendergraph::ResourceHandle<ogfx::Image> image(ShadowMapType type, Entity light, uint32_t index = 0) const;
-    orendergraph::ResourceHandle<ogfx::ImageView> sampled_view(ShadowMapType type, Entity light, uint32_t index = 0) const;
-    orendergraph::ResourceHandle<ogfx::ImageView> fallback_view(ShadowMapType type) const;
+    orendergraph::RenderGraphNode<orendergraph::RasterContext>* node() const { return m_shadow_node; }
 
     struct DirectionalCascadeInfo
     {
@@ -95,91 +97,138 @@ class ShadowMapGen : public orenderer::IRenderFeature
         ShadowCascadeProjection projection;
     };
 
-    uint32_t cascade_count(Entity light) const;
-    const DirectionalCascadeInfo* cascade_info(Entity light, uint32_t index) const;
-    ShadowProjectionSettings projection_settings() const;
-
-  private:
-    struct ShadowMap
+    struct ShadowViewInfo
     {
+        ShadowAtlasPlacement placement;
+        Matrix4 view_projection{1.0f};
         uint32_t resolution = 0;
+    };
 
+    struct AtlasPageInfo
+    {
+        ShadowAtlasPageHandle handle;
         orendergraph::ResourceHandle<ogfx::Image> image;
         orendergraph::ResourceHandle<ogfx::ImageView> sampled_view;
-
-        std::vector<orendergraph::ResourceHandle<ogfx::ImageView>> attachment_views;
-        std::vector<uint32_t> framebuffer_indices;
-
-        bool was_rendered = false;
+        uint32_t resolution = 0;
     };
 
-    struct DirectionalCascadeMap
+    uint32_t view_count(ShadowMapType type, Entity light) const;
+    std::optional<ShadowViewInfo> shadow_view(ShadowMapType type, Entity light, uint32_t index = 0) const;
+
+    uint32_t cascade_count(Entity light) const;
+    const DirectionalCascadeInfo* cascade_info(Entity light, uint32_t index) const;
+
+    std::vector<AtlasPageInfo> atlas_pages() const;
+    std::optional<AtlasPageInfo> atlas_page(ShadowAtlasPageHandle page) const;
+    uint32_t atlas_page_count() const { return m_atlases.page_count(); }
+    const ShadowAtlasSettings& atlas_settings() const { return m_atlases.settings(); }
+
+    ShadowChangeBatch changes_since(uint64_t cursor) const
     {
-        ShadowMap map;
-        DirectionalCascadeInfo info;
+        return m_change_journal.changes_since(cursor);
+    }
+
+    void prune_changes_through(uint64_t sequence)
+    {
+        m_change_journal.prune_through(sequence);
+    }
+
+    orendergraph::ResourceHandle<ogfx::Image> image(ShadowMapType type, Entity light, uint32_t index = 0) const;
+    orendergraph::ResourceHandle<ogfx::ImageView> sampled_view(ShadowMapType type, Entity light, uint32_t index = 0) const;
+    orendergraph::ResourceHandle<ogfx::ImageView> fallback_view(ShadowMapType type) const;
+
+    ShadowProjectionSettings projection_settings() const { return m_desc.proj_setting; }
+
+  private:
+    struct AtlasPageResource
+    {
+        ShadowAtlasPageHandle handle;
+        orendergraph::ResourceHandle<ogfx::Image> image;
+        orendergraph::ResourceHandle<ogfx::ImageView> sampled_view;
+        uint32_t framebuffer_index = 0;
+        uint32_t resolution = 0;
+        bool initialized = false;
     };
 
-    using ShadowRegistry = std::unordered_map<Entity, ShadowMap, EntityHash>;
-    using DirectionalRegistry = std::unordered_map<Entity, std::vector<DirectionalCascadeMap>, EntityHash>;
-
-    struct RetiredShadowMap
+    struct ShadowView
     {
-        ShadowMap map;
+        ShadowAtlasPlacement placement;
+        Matrix4 view_projection{1.0f};
+        uint32_t resolution = 0;
+        std::optional<DirectionalCascadeInfo> cascade_info;
+    };
+
+    struct RequestedView
+    {
+        Matrix4 view_projection{1.0f};
+        uint32_t resolution = 0;
+        std::optional<DirectionalCascadeInfo> cascade_info;
+    };
+
+    using ShadowRegistry = std::unordered_map<Entity, std::vector<ShadowView>, EntityHash>;
+    using DirtyLights = std::unordered_set<Entity, EntityHash>;
+
+    struct RetiredRegion
+    {
+        ShadowAtlasRegionHandle handle;
         uint32_t frames_remaining = 0;
     };
 
     ShadowMapGenDesc m_desc;
+    ShadowAtlasManager m_atlases;
+    ShadowChangeJournal m_change_journal;
 
-    FrameEventQueue<ComponentEvent<SpotShadow>> m_spot_events;
-    FrameEventQueue<ComponentEvent<PointShadow>> m_point_events;
+    FrameEventQueue<ComponentEvent<DirectionalShadow>> m_directional_shadow_events;
+    FrameEventQueue<ComponentEvent<SpotShadow>> m_spot_shadow_events;
+    FrameEventQueue<ComponentEvent<PointShadow>> m_point_shadow_events;
 
-    DirectionalRegistry m_directional_maps;
-    ShadowRegistry m_spot_maps;
-    ShadowRegistry m_point_maps;
+    FrameEventQueue<ComponentEvent<DirectionalLight>> m_directional_light_events;
+    FrameEventQueue<ComponentEvent<SpotLight>> m_spot_light_events;
+    FrameEventQueue<ComponentEvent<PointLight>> m_point_light_events;
 
-    std::deque<RetiredShadowMap> m_retired_maps;
+    FrameEventQueue<ComponentEvent<PerspectiveCamera>> m_perspective_camera_events;
+    FrameEventQueue<ComponentEvent<OrthogonalCamera>> m_orthogonal_camera_events;
 
-    ShadowMap m_fallback_2d;
-    ShadowMap m_fallback_cube;
+    ShadowRegistry m_directional_views;
+    ShadowRegistry m_spot_views;
+    ShadowRegistry m_point_views;
+
+    DirtyLights m_pending_directional;
+    DirtyLights m_pending_spot;
+    DirtyLights m_pending_point;
+
+    std::unordered_map<uint32_t, AtlasPageResource> m_pages;
+    AtlasPageResource m_fallback;
+    std::deque<RetiredRegion> m_retired_regions;
+
+    bool m_initial_sync = true;
+    bool m_camera_dirty = true;
 
     orendergraph::RenderGraphNode<orendergraph::RasterContext>* m_shadow_node = nullptr;
 
     void add_node(orendergraph::RenderGraph& rg);
+    AtlasPageResource create_page_resource(orendergraph::RenderGraph& rg, uint32_t resolution);
+    void ensure_page_resource(orendergraph::RenderGraph& rg, ShadowAtlasPageHandle page);
 
-    void create_existing_maps(orendergraph::RenderGraph& rg);
+    bool update_views(orendergraph::RenderGraph& rg, ShadowRegistry& registry, Entity light, const std::vector<RequestedView>& requests);
+    void remove_views(ShadowRegistry& registry, Entity light);
+    void retire_region(ShadowAtlasRegionHandle handle);
+    bool collect_retired_regions();
 
-    ShadowMap create_shadow_map(orendergraph::RenderGraph& rg, uint32_t resolution, bool cubemap);
-    void upsert_shadow_map(orendergraph::RenderGraph& rg, ShadowRegistry& registry, Entity light, uint32_t resolution, bool cubemap);
-    void remove_shadow_map(ShadowRegistry& registry, Entity light);
+    bool synchronize_directional(orendergraph::RenderGraph& rg, Entity light);
+    bool synchronize_spot(orendergraph::RenderGraph& rg, Entity light);
+    bool synchronize_point(orendergraph::RenderGraph& rg, Entity light);
+    void process_events(orendergraph::RenderGraph& rg, bool retry_pending);
 
-    // Directional cascades
-    void synchronize_directional_maps(orendergraph::RenderGraph& rg);
-    void remove_directional_maps(Entity light);
-
-    // Resource lifetime
-    void retire_shadow_map(ShadowMap&& map);
-    void collect_retired_maps(orendergraph::RenderGraph& rg);
-    void destroy_shadow_map(orendergraph::RenderGraph& rg, ShadowMap& map);
-
-    template <typename TShadow>
-    void process_shadow_events(orendergraph::RenderGraph& rg, FrameEventQueue<ComponentEvent<TShadow>>& queue,
-                               ShadowRegistry& registry, uint32_t min_resolution, uint32_t max_resolution,
-                               bool cubemap);
-
-    void process_events(orendergraph::RenderGraph& rg);
-
-    void initialize_fallback_maps(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd);
-
+    void initialize_fallback(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd);
     void transition_all(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, bool to_depth_attachment);
+    void execute_shadow_passes(ogfx::CommandBuffer& cmd);
+    void execute_registry(ogfx::CommandBuffer& cmd, const ShadowRegistry& registry);
 
-    void execute_shadow_passes(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd);
-    void execute_directional_cascades(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd);
-    void execute_registry(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, const ShadowRegistry& registry, ShadowMapType type);
-
-    void render_shadow_map(ogfx::CommandBuffer& cmd, const ShadowMap& map, uint32_t face, const Matrix4& view_projection);
+    void render_shadow_view(ogfx::CommandBuffer& cmd, const ShadowView& view);
     void draw_shadow_casters(ogfx::CommandBuffer& cmd, const Matrix4& view_projection);
 
-    const ShadowRegistry& shadow_registry(ShadowMapType type) const;
+    const ShadowRegistry& registry(ShadowMapType type) const;
 };
 
 } // namespace omega

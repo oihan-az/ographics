@@ -8,6 +8,24 @@ RangeAllocator::RangeAllocator(uint32_t capacity)
     reset(capacity);
 }
 
+bool RangeAllocator::grow(uint32_t new_capacity)
+{
+    if (new_capacity <= m_capacity)
+        return false;
+
+    const uint32_t extra = new_capacity - m_capacity;
+
+    if (!m_free_ranges.empty() && m_free_ranges.back().offset + m_free_ranges.back().count == m_capacity)
+        m_free_ranges.back().count += extra;
+    else
+        m_free_ranges.push_back({m_capacity, extra});
+
+    m_available += extra;
+    m_capacity = new_capacity;
+
+    return true;
+}
+
 bool RangeAllocator::allocate(uint32_t count, uint32_t& offset)
 {
     if (count == 0)

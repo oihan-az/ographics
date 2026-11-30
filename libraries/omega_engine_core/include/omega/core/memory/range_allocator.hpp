@@ -12,6 +12,8 @@ class RangeAllocator
   public:
     explicit RangeAllocator(uint32_t capacity = 0);
 
+    bool grow(uint32_t new_capacity);
+
     bool allocate(uint32_t count, uint32_t& offset);
     bool release(uint32_t offset, uint32_t count);
 
