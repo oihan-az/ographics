@@ -10,6 +10,10 @@
 
 #include <omega/camera/camera_system.hpp>
 #include <omega/core/math/matrix4.hpp>
+#include <omega/core/math/matrix_transform.hpp>
+#include <omega/core/math/vector4.hpp>
+#include <omega/core/math/matrix_projection.hpp>
+#include <omega/camera/camera_type.hpp>
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/loader/loader.hpp>
 
@@ -231,8 +235,26 @@ void SkyboxRenderFeature::add_node(orendergraph::RenderGraph& rg)
             // Camera
             const CameraData camera = m_desc.cameras.get_camera_data(m_desc.camera, m_desc.camera_type);
 
+            // Remove camera translation, preserving rotation
+            Matrix4 skybox_view = camera.view;
+            skybox_view[3] = Vector4(0.0f, 0.0f, 0.0f, 1.0f);
+
+            // Use the camera's projection for perspective mode,
+            // and a dedicated perspective projection for orthographic mode
+            Matrix4 skybox_projection = camera.projection;
+            if (m_desc.camera_type == CameraType::Orthographic)
+            {
+                const ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
+
+                PerspectiveProjection projection{};
+                projection.field_of_view = radians(90.0f);
+                projection.aspect_ratio = static_cast<float>(swapchain.width()) / static_cast<float>(swapchain.height());
+
+                skybox_projection = perspective_projection(projection);
+            }
+
             SkyboxConstants constants{};
-            constants.view_projection = camera.view_projection;
+            constants.view_projection = skybox_projection * skybox_view;
 
             ogfx::InlineConstantsInfo constants_info{};
             constants_info.layout = ctx.pipeline_layout;
