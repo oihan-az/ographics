@@ -2,7 +2,6 @@
 #define OMEGA_GPU_COMPONENT_BUFFER_TPP
 
 #include <omega/core/component/component_system.hpp>
-#include <omega/graphics/resources/gpu_component_data.hpp>
 
 #include <orendergraph/render_graph.hpp>
 
@@ -12,16 +11,16 @@
 namespace omega
 {
 
-template <typename T>
-ComponentGpuBuffer<T>::ComponentGpuBuffer(ComponentSystem& components)
+template <typename T, typename TGpu>
+ComponentGpuBuffer<T, TGpu>::ComponentGpuBuffer(ComponentSystem& components)
     : m_components(components)
 {}
 
-template <typename T> 
-bool ComponentGpuBuffer<T>::create(orendergraph::RenderGraph& rg)
+template <typename T, typename TGpu>
+bool ComponentGpuBuffer<T, TGpu>::create(orendergraph::RenderGraph& rg)
 {
     const auto& storage = m_components.get_storage<T>();
-    const uint64_t required_size = std::max<uint64_t>(storage.size() * sizeof(GpuComponentData<T>), sizeof(GpuComponentData<T>));
+    const uint64_t required_size = std::max<uint64_t>(storage.size() * sizeof(TGpu), sizeof(TGpu));
 
     ogfx::BufferDesc desc{};
     desc.size = required_size;
@@ -33,38 +32,38 @@ bool ComponentGpuBuffer<T>::create(orendergraph::RenderGraph& rg)
     return true;
 }
 
-template <typename T>
-template <typename... TArgs>
-bool ComponentGpuBuffer<T>::process_frame(ogfx::CommandBuffer& cmd, orendergraph::RenderGraph& rg,
-                                          const std::vector<ComponentEvent<T>>& events,
-                                          TArgs&&... args)
+template <typename T, typename TGpu>
+template <typename Mapper>
+bool ComponentGpuBuffer<T, TGpu>::process_frame(orendergraph::RenderGraph& rg, const std::vector<ComponentEvent<T>>& events, Mapper&& mapper,
+                                                bool force_upload_all)
 {
     auto& storage = m_components.get_storage<T>();
 
-    const uint64_t required_size = std::max<uint64_t>(storage.size() * sizeof(GpuComponentData<T>), sizeof(GpuComponentData<T>));
+    const uint64_t required_size = std::max<uint64_t>(storage.size() * sizeof(TGpu), sizeof(TGpu));
     const uint64_t previous_capacity = m_buffer.get_capacity();
 
     if (!m_buffer.ensure_capacity(rg, required_size))
         return false;
 
     const bool buffer_changed = m_buffer.get_capacity() != previous_capacity;
-    if (buffer_changed)
-        upload_all(storage, rg, args...);
+    if (force_upload_all || buffer_changed)
+        upload_all(rg, mapper);
     else
-        process_events(storage, cmd, rg, events, args...);
+        process_events(rg, events, mapper);
 
     return buffer_changed;
 }
 
-template <typename T>
-template <typename... TArgs>
-void ComponentGpuBuffer<T>::upload_all(ComponentStorage<T>& storage, orendergraph::RenderGraph& rg, TArgs&&... args)
+template <typename T, typename TGpu>
+template <typename Mapper>
+void ComponentGpuBuffer<T, TGpu>::upload_all(orendergraph::RenderGraph& rg, Mapper&& mapper)
 {
+    const auto& storage = m_components.get_storage<T>();
     const uint32_t count = static_cast<uint32_t>(storage.size());
     if (count == 0)
         return;
 
-    std::vector<GpuComponentData<T>> data;
+    std::vector<TGpu> data;
     data.reserve(count);
     for (uint32_t i = 0; i < count; ++i)
     {
@@ -74,44 +73,44 @@ void ComponentGpuBuffer<T>::upload_all(ComponentStorage<T>& storage, orendergrap
         if (!component)
             continue;
 
-        data.push_back(gpu_component_data(*component, entity, args...));
+        data.push_back(mapper(*component, entity));
     }
 
     ogfx::Buffer* buffer = rg.get_resource(m_buffer.get_handle());
 
     ogfx::BufferWriteInfo write_info{};
     write_info.data = data.data();
-    write_info.size = data.size() * sizeof(GpuComponentData<T>);
+    write_info.size = data.size() * sizeof(TGpu);
     buffer->write(write_info);
 }
 
-template <typename T>
-template <typename... TArgs>
-void ComponentGpuBuffer<T>::write_component(ComponentStorage<T>& storage, Entity entity, orendergraph::RenderGraph& rg, TArgs&&... args)
+template <typename T, typename TGpu>
+template <typename Mapper>
+void ComponentGpuBuffer<T, TGpu>::write_component(Entity entity, orendergraph::RenderGraph& rg, Mapper&& mapper)
 {
-    const uint32_t index = storage.get_index(entity);
+    const auto& storage = m_components.get_storage<T>();
     const T* component = storage.get(entity);
     if (!component)
         return;
 
-    const GpuComponentData<T> gpu_data = gpu_component_data(*component, entity, args...);
+    const uint32_t index = storage.get_index(entity);
+    const TGpu data = mapper(*component, entity);
 
     ogfx::Buffer* buffer = rg.get_resource(m_buffer.get_handle());
 
     ogfx::BufferWriteInfo write_info{};
-    write_info.data = &gpu_data;
-    write_info.size = sizeof(GpuComponentData<T>);
-    write_info.offset = index * sizeof(GpuComponentData<T>);
+    write_info.data = &data;
+    write_info.size = sizeof(TGpu);
+    write_info.offset = index * sizeof(TGpu);
     buffer->write(write_info);
 }
 
-template <typename T>
-template <typename... TArgs>
-void ComponentGpuBuffer<T>::process_events(ComponentStorage<T>& storage, 
-                            ogfx::CommandBuffer& cmd, orendergraph::RenderGraph& rg,
-                            const std::vector<ComponentEvent<T>>& events,
-                            TArgs&&... args)
+template <typename T, typename TGpu>
+template <typename Mapper>
+void ComponentGpuBuffer<T, TGpu>::process_events(orendergraph::RenderGraph& rg, const std::vector<ComponentEvent<T>>& events, Mapper&& mapper)
 {
+    const auto& storage = m_components.get_storage<T>();
+
     for (const auto& event : events)
     {
         switch (event.type)
@@ -119,37 +118,17 @@ void ComponentGpuBuffer<T>::process_events(ComponentStorage<T>& storage,
         case ComponentEventType::Added:
         case ComponentEventType::Modified:
         {
-            write_component(storage, event.entity, rg, args...);
+            write_component(event.entity, rg, mapper);
             break;
         }
 
         case ComponentEventType::Removed:
         {
-            ogfx::Buffer* buffer = rg.get_resource(m_buffer.get_handle());
-            constexpr uint64_t element_size = sizeof(GpuComponentData<T>);
-
-            const uint64_t removed_offset = event.swap_info.new_index * element_size;
-            const uint64_t last_offset = event.swap_info.old_index * element_size;
-            if (removed_offset == last_offset)
-                break;
-
-            ogfx::BufferToBufferCopyInfo copy_info{};
-            copy_info.src_buffer = buffer;
-            copy_info.dst_buffer = buffer;
-            copy_info.src_offset = last_offset;
-            copy_info.dst_offset = removed_offset;
-            copy_info.size = element_size;
-            cmd.copy_buffer_to_buffer(copy_info);
-
-            ogfx::BufferBarrierInfo barrier_info{};
-            barrier_info.buffer = buffer;
-            barrier_info.memory_barrier_info.src_access = ogfx::AccessFlags::TransferWrite;
-            barrier_info.memory_barrier_info.dst_access = ogfx::AccessFlags::ShaderRead;
-            barrier_info.memory_barrier_info.src_stages = ogfx::PipelineStage::Transfer;
-            barrier_info.memory_barrier_info.dst_stages = ogfx::PipelineStage::FragmentShader;
-            barrier_info.offset = removed_offset;
-            barrier_info.size = element_size;
-            cmd.buffer_barrier(barrier_info);
+            const uint32_t index = event.swap_info.new_index;
+            if (index < storage.size())
+            {
+                write_component(storage.entity_at(index), rg, mapper);
+            }
 
             break;
         }
@@ -157,14 +136,14 @@ void ComponentGpuBuffer<T>::process_events(ComponentStorage<T>& storage,
     }
 }
 
-template <typename T> 
-DynamicBuffer& ComponentGpuBuffer<T>::get_buffer()
+template <typename T, typename TGpu>
+DynamicBuffer& ComponentGpuBuffer<T, TGpu>::get_buffer()
 {
     return m_buffer;
 }
 
-template <typename T> 
-const DynamicBuffer& ComponentGpuBuffer<T>::get_buffer() const
+template <typename T, typename TGpu>
+const DynamicBuffer& ComponentGpuBuffer<T, TGpu>::get_buffer() const
 {
     return m_buffer;
 }

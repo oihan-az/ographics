@@ -20,6 +20,9 @@
 #include <omega/material/material_handle.hpp>
 #include <omega/material/materials/pbr_opaque_material.hpp>
 #include <omega/renderable/pbr_opaque_renderable.hpp>
+#include <omega/shadows/directional_shadow.hpp>
+#include <omega/shadows/spot_shadow.hpp>
+#include <omega/shadows/point_shadow.hpp>
 #include <omega/shadows/atlas/shadow_atlas_manager.hpp>
 #include <omega/shadows/atlas/shadow_view_range_table.hpp>
 #include <omega/texture/texture_handle.hpp>
@@ -57,56 +60,6 @@ class CameraSystem;
 class GraphicsSystem;
 class ShadowMapGen;
 template <typename Handle, typename Hash> class ResourceSetCache;
-
-struct ShadowHeaderSlots
-{
-    std::unordered_map<Entity, uint32_t, EntityHash> entries;
-    std::vector<uint32_t> free_indices;
-    uint32_t next_index = 0;
-
-    uint32_t acquire(Entity light)
-    {
-        if (const auto it = entries.find(light); it != entries.end())
-            return it->second;
-
-        uint32_t index;
-
-        if (!free_indices.empty())
-        {
-            index = free_indices.back();
-            free_indices.pop_back();
-        }
-        else
-        {
-            if (next_index == std::numeric_limits<uint32_t>::max())
-                throw std::overflow_error("Shadow header slots exhausted");
-
-            index = next_index++;
-        }
-
-        entries.emplace(light, index);
-        return index;
-    }
-
-    std::optional<uint32_t> find(Entity light) const
-    {
-        const auto it = entries.find(light);
-        if (it == entries.end())
-            return std::nullopt;
-
-        return it->second;
-    }
-
-    void release(Entity light)
-    {
-        const auto it = entries.find(light);
-        if (it == entries.end())
-            return;
-
-        free_indices.push_back(it->second);
-        entries.erase(it);
-    }
-};
 
 struct PbrOpaqueRenderFeatureDesc
 {
@@ -147,29 +100,22 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
     using PbrMaterialHandle = MaterialHandle<PbrOpaqueMaterial>;
     using PbrMaterialHash = MaterialHandleHash<PbrOpaqueMaterial>;
 
-    struct ShadowDirtyRecords
-    {
-        std::array<std::vector<uint32_t>, 3> headers;
-        std::array<std::vector<uint32_t>, 3> lookups;
-        std::vector<uint32_t> views;
-    };
-
     struct FrameResources
     {
         ComponentGpuBuffer<DirectionalLight> directional_lights;
         ComponentGpuBuffer<PointLight> point_lights;
         ComponentGpuBuffer<SpotLight> spot_lights;
 
+        ComponentGpuBuffer<DirectionalLight, GpuAtlasShadowLookup> directional_shadow_lookup;
+        ComponentGpuBuffer<SpotLight, GpuAtlasShadowLookup> spot_shadow_lookup;
+        ComponentGpuBuffer<PointLight, GpuAtlasShadowLookup> point_shadow_lookup;
+
+        ComponentGpuBuffer<DirectionalShadow, GpuAtlasShadowHeader> directional_shadows;
+        ComponentGpuBuffer<SpotShadow, GpuAtlasShadowHeader> spot_shadows;
+        ComponentGpuBuffer<PointShadow, GpuAtlasShadowHeader> point_shadows;
+
         ShadowViewRangeTable shadow_view_ranges;
-
-        DynamicBuffer directional_shadows;
-        DynamicBuffer spot_shadows;
-        DynamicBuffer point_shadows;
         DynamicBuffer shadow_views;
-
-        DynamicBuffer directional_shadow_lookup;
-        DynamicBuffer spot_shadow_lookup;
-        DynamicBuffer point_shadow_lookup;
 
         orendergraph::ResourceWriteDesc directional_light_write;
         orendergraph::ResourceWriteDesc point_light_write;
@@ -186,13 +132,6 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
 
         uint64_t last_shadow_change_sequence = 0;
         bool shadows_initialized = false;
-
-        std::array<ShadowHeaderSlots, 3> shadow_header_slots;
-        std::array<std::vector<GpuAtlasShadowHeader>, 3> shadow_header_data;
-        std::array<std::vector<GpuAtlasShadowLookup>, 3> shadow_lookup_data;
-        std::vector<GpuAtlasShadowView> shadow_view_data;
-        std::array<std::vector<Entity>, 3> light_order;
-        std::array<bool, 3> light_order_dirty{};
 
         uint32_t shadow_data_set_index = std::numeric_limits<uint32_t>::max();
         uint32_t atlas_set_index = std::numeric_limits<uint32_t>::max();
@@ -211,7 +150,9 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
         std::unordered_set<PbrMaterialHandle, PbrMaterialHash> pending_materials;
 
         FrameResources(ComponentSystem& components)
-            : directional_lights(components), point_lights(components), spot_lights(components)
+            : directional_lights(components), point_lights(components), spot_lights(components),
+              directional_shadow_lookup(components), point_shadow_lookup(components), spot_shadow_lookup(components),
+              directional_shadows(components), point_shadows(components), spot_shadows(components)
         {}
     };
 
@@ -222,6 +163,9 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
     FrameEventQueue<ComponentEvent<DirectionalLight>> m_directional_light_events;
     FrameEventQueue<ComponentEvent<PointLight>> m_point_light_events;
     FrameEventQueue<ComponentEvent<SpotLight>> m_spot_light_events;
+    FrameEventQueue<ComponentEvent<DirectionalShadow>> m_directional_shadow_events;
+    FrameEventQueue<ComponentEvent<SpotShadow>> m_spot_shadow_events;
+    FrameEventQueue<ComponentEvent<PointShadow>> m_point_shadow_events;
 
     std::vector<FrameResources> m_frame_resources;
     std::unordered_map<TextureHandle, TextureViewHandle, TextureHandleHash> m_texture_views;
@@ -250,12 +194,15 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
 
     void pre_execute(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
                      orendergraph::RenderGraphNode<orendergraph::RasterContext>& node);
-    void update_lights(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, FrameResources& frame);
-    void update_shadow_light(FrameResources& frame, ShadowMapType type, Entity light, ShadowDirtyRecords& dirty);
-    void reconcile_light_lookups(FrameResources& frame, ShadowDirtyRecords& dirty, bool force_all);
-    void upload_shadow_changes(orendergraph::RenderGraph& rg, FrameResources& frame, ShadowDirtyRecords& dirty);
+
+    void update_lights(orendergraph::RenderGraph& rg, FrameResources& frame);
+
+    void synchronize_shadow_range(FrameResources& frame, ShadowMapType type, Entity light);
+    GpuAtlasShadowView make_gpu_shadow_view(ShadowMapType type, Entity light, uint32_t view_index) const;
+    void upload_shadow_views(orendergraph::RenderGraph& rg, FrameResources& frame, const std::unordered_set<ShadowViewOwner, ShadowViewOwnerHash>& dirty, bool full_snapshot);
     void update_atlas_descriptors(orendergraph::RenderGraph& rg, FrameResources& frame);
     void update_shadows(orendergraph::RenderGraph& rg, FrameResources& frame);
+
     void update_materials(FrameResources& frame);
 
     void execute(ogfx::CommandBuffer& cmd, FrameResources& frame);

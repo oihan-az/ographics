@@ -71,7 +71,7 @@ void* ComponentStorage<T>::get_component(Entity entity)
 }
 
 template<typename T>
-uint32_t ComponentStorage<T>::get_index(Entity entity)
+uint32_t ComponentStorage<T>::get_index(Entity entity) const
 {
     return m_set.get_dense_index(entity);
 }

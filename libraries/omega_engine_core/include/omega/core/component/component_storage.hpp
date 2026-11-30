@@ -40,7 +40,7 @@ class ComponentStorage : public IComponentStorage
     const std::type_info& component_type() const override;
     void* get_component(Entity entity) override;
 
-    uint32_t get_index(Entity entity);
+    uint32_t get_index(Entity entity) const;
 
     T* get(Entity entity);
     const T* get(Entity entity) const;

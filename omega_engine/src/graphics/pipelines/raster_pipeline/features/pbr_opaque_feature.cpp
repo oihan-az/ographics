@@ -106,76 +106,6 @@ orendergraph::ResourceWriteDesc single_buffer_write(uint32_t set_index, const or
     return write;
 }
 
-template <typename T>
-void upload_modified_records(orendergraph::RenderGraph& rg, orendergraph::RasterContext& ctx, DynamicBuffer& buffer,
-                             orendergraph::ResourceWriteDesc& descriptor, const std::vector<T>& records,
-                             std::vector<uint32_t>& dirty)
-{
-    if (records.empty())
-        return;
-
-    const auto previous_handle = buffer.get_handle();
-    const uint64_t previous_capacity = buffer.get_capacity();
-    const uint64_t required_size = records.size() * sizeof(T);
-    if (!buffer.ensure_capacity(rg, required_size))
-        throw std::runtime_error("Unable to grow shadow metadata buffer");
-
-    const bool reallocated = previous_handle != buffer.get_handle() || previous_capacity != buffer.get_capacity();
-
-    auto write_range = [&](uint32_t first, uint32_t count)
-    {
-        ogfx::BufferWriteInfo write{};
-        write.offset = uint64_t(first) * sizeof(T);
-        write.size = uint64_t(count) * sizeof(T);
-        write.data = records.data() + first;
-
-        rg.get_resource(buffer.get_handle())->write(write);
-    };
-
-    if (reallocated)
-    {
-        write_range(0, static_cast<uint32_t>(records.size()));
-
-        descriptor.write_info.buffers[0].buffer = buffer.get_handle();
-        descriptor.write_info.buffers[0].range = buffer.get_capacity();
-
-        ctx.update_resource_set(rg, descriptor);
-        return;
-    }
-
-    if (dirty.empty())
-        return;
-
-    std::sort(dirty.begin(), dirty.end());
-    dirty.erase(std::unique(dirty.begin(), dirty.end()), dirty.end());
-
-    uint32_t first = dirty.front();
-    uint32_t previous = first;
-    for (size_t i = 1; i < dirty.size(); ++i)
-    {
-        const uint32_t current = dirty[i];
-        if (current == previous + 1)
-        {
-            previous = current;
-            continue;
-        }
-
-        write_range(first, previous - first + 1);
-        first = previous = current;
-    }
-
-    write_range(first, previous - first + 1);
-}
-
-template <typename T> 
-Vector4 projection_parameters_if_available(const T& old_gpu)
-{
-    if constexpr (requires { old_gpu.projection_parameters; })
-        return old_gpu.projection_parameters;
-    else
-        return Vector4(0.0f);
-}
-
 orendergraph::ImageBinding atlas_binding(uint32_t index, orendergraph::ResourceHandle<ogfx::ImageView> view)
 {
     orendergraph::ImageBinding result{};
@@ -202,7 +132,10 @@ PbrOpaqueRenderFeature::PbrOpaqueRenderFeature(const PbrOpaqueRenderFeatureDesc&
     : m_desc(desc), m_renderable_events(desc.graphics.max_frames_in_flight()),
       m_directional_light_events(desc.graphics.max_frames_in_flight()),
       m_point_light_events(desc.graphics.max_frames_in_flight()),
-      m_spot_light_events(desc.graphics.max_frames_in_flight())
+      m_spot_light_events(desc.graphics.max_frames_in_flight()),
+      m_directional_shadow_events(desc.graphics.max_frames_in_flight()),
+      m_spot_shadow_events(desc.graphics.max_frames_in_flight()),
+      m_point_shadow_events(desc.graphics.max_frames_in_flight())
 {
 }
 
@@ -247,23 +180,15 @@ void PbrOpaqueRenderFeature::create_frame_resources(orendergraph::RenderGraph& r
         frame.point_lights.create(rg);
         frame.spot_lights.create(rg);
 
-        for (DynamicBuffer* b : {&frame.directional_shadows, &frame.spot_shadows, &frame.point_shadows})
-            make_buffer(*b, sizeof(GpuAtlasShadowHeader));
+        frame.directional_shadow_lookup.create(rg);
+        frame.spot_shadow_lookup.create(rg);
+        frame.point_shadow_lookup.create(rg);
+
+        frame.directional_shadows.create(rg);
+        frame.spot_shadows.create(rg);
+        frame.point_shadows.create(rg);
 
         make_buffer(frame.shadow_views, sizeof(GpuAtlasShadowView));
-        for (DynamicBuffer* b :
-             {&frame.directional_shadow_lookup, &frame.spot_shadow_lookup, &frame.point_shadow_lookup})
-            make_buffer(*b, sizeof(GpuAtlasShadowLookup));
-
-        const GpuAtlasShadowLookup invalid{};
-        for (DynamicBuffer* b :
-             {&frame.directional_shadow_lookup, &frame.spot_shadow_lookup, &frame.point_shadow_lookup})
-        {
-            ogfx::BufferWriteInfo write{};
-            write.data = &invalid;
-            write.size = sizeof(invalid);
-            rg.get_resource(b->get_handle())->write(write);
-        }
 
         frame.atlas_bindings.resize(m_max_atlas_descriptors);
     }
@@ -561,12 +486,12 @@ void PbrOpaqueRenderFeature::describe_resource_sets(orendergraph::RenderGraph& r
         desc.resource_sets_desc.push_back(data_set);
         frame.shadow_data_set_index = index++;
 
-        const auto directional = buffer_binding(0, frame.directional_shadows);
-        const auto spot = buffer_binding(1, frame.spot_shadows);
-        const auto point = buffer_binding(2, frame.point_shadows);
-        const auto directional_lookup = buffer_binding(3, frame.directional_shadow_lookup);
-        const auto spot_lookup = buffer_binding(4, frame.spot_shadow_lookup);
-        const auto point_lookup = buffer_binding(5, frame.point_shadow_lookup);
+        const auto directional = buffer_binding(0, frame.directional_shadows.get_buffer());
+        const auto spot = buffer_binding(1, frame.spot_shadows.get_buffer());
+        const auto point = buffer_binding(2, frame.point_shadows.get_buffer());
+        const auto directional_lookup = buffer_binding(3, frame.directional_shadow_lookup.get_buffer());
+        const auto spot_lookup = buffer_binding(4, frame.spot_shadow_lookup.get_buffer());
+        const auto point_lookup = buffer_binding(5, frame.point_shadow_lookup.get_buffer());
         const auto views = buffer_binding(8, frame.shadow_views);
 
         frame.directional_shadow_write = single_buffer_write(frame.shadow_data_set_index, directional);
@@ -735,23 +660,37 @@ void PbrOpaqueRenderFeature::add_node(orendergraph::RenderGraph& rg)
 void PbrOpaqueRenderFeature::pre_execute(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
                                          orendergraph::RenderGraphNode<orendergraph::RasterContext>& node)
 {
-    FrameResources& frame = m_frame_resources[m_desc.graphics.current_frame()];
-    update_lights(rg, cmd, frame);
+    uint32_t frame_index = m_desc.graphics.current_frame();
+    FrameResources& frame = m_frame_resources[frame_index];
+
+    update_lights(rg, frame);
     update_shadows(rg, frame);
+
+    m_directional_light_events.clear(frame_index);
+    m_point_light_events.clear(frame_index);
+    m_spot_light_events.clear(frame_index);
+    m_directional_shadow_events.clear(frame_index);
+    m_spot_shadow_events.clear(frame_index);
+    m_point_shadow_events.clear(frame_index);
+
     update_materials(frame);
     orendergraph::NodePreExecute<orendergraph::RasterContext>::execute(rg, cmd, node);
 }
 
-void PbrOpaqueRenderFeature::update_lights(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
-                                           FrameResources& frame)
+void PbrOpaqueRenderFeature::update_lights(orendergraph::RenderGraph& rg, FrameResources& frame)
 {
+    auto light_mapper = [this](const auto& light, Entity entity)
+    { 
+        return gpu_component_data(light, entity, m_desc.transforms); 
+    };
+
     const uint32_t frame_index = m_desc.graphics.current_frame();
     auto& context = m_pbr_node->context();
     m_directional_light_events.capture(m_desc.events);
     m_point_light_events.capture(m_desc.events);
     m_spot_light_events.capture(m_desc.events);
 
-    if (frame.directional_lights.process_frame(cmd, rg, m_directional_light_events.get_events(frame_index), m_desc.transforms))
+    if (frame.directional_lights.process_frame(rg, m_directional_light_events.get_events(frame_index), light_mapper))
     {
         auto& buffer = frame.directional_lights.get_buffer();
         frame.directional_light_write.write_info.buffers[0].buffer = buffer.get_handle();
@@ -759,7 +698,7 @@ void PbrOpaqueRenderFeature::update_lights(orendergraph::RenderGraph& rg, ogfx::
         context.update_resource_set(rg, frame.directional_light_write);
     }
 
-    if (frame.point_lights.process_frame(cmd, rg, m_point_light_events.get_events(frame_index), m_desc.transforms))
+    if (frame.point_lights.process_frame(rg, m_point_light_events.get_events(frame_index), light_mapper))
     {
         auto& buffer = frame.point_lights.get_buffer();
         frame.point_light_write.write_info.buffers[0].buffer = buffer.get_handle();
@@ -767,17 +706,13 @@ void PbrOpaqueRenderFeature::update_lights(orendergraph::RenderGraph& rg, ogfx::
         context.update_resource_set(rg, frame.point_light_write);
     }
 
-    if (frame.spot_lights.process_frame(cmd, rg, m_spot_light_events.get_events(frame_index), m_desc.transforms))
+    if (frame.spot_lights.process_frame(rg, m_spot_light_events.get_events(frame_index), light_mapper))
     {
         auto& buffer = frame.spot_lights.get_buffer();
         frame.spot_light_write.write_info.buffers[0].buffer = buffer.get_handle();
         frame.spot_light_write.write_info.buffers[0].range = buffer.get_capacity();
         context.update_resource_set(rg, frame.spot_light_write);
     }
-
-    m_directional_light_events.clear(frame_index);
-    m_point_light_events.clear(frame_index);
-    m_spot_light_events.clear(frame_index);
 }
 
 void PbrOpaqueRenderFeature::update_atlas_descriptors(orendergraph::RenderGraph& rg, FrameResources& frame)
@@ -817,91 +752,105 @@ void PbrOpaqueRenderFeature::update_atlas_descriptors(orendergraph::RenderGraph&
 }
 
 
-void PbrOpaqueRenderFeature::update_shadow_light(FrameResources& frame, ShadowMapType type, Entity light,
-                                                 ShadowDirtyRecords& dirty)
+void PbrOpaqueRenderFeature::synchronize_shadow_range(FrameResources& frame, ShadowMapType type, Entity light)
 {
-    const uint32_t type_index = shadow_type_index(type);
-
-    auto& slots = frame.shadow_header_slots[type_index];
-    auto& headers = frame.shadow_header_data[type_index];
-    auto& lookups = frame.shadow_lookup_data[type_index];
-
-    const auto& settings = m_desc.shadows.projection_settings();
-
-    GpuAtlasShadowHeader header{};
-    Vector4 projection_parameters(0.0f);
-
-    uint32_t light_index = 0;
     uint32_t count = 0;
-    bool has_light = false;
+
+    switch (type)
+    {
+    case ShadowMapType::Directional:
+        if (m_desc.components.get<DirectionalLight>(light) && m_desc.components.get<DirectionalShadow>(light))
+            count = m_desc.shadows.view_count(type, light);
+
+        break;
+
+    case ShadowMapType::Spot:
+        if (m_desc.components.get<SpotLight>(light) && m_desc.components.get<SpotShadow>(light))
+            count = m_desc.shadows.view_count(type, light);
+
+        break;
+
+    case ShadowMapType::Point:
+        if (m_desc.components.get<PointLight>(light) && m_desc.components.get<PointShadow>(light))
+            count = m_desc.shadows.view_count(type, light);
+
+        break;
+    }
+
+    if (count == 0)
+    {
+        frame.shadow_view_ranges.release(type, light);
+        return;
+    }
+
+    if (!frame.shadow_view_ranges.acquire(type, light, count))
+        throw std::runtime_error("Shadow view metadata capacity exhausted");
+}
+
+
+GpuAtlasShadowView PbrOpaqueRenderFeature::make_gpu_shadow_view(ShadowMapType type, Entity light, uint32_t view_index) const
+{
+    const auto view = m_desc.shadows.shadow_view(type, light, view_index);
+    if (!view)
+        throw std::logic_error("Missing shadow atlas view");
+
+    const auto page = m_desc.shadows.atlas_page(view->placement.handle.page);
+    if (!page || page->handle.index >= m_max_atlas_descriptors || page->resolution == 0)
+        throw std::logic_error("Invalid shadow atlas page");
+
+    const auto& tile = view->placement.tile;
+    const float inverse_atlas = 1.0f / static_cast<float>(page->resolution);
+
+    GpuAtlasShadowView gpu{};
+
+    gpu.view_projection = view->view_projection;
+    gpu.atlas_uv = Vector4(tile.x * inverse_atlas, tile.y * inverse_atlas, tile.size * inverse_atlas, tile.size * inverse_atlas);
+    gpu.distances.w = static_cast<float>(view->resolution);
+    gpu.indices = {page->handle.index, static_cast<uint32_t>(type), view_index, 0u};
+
+    const auto settings = m_desc.shadows.projection_settings();
 
     switch (type)
     {
     case ShadowMapType::Directional:
     {
-        const auto* directional = m_desc.components.get<DirectionalLight>(light);
-        const auto* shadow = m_desc.components.get<DirectionalShadow>(light);
+        const auto* cascade = m_desc.shadows.cascade_info(light, view_index);
+        if (!cascade)
+            throw std::logic_error("Missing directional cascade metadata");
 
-        if (directional)
-        {
-            has_light = true;
-            light_index = m_desc.components.get_storage<DirectionalLight>().get_index(light);
+        gpu.distances = Vector4(cascade->cascade.near_distance, cascade->cascade.far_distance,
+                                cascade->cascade.render_far_distance, static_cast<float>(view->resolution));
 
-            if (shadow)
-            {
-                count = m_desc.shadows.view_count(type, light);
-                header = make_shadow_header(*shadow, 0, count);
-            }
-        }
+        gpu.projection_parameters = Vector4(cascade->projection.near_plane, cascade->projection.far_plane,
+                                            1.0f / (2.0f * cascade->projection.half_extent), 0.0f);
+
         break;
     }
 
     case ShadowMapType::Spot:
     {
         const auto* spot = m_desc.components.get<SpotLight>(light);
-        const auto* shadow = m_desc.components.get<SpotShadow>(light);
+        if (!spot)
+            throw std::logic_error("Missing spot light component");
 
-        if (spot)
-        {
-            has_light = true;
-            light_index = m_desc.components.get_storage<SpotLight>().get_index(light);
+        const float near_plane = std::max(settings.spot_near_plane, 0.001f);
+        const float far_plane = std::max(spot->range, near_plane + 0.01f);
+        const float projection_scale = 0.5f / std::tan(spot->outer_angle * 0.5f);
+        gpu.projection_parameters = Vector4(near_plane, far_plane, projection_scale, 0.0f);
 
-            if (shadow)
-            {
-                count = m_desc.shadows.view_count(type, light);
-                header = make_shadow_header(*shadow, 0, count);
-
-                const float near_plane = std::max(settings.spot_near_plane, 0.001f);
-                const float far_plane = std::max(spot->range, near_plane + 0.01f);
-                const float projection_scale = 0.5f / std::tan(spot->outer_angle * 0.5f);
-
-                projection_parameters = Vector4(near_plane, far_plane, projection_scale, 0.0f);
-            }
-        }
         break;
     }
 
     case ShadowMapType::Point:
     {
         const auto* point = m_desc.components.get<PointLight>(light);
-        const auto* shadow = m_desc.components.get<PointShadow>(light);
+        if (!point)
+            throw std::logic_error("Missing point light component");
 
-        if (point)
-        {
-            has_light = true;
-            light_index = m_desc.components.get_storage<PointLight>().get_index(light);
+        const float near_plane = std::max(settings.point_near_plane, 0.001f);
+        const float far_plane = std::max(point->range, near_plane + 0.01f);
+        gpu.projection_parameters = Vector4(near_plane, far_plane, 0.0f, 0.0f);
 
-            if (shadow)
-            {
-                count = m_desc.shadows.view_count(type, light);
-                header = make_shadow_header(*shadow, 0, count);
-
-                const float near_plane = std::max(settings.point_near_plane, 0.001f);
-                const float far_plane = std::max(point->range, near_plane + 0.01f);
-
-                projection_parameters = Vector4(near_plane, far_plane, 0.0f, 0.0f);
-            }
-        }
         break;
     }
 
@@ -909,261 +858,334 @@ void PbrOpaqueRenderFeature::update_shadow_light(FrameResources& frame, ShadowMa
         throw std::logic_error("Invalid shadow map type");
     }
 
-    if (count == 0)
-    {
-        frame.shadow_view_ranges.release(type, light);
-        if (const auto index = slots.find(light))
-        {
-            headers[*index] = {};
-            dirty.headers[type_index].push_back(*index);
-
-            slots.release(light);
-        }
-    }
-    else
-    {
-        std::vector<GpuAtlasShadowView> views;
-        views.reserve(count);
-
-        for (uint32_t j = 0; j < count; ++j)
-        {
-            const auto view = m_desc.shadows.shadow_view(type, light, j);
-            if (!view)
-                throw std::logic_error("Missing shadow atlas view");
-
-            const auto page = m_desc.shadows.atlas_page(view->placement.handle.page);
-            if (!page || page->handle.index >= m_max_atlas_descriptors)
-                throw std::logic_error("Invalid shadow atlas page");
-
-            const auto& tile = view->placement.tile;
-            const float inverse_atlas = 1.0f / static_cast<float>(page->resolution);
-
-            GpuAtlasShadowView gpu{};
-            gpu.view_projection = view->view_projection;
-            gpu.atlas_uv = Vector4(tile.x * inverse_atlas, tile.y * inverse_atlas, tile.size * inverse_atlas, tile.size * inverse_atlas);
-            gpu.distances.w = static_cast<float>(view->resolution);
-            gpu.projection_parameters = projection_parameters;
-            gpu.indices = {page->handle.index, static_cast<uint32_t>(type), j, 0u};
-
-            if (type == ShadowMapType::Directional)
-            {
-                const auto* cascade = m_desc.shadows.cascade_info(light, j);
-                if (!cascade)
-                    throw std::logic_error("Missing cascade metadata");
-
-                gpu.distances = Vector4(cascade->cascade.near_distance, cascade->cascade.far_distance,
-                                        cascade->cascade.render_far_distance, static_cast<float>(view->resolution));
-
-                gpu.projection_parameters = Vector4(cascade->projection.near_plane, cascade->projection.far_plane,
-                                                    1.0f / (2.0f * cascade->projection.half_extent), 0.0f);
-            }
-
-            views.push_back(gpu);
-        }
-
-        // Allocate or reuse view range
-        const auto range = frame.shadow_view_ranges.acquire(type, light, count);
-        if (!range)
-            throw std::runtime_error("Shadow view metadata capacity exhausted");
-
-        const uint32_t header_index = slots.acquire(light);
-        if (headers.size() <= header_index)
-            headers.resize(size_t(header_index) + 1);
-
-        header.view_range = {range->first, range->count, 0u, 0u};
-        headers[header_index] = header;
-        dirty.headers[type_index].push_back(header_index);
-
-        auto& records = frame.shadow_view_data;
-        const size_t required = size_t(range->first) + range->count;
-        if (records.size() < required)
-            records.resize(required);
-
-        for (uint32_t j = 0; j < count; ++j)
-        {
-            const uint32_t record_index = range->first + j;
-            records[record_index] = views[j];
-            dirty.views.push_back(record_index);
-        }
-    }
-
-    // Lookups follow the light component's ECS storage index
-    if (has_light)
-    {
-        if (lookups.size() <= light_index)
-            lookups.resize(size_t(light_index) + 1);
-
-        GpuAtlasShadowLookup lookup{};
-        if (const auto header_index = slots.find(light))
-            lookup.data_index = *header_index;
-
-        lookups[light_index] = lookup;
-        dirty.lookups[type_index].push_back(light_index);
-    }
+    return gpu;
 }
 
-void PbrOpaqueRenderFeature::reconcile_light_lookups(FrameResources& frame, ShadowDirtyRecords& dirty, bool force_all)
+
+void PbrOpaqueRenderFeature::upload_shadow_views(orendergraph::RenderGraph& rg, FrameResources& frame,
+                                                 const std::unordered_set<ShadowViewOwner, ShadowViewOwnerHash>& dirty,
+                                                 bool full_snapshot)
 {
-    auto reconcile = [&]<typename TLight>(ShadowMapType type)
+    const uint64_t required_size = std::max<uint64_t>(sizeof(GpuAtlasShadowView), uint64_t(frame.shadow_view_ranges.capacity()) * sizeof(GpuAtlasShadowView));
+    const uint64_t previous_capacity = frame.shadow_views.get_capacity();
+    if (!frame.shadow_views.ensure_capacity(rg, required_size))
     {
-        const uint32_t type_index = shadow_type_index(type);
-        if (!force_all && !frame.light_order_dirty[type_index])
+        throw std::runtime_error("Unable to grow shadow view GPU buffer");
+    }
+
+    const bool resized = frame.shadow_views.get_capacity() != previous_capacity;
+    if (resized)
+    {
+        auto& write = frame.shadow_views_write;
+        write.write_info.buffers[0].buffer = frame.shadow_views.get_handle();
+        write.write_info.buffers[0].range = frame.shadow_views.get_capacity();
+        m_pbr_node->context().update_resource_set(rg, write);
+    }
+
+    auto write_light = [&](ShadowMapType type, Entity entity)
+    {
+        const auto range = frame.shadow_view_ranges.find(type, entity);
+        if (!range)
             return;
 
-        auto& storage = m_desc.components.get_storage<TLight>();
-        auto& previous = frame.light_order[type_index];
-        auto& lookups = frame.shadow_lookup_data[type_index];
-        auto& slots = frame.shadow_header_slots[type_index];
-
-        std::vector<Entity> current;
-        current.reserve(storage.size());
-        for (uint32_t i = 0; i < storage.size(); ++i)
-            current.push_back(storage.entity_at(i));
-
-        const size_t count = std::max({previous.size(), current.size(), size_t{1}});
-        if (lookups.size() < count)
-            lookups.resize(count);
-
-        for (size_t i = 0; i < count; ++i)
+        std::vector<GpuAtlasShadowView> views;
+        views.reserve(range->count);
+        for (uint32_t j = 0; j < range->count; ++j)
         {
-            const bool old_exists = i < previous.size();
-            const bool new_exists = i < current.size();
-            const bool changed = force_all || old_exists != new_exists || (old_exists && new_exists && previous[i] != current[i]);
-            if (!changed)
-                continue;
-
-            GpuAtlasShadowLookup lookup{};
-            if (new_exists)
-            {
-                if (const auto header = slots.find(current[i]))
-                    lookup.data_index = *header;
-            }
-
-            lookups[i] = lookup;
-            dirty.lookups[type_index].push_back(static_cast<uint32_t>(i));
+            views.push_back(make_gpu_shadow_view(type, entity, j));
         }
 
-        previous = std::move(current);
-        frame.light_order_dirty[type_index] = false;
+        ogfx::BufferWriteInfo write{};
+        write.offset = uint64_t(range->first) * sizeof(GpuAtlasShadowView);
+        write.size = uint64_t(range->count) * sizeof(GpuAtlasShadowView);
+        write.data = views.data();
+
+        rg.get_resource(frame.shadow_views.get_handle())->write(write);
     };
 
-    reconcile.template operator()<DirectionalLight>(ShadowMapType::Directional);
-    reconcile.template operator()<SpotLight>(ShadowMapType::Spot);
-    reconcile.template operator()<PointLight>(ShadowMapType::Point);
-}
+    if (full_snapshot || resized)
+    {
+        for (Entity entity : m_desc.components.entities_with<DirectionalShadow>())
+            write_light(ShadowMapType::Directional, entity);
 
-void PbrOpaqueRenderFeature::upload_shadow_changes(orendergraph::RenderGraph& rg, FrameResources& frame,
-                                                   ShadowDirtyRecords& dirty)
-{
-    auto& context = m_pbr_node->context();
+        for (Entity entity : m_desc.components.entities_with<SpotShadow>())
+            write_light(ShadowMapType::Spot, entity);
 
-    upload_modified_records(rg, context, frame.directional_shadows, frame.directional_shadow_write, frame.shadow_header_data[0], 
-                            dirty.headers[0]);
+        for (Entity entity : m_desc.components.entities_with<PointShadow>())
+            write_light(ShadowMapType::Point, entity);
 
-    upload_modified_records(rg, context, frame.spot_shadows, frame.spot_shadow_write, frame.shadow_header_data[1],
-                            dirty.headers[1]);
+        return;
+    }
 
-    upload_modified_records(rg, context, frame.point_shadows, frame.point_shadow_write, frame.shadow_header_data[2],
-                            dirty.headers[2]);
-
-    upload_modified_records(rg, context, frame.shadow_views, frame.shadow_views_write, frame.shadow_view_data,
-                            dirty.views);
-
-    upload_modified_records(rg, context, frame.directional_shadow_lookup, frame.directional_lookup_write, frame.shadow_lookup_data[0], 
-                            dirty.lookups[0]);
-
-    upload_modified_records(rg, context, frame.spot_shadow_lookup, frame.spot_lookup_write, frame.shadow_lookup_data[1],
-                            dirty.lookups[1]);
-
-    upload_modified_records(rg, context, frame.point_shadow_lookup, frame.point_lookup_write, frame.shadow_lookup_data[2], 
-                            dirty.lookups[2]);
+    for (const ShadowViewOwner& owner : dirty)
+    {
+        write_light(owner.type, owner.light);
+    }
 }
 
 void PbrOpaqueRenderFeature::update_shadows(orendergraph::RenderGraph& rg, FrameResources& frame)
 {
+    auto header_mapper = [this, &frame](ShadowMapType type)
+    {
+        return [this, &frame, type](const auto& shadow, Entity entity) -> GpuAtlasShadowHeader
+        {
+            const auto range = frame.shadow_view_ranges.find(type, entity);
+
+            if (!range)
+                return {};
+
+            return make_shadow_header(shadow, range->first, range->count);
+        };
+    };
+
+    auto lookup_mapper = [this, &frame](ShadowMapType type)
+    {
+        return [this, &frame, type](const auto&, Entity entity) -> GpuAtlasShadowLookup
+        {
+            GpuAtlasShadowLookup lookup{};
+            if (!frame.shadow_view_ranges.find(type, entity))
+                return lookup;
+
+            switch (type)
+            {
+            case ShadowMapType::Directional:
+                if (m_desc.components.get<DirectionalShadow>(entity))
+                    lookup.data_index = m_desc.components.get_storage<DirectionalShadow>().get_index(entity);
+
+                break;
+
+            case ShadowMapType::Spot:
+                if (m_desc.components.get<SpotShadow>(entity))
+                    lookup.data_index = m_desc.components.get_storage<SpotShadow>().get_index(entity);
+
+                break;
+
+            case ShadowMapType::Point:
+                if (m_desc.components.get<PointShadow>(entity))
+                    lookup.data_index = m_desc.components.get_storage<PointShadow>().get_index(entity);
+
+                break;
+            }
+
+            return lookup;
+        };
+    };
+
+    const uint32_t frame_index = m_desc.graphics.current_frame();
+
+    m_directional_shadow_events.capture(m_desc.events);
+    m_spot_shadow_events.capture(m_desc.events);
+    m_point_shadow_events.capture(m_desc.events);
+
+    const auto& directional_events = m_directional_shadow_events.get_events(frame_index);
+    const auto& spot_events = m_spot_shadow_events.get_events(frame_index);
+    const auto& point_events = m_point_shadow_events.get_events(frame_index);
+
+    const auto& directional_light_events = m_directional_light_events.get_events(frame_index);
+    const auto& spot_light_events = m_spot_light_events.get_events(frame_index);
+    const auto& point_light_events = m_point_light_events.get_events(frame_index);
+
     const auto batch = m_desc.shadows.changes_since(frame.last_shadow_change_sequence);
     const bool full_snapshot = !frame.shadows_initialized || batch.requires_snapshot;
-    const bool light_order_changed = std::any_of(frame.light_order_dirty.begin(), frame.light_order_dirty.end(),
-                                                 [](bool changed) { return changed; });
 
-    if (!full_snapshot && batch.changes.empty() && !light_order_changed)
+    using OwnerSet = std::unordered_set<ShadowViewOwner, ShadowViewOwnerHash>;
+
+    OwnerSet affected; OwnerSet dirty_views; OwnerSet refresh_headers; OwnerSet refresh_lookups;
+
+    auto collect_shadow_removals = [&](const auto& events, ShadowMapType type, const auto& storage)
+    {
+        for (const auto& event : events)
+        {
+            if (event.type != ComponentEventType::Removed)
+                continue;
+
+            refresh_lookups.insert({type, event.entity});
+
+            const uint32_t index = event.swap_info.new_index;
+            if (index < storage.size())
+            {
+                refresh_lookups.insert({type, storage.entity_at(index)});
+            }
+        }
+    };
+
+    collect_shadow_removals(directional_events, ShadowMapType::Directional, m_desc.components.get_storage<DirectionalShadow>());
+    collect_shadow_removals(spot_events, ShadowMapType::Spot, m_desc.components.get_storage<SpotShadow>());
+    collect_shadow_removals(point_events, ShadowMapType::Point, m_desc.components.get_storage<PointShadow>());
+
+    bool atlas_pages_changed = full_snapshot;
+
+    for (const ShadowChange& change : batch.changes)
+    {
+        switch (change.kind)
+        {
+        case ShadowChangeKind::LightUpdated:
+        case ShadowChangeKind::LightRemoved:
+        {
+            const ShadowViewOwner owner{change.light_type, change.light};
+
+            affected.insert(owner);
+            dirty_views.insert(owner);
+            break;
+        }
+
+        case ShadowChangeKind::PageCreated:
+        case ShadowChangeKind::PageRemoved:
+            atlas_pages_changed = true;
+            break;
+        }
+    }
+
+    const bool has_component_events = !directional_events.empty() || !spot_events.empty() || !point_events.empty() ||
+                                      !directional_light_events.empty() || !spot_light_events.empty() || !point_light_events.empty();
+
+    if (!full_snapshot && batch.changes.empty() && !has_component_events)
     {
         return;
     }
 
-    ShadowDirtyRecords dirty{};
-    bool atlas_pages_changed = full_snapshot;
+    // A snapshot rebuilds the range table from the current ECS state
     if (full_snapshot)
     {
         frame.shadow_view_ranges = ShadowViewRangeTable{};
-        frame.shadow_header_slots = {};
-        frame.shadow_header_data = {};
-        frame.shadow_lookup_data = {};
-        frame.light_order = {};
-        frame.shadow_view_data.clear();
 
-        for (Entity light : m_desc.components.entities_with<DirectionalShadow>())
-        {
-            update_shadow_light(frame, ShadowMapType::Directional, light, dirty);
-        }
+        for (Entity e : m_desc.components.entities_with<DirectionalShadow>())
+            affected.insert({ShadowMapType::Directional, e});
 
-        for (Entity light : m_desc.components.entities_with<SpotShadow>())
-        {
-            update_shadow_light(frame, ShadowMapType::Spot, light, dirty);
-        }
+        for (Entity e : m_desc.components.entities_with<SpotShadow>())
+            affected.insert({ShadowMapType::Spot, e});
 
-        for (Entity light : m_desc.components.entities_with<PointShadow>())
-        {
-            update_shadow_light(frame, ShadowMapType::Point, light, dirty);
-        }
+        for (Entity e : m_desc.components.entities_with<PointShadow>())
+            affected.insert({ShadowMapType::Point, e});
     }
-    else
+
+    // Synchronize allocation metadata
+    for (const ShadowViewOwner& owner : affected)
     {
-        std::unordered_set<ShadowViewOwner, ShadowViewOwnerHash> changed_lights;
-        for (const ShadowChange& change : batch.changes)
+        const auto previous = frame.shadow_view_ranges.find(owner.type, owner.light);
+        synchronize_shadow_range(frame, owner.type, owner.light);
+        const auto current = frame.shadow_view_ranges.find(owner.type, owner.light);
+
+        const bool availability_changed = previous.has_value() != current.has_value();
+        const bool range_changed = availability_changed || (previous && current && (previous->first != current->first || previous->count != current->count));
+        if (range_changed)
         {
-            switch (change.kind)
+            dirty_views.insert(owner);
+            refresh_headers.insert(owner);
+        }
+
+        if (availability_changed)
+            refresh_lookups.insert(owner);
+    }
+
+    upload_shadow_views(rg, frame, dirty_views, full_snapshot);
+
+    auto process_component_buffer = [&](auto& component_buffer, auto& descriptor, const auto& events, auto&& mapper)
+    {
+        const bool resized = component_buffer.process_frame(rg, events, mapper, full_snapshot);
+        if (resized)
+        {
+            const auto& buffer = component_buffer.get_buffer();
+            descriptor.write_info.buffers[0].buffer = buffer.get_handle();
+            descriptor.write_info.buffers[0].range = buffer.get_capacity();
+            m_pbr_node->context().update_resource_set(rg, descriptor);
+        }
+    };
+
+    process_component_buffer(frame.directional_shadows, frame.directional_shadow_write, directional_events,
+                             header_mapper(ShadowMapType::Directional));
+
+    process_component_buffer(frame.spot_shadows, frame.spot_shadow_write, spot_events,
+                             header_mapper(ShadowMapType::Spot));
+
+    process_component_buffer(frame.point_shadows, frame.point_shadow_write, point_events,
+                             header_mapper(ShadowMapType::Point));
+
+    auto has_shadow_component_event = [&](const ShadowViewOwner& owner)
+    {
+        auto contains_entity = [&](const auto& events)
+        {
+            return std::any_of(events.begin(), events.end(), [&](const auto& event)
+                               { return event.entity == owner.light && event.type != ComponentEventType::Removed; });
+        };
+
+        switch (owner.type)
+        {
+        case ShadowMapType::Directional:
+            return contains_entity(directional_events);
+
+        case ShadowMapType::Spot:
+            return contains_entity(spot_events);
+
+        case ShadowMapType::Point:
+            return contains_entity(point_events);
+        }
+
+        return false;
+    };
+
+    if (!full_snapshot)
+    {
+        for (const ShadowViewOwner& owner : refresh_headers)
+        {
+            if (has_shadow_component_event(owner))
+                continue;
+
+            switch (owner.type)
             {
-            case ShadowChangeKind::LightUpdated:
-            case ShadowChangeKind::LightRemoved:
-                changed_lights.insert({change.light_type, change.light});
+            case ShadowMapType::Directional:
+                frame.directional_shadows.write_component(owner.light, rg, header_mapper(ShadowMapType::Directional));
                 break;
 
-            case ShadowChangeKind::PageCreated:
-            case ShadowChangeKind::PageRemoved:
-                atlas_pages_changed = true;
+            case ShadowMapType::Spot:
+                frame.spot_shadows.write_component(owner.light, rg, header_mapper(ShadowMapType::Spot));
+                break;
+
+            case ShadowMapType::Point:
+                frame.point_shadows.write_component(owner.light, rg, header_mapper(ShadowMapType::Point));
                 break;
             }
         }
+    }
 
-        for (const ShadowViewOwner& owner : changed_lights)
+    process_component_buffer(frame.directional_shadow_lookup, frame.directional_lookup_write, directional_light_events, lookup_mapper(ShadowMapType::Directional));
+    process_component_buffer(frame.spot_shadow_lookup, frame.spot_lookup_write, spot_light_events, lookup_mapper(ShadowMapType::Spot));
+    process_component_buffer(frame.point_shadow_lookup, frame.point_lookup_write, point_light_events, lookup_mapper(ShadowMapType::Point));
+
+    if (!full_snapshot)
+    {
+        for (const ShadowViewOwner& owner : refresh_lookups)
         {
-            update_shadow_light(frame, owner.type, owner.light, dirty);
+            switch (owner.type)
+            {
+            case ShadowMapType::Directional:
+                frame.directional_shadow_lookup.write_component(owner.light, rg, lookup_mapper(ShadowMapType::Directional));
+                break;
+
+            case ShadowMapType::Spot:
+                frame.spot_shadow_lookup.write_component(owner.light, rg, lookup_mapper(ShadowMapType::Spot));
+                break;
+
+            case ShadowMapType::Point:
+                frame.point_shadow_lookup.write_component(owner.light, rg, lookup_mapper(ShadowMapType::Point));
+                break;
+            }
         }
     }
 
-    // Atlas descriptors change only when pages change
     if (atlas_pages_changed)
         update_atlas_descriptors(rg, frame);
 
-    // Repairs ECS light indices
-    reconcile_light_lookups(frame, dirty, full_snapshot);
-
-    // Upload affected ranges, restoring complete buffers only
-    // when their underlying allocation has grown/replaced
-    upload_shadow_changes(rg, frame, dirty);
-
-    // Advance only after every upload succeeds
     frame.last_shadow_change_sequence = batch.latest_sequence;
     frame.shadows_initialized = true;
 
-    // Every frame-in-flight slot must consume an entry before the producer may discard it
+    // Keep journal entries until every frame-in-flight resource has processed them
     const bool all_initialized = std::all_of(m_frame_resources.begin(), m_frame_resources.end(),
                                              [](const FrameResources& value) { return value.shadows_initialized; });
 
     if (all_initialized)
     {
-        uint64_t minimum = batch.latest_sequence;
+        uint64_t minimum = frame.last_shadow_change_sequence;
         for (const FrameResources& value : m_frame_resources)
         {
             minimum = std::min(minimum, value.last_shadow_change_sequence);

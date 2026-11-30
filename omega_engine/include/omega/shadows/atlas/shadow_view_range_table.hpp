@@ -42,9 +42,7 @@ struct ShadowViewOwnerHash
     {
         size_t hash = EntityHash{}(key.light);
         const size_t value = static_cast<uint8_t>(key.type);
-
         hash ^= value + size_t{0x9e3779b9} + (hash << 6) + (hash >> 2);
-
         return hash;
     }
 };

@@ -4,6 +4,7 @@
 #include <omega/core/component/component_event.hpp>
 #include <omega/core/entity/entity.hpp>
 #include <omega/graphics/resources/gpu_dynamic_buffer.hpp>
+#include <omega/graphics/resources/gpu_component_data.hpp>
 
 #include <orendergraph/resource_handle.hpp>
 
@@ -27,36 +28,32 @@ namespace omega
 class ComponentSystem;
 template <typename T> class ComponentStorage;
 
-template <typename T> class ComponentGpuBuffer
+template <typename T, typename TGpu = GpuComponentData<T>> class ComponentGpuBuffer
 {
   public:
     ComponentGpuBuffer(ComponentSystem& components);
 
     bool create(orendergraph::RenderGraph& rg);
 
-    template <typename... TArgs>
-    bool process_frame(ogfx::CommandBuffer& cmd, orendergraph::RenderGraph& rg,
-                       const std::vector<ComponentEvent<T>>& events,
-                       TArgs&&... args);
+    template <typename Mapper>
+    bool process_frame(orendergraph::RenderGraph& rg, const std::vector<ComponentEvent<T>>& events, Mapper&& mapper,
+                       bool force_upload_all = false);
 
-    template <typename... TArgs>
-    void upload_all(ComponentStorage<T>& storage, orendergraph::RenderGraph& rg, TArgs&&... args);
+    template <typename Mapper>
+    void upload_all(orendergraph::RenderGraph& rg, Mapper&& mapper);
 
-    template <typename... TArgs>
-    void write_component(ComponentStorage<T>& storage, Entity entity, orendergraph::RenderGraph& rg, TArgs&&... args);
-
-    template <typename... TArgs>
-    void process_events(ComponentStorage<T>& storage, ogfx::CommandBuffer& cmd, orendergraph::RenderGraph& rg,
-                        const std::vector<ComponentEvent<T>>& events,
-                        TArgs&&... args);
+    template <typename Mapper>
+    void write_component(Entity entity, orendergraph::RenderGraph& rg, Mapper&& mapper);
 
     DynamicBuffer& get_buffer();
     const DynamicBuffer& get_buffer() const;
 
   private:
     ComponentSystem& m_components;
-
     DynamicBuffer m_buffer;
+
+    template <typename Mapper>
+    void process_events(orendergraph::RenderGraph& rg, const std::vector<ComponentEvent<T>>& events, Mapper&& mapper);
 };
 
 } // namespace omega
