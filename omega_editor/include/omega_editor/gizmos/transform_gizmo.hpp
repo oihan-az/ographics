@@ -31,11 +31,28 @@ class TransformGizmo
     ImGuizmo::OPERATION operation() const;
     void set_operation(ImGuizmo::OPERATION operation);
 
+    bool snapping_enabled() const;
+    void set_snapping_enabled(bool enabled);
+
+    float translation_snap() const;
+    float rotation_snap() const;
+    float scale_snap() const;
+
+    void set_translation_snap(float value);
+    void set_rotation_snap(float value);
+    void set_scale_snap(float value);
+
   private:
     void handle_shortcuts();
 
     ImGuizmo::OPERATION m_operation = ImGuizmo::TRANSLATE;
     ImGuizmo::MODE m_mode = ImGuizmo::LOCAL;
+
+    bool m_snapping_enabled = false;
+
+    float m_translation_snap = 0.5f;
+    float m_rotation_snap = 15.0f;
+    float m_scale_snap = 0.1f;
 };
 
 } // namespace omega_editor

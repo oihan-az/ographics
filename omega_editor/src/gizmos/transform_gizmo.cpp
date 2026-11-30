@@ -74,10 +74,40 @@ void TransformGizmo::render(const CameraViewport& viewport, omega::Entity select
     gizmo_projection[1][1] *= -1.0f;
 #endif
 
+    float snap[3] = {};
+
+    const float* snap_ptr = nullptr;
+    if (m_snapping_enabled)
+    {
+        switch (m_operation)
+        {
+        case ImGuizmo::TRANSLATE:
+            snap[0] = m_translation_snap;
+            snap[1] = m_translation_snap;
+            snap[2] = m_translation_snap;
+            break;
+
+        case ImGuizmo::ROTATE:
+            snap[0] = m_rotation_snap;
+            break;
+
+        case ImGuizmo::SCALE:
+            snap[0] = m_scale_snap;
+            break;
+
+        default:
+            break;
+        }
+
+        snap_ptr = snap;
+    }
+
     const bool changed = ImGuizmo::Manipulate(reinterpret_cast<const float*>(&view_matrix),
                                               reinterpret_cast<const float*>(&gizmo_projection),
                                               m_operation, mode, 
-                                              reinterpret_cast<float*>(&world_matrix));
+                                              reinterpret_cast<float*>(&world_matrix), 
+                                              nullptr, 
+                                              snap_ptr);
 
     if (!changed)
         return;
@@ -118,6 +148,46 @@ ImGuizmo::OPERATION TransformGizmo::operation() const
 void TransformGizmo::set_operation(ImGuizmo::OPERATION operation)
 {
     m_operation = operation;
+}
+
+bool TransformGizmo::snapping_enabled() const
+{
+    return m_snapping_enabled;
+}
+
+void TransformGizmo::set_snapping_enabled(bool enabled)
+{
+    m_snapping_enabled = enabled;
+}
+
+float TransformGizmo::translation_snap() const
+{
+    return m_translation_snap;
+}
+
+float TransformGizmo::rotation_snap() const
+{
+    return m_rotation_snap;
+}
+
+float TransformGizmo::scale_snap() const
+{
+    return m_scale_snap;
+}
+
+void TransformGizmo::set_translation_snap(float value)
+{
+    m_translation_snap = std::max(value, 0.001f);
+}
+
+void TransformGizmo::set_rotation_snap(float value)
+{
+    m_rotation_snap = std::clamp(value, 0.1f, 180.0f);
+}
+
+void TransformGizmo::set_scale_snap(float value)
+{
+    m_scale_snap = std::max(value, 0.001f);
 }
 
 } // namespace omega_editor

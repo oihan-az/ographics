@@ -282,4 +282,33 @@ void draw_scale(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
     path.stroke();
 }
 
+
+void draw_snap(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    const float s = size / 24.0f;
+
+    const auto point = [&](float x, float y) -> ImVec2 { return {position.x + x * s, position.y + y * s}; };
+
+    const ImU32 alpha = (color >> IM_COL32_A_SHIFT) & 0xFF;
+
+    const ImU32 body_color = IM_COL32(215, 65, 75, alpha);
+    const ImU32 pole_color = color;
+
+    // Thick, curved horseshoe body
+    draw_list->PathClear();
+    draw_list->PathLineTo(point(6.0f, 7.0f));
+    draw_list->PathLineTo(point(6.0f, 13.0f));
+
+    draw_list->PathBezierCubicCurveTo(point(6.0f, 21.0f), point(18.0f, 21.0f), point(18.0f, 13.0f));
+
+    draw_list->PathLineTo(point(18.0f, 7.0f));
+    draw_list->PathStroke(body_color, 0, 6.0f * s);
+
+    // Left metallic pole
+    draw_list->AddRectFilled(point(3.0f, 3.0f), point(9.0f, 8.0f), pole_color, 0.8f * s);
+
+    // Right metallic pole
+    draw_list->AddRectFilled(point(15.0f, 3.0f), point(21.0f, 8.0f), pole_color, 0.8f * s);
+}
+
 } // namespace omega_editor::icons

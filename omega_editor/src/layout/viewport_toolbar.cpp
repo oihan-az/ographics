@@ -394,6 +394,97 @@ void ViewportToolbar::draw_transform_tools(TransformGizmo& gizmo)
     {
         gizmo.set_operation(ImGuizmo::SCALE);
     }
+
+    ImGui::SameLine(0.0f, 10.0f);
+    toolbar_separator();
+
+    ImGui::SameLine(0.0f, 8.0f);
+
+    // Toggle snapping using the same button style as the transform tools.
+    if (operation_button("##SnapToggle", gizmo.snapping_enabled() ? "Disable snapping" : "Enable snapping",
+                         gizmo.snapping_enabled(), icons::draw_snap))
+    {
+        gizmo.set_snapping_enabled(!gizmo.snapping_enabled());
+    }
+
+    // Small settings chevron
+    ImGui::SameLine(0.0f, 1.0f);
+    ImGui::SetCursorPosY((30.0f - 24.0f) * 0.5f);
+
+    constexpr ImVec2 settings_size{18.0f, 24.0f};
+    const ImVec2 position = ImGui::GetCursorScreenPos();
+    const bool clicked = ImGui::InvisibleButton("##SnapOptions", settings_size);
+    const bool hovered = ImGui::IsItemHovered();
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+
+    if (hovered)
+    {
+        draw->AddRectFilled(position, {position.x + settings_size.x, position.y + settings_size.y},
+                            ImGui::GetColorU32(ImGuiCol_ButtonHovered), 4.0f);
+    }
+
+    icons::draw_chevron(draw, {position.x + 9.0f, position.y + 12.0f}, true,
+                        ImGui::GetColorU32(hovered ? ImGuiCol_Text : ImGuiCol_TextDisabled));
+
+    if (hovered)
+        ImGui::SetTooltip("Snapping settings");
+
+    if (clicked)
+        ImGui::OpenPopup("##SnapSettings");
+
+    ImGui::SetNextWindowSizeConstraints(ImVec2(235.0f, 0.0f), ImVec2(235.0f, std::numeric_limits<float>::max()));
+
+    if (ImGui::BeginPopup("##SnapSettings"))
+    {
+        ImGui::TextUnformatted("Snapping");
+        ImGui::SameLine();
+
+        ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 65.0f);
+
+        if (ImGui::SmallButton("Reset"))
+        {
+            gizmo.set_translation_snap(0.5f);
+            gizmo.set_rotation_snap(15.0f);
+            gizmo.set_scale_snap(0.1f);
+        }
+
+        ImGui::Separator();
+        ImGui::Spacing();
+
+        auto snap_setting = [](const char* label, const char* id, float& value, float speed, float minimum,
+                               float maximum, const char* format)
+        {
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(label);
+
+            ImGui::SameLine();
+
+            ImGui::SetCursorPosX(110.0f);
+            ImGui::SetNextItemWidth(105.0f);
+
+            return ImGui::DragFloat(id, &value, speed, minimum, maximum, format, ImGuiSliderFlags_AlwaysClamp);
+        };
+
+        float translation = gizmo.translation_snap();
+        if (snap_setting("Translate", "##TranslateSnap", translation, 0.05f, 0.001f, 100.0f, "%.2f"))
+        {
+            gizmo.set_translation_snap(translation);
+        }
+
+        float rotation = gizmo.rotation_snap();
+        if (snap_setting("Rotate", "##RotateSnap", rotation, 1.0f, 0.1f, 180.0f, "%.1f"))
+        {
+            gizmo.set_rotation_snap(rotation);
+        }
+
+        float scale = gizmo.scale_snap();
+        if (snap_setting("Scale", "##ScaleSnap", scale, 0.01f, 0.001f, 10.0f, "%.2f"))
+        {
+            gizmo.set_scale_snap(scale);
+        }
+
+        ImGui::EndPopup();
+    }
 }
 
 } // namespace omega_editor
