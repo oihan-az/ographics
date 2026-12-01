@@ -8,7 +8,7 @@
 namespace omega
 {
 
-ShadowAtlasManager::ShadowAtlasManager(const ShadowAtlasSettings& settings) : m_settings(settings)
+ShadowAtlasManager::ShadowAtlasManager(const ShadowAtlasSettings& settings) : m_settings(settings), m_page_budget(m_settings.max_atlases)
 {
     if (!std::has_single_bit(settings.resolution) || !std::has_single_bit(settings.min_tile_resolution) ||
         !std::has_single_bit(settings.max_tile_resolution) || settings.max_atlases == 0 ||
@@ -90,7 +90,7 @@ std::optional<ShadowAtlasPlacement> ShadowAtlasManager::allocate(uint32_t tile_r
     }
 
     // No existing page can fit the requested tile
-    if (m_page_count >= m_settings.max_atlases)
+    if (m_page_count >= m_page_budget)
         return std::nullopt;
 
     // Create a new page
@@ -113,6 +113,54 @@ bool ShadowAtlasManager::release(ShadowAtlasRegionHandle handle)
 
     return m_pages[handle.page.index].allocator->release(handle.tile);
 }
+
+
+std::optional<ShadowAtlasPlacement> ShadowAtlasManager::relocate_to_lower_page(ShadowAtlasRegionHandle handle)
+{
+    if (!valid_page(handle.page))
+        return std::nullopt;
+
+    // Page zero cannot move to a lower index
+    if (handle.page.index == 0)
+        return std::nullopt;
+
+    PageSlot& source = m_pages[handle.page.index];
+    const auto source_tile = source.allocator->tile(handle.tile);
+    if (!source_tile)
+        return std::nullopt;
+
+    const uint32_t resolution = source_tile->size;
+
+    // Only search existing pages below the source index
+    for (uint32_t i = 0; i < handle.page.index; ++i)
+    {
+        PageSlot& destination = m_pages[i];
+        if (!destination.allocator)
+            continue;
+
+        if (destination.allocator->largest_free_tile() < resolution)
+            continue;
+
+        const auto allocation = destination.allocator->allocate(resolution);
+        if (!allocation)
+            continue;
+
+        // Reserve the destination before releasing the source
+        // If releasing fails, roll back the new allocation
+        if (!source.allocator->release(handle.tile))
+        {
+            destination.allocator->release(allocation->handle);
+            throw std::logic_error("Failed to release relocated shadow atlas region");
+        }
+
+        return ShadowAtlasPlacement{ShadowAtlasRegionHandle{ShadowAtlasPageHandle{i, destination.generation}, allocation->handle},
+                                    allocation->tile, false};
+    }
+
+    // No suitable lower-index page. Keep the original allocation
+    return std::nullopt;
+}
+
 
 std::optional<ShadowAtlasTile> ShadowAtlasManager::tile(ShadowAtlasRegionHandle handle) const
 {
@@ -176,6 +224,22 @@ std::vector<ShadowAtlasPageStats> ShadowAtlasManager::pages() const
     }
 
     return result;
+}
+
+bool ShadowAtlasManager::set_page_budget(uint32_t budget)
+{
+    if (budget == 0 || budget > m_settings.max_atlases)
+        return false;
+
+    // Reject reductions that would exclude an existing page.
+    for (const auto& page : pages())
+    {
+        if (page.page.index >= budget)
+            return false;
+    }
+
+    m_page_budget = budget;
+    return true;
 }
 
 } // namespace omega

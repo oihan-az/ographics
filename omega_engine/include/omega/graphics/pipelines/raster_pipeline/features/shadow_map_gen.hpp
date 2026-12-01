@@ -122,16 +122,11 @@ class ShadowMapGen : public orenderer::IRenderFeature
     std::optional<AtlasPageInfo> atlas_page(ShadowAtlasPageHandle page) const;
     uint32_t atlas_page_count() const { return m_atlases.page_count(); }
     const ShadowAtlasSettings& atlas_settings() const { return m_atlases.settings(); }
+    uint32_t page_budget() const { return m_atlases.page_budget(); }
+    bool set_page_budget(uint32_t budget) { return m_atlases.set_page_budget(budget); }
 
-    ShadowChangeBatch changes_since(uint64_t cursor) const
-    {
-        return m_change_journal.changes_since(cursor);
-    }
-
-    void prune_changes_through(uint64_t sequence)
-    {
-        m_change_journal.prune_through(sequence);
-    }
+    ShadowChangeBatch changes_since(uint64_t cursor) const { return m_change_journal.changes_since(cursor); }
+    void prune_changes_through(uint64_t sequence) { m_change_journal.prune_through(sequence); }
 
     orendergraph::ResourceHandle<ogfx::Image> image(ShadowMapType type, Entity light, uint32_t index = 0) const;
     orendergraph::ResourceHandle<ogfx::ImageView> sampled_view(ShadowMapType type, Entity light, uint32_t index = 0) const;
@@ -168,9 +163,15 @@ class ShadowMapGen : public orenderer::IRenderFeature
     using ShadowRegistry = std::unordered_map<Entity, std::vector<ShadowView>, EntityHash>;
     using DirtyLights = std::unordered_set<Entity, EntityHash>;
 
-    struct RetiredRegion
+    struct RetiredAtlasRegion
     {
         ShadowAtlasRegionHandle handle;
+        uint32_t frames_remaining = 0;
+    };
+
+    struct RetiredAtlasPage
+    {
+        AtlasPageResource resource;
         uint32_t frames_remaining = 0;
     };
 
@@ -197,9 +198,10 @@ class ShadowMapGen : public orenderer::IRenderFeature
     DirtyLights m_pending_spot;
     DirtyLights m_pending_point;
 
-    std::unordered_map<uint32_t, AtlasPageResource> m_pages;
-    AtlasPageResource m_fallback;
-    std::deque<RetiredRegion> m_retired_regions;
+    std::unordered_map<uint32_t, AtlasPageResource> m_atlas_pages;
+    AtlasPageResource m_atlas_fallback;
+    std::deque<RetiredAtlasRegion> m_retired_atlas_regions;
+    std::vector<RetiredAtlasPage> m_retired_atlas_pages;
 
     bool m_initial_sync = true;
     bool m_camera_dirty = true;
@@ -207,20 +209,26 @@ class ShadowMapGen : public orenderer::IRenderFeature
     orendergraph::RenderGraphNode<orendergraph::RasterContext>* m_shadow_node = nullptr;
 
     void add_node(orendergraph::RenderGraph& rg);
-    AtlasPageResource create_page_resource(orendergraph::RenderGraph& rg, uint32_t resolution);
-    void ensure_page_resource(orendergraph::RenderGraph& rg, ShadowAtlasPageHandle page);
+
+    AtlasPageResource create_atlas_page_resource(orendergraph::RenderGraph& rg, uint32_t resolution);
+    void destroy_atlas_page_resource(orendergraph::RenderGraph& rg, AtlasPageResource& page);
+    void ensure_atlas_page_resource(orendergraph::RenderGraph& rg, ShadowAtlasPageHandle page);
 
     bool update_views(orendergraph::RenderGraph& rg, ShadowRegistry& registry, Entity light, const std::vector<RequestedView>& requests);
     void remove_views(ShadowRegistry& registry, Entity light);
-    void retire_region(ShadowAtlasRegionHandle handle);
-    bool collect_retired_regions();
+    void retire_atlas_region(ShadowAtlasRegionHandle handle);
+    bool collect_retired_atlas_regions();
+    void retire_atlas_page(AtlasPageResource handle);
+    void retire_empty_atlas_pages();
+    void collect_retired_atlas_pages(orendergraph::RenderGraph& rg);
+    void compact_atlas();
 
     bool synchronize_directional(orendergraph::RenderGraph& rg, Entity light);
     bool synchronize_spot(orendergraph::RenderGraph& rg, Entity light);
     bool synchronize_point(orendergraph::RenderGraph& rg, Entity light);
     void process_events(orendergraph::RenderGraph& rg, bool retry_pending);
 
-    void initialize_fallback(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd);
+    void initialize_atlas_fallback(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd);
     void transition_all(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, bool to_depth_attachment);
     void execute_shadow_passes(ogfx::CommandBuffer& cmd);
     void execute_registry(ogfx::CommandBuffer& cmd, const ShadowRegistry& registry);

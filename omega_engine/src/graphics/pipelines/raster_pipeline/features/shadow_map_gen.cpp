@@ -86,7 +86,7 @@ void ShadowMapGen::build(orenderer::RenderFeatureContext& ctx)
     orendergraph::RenderGraph& rg = ctx.render_graph();
     add_node(rg);
 
-    m_fallback = create_page_resource(rg, 1);
+    m_atlas_fallback = create_atlas_page_resource(rg, 1);
 }
 
 const ShadowMapGen::ShadowRegistry& ShadowMapGen::registry(ShadowMapType type) const
@@ -135,8 +135,8 @@ const ShadowMapGen::DirectionalCascadeInfo* ShadowMapGen::cascade_info(Entity li
 
 std::optional<ShadowMapGen::AtlasPageInfo> ShadowMapGen::atlas_page(ShadowAtlasPageHandle page) const
 {
-    const auto it = m_pages.find(page.index);
-    if (it == m_pages.end() || it->second.handle != page)
+    const auto it = m_atlas_pages.find(page.index);
+    if (it == m_atlas_pages.end() || it->second.handle != page)
         return std::nullopt;
 
     const AtlasPageResource& resource = it->second;
@@ -146,8 +146,8 @@ std::optional<ShadowMapGen::AtlasPageInfo> ShadowMapGen::atlas_page(ShadowAtlasP
 std::vector<ShadowMapGen::AtlasPageInfo> ShadowMapGen::atlas_pages() const
 {
     std::vector<AtlasPageInfo> result;
-    result.reserve(m_pages.size());
-    for (const auto& [index, page] : m_pages)
+    result.reserve(m_atlas_pages.size());
+    for (const auto& [index, page] : m_atlas_pages)
     {
         result.push_back(AtlasPageInfo{page.handle, page.image, page.sampled_view, page.resolution});
     }
@@ -177,10 +177,10 @@ orendergraph::ResourceHandle<ogfx::ImageView> ShadowMapGen::sampled_view(ShadowM
 
 orendergraph::ResourceHandle<ogfx::ImageView> ShadowMapGen::fallback_view(ShadowMapType) const
 {
-    return m_fallback.sampled_view;
+    return m_atlas_fallback.sampled_view;
 }
 
-ShadowMapGen::AtlasPageResource ShadowMapGen::create_page_resource(orendergraph::RenderGraph& rg, uint32_t resolution)
+ShadowMapGen::AtlasPageResource ShadowMapGen::create_atlas_page_resource(orendergraph::RenderGraph& rg, uint32_t resolution)
 {
     AtlasPageResource page{};
     page.resolution = resolution;
@@ -214,10 +214,18 @@ ShadowMapGen::AtlasPageResource ShadowMapGen::create_page_resource(orendergraph:
     return page;
 }
 
-void ShadowMapGen::ensure_page_resource(orendergraph::RenderGraph& rg, ShadowAtlasPageHandle page)
+void ShadowMapGen::destroy_atlas_page_resource(orendergraph::RenderGraph& rg, AtlasPageResource& page)
 {
-    const auto it = m_pages.find(page.index);
-    if (it != m_pages.end())
+    m_shadow_node->context().remove_framebuffer(rg, m_shadow_node->descriptor(), page.framebuffer_index);
+
+    rg.release_resource(page.sampled_view);
+    rg.release_resource(page.image);
+}
+
+void ShadowMapGen::ensure_atlas_page_resource(orendergraph::RenderGraph& rg, ShadowAtlasPageHandle page)
+{
+    const auto it = m_atlas_pages.find(page.index);
+    if (it != m_atlas_pages.end())
     {
         if (it->second.handle != page)
             throw std::logic_error("ShadowMapGen: Atlas page generation mismatch");
@@ -225,33 +233,21 @@ void ShadowMapGen::ensure_page_resource(orendergraph::RenderGraph& rg, ShadowAtl
         return;
     }
 
-    AtlasPageResource resource = create_page_resource(rg, m_atlases.settings().resolution);
+    AtlasPageResource resource = create_atlas_page_resource(rg, m_atlases.settings().resolution);
     resource.handle = page;
-    m_pages.emplace(page.index, std::move(resource));
+    m_atlas_pages.emplace(page.index, std::move(resource));
     m_change_journal.record_page_created(page);
 }
 
-void ShadowMapGen::retire_region(ShadowAtlasRegionHandle handle)
+void ShadowMapGen::retire_atlas_region(ShadowAtlasRegionHandle handle)
 {
-    m_retired_regions.push_back({handle, m_desc.graphics.max_frames_in_flight() + 1u});
+    m_retired_atlas_regions.push_back({handle, m_desc.graphics.max_frames_in_flight() + 1u});
 }
 
-void ShadowMapGen::remove_views(ShadowRegistry& registry, Entity light)
-{
-    const auto it = registry.find(light);
-    if (it == registry.end())
-        return;
-
-    for (const ShadowView& view : it->second)
-        retire_region(view.placement.handle);
-
-    registry.erase(it);
-}
-
-bool ShadowMapGen::collect_retired_regions()
+bool ShadowMapGen::collect_retired_atlas_regions()
 {
     bool freed_any = false;
-    for (auto it = m_retired_regions.begin(); it != m_retired_regions.end();)
+    for (auto it = m_retired_atlas_regions.begin(); it != m_retired_atlas_regions.end();)
     {
         if (it->frames_remaining > 0)
             --it->frames_remaining;
@@ -262,7 +258,7 @@ bool ShadowMapGen::collect_retired_regions()
                 throw std::logic_error("ShadowMapGen: Invalid retired atlas allocation");
 
             freed_any = true;
-            it = m_retired_regions.erase(it);
+            it = m_retired_atlas_regions.erase(it);
         }
         else
         {
@@ -272,6 +268,126 @@ bool ShadowMapGen::collect_retired_regions()
 
     // Keep empty atlas pages alive
     return freed_any;
+}
+
+void ShadowMapGen::retire_atlas_page(AtlasPageResource handle)
+{
+    m_retired_atlas_pages.push_back({handle, m_desc.graphics.max_frames_in_flight() + 1u});
+}
+
+void ShadowMapGen::retire_empty_atlas_pages()
+{
+    for (const ShadowAtlasPageStats& stats : m_atlases.pages())
+    {
+        if (stats.allocation_count != 0)
+            continue;
+
+        const ShadowAtlasPageHandle handle = stats.page;
+
+        const auto it = m_atlas_pages.find(handle.index);
+        if (it == m_atlas_pages.end() || it->second.handle != handle)
+            throw std::logic_error("ShadowMapGen: Missing empty atlas page resource");
+
+        // Keep the resources alive until previous frames do no longer use them
+        retire_atlas_page(std::move(it->second));
+        if (!m_atlases.destroy_empty_page(handle))
+            throw std::logic_error("ShadowMapGen: Failed to destroy empty atlas page");
+
+        m_change_journal.record_page_removed(handle);
+
+        // Immediately remove from the active page registry
+        m_atlas_pages.erase(it);
+    }
+}
+
+void ShadowMapGen::collect_retired_atlas_pages(orendergraph::RenderGraph& rg)
+{
+    for (auto it = m_retired_atlas_pages.begin(); it != m_retired_atlas_pages.end();)
+    {
+        if (it->frames_remaining > 0)
+            --it->frames_remaining;
+
+        if (it->frames_remaining == 0)
+        {
+            destroy_atlas_page_resource(rg, it->resource);
+            it = m_retired_atlas_pages.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+}
+
+void ShadowMapGen::compact_atlas()
+{
+    struct Candidate
+    {
+        ShadowMapType type;
+        Entity light;
+        uint32_t view_index;
+        uint32_t page_index;
+        uint32_t resolution;
+    };
+
+    std::vector<Candidate> candidates;
+    const auto collect = [&](ShadowMapType type, const ShadowRegistry& registry)
+    {
+        for (const auto& [light, views] : registry)
+        {
+            for (uint32_t i = 0; i < views.size(); ++i)
+            {
+                const ShadowView& view = views[i];
+
+                candidates.push_back({type, light, i, view.placement.handle.page.index, view.resolution});
+            }
+        }
+    };
+
+    collect(ShadowMapType::Directional, m_directional_views);
+    collect(ShadowMapType::Spot, m_spot_views);
+    collect(ShadowMapType::Point, m_point_views);
+
+    // Pack lower-index pages first, prioritizing larger allocations
+    std::sort(candidates.begin(), candidates.end(),
+    [](const Candidate& a, const Candidate& b)
+    {
+        if (a.page_index != b.page_index)
+            return a.page_index < b.page_index;
+
+        return a.resolution > b.resolution;
+    });
+
+    const auto registry_for = [this](ShadowMapType type) -> ShadowRegistry&
+    {
+        switch (type)
+        {
+        case ShadowMapType::Directional:
+            return m_directional_views;
+        case ShadowMapType::Spot:
+            return m_spot_views;
+        case ShadowMapType::Point:
+            return m_point_views;
+        }
+
+        throw std::logic_error("Invalid shadow type");
+    };
+
+    for (const Candidate& candidate : candidates)
+    {
+        ShadowRegistry& views = registry_for(candidate.type);
+        ShadowView& view = views.at(candidate.light)[candidate.view_index];
+        const ShadowAtlasPageHandle old_page = view.placement.handle.page;
+        const auto placement = m_atlases.relocate_to_lower_page(view.placement.handle);
+        if (!placement)
+            continue;
+
+        // Update the actual placement used by the shadow renderer
+        view.placement = *placement;
+
+        // Update the GPU shadow view metadata
+        m_change_journal.record_light_updated(candidate.type, candidate.light);
+    }
 }
 
 bool ShadowMapGen::update_views(orendergraph::RenderGraph& rg, ShadowRegistry& registry, Entity light, const std::vector<RequestedView>& requests)
@@ -301,6 +417,11 @@ bool ShadowMapGen::update_views(orendergraph::RenderGraph& rg, ShadowRegistry& r
             const auto placement = m_atlases.allocate(request.resolution);
             if (!placement)
             {
+                // Create the atlas pages to match the allocator
+                for (const ShadowView& view : replacement)
+                    ensure_atlas_page_resource(rg, view.placement.handle.page);
+
+                // Release the allocated regions
                 for (ShadowAtlasRegionHandle handle : newly_allocated)
                     m_atlases.release(handle);
 
@@ -320,7 +441,7 @@ bool ShadowMapGen::update_views(orendergraph::RenderGraph& rg, ShadowRegistry& r
     try
     {
         for (const ShadowView& view : replacement)
-            ensure_page_resource(rg, view.placement.handle.page);
+            ensure_atlas_page_resource(rg, view.placement.handle.page);
     }
     catch (...)
     {
@@ -339,12 +460,24 @@ bool ShadowMapGen::update_views(orendergraph::RenderGraph& rg, ShadowRegistry& r
                                 (*old_views)[i].placement.handle.tile == replacement[i].placement.handle.tile;
 
             if (!reused)
-                retire_region((*old_views)[i].placement.handle);
+                retire_atlas_region((*old_views)[i].placement.handle);
         }
     }
 
     registry[light] = std::move(replacement);
     return true;
+}
+
+void ShadowMapGen::remove_views(ShadowRegistry& registry, Entity light)
+{
+    const auto it = registry.find(light);
+    if (it == registry.end())
+        return;
+
+    for (const ShadowView& view : it->second)
+        retire_atlas_region(view.placement.handle);
+
+    registry.erase(it);
 }
 
 bool ShadowMapGen::synchronize_directional(orendergraph::RenderGraph& rg, Entity light)
@@ -594,21 +727,21 @@ void ShadowMapGen::process_events(orendergraph::RenderGraph& rg, bool retry_pend
     m_camera_dirty = false;
 }
 
-void ShadowMapGen::initialize_fallback(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd)
+void ShadowMapGen::initialize_atlas_fallback(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd)
 {
-    if (m_fallback.initialized)
+    if (m_atlas_fallback.initialized)
         return;
 
     const auto& ctx = m_shadow_node->context();
     const auto& desc = m_shadow_node->descriptor();
-    if (m_fallback.framebuffer_index >= ctx.framebuffers.size())
+    if (m_atlas_fallback.framebuffer_index >= ctx.framebuffers.size())
         throw std::runtime_error("ShadowMapGen: Invalid fallback framebuffer index");
 
-    ogfx::Framebuffer* framebuffer = ctx.framebuffers[m_fallback.framebuffer_index];
+    ogfx::Framebuffer* framebuffer = ctx.framebuffers[m_atlas_fallback.framebuffer_index];
     if (!framebuffer)
         throw std::runtime_error("ShadowMapGen: Missing fallback framebuffer");
 
-    transition_depth_image(cmd, rg.get_resource(m_fallback.image), ogfx::ImageState::Undefined, ogfx::ImageState::DepthStencil);
+    transition_depth_image(cmd, rg.get_resource(m_atlas_fallback.image), ogfx::ImageState::Undefined, ogfx::ImageState::DepthStencil);
 
     ogfx::RenderPassBeginInfo begin{};
     begin.render_pass = ctx.render_pass;
@@ -621,14 +754,14 @@ void ShadowMapGen::initialize_fallback(orendergraph::RenderGraph& rg, ogfx::Comm
     cmd.begin_render_pass(begin);
     cmd.end_render_pass();
 
-    transition_depth_image(cmd, rg.get_resource(m_fallback.image), ogfx::ImageState::DepthStencil, ogfx::ImageState::ShaderRead);
+    transition_depth_image(cmd, rg.get_resource(m_atlas_fallback.image), ogfx::ImageState::DepthStencil, ogfx::ImageState::ShaderRead);
 
-    m_fallback.initialized = true;
+    m_atlas_fallback.initialized = true;
 }
 
 void ShadowMapGen::transition_all(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, bool to_depth_attachment)
 {
-    for (auto& [index, page] : m_pages)
+    for (auto& [index, page] : m_atlas_pages)
     {
         const auto before = to_depth_attachment
                                 ? (page.initialized ? ogfx::ImageState::ShaderRead : ogfx::ImageState::Undefined)
@@ -712,8 +845,8 @@ void ShadowMapGen::draw_shadow_casters(ogfx::CommandBuffer& cmd, const Matrix4& 
 
 void ShadowMapGen::render_shadow_view(ogfx::CommandBuffer& cmd, const ShadowView& view)
 {
-    const auto page_it = m_pages.find(view.placement.handle.page.index);
-    if (page_it == m_pages.end() || page_it->second.handle != view.placement.handle.page)
+    const auto page_it = m_atlas_pages.find(view.placement.handle.page.index);
+    if (page_it == m_atlas_pages.end() || page_it->second.handle != view.placement.handle.page)
         throw std::runtime_error("ShadowMapGen: Missing shadow atlas page");
 
     const AtlasPageResource& page = page_it->second;
@@ -838,9 +971,15 @@ void ShadowMapGen::add_node(orendergraph::RenderGraph& rg)
         [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
                orendergraph::RenderGraphNode<orendergraph::RasterContext>&)
         {
-            const bool freed_capacity = collect_retired_regions();
+            const bool freed_capacity = collect_retired_atlas_regions();
             process_events(rg, freed_capacity);
-            initialize_fallback(rg, cmd);
+            if (freed_capacity)
+                compact_atlas();
+
+            retire_empty_atlas_pages();
+            collect_retired_atlas_pages(rg);
+
+            initialize_atlas_fallback(rg, cmd);
             transition_all(rg, cmd, true);
         });
 

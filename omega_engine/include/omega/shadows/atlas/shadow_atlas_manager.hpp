@@ -51,6 +51,7 @@ class ShadowAtlasManager
 
     std::optional<ShadowAtlasPlacement> allocate(uint32_t tile_resolution);
     bool release(ShadowAtlasRegionHandle handle);
+    std::optional<ShadowAtlasPlacement> relocate_to_lower_page(ShadowAtlasRegionHandle handle);
 
     std::optional<ShadowAtlasTile> tile(ShadowAtlasRegionHandle handle) const;
 
@@ -62,6 +63,9 @@ class ShadowAtlasManager
     uint32_t page_count() const { return m_page_count; }
     const ShadowAtlasSettings& settings() const { return m_settings; }
 
+    uint32_t page_budget() const { return m_page_budget; }
+    bool set_page_budget(uint32_t budget);
+
   private:
     struct PageSlot
     {
@@ -70,6 +74,7 @@ class ShadowAtlasManager
     };
 
     ShadowAtlasSettings m_settings;
+    uint32_t m_page_budget;
 
     std::vector<PageSlot> m_pages;
     std::vector<uint32_t> m_free_page_indices;

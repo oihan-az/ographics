@@ -12,7 +12,7 @@ struct ShadowAtlasSettings
     uint32_t max_atlases = 4;
 
     uint32_t min_tile_resolution = 128;
-    uint32_t max_tile_resolution = 2048;
+    uint32_t max_tile_resolution = 4096;
 };
 
 } // namespace omega
