@@ -43,6 +43,7 @@ class RenderPipeline
     void execute(ogfx::CommandBuffer& command_buffer);
     void on_swapchain_recreated();
 
+    const std::vector<std::unique_ptr<IRenderFeature>>& features() const;
     orendergraph::RenderGraph& render_graph();
 
   protected:

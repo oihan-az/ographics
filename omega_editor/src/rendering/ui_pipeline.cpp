@@ -61,7 +61,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         desc.graphics
     };
 
-    auto& shadow_map_gen = add_feature<omega::ShadowMapGen>(shadow_map_gen_desc);
+    m_shadow_map_gen = &add_feature<omega::ShadowMapGen>(shadow_map_gen_desc);
 
     omega::PbrOpaqueRenderFeatureDesc pbr_opaque_desc
     {
@@ -73,7 +73,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         m_environment_prefilter_feature->out_image_view(),
         m_brdf_lut_gen->brdf_lut(),
         m_brdf_lut_gen->brdf_lut_view(),
-        shadow_map_gen,
+        *m_shadow_map_gen,
         desc.components,
         desc.events,
         desc.transforms,
@@ -83,7 +83,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
     
     m_pbr_opaque_feature = &add_feature<omega::PbrOpaqueRenderFeature>(pbr_opaque_desc);
 
-    m_render_graph.add_explicit_dependency(shadow_map_gen.node(), m_pbr_opaque_feature->node());
+    m_render_graph.add_explicit_dependency(m_shadow_map_gen->node(), m_pbr_opaque_feature->node());
 
     omega::SkyboxRenderFeatureDesc skybox_desc
     {

@@ -2,6 +2,7 @@
 #include <omega_editor/component_editor/component_editor.hpp>
 #include <omega_editor/layout/camera_viewport.hpp>
 #include <omega_editor/camera/editor_camera_controls.hpp>
+#include <omega_editor/layout/property_section.hpp>
 
 #include <omega/core/math/angle.hpp>
 #include <omega/core/math/quaternion.hpp>
@@ -44,17 +45,24 @@ void EditorCameraPanel::render_components()
 {
     auto& components = m_engine.components();
 
-    for (const auto& editor : m_registry.editors())
+    for (ComponentEditor& editor : m_registry.editors())
     {
         if (!editor.has(m_camera_entity, components))
             continue;
 
         ImGui::PushID(editor.name.c_str());
 
-        if (ImGui::CollapsingHeader(editor.name.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
+        if (begin_property_section("CameraComponent"))
         {
-            editor.draw(m_camera_entity, components);
+            if (ImGui::CollapsingHeader(editor.name.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
+            {
+                ImGui::Spacing();
+
+                editor.draw(m_camera_entity, components);
+            }
         }
+
+        end_property_section();
 
         ImGui::PopID();
     }

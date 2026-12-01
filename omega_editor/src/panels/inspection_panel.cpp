@@ -1,6 +1,7 @@
 #include <omega_editor/panels/inspection_panel.hpp>
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega_editor/layout/panel_slot.hpp>
+#include <omega_editor/layout/property_section.hpp>
 
 #include <omega/engine/engine.hpp>
 
@@ -331,6 +332,7 @@ void InspectionPanel::render()
             // Existing components
             const auto navigation_target = m_navigation_target;
             m_navigation_target.reset();
+
             for (ComponentEditor& editor : m_registry.editors())
             {
                 if (!editor.has(m_selected_entity, components))
@@ -338,54 +340,66 @@ void InspectionPanel::render()
 
                 ImGui::PushID(editor.name.c_str());
 
-                const float button_width = ImGui::GetFrameHeight();
+                const bool navigate = navigation_target == editor.type;
 
-                if (ImGui::BeginTable("ComponentHeader", 2))
+                if (navigate)
                 {
-                    ImGui::TableSetupColumn("Header", ImGuiTableColumnFlags_WidthStretch);
+                    ImGui::SetScrollFromPosY(ImGui::GetCursorPosY(), 0.2f);
+                }
 
-                    ImGui::TableSetupColumn("Remove", ImGuiTableColumnFlags_WidthFixed, button_width);
+                if (begin_property_section("Component"))
+                {
+                    bool opened = false;
 
-                    ImGui::TableNextRow();
+                    const float button_width = ImGui::GetFrameHeight();
 
-                    ImGui::TableSetColumnIndex(0);
-
-                    // Expand the target component
-                    if (navigation_target == editor.type)
+                    if (ImGui::BeginTable("ComponentHeader", 2))
                     {
-                        ImGui::SetNextItemOpen(true, ImGuiCond_Always);
-                    }
+                        ImGui::TableSetupColumn("Header", ImGuiTableColumnFlags_WidthStretch);
+                        ImGui::TableSetupColumn("Remove", ImGuiTableColumnFlags_WidthFixed, button_width);
 
-                    const bool opened = ImGui::CollapsingHeader(editor.name.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+                        ImGui::TableNextRow();
+                        ImGui::TableSetColumnIndex(0);
 
-                    ImGui::TableSetColumnIndex(1);
+                        // Expand the target component
+                        if (navigate)
+                            ImGui::SetNextItemOpen(true, ImGuiCond_Always);
 
-                    if (ImGui::Button("X", ImVec2(button_width, button_width)))
-                    {
-                        m_pending_action = ComponentAction::Remove;
-                        m_pending_type = editor.type;
-                    }
+                        opened = ImGui::CollapsingHeader(editor.name.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
 
-                    ImGui::EndTable();
+                        ImGui::TableSetColumnIndex(1);
 
-                    if (navigation_target == editor.type)
-                    {
-                        ImGui::SetScrollHereY(0.2f);
+                        if (ImGui::Button("X", ImVec2(button_width, button_width)))
+                        {
+                            m_pending_action = ComponentAction::Remove;
+                            m_pending_type = editor.type;
+                        }
+
+                        ImGui::EndTable();
                     }
 
                     if (opened)
                     {
+                        ImGui::Spacing();
+
                         // Draw properties
                         editor.draw(m_selected_entity, components);
 
-                        // Draw relationships and receive any navigation request
-                        if (auto target = draw_component_relationships(editor, m_selected_entity, components,
-                                                                       m_registry))
+                        // Draw relationships
+                        if (auto target =
+                                draw_component_relationships(editor, m_selected_entity, components, m_registry))
                         {
                             m_navigation_target = *target;
                         }
                     }
                 }
+                else if (navigate)
+                {
+                    // Retry navigation once the target becomes visible.
+                    m_navigation_target = editor.type;
+                }
+
+                end_property_section();
 
                 ImGui::PopID();
             }

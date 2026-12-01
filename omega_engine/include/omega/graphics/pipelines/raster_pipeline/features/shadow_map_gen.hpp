@@ -4,6 +4,9 @@
 #include <orenderer/render_feature.hpp>
 #include <orendergraph/resource_handle.hpp>
 
+#include <ogfx/image.hpp>
+#include <ogfx/image_view.hpp>
+
 #include <omega/core/component/component_event.hpp>
 #include <omega/core/entity/entity.hpp>
 #include <omega/frames_in_flight/frame_event_queue.hpp>
@@ -32,8 +35,6 @@
 
 namespace ogfx
 {
-class Image;
-class ImageView;
 class CommandBuffer;
 } // namespace ogfx
 

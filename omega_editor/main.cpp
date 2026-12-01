@@ -129,6 +129,8 @@ int main()
     engine.graphics().renderer().setup<omega_editor::UIPipeline>(pipeline_desc);
     engine.graphics().renderer().compile();
 
+    editor.set_pipeline(pipeline);
+
     using Clock = std::chrono::steady_clock;
     auto previous_frame_time = Clock::now();
 

@@ -1,0 +1,50 @@
+#include <omega_editor/component_editor/component_editor_registry.hpp>
+#include <omega_editor/component_editor/register_component_editors.hpp>
+
+#include <omega_editor/component_editor/editors/atmosphere_editor.hpp>
+#include <omega_editor/component_editor/editors/directional_light_editor.hpp>
+#include <omega_editor/component_editor/editors/directional_shadow_editor.hpp>
+#include <omega_editor/component_editor/editors/orthogonal_camera_editor.hpp>
+#include <omega_editor/component_editor/editors/perspective_camera_editor.hpp>
+#include <omega_editor/component_editor/editors/point_light_editor.hpp>
+#include <omega_editor/component_editor/editors/point_shadow_editor.hpp>
+#include <omega_editor/component_editor/editors/shadow_caster_editor.hpp>
+#include <omega_editor/component_editor/editors/spot_light_editor.hpp>
+#include <omega_editor/component_editor/editors/spot_shadow_editor.hpp>
+#include <omega_editor/component_editor/editors/transform_editor.hpp>
+
+#include <omega/atmosphere/atmosphere.hpp>
+#include <omega/camera/camera.hpp>
+#include <omega/lighting/directional_light.hpp>
+#include <omega/lighting/point_light.hpp>
+#include <omega/lighting/spot_light.hpp>
+#include <omega/shadows/directional_shadow.hpp>
+#include <omega/shadows/point_shadow.hpp>
+#include <omega/shadows/shadow_caster.hpp>
+#include <omega/shadows/spot_shadow.hpp>
+#include <omega/transform/transform.hpp>
+
+namespace omega_editor
+{
+
+void register_component_editors(ComponentEditorRegistry& registry)
+{
+    registry.register_component<omega::Transform>("Transform", edit_transform);
+
+    registry.register_component<omega::PerspectiveCamera>("Perspective Camera", edit_perspective_camera);
+    registry.register_component<omega::OrthogonalCamera>("Orthographic Camera", edit_orthogonal_camera);
+
+    registry.register_component<omega::DirectionalLight>("Directional Light", edit_directional_light);
+    registry.register_component<omega::PointLight>("Point Light", edit_point_light);
+    registry.register_component<omega::SpotLight>("Spot Light", edit_spot_light);
+
+    registry.register_component<omega::Atmosphere>("Atmosphere", edit_atmosphere);
+
+    registry.register_component<omega::DirectionalShadow>("Directional Shadow", edit_directional_shadow);
+    registry.register_component<omega::PointShadow>("Point Shadow", edit_point_shadow);
+    registry.register_component<omega::SpotShadow>("Spot Shadow", edit_spot_shadow);
+
+    registry.register_component<omega::ShadowCaster>("Shadow Caster", edit_shadow_caster);
+}
+
+} // namespace omega_editor

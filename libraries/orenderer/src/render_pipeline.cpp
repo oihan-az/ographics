@@ -33,6 +33,11 @@ void RenderPipeline::on_swapchain_recreated()
     }
 }
 
+const std::vector<std::unique_ptr<IRenderFeature>>& RenderPipeline::features() const
+{
+    return m_features;
+}
+
 orendergraph::RenderGraph& RenderPipeline::render_graph()
 {
     return m_render_graph;
