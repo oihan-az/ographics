@@ -6,6 +6,7 @@
 #include <orendergraph/node_context/blit_context.hpp>
 #include <orendergraph/node_context/clear_context.hpp>
 #include <orendergraph/node_context/compute_context.hpp>
+#include <orendergraph/node_context/resource_set_context.hpp>
 #include <orendergraph/node_context/pipeline_context.hpp>
 #include <orendergraph/node_context/raster_context.hpp>
 #include <orendergraph/node_context/ray_tracing_context.hpp>

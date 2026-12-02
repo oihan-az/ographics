@@ -29,6 +29,7 @@ target_sources(
         src/render_graph.cpp
         src/resource_pool_registry.cpp
         src/object_cache.cpp
+        src/node_context/resource_set_context.cpp
         src/node_context/pipeline_context.cpp
         src/node_context/raster_context.cpp
         src/node_context/compute_context.cpp
@@ -36,7 +37,6 @@ target_sources(
         src/node_context/blas_context.cpp
         src/node_context/tlas_context.cpp
         src/node_context/blit_context.cpp
-
 )
 
 target_link_libraries(
