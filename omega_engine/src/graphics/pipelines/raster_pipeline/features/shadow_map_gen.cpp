@@ -155,6 +155,18 @@ std::vector<ShadowMapGen::AtlasPageInfo> ShadowMapGen::atlas_pages() const
     return result;
 }
 
+bool ShadowMapGen::set_page_budget(uint32_t budget)
+{
+    const uint32_t previous = m_atlases.page_budget();
+    if (!m_atlases.set_page_budget(budget))
+        return false;
+
+    if (m_atlases.page_budget() > previous)
+        m_retry_pending = true;
+
+    return true;
+}
+
 orendergraph::ResourceHandle<ogfx::Image> ShadowMapGen::image(ShadowMapType type, Entity light, uint32_t index) const
 {
     const auto view = shadow_view(type, light, index);
@@ -178,6 +190,44 @@ orendergraph::ResourceHandle<ogfx::ImageView> ShadowMapGen::sampled_view(ShadowM
 orendergraph::ResourceHandle<ogfx::ImageView> ShadowMapGen::fallback_view(ShadowMapType) const
 {
     return m_atlas_fallback.sampled_view;
+}
+
+const ShadowLodState* ShadowMapGen::lod_state(ShadowMapType type, Entity light) const
+{
+    const ShadowLodRegistry* registry = nullptr;
+    switch (type)
+    {
+    case ShadowMapType::Spot:
+        registry = &m_spot_lod;
+        break;
+
+    case ShadowMapType::Point:
+        registry = &m_point_lod;
+        break;
+
+    default:
+        return nullptr;
+    }
+
+    const auto it = registry->find(light);
+    return it != registry->end() ? &it->second : nullptr;
+}
+
+bool ShadowMapGen::is_pending(ShadowMapType type, Entity light) const
+{
+    switch (type)
+    {
+    case ShadowMapType::Directional:
+        return m_pending_directional.contains(light);
+
+    case ShadowMapType::Spot:
+        return m_pending_spot.contains(light);
+
+    case ShadowMapType::Point:
+        return m_pending_point.contains(light);
+    }
+
+    return false;
 }
 
 ShadowMapGen::AtlasPageResource ShadowMapGen::create_atlas_page_resource(orendergraph::RenderGraph& rg, uint32_t resolution)
@@ -390,7 +440,8 @@ void ShadowMapGen::compact_atlas()
     }
 }
 
-bool ShadowMapGen::update_views(orendergraph::RenderGraph& rg, ShadowRegistry& registry, Entity light, const std::vector<RequestedView>& requests)
+bool ShadowMapGen::update_views(orendergraph::RenderGraph& rg, ShadowRegistry& registry, Entity light,
+                                const std::vector<RequestedView>& requests, bool preserve_existing)
 {
     const auto old_it = registry.find(light);
     const std::vector<ShadowView>* old_views = old_it == registry.end() ? nullptr : &old_it->second;
@@ -421,9 +472,23 @@ bool ShadowMapGen::update_views(orendergraph::RenderGraph& rg, ShadowRegistry& r
                 for (const ShadowView& view : replacement)
                     ensure_atlas_page_resource(rg, view.placement.handle.page);
 
-                // Release the allocated regions
+                // Release only unpublished allocations
                 for (ShadowAtlasRegionHandle handle : newly_allocated)
                     m_atlases.release(handle);
+
+                // Local-light view remains unchanged
+                if (preserve_existing && old_views && old_views->size() == requests.size())
+                {
+                    auto& existing = old_it->second;
+                    for (size_t j = 0; j < existing.size(); ++j)
+                    {
+                        // Keep the existing resolution and placement,
+                        // but update the light's projection matrices
+                        existing[j].view_projection = requests[j].view_projection;
+                    }
+
+                    return false;
+                }
 
                 remove_views(registry, light);
                 return false;
@@ -490,8 +555,13 @@ bool ShadowMapGen::synchronize_directional(orendergraph::RenderGraph& rg, Entity
         return true;
     }
 
-    const PerspectiveCamera* perspective = m_desc.components.get<PerspectiveCamera>(m_desc.camera);
-    const OrthogonalCamera* orthogonal = m_desc.components.get<OrthogonalCamera>(m_desc.camera);
+    const PerspectiveCamera* perspective = m_desc.camera_type == CameraType::Perspective
+                                           ? m_desc.components.get<PerspectiveCamera>(m_desc.camera)
+                                           : nullptr;
+
+    const OrthogonalCamera* orthogonal = m_desc.camera_type == CameraType::Orthographic
+                                         ? m_desc.components.get<OrthogonalCamera>(m_desc.camera)
+                                         : nullptr;
     if (!perspective && !orthogonal)
     {
         remove_views(m_directional_views, light);
@@ -500,7 +570,7 @@ bool ShadowMapGen::synchronize_directional(orendergraph::RenderGraph& rg, Entity
 
     const float camera_near = perspective ? perspective->proj.near_plane : orthogonal->proj.near_plane;
     const float camera_far = perspective ? perspective->proj.far_plane : orthogonal->proj.far_plane;
-    const CameraData camera_data = m_desc.cameras.get_camera_data(m_desc.camera);
+    const CameraData camera_data = m_desc.cameras.get_camera_data(m_desc.camera, m_desc.camera_type);
     const Matrix4& camera_world = m_desc.transforms.get_world_matrix(m_desc.camera);
 
     const Matrix4& light_world = m_desc.transforms.get_world_matrix(light);
@@ -531,18 +601,27 @@ bool ShadowMapGen::synchronize_directional(orendergraph::RenderGraph& rg, Entity
         requests.push_back(std::move(request));
     }
 
-    return update_views(rg, m_directional_views, light, requests);
+    return update_views(rg, m_directional_views, light, requests, true);
 }
 
 bool ShadowMapGen::synchronize_spot(orendergraph::RenderGraph& rg, Entity light)
 {
     const SpotShadow* shadow = m_desc.components.get<SpotShadow>(light);
     const SpotLight* spot = m_desc.components.get<SpotLight>(light);
-
     if (!shadow || !spot)
     {
         remove_views(m_spot_views, light);
+        m_spot_lod.erase(light);
         m_pending_spot.erase(light);
+        return true;
+    }
+
+    const uint32_t resolution = local_shadow_resolution(m_spot_lod, light, shadow->map.resolution);
+
+    // Shadow culled
+    if (resolution == 0)
+    {
+        remove_views(m_spot_views, light);
         return true;
     }
 
@@ -559,10 +638,10 @@ bool ShadowMapGen::synchronize_spot(orendergraph::RenderGraph& rg, Entity light)
     const Matrix4 view = inverse(world);
 
     RequestedView request{};
-    request.resolution = tile_resolution(shadow->map.resolution, m_atlases.settings());
+    request.resolution = resolution;
     request.view_projection = perspective_projection(projection) * view;
 
-    return update_views(rg, m_spot_views, light, {request});
+    return update_views(rg, m_spot_views, light, {request}, true);
 }
 
 bool ShadowMapGen::synchronize_point(orendergraph::RenderGraph& rg, Entity light)
@@ -572,7 +651,17 @@ bool ShadowMapGen::synchronize_point(orendergraph::RenderGraph& rg, Entity light
     if (!shadow || !point)
     {
         remove_views(m_point_views, light);
+        m_point_lod.erase(light);
         m_pending_point.erase(light);
+        return true;
+    }
+
+    const uint32_t resolution = local_shadow_resolution(m_point_lod, light, shadow->map.resolution);
+
+    // Shadow culled by
+    if (resolution == 0)
+    {
+        remove_views(m_point_views, light);
         return true;
     }
 
@@ -605,8 +694,6 @@ bool ShadowMapGen::synchronize_point(orendergraph::RenderGraph& rg, Entity light
                                                     {0.0f, -1.0f, 0.0f},
                                                     {0.0f, -1.0f, 0.0f}}};
 
-    const uint32_t resolution = tile_resolution(shadow->map.resolution, m_atlases.settings());
-
     std::vector<RequestedView> requests;
     requests.reserve(6);
     for (uint32_t face = 0; face < 6; ++face)
@@ -620,7 +707,7 @@ bool ShadowMapGen::synchronize_point(orendergraph::RenderGraph& rg, Entity light
         requests.push_back(std::move(request));
     }
 
-    return update_views(rg, m_point_views, light, requests);
+    return update_views(rg, m_point_views, light, requests, true);
 }
 
 void ShadowMapGen::process_events(orendergraph::RenderGraph& rg, bool retry_pending)
@@ -687,6 +774,9 @@ void ShadowMapGen::process_events(orendergraph::RenderGraph& rg, bool retry_pend
         spot_dirty.insert(m_pending_spot.begin(), m_pending_spot.end());
         point_dirty.insert(m_pending_point.begin(), m_pending_point.end());
     }
+
+    // Evaluate camera-dependent local shadow resolutions
+    evaluate_local_shadow_lod(spot_dirty, point_dirty);
 
     const auto synchronize_dirty = [this, &rg](ShadowMapType type, const DirtyLights& dirty, ShadowRegistry& views,
                                                DirtyLights& pending,
@@ -941,7 +1031,7 @@ void ShadowMapGen::add_node(orendergraph::RenderGraph& rg)
             desc.input_assembly.topology = ogfx::PrimitiveTopology::TriangleList;
             desc.input_assembly.primitive_restart_enable = false;
             desc.rasterization.polygon_mode = ogfx::PolygonMode::Fill;
-            desc.rasterization.cull_mode = ogfx::CullMode::Front;
+            desc.rasterization.cull_mode = ogfx::CullMode::Back;
             desc.rasterization.front_face = ogfx::FrontFace::CounterClockwise;
             desc.multisampling.rasterization_samples = ogfx::SampleCount::Count1;
             desc.depth_stencil.depth_test_enable = true;
@@ -972,8 +1062,9 @@ void ShadowMapGen::add_node(orendergraph::RenderGraph& rg)
                orendergraph::RenderGraphNode<orendergraph::RasterContext>&)
         {
             const bool freed_capacity = collect_retired_atlas_regions();
-            process_events(rg, freed_capacity);
-            if (freed_capacity)
+            const bool retry_requested = std::exchange(m_retry_pending, false);
+            process_events(rg, freed_capacity || retry_requested);
+            if (freed_capacity || retry_requested)
                 compact_atlas();
 
             retire_empty_atlas_pages();
@@ -997,6 +1088,120 @@ void ShadowMapGen::add_node(orendergraph::RenderGraph& rg)
         {
             // All per-tile render passes are ended explicitly
         });
+}
+
+std::optional<ShadowLodCamera> ShadowMapGen::lod_camera() const
+{
+    ShadowLodCamera camera{};
+
+    switch (m_desc.camera_type)
+    {
+    case CameraType::Perspective:
+    {
+        const auto* perspective = m_desc.components.get<PerspectiveCamera>(m_desc.camera);
+        if (!perspective)
+            return std::nullopt;
+
+        camera.near_plane = perspective->proj.near_plane;
+        camera.far_plane = perspective->proj.far_plane;
+
+        break;
+    }
+
+    case CameraType::Orthographic:
+    {
+        const auto* orthogonal = m_desc.components.get<OrthogonalCamera>(m_desc.camera);
+        if (!orthogonal)
+            return std::nullopt;
+
+        camera.near_plane = orthogonal->proj.near_plane;
+        camera.far_plane = orthogonal->proj.far_plane;
+
+        break;
+    }
+
+    default:
+        return std::nullopt;
+    }
+
+    const CameraData data = m_desc.cameras.get_camera_data(m_desc.camera, m_desc.camera_type);
+    camera.view = data.view;
+    camera.projection = data.projection;
+
+    const auto& swapchain = m_desc.graphics.swapchain();
+    camera.width = swapchain.width();
+    camera.height = swapchain.height();
+    if (camera.width == 0 || camera.height == 0)
+        return std::nullopt;
+
+    return camera;
+}
+
+void ShadowMapGen::evaluate_local_shadow_lod(DirtyLights& spot_dirty, DirtyLights& point_dirty)
+{
+    const auto& atlas = m_atlases.settings();
+    ShadowLodSettings settings = m_desc.lod_settings;
+    const auto camera = settings.enabled ? lod_camera() : std::nullopt;
+    if (!camera)
+        settings.enabled = false;
+
+    const auto evaluate = [&](Entity light, uint32_t configured_resolution, float extent, ShadowLodRegistry& registry, DirtyLights& dirty)
+    {
+        const uint32_t maximum = tile_resolution(configured_resolution, atlas);
+        const uint32_t minimum = std::min(maximum, tile_resolution(settings.min_resolution, atlas));
+
+        ShadowLodState& state = registry[light];
+        const uint32_t previous = state.desired_resolution;
+        const uint32_t desired = update_shadow_lod(state, settings, extent, minimum, maximum);
+
+        if (desired != previous)
+            dirty.insert(light);
+    };
+
+    // Spot lights
+    for (Entity light : m_desc.components.entities_with<SpotShadow>())
+    {
+        const auto* shadow = m_desc.components.get<SpotShadow>(light);
+        const auto* spot = m_desc.components.get<SpotLight>(light);
+        if (!shadow || !spot)
+            continue;
+
+        float extent = 0.0f;
+        if (camera)
+        {
+            const Matrix4& world = m_desc.transforms.get_world_matrix(light);
+            extent = projected_spot_light_extent(*camera, world, spot->range, spot->outer_angle);
+        }
+
+        evaluate(light, shadow->map.resolution, extent, m_spot_lod, spot_dirty);
+    }
+
+    // Point lights
+    for (Entity light : m_desc.components.entities_with<PointShadow>())
+    {
+        const auto* shadow = m_desc.components.get<PointShadow>(light);
+        const auto* point = m_desc.components.get<PointLight>(light);
+        if (!shadow || !point)
+            continue;
+
+        float extent = 0.0f;
+        if (camera)
+        {
+            const Matrix4& world = m_desc.transforms.get_world_matrix(light);
+            extent = projected_point_light_extent(*camera, Vector3(world[3]), point->range);
+        }
+
+        evaluate(light, shadow->map.resolution, extent, m_point_lod, point_dirty);
+    }
+}
+
+uint32_t ShadowMapGen::local_shadow_resolution(const ShadowLodRegistry& registry, Entity light, uint32_t configured_resolution) const
+{
+    const auto it = registry.find(light);
+    if (it != registry.end() && it->second.initialized)
+        return it->second.desired_resolution;
+
+    return tile_resolution(configured_resolution, m_atlases.settings());
 }
 
 } // namespace omega

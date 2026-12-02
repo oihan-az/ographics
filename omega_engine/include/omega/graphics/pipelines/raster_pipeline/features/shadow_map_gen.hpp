@@ -18,12 +18,14 @@
 #include <omega/shadows/shadow_cascades.hpp>
 #include <omega/shadows/shadow_caster.hpp>
 #include <omega/shadows/spot_shadow.hpp>
+#include <omega/shadows/shadow_lod.hpp>
 
 #include <omega/lighting/directional_light.hpp>
 #include <omega/lighting/point_light.hpp>
 #include <omega/lighting/spot_light.hpp>
 
 #include <omega/camera/camera_system.hpp>
+#include <omega/camera/camera_type.hpp>
 #include <omega/transform/transform.hpp>
 
 #include <cstdint>
@@ -70,6 +72,7 @@ struct ShadowProjectionSettings
 struct ShadowMapGenDesc
 {
     Entity camera;
+    CameraType camera_type = CameraType::Perspective;
 
     ComponentSystem& components;
     EventSystem& events;
@@ -79,6 +82,7 @@ struct ShadowMapGenDesc
 
     ShadowProjectionSettings proj_setting{};
     ShadowAtlasSettings atlas_settings{};
+    ShadowLodSettings lod_settings{};
 };
 
 class ShadowMapGen : public orenderer::IRenderFeature
@@ -88,7 +92,12 @@ class ShadowMapGen : public orenderer::IRenderFeature
 
     void build(orenderer::RenderFeatureContext& ctx) override;
 
-    void set_camera(Entity camera) { m_desc.camera = camera; m_camera_dirty = true; }
+    void set_camera(Entity camera, CameraType camera_type)
+    {
+        m_desc.camera = camera;
+        m_desc.camera_type = camera_type;
+        m_camera_dirty = true;
+    }
 
     orendergraph::RenderGraphNode<orendergraph::RasterContext>* node() const { return m_shadow_node; }
 
@@ -124,7 +133,7 @@ class ShadowMapGen : public orenderer::IRenderFeature
     uint32_t atlas_page_count() const { return m_atlases.page_count(); }
     const ShadowAtlasSettings& atlas_settings() const { return m_atlases.settings(); }
     uint32_t page_budget() const { return m_atlases.page_budget(); }
-    bool set_page_budget(uint32_t budget) { return m_atlases.set_page_budget(budget); }
+    bool set_page_budget(uint32_t budget);
 
     ShadowChangeBatch changes_since(uint64_t cursor) const { return m_change_journal.changes_since(cursor); }
     void prune_changes_through(uint64_t sequence) { m_change_journal.prune_through(sequence); }
@@ -134,6 +143,13 @@ class ShadowMapGen : public orenderer::IRenderFeature
     orendergraph::ResourceHandle<ogfx::ImageView> fallback_view(ShadowMapType type) const;
 
     ShadowProjectionSettings projection_settings() const { return m_desc.proj_setting; }
+    void set_projection_settings(const ShadowProjectionSettings& settings) { m_desc.proj_setting = settings; }
+
+    const ShadowLodSettings& lod_settings() const { return m_desc.lod_settings; }
+    void set_lod_settings(const ShadowLodSettings& settings) { m_desc.lod_settings = settings; }
+    const ShadowLodState* lod_state(ShadowMapType type, Entity light) const;
+
+    bool is_pending(ShadowMapType type, Entity light) const;
 
   private:
     struct AtlasPageResource
@@ -163,6 +179,7 @@ class ShadowMapGen : public orenderer::IRenderFeature
 
     using ShadowRegistry = std::unordered_map<Entity, std::vector<ShadowView>, EntityHash>;
     using DirtyLights = std::unordered_set<Entity, EntityHash>;
+    using ShadowLodRegistry = std::unordered_map<Entity, ShadowLodState, EntityHash>;
 
     struct RetiredAtlasRegion
     {
@@ -195,6 +212,9 @@ class ShadowMapGen : public orenderer::IRenderFeature
     ShadowRegistry m_spot_views;
     ShadowRegistry m_point_views;
 
+    ShadowLodRegistry m_spot_lod;
+    ShadowLodRegistry m_point_lod;
+
     DirtyLights m_pending_directional;
     DirtyLights m_pending_spot;
     DirtyLights m_pending_point;
@@ -206,16 +226,21 @@ class ShadowMapGen : public orenderer::IRenderFeature
 
     bool m_initial_sync = true;
     bool m_camera_dirty = true;
+    bool m_retry_pending = false;
 
     orendergraph::RenderGraphNode<orendergraph::RasterContext>* m_shadow_node = nullptr;
 
     void add_node(orendergraph::RenderGraph& rg);
 
+    std::optional<ShadowLodCamera> lod_camera() const;
+    void evaluate_local_shadow_lod(DirtyLights& spot_dirty, DirtyLights& point_dirty);
+    uint32_t local_shadow_resolution(const ShadowLodRegistry& registry, Entity light, uint32_t configured_resolution) const;
+
     AtlasPageResource create_atlas_page_resource(orendergraph::RenderGraph& rg, uint32_t resolution);
     void destroy_atlas_page_resource(orendergraph::RenderGraph& rg, AtlasPageResource& page);
     void ensure_atlas_page_resource(orendergraph::RenderGraph& rg, ShadowAtlasPageHandle page);
 
-    bool update_views(orendergraph::RenderGraph& rg, ShadowRegistry& registry, Entity light, const std::vector<RequestedView>& requests);
+    bool update_views(orendergraph::RenderGraph& rg, ShadowRegistry& registry, Entity light, const std::vector<RequestedView>& requests, bool preserve_existing = false);
     void remove_views(ShadowRegistry& registry, Entity light);
     void retire_atlas_region(ShadowAtlasRegionHandle handle);
     bool collect_retired_atlas_regions();

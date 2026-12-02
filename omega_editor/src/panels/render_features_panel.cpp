@@ -37,7 +37,6 @@ void RenderFeaturesPanel::render()
             continue;
 
         const auto* editor = m_registry.find(std::type_index(typeid(*feature)));
-
         if (!editor)
             continue;
 

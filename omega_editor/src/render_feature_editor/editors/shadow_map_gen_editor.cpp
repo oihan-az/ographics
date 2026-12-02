@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <vector>
+#include <string>
 
 namespace
 {
@@ -34,6 +35,17 @@ struct DebugAtlasPage
 
     uint64_t used_pixels = 0;
     std::vector<DebugShadowTile> tiles;
+};
+
+struct DebugShadowLodEntry
+{
+    omega::ShadowMapType type;
+    omega::Entity light;
+
+    float projected_extent = 0.0f;
+
+    uint32_t desired_resolution = 0;
+    uint32_t allocated_resolution = 0;
 };
 
 ImU32 shadow_tile_color(omega::ShadowMapType type)
@@ -70,6 +82,273 @@ const char* shadow_type_name(omega::ShadowMapType type)
     return "Unknown";
 }
 
+bool edit_shadow_lod(omega::ShadowMapGen& shadows)
+{
+    if (!ImGui::CollapsingHeader("Shadow LOD", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        return false;
+    }
+
+    auto settings = shadows.lod_settings();
+
+    bool changed = false;
+    changed |= ImGui::Checkbox("Adaptive Resolution", &settings.enabled);
+
+    ImGui::BeginDisabled(!settings.enabled);
+
+    const auto& atlas = shadows.atlas_settings();
+    if (ImGui::BeginCombo("Minimum Resolution", std::to_string(settings.min_resolution).c_str()))
+    {
+        for (uint32_t resolution = atlas.min_tile_resolution; resolution <= atlas.max_tile_resolution;)
+        {
+            const bool selected = resolution == settings.min_resolution;
+            if (ImGui::Selectable(std::to_string(resolution).c_str(), selected))
+            {
+                settings.min_resolution = resolution;
+                changed = true;
+            }
+
+            if (selected)
+                ImGui::SetItemDefaultFocus();
+
+            if (resolution >= atlas.max_tile_resolution || resolution > atlas.max_tile_resolution / 2)
+                break;
+
+            resolution *= 2;
+        }
+
+        ImGui::EndCombo();
+    }
+
+    changed |= ImGui::SliderFloat("Resolution Scale", &settings.resolution_scale, 0.1f, 2.0f, "%.2f");
+
+    ImGui::SetItemTooltip("Shadow resolution demand relative to the projected screen-space size of the light.");
+
+    changed |= ImGui::SliderFloat("Upgrade Threshold", &settings.upgrade_threshold, 1.0f, 1.5f, "%.2f");
+    changed |= ImGui::SliderFloat("Downgrade Threshold", &settings.downgrade_threshold, 0.25f, 1.0f, "%.2f");
+
+    int delay = static_cast<int>(settings.downgrade_delay_frames);
+
+    if (ImGui::SliderInt("Downgrade Delay", &delay, 0, 120, "%d frames"))
+    {
+        settings.downgrade_delay_frames = static_cast<uint32_t>(delay);
+        changed = true;
+    }
+
+    ImGui::Spacing();
+    ImGui::Separator();
+
+    ImGui::TextUnformatted("Shadow Culling");
+
+    changed |= ImGui::Checkbox("Enable Culling", &settings.culling_enabled);
+
+    ImGui::BeginDisabled(!settings.culling_enabled);
+
+    changed |= ImGui::DragFloat("Cull Threshold", &settings.cull_threshold, 1.0f, 0.0f, 128.0f, "%.0f px");
+
+    ImGui::SetItemTooltip("Remove shadow maps when the projected light "
+                          "extent falls below this threshold.");
+
+    changed |= ImGui::DragFloat("Restore Threshold", &settings.restore_threshold, 1.0f, settings.cull_threshold, 256.0f,
+                                "%.0f px");
+
+    ImGui::SetItemTooltip("Restore culled shadow maps when the projected "
+                          "light extent exceeds this threshold.");
+
+    if (settings.restore_threshold < settings.cull_threshold)
+    {
+        settings.restore_threshold = settings.cull_threshold;
+        changed = true;
+    }
+
+    int cull_delay = static_cast<int>(settings.cull_delay_frames);
+
+    if (ImGui::SliderInt("Cull Delay", &cull_delay, 0, 120, "%d frames"))
+    {
+        settings.cull_delay_frames = static_cast<uint32_t>(cull_delay);
+
+        changed = true;
+    }
+
+    ImGui::EndDisabled();
+
+    ImGui::EndDisabled();
+
+    if (changed)
+        shadows.set_lod_settings(settings);
+
+    return true;
+}
+
+void render_shadow_lod_statistics(omega::ShadowMapGen& shadows, omega::ComponentSystem& components)
+{
+    uint32_t active_count = 0;
+
+    std::vector<DebugShadowLodEntry> pending;
+    std::vector<DebugShadowLodEntry> culled;
+
+    const auto collect = [&](omega::ShadowMapType type, const auto& entities)
+    {
+        for (omega::Entity light : entities)
+        {
+            const auto* lod = shadows.lod_state(type, light);
+
+            if (!lod || !lod->initialized)
+                continue;
+
+            DebugShadowLodEntry entry{};
+            entry.type = type;
+            entry.light = light;
+            entry.projected_extent = lod->projected_extent;
+            entry.desired_resolution = lod->desired_resolution;
+
+            const auto view = shadows.shadow_view(type, light);
+            if (view)
+                entry.allocated_resolution = view->resolution;
+
+            if (shadows.is_pending(type, light))
+            {
+                pending.push_back(entry);
+            }
+            else if (lod->desired_resolution == 0 && !view)
+            {
+                culled.push_back(entry);
+            }
+            else if (view)
+            {
+                ++active_count;
+            }
+        }
+    };
+
+    collect(omega::ShadowMapType::Spot, components.entities_with<omega::SpotShadow>());
+    collect(omega::ShadowMapType::Point, components.entities_with<omega::PointShadow>());
+
+    const auto sort_entries = [](auto& entries)
+    {
+        std::sort(entries.begin(), entries.end(),
+                  [](const auto& a, const auto& b)
+                  {
+                      if (a.type != b.type)
+                          return a.type < b.type;
+
+                      return a.light.index < b.light.index;
+                  });
+    };
+
+    sort_entries(pending);
+    sort_entries(culled);
+
+    if (!ImGui::CollapsingHeader("Statistics", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        return;
+    }
+
+    ImGui::TextColored(ImVec4(0.45f, 0.75f, 0.55f, 1.0f), "Active: %u", active_count);
+    ImGui::SameLine();
+    ImGui::TextColored(ImVec4(0.90f, 0.65f, 0.35f, 1.0f), "Pending: %zu", pending.size());
+    ImGui::SameLine();
+    ImGui::TextDisabled("Culled: %zu", culled.size());
+
+    ImGui::Spacing();
+
+    // Pending allocations
+    const std::string pending_label = "Pending Allocations (" + std::to_string(pending.size()) + ")###PendingAllocations";
+    if (ImGui::TreeNode(pending_label.c_str()))
+    {
+        if (pending.empty())
+        {
+            ImGui::TextDisabled("No pending allocations.");
+        }
+        else
+        {
+            constexpr ImGuiTableFlags flags =
+                ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp;
+
+            if (ImGui::BeginTable("PendingLights", 4, flags))
+            {
+                ImGui::TableSetupColumn("Light");
+                ImGui::TableSetupColumn("Extent");
+                ImGui::TableSetupColumn("Desired");
+                ImGui::TableSetupColumn("Allocated");
+
+                ImGui::TableHeadersRow();
+
+                for (const auto& entry : pending)
+                {
+                    ImGui::TableNextRow();
+
+                    ImGui::TableSetColumnIndex(0);
+                    ImGui::Text("%s #%u", shadow_type_name(entry.type), entry.light.index);
+
+                    ImGui::TableSetColumnIndex(1);
+                    ImGui::Text("%.1f px", entry.projected_extent);
+
+                    ImGui::TableSetColumnIndex(2);
+                    ImGui::Text("%u", entry.desired_resolution);
+
+                    ImGui::TableSetColumnIndex(3);
+
+                    if (entry.allocated_resolution != 0)
+                    {
+                        ImGui::Text("%u", entry.allocated_resolution);
+                    }
+                    else
+                    {
+                        ImGui::TextDisabled("None");
+                    }
+                }
+
+                ImGui::EndTable();
+            }
+        }
+
+        ImGui::TreePop();
+    }
+
+    // Culled shadows
+    const std::string culled_label = "Culled Shadows (" + std::to_string(culled.size()) + ")###CulledShadows";
+    if (ImGui::TreeNode(culled_label.c_str()))
+    {
+        if (culled.empty())
+        {
+            ImGui::TextDisabled("No culled shadows.");
+        }
+        else
+        {
+            constexpr ImGuiTableFlags flags =
+                ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp;
+
+            if (ImGui::BeginTable("CulledLights", 3, flags))
+            {
+                ImGui::TableSetupColumn("Light");
+                ImGui::TableSetupColumn("Extent");
+                ImGui::TableSetupColumn("Reason");
+
+                ImGui::TableHeadersRow();
+
+                for (const auto& entry : culled)
+                {
+                    ImGui::TableNextRow();
+
+                    ImGui::TableSetColumnIndex(0);
+                    ImGui::Text("%s #%u", shadow_type_name(entry.type), entry.light.index);
+
+                    ImGui::TableSetColumnIndex(1);
+                    ImGui::Text("%.1f px", entry.projected_extent);
+
+                    ImGui::TableSetColumnIndex(2);
+                    ImGui::TextUnformatted(entry.projected_extent <= 0.0f ? "Off-screen" : "Small extent");
+                }
+
+                ImGui::EndTable();
+            }
+        }
+
+        ImGui::TreePop();
+    }
+}
+
 } // namespace
 
 namespace omega_editor
@@ -77,9 +356,46 @@ namespace omega_editor
 
 void edit_shadow_map_gen(omega::ShadowMapGen& shadows, omega::ComponentSystem& components)
 {
+    bool shadow_lod_open = edit_shadow_lod(shadows);
+
+    ImGui::Spacing();
+
+    if (shadow_lod_open)
+    {
+        render_shadow_lod_statistics(shadows, components);
+
+        ImGui::Spacing();
+    }
+
+    if (!ImGui::CollapsingHeader("Atlas", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        return;
+    }
+
+    const uint32_t max_pages = shadows.atlas_settings().max_atlases;
+    int budget = static_cast<int>(shadows.page_budget());
+    if (ImGui::SliderInt("Page budget", &budget, 1, static_cast<int>(max_pages)))
+    {
+        shadows.set_page_budget(static_cast<uint32_t>(budget));
+    }
+
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::SetTooltip("Maximum number of physical atlas pages the allocator "
+                          "may create. Cannot be reduced below pages currently in use.");
+    }
+
+    ImGui::TextDisabled("Descriptor capacity: %u pages", max_pages);
+
+    ImGui::Spacing();
+
+    if (!ImGui::CollapsingHeader("Capacity & Usage", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        return;
+    }
+
     // Build live page information
     std::vector<DebugAtlasPage> pages;
-
     for (const auto& page : shadows.atlas_pages())
     {
         pages.push_back({page.handle.index, page.handle.generation, page.resolution});
@@ -118,7 +434,6 @@ void edit_shadow_map_gen(omega::ShadowMapGen& shadows, omega::ComponentSystem& c
     collect(omega::ShadowMapType::Spot, components.entities_with<omega::SpotShadow>());
     collect(omega::ShadowMapType::Point, components.entities_with<omega::PointShadow>());
 
-    const uint32_t max_pages = shadows.atlas_settings().max_atlases;
     const uint32_t page_budget = shadows.page_budget(); 
     const uint32_t allocated_pages = static_cast<uint32_t>(pages.size()); 
     const uint32_t available_page_slots = page_budget > allocated_pages ? page_budget - allocated_pages : 0;
@@ -136,9 +451,6 @@ void edit_shadow_map_gen(omega::ShadowMapGen& shadows, omega::ComponentSystem& c
     const uint64_t free_pixels = total_pixels - used_pixels; 
     const float occupancy = total_pixels > 0 ? float(double(used_pixels) / double(total_pixels)) : 0.0f;
     
-    ImGui::TextUnformatted("Capacity & Usage");
-    ImGui::Separator();
-    
     ImGui::Text("Allocated pages: %u / %u", allocated_pages, page_budget);
     ImGui::Text("Maximum pages:   %u", max_pages);
     ImGui::Text("Available slots: %u", available_page_slots);
@@ -154,30 +466,6 @@ void edit_shadow_map_gen(omega::ShadowMapGen& shadows, omega::ComponentSystem& c
     ImGui::TextDisabled("%.1f%% used | %.1f%% free", occupancy * 100.0f, (1.0f - occupancy) * 100.0f);
     
     ImGui::Spacing();
-    ImGui::Separator();
-    
-    ImGui::TextUnformatted("Atlas Settings");
-    ImGui::Spacing();
-    
-    int budget = static_cast<int>(shadows.page_budget());
-    
-    if (ImGui::SliderInt("Page budget", &budget, 1, static_cast<int>(max_pages)))
-    {
-        shadows.set_page_budget(static_cast<uint32_t>(budget));
-    }
-    
-    if (ImGui::IsItemHovered())
-    {
-        ImGui::SetTooltip("Maximum number of physical atlas pages the allocator "
-                          "may create. Cannot be reduced below pages currently in use.");
-    }
-    
-    ImGui::TextDisabled("Descriptor capacity: %u pages", max_pages);
-    
-    ImGui::Spacing();
-    ImGui::Separator();
-    
-    ImGui::Separator();
     
     for (const auto& page : pages)
     {
@@ -233,7 +521,23 @@ void edit_shadow_map_gen(omega::ShadowMapGen& shadows, omega::ComponentSystem& c
             ImGui::Text("Entity: %u", hovered_tile->light.index);
             ImGui::Text("Cascade / face: %u", hovered_tile->view_index);
             ImGui::Text("Tile: (%u, %u), %u x %u", hovered_tile->x, hovered_tile->y, hovered_tile->size, hovered_tile->size);
-    
+            ImGui::Text("Allocated resolution: %u", hovered_tile->size);
+            if (shadows.is_pending(hovered_tile->type, hovered_tile->light))
+                ImGui::TextColored(ImVec4(0.90f, 0.65f, 0.35f, 1.0f), "Allocation pending");
+
+            if (const auto* lod = shadows.lod_state(hovered_tile->type, hovered_tile->light))
+            {
+                ImGui::Separator();
+
+                const auto& settings = shadows.lod_settings();
+
+                ImGui::Text("Screen extent: %.1f px", lod->projected_extent);
+                ImGui::Text("Resolution demand: %.1f px", lod->projected_extent * settings.resolution_scale);
+                ImGui::Text("Desired resolution: %u", lod->desired_resolution);
+                ImGui::Text("Downgrade frames: %u / %u", lod->downgrade_frames, settings.downgrade_delay_frames);
+                ImGui::Text("Cull frames: %u / %u", lod->cull_frames, settings.cull_delay_frames);
+            }
+
             ImGui::EndTooltip();
         }
     

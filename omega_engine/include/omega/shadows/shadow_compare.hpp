@@ -6,7 +6,7 @@ namespace omega
 
 struct ShadowCompare
 {
-    float depth_bias = 0.001f;
+    float depth_bias = 0.00001f;
     float normal_bias = 0.01f;
 };
 

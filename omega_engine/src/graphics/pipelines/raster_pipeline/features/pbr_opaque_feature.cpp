@@ -196,11 +196,17 @@ void PbrOpaqueRenderFeature::create_frame_resources(orendergraph::RenderGraph& r
 
 void PbrOpaqueRenderFeature::build(orenderer::RenderFeatureContext& ctx)
 {
+    m_desc.shadows.set_camera(m_desc.camera, m_desc.camera_type);
+
     orendergraph::RenderGraph& rg = ctx.render_graph();
+
     validate_shadow_limits(rg);
+
     create_frame_resources(rg);
     create_resources(rg);
+
     m_default_material = m_desc.graphics.materials().create(PbrOpaqueMaterial{});
+
     add_node(rg);
 }
 
@@ -208,7 +214,7 @@ void PbrOpaqueRenderFeature::set_camera(Entity camera, CameraType camera_type)
 {
     m_desc.camera = camera;
     m_desc.camera_type = camera_type;
-    m_desc.shadows.set_camera(camera);
+    m_desc.shadows.set_camera(camera, camera_type);
 }
 
 void PbrOpaqueRenderFeature::create_output_resources(orendergraph::RenderGraph& rg)
@@ -1358,13 +1364,13 @@ void PbrOpaqueRenderFeature::bind_frame_sets(ogfx::CommandBuffer& cmd, const Fra
     bind_set(cmd, ctx, 5, frame.atlas_set_index);
 }
 
-void PbrOpaqueRenderFeature::push_frame_constants(ogfx::CommandBuffer& cmd)
+void PbrOpaqueRenderFeature::push_frame_constants(ogfx::CommandBuffer& cmd, const FrameResources& frame)
 {
     auto& ctx = m_pbr_node->context();
     LightingConstants lights{};
-    lights.directional_light_count = static_cast<uint32_t>(m_desc.components.get_storage<DirectionalLight>().size());
-    lights.point_light_count = static_cast<uint32_t>(m_desc.components.get_storage<PointLight>().size());
-    lights.spot_light_count = static_cast<uint32_t>(m_desc.components.get_storage<SpotLight>().size());
+    lights.directional_light_count = frame.directional_lights.size();
+    lights.point_light_count = frame.point_lights.size();
+    lights.spot_light_count = frame.spot_lights.size();
 
     ogfx::InlineConstantsInfo push{};
     push.layout = ctx.pipeline_layout;
@@ -1499,7 +1505,7 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd, FrameRes
 
 void PbrOpaqueRenderFeature::execute(ogfx::CommandBuffer& cmd, FrameResources& frame)
 {
-    push_frame_constants(cmd);
+    push_frame_constants(cmd, frame);
     bind_frame_sets(cmd, frame);
     draw_renderables(cmd, frame);
 }

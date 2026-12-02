@@ -66,10 +66,12 @@ target_sources(
         src/model/model_system.cpp
 
         "src/shadows/shadow_cascades.cpp" 
+        "src/shadows/shadow_lod.cpp" 
         "src/shadows/atlas/shadow_atlas_allocator.cpp" 
         "src/shadows/atlas/shadow_atlas_manager.cpp" 
         "src/shadows/atlas/shadow_view_range_table.cpp" 
-        "src/shadows/atlas/shadow_change_journal.cpp")
+        "src/shadows/atlas/shadow_change_journal.cpp"
+)
 
 if(BUILD_TESTING)
     add_subdirectory(tests)

@@ -95,7 +95,7 @@ int main()
         omega::SpotLight spot_light;
         spot_light.color = {0.2f, 1.0f, 0.2f};
         spot_light.intensity = 30.0f;
-        spot_light.range = 100.0f;
+        spot_light.range = 6.0f;
         spot_light.inner_angle = omega::radians(20.0f);
         spot_light.outer_angle = omega::radians(35.0f);
         engine.components().add(spot_light_entity, spot_light);

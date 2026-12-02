@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <cstring>
+#include <cassert>
+#include <unordered_set>
 
 namespace omega
 {
@@ -43,7 +45,7 @@ bool ComponentGpuBuffer<T, TGpu>::process_frame(orendergraph::RenderGraph& rg, c
     const uint64_t previous_capacity = m_buffer.get_capacity();
 
     if (!m_buffer.ensure_capacity(rg, required_size))
-        return false;
+        throw std::runtime_error("Failed to grow GPU component buffer");
 
     const bool buffer_changed = m_buffer.get_capacity() != previous_capacity;
     if (force_upload_all || buffer_changed)
@@ -59,19 +61,18 @@ template <typename Mapper>
 void ComponentGpuBuffer<T, TGpu>::upload_all(orendergraph::RenderGraph& rg, Mapper&& mapper)
 {
     const auto& storage = m_components.get_storage<T>();
-    const uint32_t count = static_cast<uint32_t>(storage.size());
-    if (count == 0)
+    m_size = static_cast<uint32_t>(storage.size());
+    if (m_size == 0)
         return;
 
     std::vector<TGpu> data;
-    data.reserve(count);
-    for (uint32_t i = 0; i < count; ++i)
+    data.reserve(m_size);
+    for (uint32_t i = 0; i < m_size; ++i)
     {
         const Entity entity = storage.entity_at(i);
         const T* component = storage.get(entity);
-
         if (!component)
-            continue;
+            throw std::logic_error("Invalid dense component storage");
 
         data.push_back(mapper(*component, entity));
     }
@@ -109,31 +110,52 @@ template <typename T, typename TGpu>
 template <typename Mapper>
 void ComponentGpuBuffer<T, TGpu>::process_events(orendergraph::RenderGraph& rg, const std::vector<ComponentEvent<T>>& events, Mapper&& mapper)
 {
+    bool processed = false;
     const auto& storage = m_components.get_storage<T>();
+
+    std::unordered_set<uint32_t> dirty_indices;
 
     for (const auto& event : events)
     {
         switch (event.type)
         {
         case ComponentEventType::Added:
+            ++m_size;
+            [[fallthrough]];
         case ComponentEventType::Modified:
         {
-            write_component(event.entity, rg, mapper);
+            if (storage.get(event.entity))
+                dirty_indices.insert(storage.get_index(event.entity));
+
             break;
         }
 
         case ComponentEventType::Removed:
         {
-            const uint32_t index = event.swap_info.new_index;
-            if (index < storage.size())
-            {
-                write_component(storage.entity_at(index), rg, mapper);
-            }
+            assert(m_size > 0);
+            --m_size;
+
+            if (event.swap_info.new_index < storage.size())
+                dirty_indices.insert(event.swap_info.new_index);
 
             break;
         }
         }
+
+        processed = true;
     }
+
+    if (processed)
+        assert(m_size == storage.size());
+
+    for (uint32_t index : dirty_indices)
+        write_component(storage.entity_at(index), rg, mapper);
+}
+
+template <typename T, typename TGpu>
+uint32_t ComponentGpuBuffer<T, TGpu>::size() const
+{
+    return m_size;
 }
 
 template <typename T, typename TGpu>

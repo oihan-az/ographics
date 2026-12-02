@@ -45,12 +45,16 @@ template <typename T, typename TGpu = GpuComponentData<T>> class ComponentGpuBuf
     template <typename Mapper>
     void write_component(Entity entity, orendergraph::RenderGraph& rg, Mapper&& mapper);
 
+    uint32_t size() const;
+
     DynamicBuffer& get_buffer();
     const DynamicBuffer& get_buffer() const;
 
   private:
     ComponentSystem& m_components;
     DynamicBuffer m_buffer;
+
+    uint32_t m_size = 0;
 
     template <typename Mapper>
     void process_events(orendergraph::RenderGraph& rg, const std::vector<ComponentEvent<T>>& events, Mapper&& mapper);

@@ -54,6 +54,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
     omega::ShadowMapGenDesc shadow_map_gen_desc
     {
         desc.camera,
+        desc.camera_type,
         desc.components,
         desc.events,
         desc.transforms,

@@ -207,7 +207,7 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
 
     void execute(ogfx::CommandBuffer& cmd, FrameResources& frame);
     void bind_frame_sets(ogfx::CommandBuffer& cmd, const FrameResources& frame);
-    void push_frame_constants(ogfx::CommandBuffer& cmd);
+    void push_frame_constants(ogfx::CommandBuffer& cmd, const FrameResources& frame);
     void draw_renderables(ogfx::CommandBuffer& cmd, FrameResources& frame);
 };
 
