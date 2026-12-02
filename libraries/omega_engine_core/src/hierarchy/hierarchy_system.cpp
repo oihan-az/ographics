@@ -19,7 +19,7 @@ void HierarchySystem::update()
     const auto& parent_changes = m_events.get_queue<HierarchyParentChangedEvent>().get_events();
     for (const auto& event : parent_changes)
     {
-        PendingParentChange change{event.child, event.parent, event.parent.is_valid()};
+        PendingParentChange change{event.child, event.parent, event.parent.is_valid(), event.mode};
         apply_parent_change(change);
     }
 
@@ -79,7 +79,7 @@ void HierarchySystem::update()
                     add_child_to_parent(child, new_parent);
                 }
 
-                m_events.publish(HierarchyModifiedEvent{.entity = child, .old_parent = previous_parent, .new_parent = new_parent});
+                m_events.publish_current(HierarchyModifiedEvent{.entity = child, .old_parent = previous_parent, .new_parent = new_parent, .mode = HierarchyTransformMode::KeepWorld});
             }
 
             // Remove the destroyed entity from its own parent's child list
@@ -92,7 +92,7 @@ void HierarchySystem::update()
     }
 }
 
-bool HierarchySystem::set_parent(Entity child, Entity parent)
+bool HierarchySystem::set_parent(Entity child, Entity parent, HierarchyTransformMode mode)
 {
     if (!m_entities.is_valid(child) || !m_entities.is_valid(parent))
         return false;
@@ -106,15 +106,15 @@ bool HierarchySystem::set_parent(Entity child, Entity parent)
     if (would_create_cycle(child, parent))
         return false;
 
-    PendingParentChange change{child, parent, true};
-
+    PendingParentChange change{child, parent, true, mode};
     m_pending_parent_changes.insert(child, change);
-    m_events.publish(HierarchyParentChangedEvent{child, parent});
+
+    m_events.publish(HierarchyParentChangedEvent{child, parent, mode});
 
     return true;
 }
 
-bool HierarchySystem::clear_parent(Entity child)
+bool HierarchySystem::clear_parent(Entity child, HierarchyTransformMode mode)
 {
     if (!m_entities.is_alive(child))
         return false;
@@ -122,10 +122,10 @@ bool HierarchySystem::clear_parent(Entity child)
     if (!get_effective_parent(child).is_valid())
         return true;
 
-    PendingParentChange change{child, Entity::invalid(), false};
+    PendingParentChange change{child, Entity::invalid(), false, mode};
 
     m_pending_parent_changes.insert(child, change);
-    m_events.publish(HierarchyParentChangedEvent{child, Entity::invalid()});
+    m_events.publish(HierarchyParentChangedEvent{child, Entity::invalid(), mode});
 
     return true;
 }
@@ -229,17 +229,14 @@ void HierarchySystem::remove_relationship(Entity child)
 void HierarchySystem::apply_parent_change(const PendingParentChange& change)
 {
     const Entity child = change.child;
-
     if (!m_entities.is_alive(child))
         return;
 
     const Entity new_parent = change.has_parent ? change.parent : Entity::invalid();
-
     if (new_parent.is_valid() && !m_entities.is_alive(new_parent))
         return;
 
     const Entity old_parent = get_parent(child);
-
     if (old_parent == new_parent)
         return;
 
@@ -260,7 +257,7 @@ void HierarchySystem::apply_parent_change(const PendingParentChange& change)
         m_parents.erase(child);
     }
 
-    m_events.publish(HierarchyModifiedEvent{.entity = child, .old_parent = old_parent, .new_parent = new_parent});
+    m_events.publish_current(HierarchyModifiedEvent{.entity = child, .old_parent = old_parent, .new_parent = new_parent, .mode = change.mode});
 }
 
 } // namespace omega

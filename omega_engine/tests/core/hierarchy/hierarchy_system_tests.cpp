@@ -695,22 +695,51 @@ TEST_F(HierarchySystemTest, EventProcessing_NoEventsDoesNotChangeHierarchy)
     expect_child(parent, child);
 }
 
-TEST_F(HierarchySystemTest, EventProcessing_ChangesArePublishedForNextBuffer)
+TEST_F(HierarchySystemTest, EventProcessing_ChangesArePublishedForCurrentBuffer)
 {
     Entity parent = create_alive_entity();
     Entity child = create_alive_entity();
 
     ASSERT_TRUE(hierarchy.set_parent(child, parent));
 
+    const auto& queue = events.get_queue<HierarchyModifiedEvent>().get_events();
+
+    EXPECT_TRUE(queue.empty());
+
     update();
 
-    events.swap_all_buffers();
+    ASSERT_EQ(queue.size(), 1u);
+
+    EXPECT_EQ(queue.front().entity, child);
+    EXPECT_EQ(queue.front().old_parent, Entity::invalid());
+    EXPECT_EQ(queue.front().new_parent, parent);
+    EXPECT_EQ(queue.front().mode, HierarchyTransformMode::KeepWorld);
+
+    EXPECT_EQ(hierarchy.get_parent(child), parent);
+
+    // Committed notifications must not be delivered again next frame
+    update();
+
+    EXPECT_TRUE(queue.empty());
+}
+
+TEST_F(HierarchySystemTest, EventProcessing_PreservesTransformMode)
+{
+    Entity parent = create_alive_entity();
+    Entity child = create_alive_entity();
+
+    ASSERT_TRUE(hierarchy.set_parent(child, parent, HierarchyTransformMode::KeepLocal));
+
+    update();
 
     const auto& queue = events.get_queue<HierarchyModifiedEvent>().get_events();
 
-    EXPECT_FALSE(queue.empty());
-}
+    ASSERT_EQ(queue.size(), 1u);
 
+    EXPECT_EQ(queue.front().entity, child);
+    EXPECT_EQ(queue.front().new_parent, parent);
+    EXPECT_EQ(queue.front().mode, HierarchyTransformMode::KeepLocal);
+}
 
 #include <cstdint>
 #include <random>

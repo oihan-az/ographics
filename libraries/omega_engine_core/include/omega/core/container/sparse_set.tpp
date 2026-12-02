@@ -55,7 +55,6 @@ template <typename T, typename Key, typename Indexer>
 T& SparseSetContainer<T, Key, Indexer>::insert(const Key& key, const T& value)
 {
     uint32_t id = m_indexer(key);
-
     if (id >= m_sparse.size())
     {
         m_sparse.resize(id + 1, TOMBSTONE);

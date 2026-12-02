@@ -1,7 +1,7 @@
 #ifndef OMEGA_CAMERA_SYSTEM_HPP
 #define OMEGA_CAMERA_SYSTEM_HPP
 
-#include <omega/core/container/dense_indexed_cache.hpp>
+#include <omega/core/component/component_cache.hpp>
 #include <omega/core/entity/entity.hpp>
 #include <omega/core/math/matrix4.hpp>
 
@@ -43,8 +43,8 @@ class CameraSystem
     void invalidate(Entity entity);
 
   private:
-    DenseIndexedCache<CameraData> m_perspective_cache;
-    DenseIndexedCache<CameraData> m_orthogonal_cache;
+    ComponentCache<PerspectiveCamera, CameraData> m_perspective_cache;
+    ComponentCache<OrthogonalCamera, CameraData> m_orthogonal_cache;
 
     TransformSystem& m_transforms;
     ComponentSystem& m_components;

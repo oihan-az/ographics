@@ -17,6 +17,7 @@ class EventSystem
     void swap_all_buffers();
 
     template <typename Event> void publish(Event event);
+    template <typename Event> void publish_current(Event event);
     template <typename Event> EventQueue<Event>& get_queue();
 
 private:

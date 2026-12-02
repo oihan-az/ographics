@@ -34,9 +34,9 @@ bool ComponentSystem::remove_storage()
     if (!has_storage<T>())
         return false;
 
-    const auto entities = entities_with<T>();
-    for (Entity entity : entities)
-        remove<T>(entity);
+    const auto& storage = get_storage<T>();
+    if (storage.size() != 0 || storage.has_pending_changes())
+        return false;
 
     return m_storages.erase(std::type_index(typeid(T))) > 0;
 }
@@ -55,7 +55,7 @@ bool ComponentSystem::add(Entity entity, T component)
 
     // Creates the storage and registers dependencies if needed
     auto& storage = get_storage<T>();
-    if (storage.contains(entity))
+    if (storage.contains_requested(entity))
         return false;
 
     // Track newly added dependencies for rollback
@@ -95,7 +95,7 @@ bool ComponentSystem::add(Entity entity, T component)
 template <typename T> 
 bool ComponentSystem::remove(Entity entity)
 {
-    if (!has<T>(entity))
+    if (!has_requested<T>(entity))
         return false;
 
     const std::type_index component_type = typeid(T);
@@ -133,8 +133,7 @@ bool ComponentSystem::mark_dirty(Entity entity, ComponentModifiedOrigin origin)
             continue;
 
         const auto* node = m_dependency_graph.find(*it);
-        if (node->operations.has(entity))
-            node->operations.mark_dirty(entity, origin);
+        node->operations.mark_dirty(entity, origin);
     }
 
     return get_storage<T>().mark_dirty(entity, origin);
@@ -184,6 +183,37 @@ std::vector<Entity> ComponentSystem::entities_with() const
 }
 
 template <typename T> 
+bool ComponentSystem::has_requested(Entity entity) const
+{
+    const auto it = m_storages.find(std::type_index(typeid(T)));
+    if (it == m_storages.end())
+        return false;
+
+    const auto* storage = static_cast<const ComponentStorage<T>*>(it->second.get());
+    return storage->contains_requested(entity);
+}
+
+template <typename T> 
+T* ComponentSystem::get_pending(Entity entity)
+{
+    if (!has_storage<T>())
+        return nullptr;
+
+    return get_storage<T>().get_pending(entity);
+}
+
+template <typename T> 
+const T* ComponentSystem::get_pending(Entity entity) const
+{
+    const auto it = m_storages.find(std::type_index(typeid(T)));
+    if (it == m_storages.end())
+        return nullptr;
+
+    const auto* storage = static_cast<const ComponentStorage<T>*>(it->second.get());
+    return storage->get_pending(entity);
+}
+
+template <typename T> 
 void ComponentSystem::register_component_type()
 {
     const ComponentDependencyGraph::Type type = typeid(T);
@@ -191,17 +221,17 @@ void ComponentSystem::register_component_type()
         return;
 
     ComponentDependencyGraph::Operations operations;
-    operations.has = [this](Entity entity) { return has<T>(entity); };
+    operations.has = [this](Entity entity) { return has_requested<T>(entity); };
     operations.ensure = [this](Entity entity)
     {
-        if (has<T>(entity))
+        if (has_requested<T>(entity))
             return true;
 
         return get_storage<T>().add(entity, T{});
     };
     operations.remove = [this](Entity entity)
     {
-        if (!has<T>(entity))
+        if (!has_requested<T>(entity))
             return false;
 
         return get_storage<T>().remove(entity);

@@ -20,6 +20,12 @@ void EventQueue<Event>::push(Event&& event)
 }
 
 template<typename Event> 
+void EventQueue<Event>::push_current(Event&& event)
+{
+    buffer_processing.push_back(std::forward<Event>(event));
+}
+
+template<typename Event> 
 const std::vector<Event>& EventQueue<Event>::get_events() const
 {
     return buffer_processing;

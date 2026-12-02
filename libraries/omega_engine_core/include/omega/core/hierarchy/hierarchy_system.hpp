@@ -1,6 +1,7 @@
 #ifndef OMEGA_HIERARCHY_HPP
 #define OMEGA_HIERARCHY_HPP
 
+#include <omega/core/hierarchy/hierarchy_transform_mode.hpp>
 #include <omega/core/entity/entity.hpp>
 #include <omega/core/entity/entity_indexer.hpp>
 #include <omega/core/container/sparse_set.hpp>
@@ -20,8 +21,8 @@ class HierarchySystem
 
     void update();
 
-    bool set_parent(Entity child, Entity parent);
-    bool clear_parent(Entity child);
+    bool set_parent(Entity child, Entity parent, HierarchyTransformMode mode = HierarchyTransformMode::KeepWorld);
+    bool clear_parent(Entity child, HierarchyTransformMode mode = HierarchyTransformMode::KeepWorld);
 
     bool has_parent(Entity entity) const;
 
@@ -34,6 +35,7 @@ class HierarchySystem
         Entity child;
         Entity parent;
         bool has_parent;
+        HierarchyTransformMode mode = HierarchyTransformMode::KeepWorld;
     };
     SparseSetContainer<PendingParentChange, Entity> m_pending_parent_changes;
 

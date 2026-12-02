@@ -110,7 +110,6 @@ template <typename T, typename TGpu>
 template <typename Mapper>
 void ComponentGpuBuffer<T, TGpu>::process_events(orendergraph::RenderGraph& rg, const std::vector<ComponentEvent<T>>& events, Mapper&& mapper)
 {
-    bool processed = false;
     const auto& storage = m_components.get_storage<T>();
 
     std::unordered_set<uint32_t> dirty_indices;
@@ -141,12 +140,9 @@ void ComponentGpuBuffer<T, TGpu>::process_events(orendergraph::RenderGraph& rg, 
             break;
         }
         }
-
-        processed = true;
     }
 
-    if (processed)
-        assert(m_size == storage.size());
+    assert(m_size == storage.size());
 
     for (uint32_t index : dirty_indices)
         write_component(storage.entity_at(index), rg, mapper);

@@ -40,6 +40,11 @@ class ComponentSystem
 
     template <typename T> std::vector<Entity> entities_with() const;
 
+    template <typename T> bool has_requested(Entity entity) const;
+
+    template <typename T> T* get_pending(Entity entity);
+    template <typename T> const T* get_pending(Entity entity) const;
+
   private:
     std::unordered_map<std::type_index, std::unique_ptr<IComponentStorage>> m_storages;
 

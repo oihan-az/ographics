@@ -9,7 +9,7 @@ ComponentSystem::ComponentSystem(EventSystem& events, EntitySystem& entities) : 
 
 void ComponentSystem::update()
 {
-    // Process removed
+    // Process entity destruction first
     const auto& removed_queue = m_events.get_queue<EntityRemovedEvent>().get_events();
     if (!removed_queue.empty())
     {
@@ -17,9 +17,20 @@ void ComponentSystem::update()
         {
             for (auto& [_, storage] : m_storages)
             {
-                storage->remove(event.entity);
+                storage->remove_destroyed(event.entity);
             }
         }
+    }
+
+    // Commit pending component structural changes.
+    const auto& requests = m_events.get_queue<ComponentStructuralRequestEvent>().get_events();
+    for (const auto& request : requests)
+    {
+        const auto it = m_storages.find(request.component_type);
+        if (it == m_storages.end())
+            continue;
+
+        it->second->commit_pending(request.entity, request.request_id, m_entities.is_alive(request.entity));
     }
 }
 

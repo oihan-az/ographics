@@ -12,6 +12,12 @@ void EventSystem::publish(Event event)
     get_queue<Event>().push(std::move(event));
 }
 
+template <typename Event>
+void EventSystem::publish_current(Event event)
+{
+    get_queue<Event>().push_current(std::move(event));
+}
+
 template<typename Event>
 EventQueue<Event>& EventSystem::get_queue()
 {

@@ -1,7 +1,8 @@
 #ifndef OMEGA_TRANSFORM_SYSTEM_HPP
 #define OMEGA_TRANSFORM_SYSTEM_HPP
 
-#include <omega/core/container/dense_indexed_cache.hpp>
+#include <omega/core/hierarchy/hierarchy_transform_mode.hpp>
+#include <omega/core/component/component_cache.hpp>
 #include <omega/core/entity/entity.hpp>
 #include <omega/core/math/matrix4.hpp>
 
@@ -42,13 +43,14 @@ class TransformSystem
     void apply_hierarchy_change(Entity entity, std::unordered_set<Entity, EntityHash>& processed);
 
   private:
-    DenseIndexedCache<Matrix4> m_cache;
+    ComponentCache<Transform, Matrix4> m_cache;
 
     struct HierarchySnapshot
     {
         Entity entity;
         Entity old_parent;
         Matrix4 world;
+        HierarchyTransformMode mode = HierarchyTransformMode::KeepWorld;
     };
     std::unordered_map<Entity, HierarchySnapshot, EntityHash> m_hierarchy_snapshots;
 

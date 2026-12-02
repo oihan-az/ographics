@@ -21,6 +21,7 @@ class EventQueue : public IEventQueue
     void swap_buffers() override;
 
     void push(Event&& event);
+    void push_current(Event&& event);
     const std::vector<Event>& get_events() const;
 
   private:

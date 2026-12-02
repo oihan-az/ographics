@@ -40,9 +40,17 @@ void TransformSystem::prepare_hierarchy_changes()
         if (m_hierarchy_snapshots.contains(entity))
             continue;
 
-        m_hierarchy_snapshots.emplace(entity, HierarchySnapshot{.entity = entity,
-                                                                .old_parent = m_hierarchy.get_parent(entity),
-                                                                .world = calculate_world_uncached(entity)});
+        HierarchySnapshot snapshot{};
+
+        snapshot.entity = entity;
+        snapshot.old_parent = m_hierarchy.get_parent(entity);
+        snapshot.mode = event.mode;
+        if (snapshot.mode == HierarchyTransformMode::KeepWorld)
+        {
+            snapshot.world = calculate_world_uncached(entity);
+        }
+
+        m_hierarchy_snapshots.emplace(entity, std::move(snapshot));
     }
 
     // Track surviving children affected by parent destruction
@@ -66,18 +74,19 @@ void TransformSystem::prepare_hierarchy_changes()
 
 void TransformSystem::update()
 {
-    auto& storage = m_components.get_storage<Transform>();
-
-    // Process transform component events
     const auto& events = m_events.get_queue<ComponentEvent<Transform>>().get_events();
+
+    // Synchronize the component cache
+    m_cache.process_events(events);
+
+    // Process transform-specific changes
     for (const auto& event : events)
     {
         switch (event.type)
         {
         case ComponentEventType::Added:
+        case ComponentEventType::Removed:
         {
-            m_cache.resize(storage.size());
-
             invalidate(event.entity);
             mark_descendants_dirty(event.entity);
 
@@ -88,28 +97,9 @@ void TransformSystem::update()
         {
             if (event.origin == ComponentModifiedOrigin::Direct)
             {
-                // Direct modifications affect this entity and
-                // every descendant in the current frame
                 invalidate(event.entity);
                 mark_descendants_dirty(event.entity);
             }
-            else
-            {
-                // Propagated modifications do not start another
-                // descendant traversal
-                invalidate_cache(event.entity);
-            }
-
-            break;
-        }
-
-        case ComponentEventType::Removed:
-        {
-            invalidate(event.entity);
-
-            m_cache.handle_swap(event.swap_info.exchanged, event.swap_info.old_index, event.swap_info.new_index);
-
-            mark_descendants_dirty(event.entity);
 
             break;
         }
@@ -135,19 +125,15 @@ Matrix4 TransformSystem::get_world_matrix(Entity entity)
         return parent.is_valid() ? get_world_matrix(parent) : Matrix4(1.0f);
     }
 
-    auto& storage = m_components.get_storage<Transform>();
-    m_cache.resize(storage.size());
-
-    const uint32_t dense_idx = storage.get_index(entity);
-    if (!m_cache.is_dirty(dense_idx))
-        return *m_cache.get(dense_idx);
+    if (const Matrix4* cached = m_cache.get(entity))
+        return *cached;
 
     const Matrix4 local_matrix = mtx_transform(*transform);
     Matrix4 world_matrix = local_matrix;
     if (parent.is_valid())
         world_matrix = get_world_matrix(parent) * local_matrix;
 
-    m_cache.set(dense_idx, world_matrix);
+    m_cache.set(entity, world_matrix);
 
     return world_matrix;
 }
@@ -167,11 +153,18 @@ Matrix4 TransformSystem::calculate_world_uncached(Entity entity)
 
 void TransformSystem::apply_hierarchy_changes()
 {
+    // Determine the transform mode from the committed hierarchy event, rather than the requested hierarchy event
+    const auto& events = m_events.get_queue<HierarchyModifiedEvent>().get_events();
+    for (const auto& event : events)
+    {
+        const auto it = m_hierarchy_snapshots.find(event.entity);
+        if (it != m_hierarchy_snapshots.end())
+            it->second.mode = event.mode;
+    }
+
     std::unordered_set<Entity, EntityHash> processed;
     for (const auto& [key, snapshot] : m_hierarchy_snapshots)
-    {
         apply_hierarchy_change(snapshot.entity, processed);
-    }
 
     m_hierarchy_snapshots.clear();
 }
@@ -205,6 +198,14 @@ void TransformSystem::apply_hierarchy_change(Entity entity, std::unordered_set<E
     // that ultimately left the original parent unchanged
     if (snapshot.old_parent == new_parent)
         return;
+
+    // Preserve the local transform
+    if (snapshot.mode == HierarchyTransformMode::KeepLocal)
+    {
+        invalidate(entity);
+        mark_descendants_dirty(entity);
+        return;
+    }
 
     Transform* transform = m_components.get<Transform>(entity);
     if (!transform)
@@ -255,17 +256,7 @@ void TransformSystem::apply_hierarchy_change(Entity entity, std::unordered_set<E
 
 void TransformSystem::invalidate_cache(Entity entity)
 {
-    if (!m_entities.is_alive(entity))
-        return;
-
-    if (!m_components.has<Transform>(entity))
-        return;
-
-    auto& storage = m_components.get_storage<Transform>();
-    m_cache.resize(storage.size());
-
-    const uint32_t dense_idx = storage.get_index(entity);
-    m_cache.invalidate(dense_idx);
+    m_cache.invalidate(entity);
 }
 
 void TransformSystem::invalidate(Entity entity)

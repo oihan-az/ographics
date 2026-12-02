@@ -255,7 +255,7 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root)
 
                 created_entities.push_back(renderable_entity);
 
-                if (!m_components.add<Transform>(renderable_entity, node.local_transform))
+                if (!m_components.add<Transform>(renderable_entity, Transform{}))
                 {
                     rollback();
                     return false;
@@ -277,7 +277,7 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root)
                     return false;
                 }
 
-                if (!m_hierarchy.set_parent(renderable_entity, parent))
+                if (!m_hierarchy.set_parent(renderable_entity, parent, HierarchyTransformMode::KeepLocal))
                 {
                     rollback();
                     return false;
@@ -291,7 +291,7 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root)
     {
         for (uint32_t child_index : imported_model->nodes[i].children)
         {
-            if (!m_hierarchy.set_parent(node_entities[child_index], node_entities[i]))
+            if (!m_hierarchy.set_parent(node_entities[child_index], node_entities[i], HierarchyTransformMode::KeepLocal))
             {
                 rollback();
                 return false;
