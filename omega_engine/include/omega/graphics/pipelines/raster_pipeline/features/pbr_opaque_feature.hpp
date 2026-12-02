@@ -58,6 +58,7 @@ class EventSystem;
 class TransformSystem;
 class CameraSystem;
 class GraphicsSystem;
+class LightDataFeature;
 class ShadowMapGen;
 template <typename Handle, typename Hash> class ResourceSetCache;
 
@@ -73,7 +74,9 @@ struct PbrOpaqueRenderFeatureDesc
     orendergraph::ResourceHandle<ogfx::Image> brdf_lut;
     orendergraph::ResourceHandle<ogfx::ImageView> brdf_lut_view;
 
+    LightDataFeature& lights;
     ShadowMapGen& shadows;
+
     ComponentSystem& components;
     EventSystem& events;
     TransformSystem& transforms;
@@ -102,10 +105,6 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
 
     struct FrameResources
     {
-        ComponentGpuBuffer<DirectionalLight> directional_lights;
-        ComponentGpuBuffer<PointLight> point_lights;
-        ComponentGpuBuffer<SpotLight> spot_lights;
-
         ComponentGpuBuffer<DirectionalLight, GpuAtlasShadowLookup> directional_shadow_lookup;
         ComponentGpuBuffer<SpotLight, GpuAtlasShadowLookup> spot_shadow_lookup;
         ComponentGpuBuffer<PointLight, GpuAtlasShadowLookup> point_shadow_lookup;
@@ -116,10 +115,6 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
 
         ShadowViewRangeTable shadow_view_ranges;
         DynamicBuffer shadow_views;
-
-        orendergraph::ResourceWriteDesc directional_light_write;
-        orendergraph::ResourceWriteDesc point_light_write;
-        orendergraph::ResourceWriteDesc spot_light_write;
 
         orendergraph::ResourceWriteDesc directional_shadow_write;
         orendergraph::ResourceWriteDesc spot_shadow_write;
@@ -150,8 +145,7 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
         std::unordered_set<PbrMaterialHandle, PbrMaterialHash> pending_materials;
 
         FrameResources(ComponentSystem& components)
-            : directional_lights(components), point_lights(components), spot_lights(components),
-              directional_shadow_lookup(components), point_shadow_lookup(components), spot_shadow_lookup(components),
+            : directional_shadow_lookup(components), point_shadow_lookup(components), spot_shadow_lookup(components),
               directional_shadows(components), point_shadows(components), spot_shadows(components)
         {}
     };
@@ -195,8 +189,6 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
     void pre_execute(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
                      orendergraph::RenderGraphNode<orendergraph::RasterContext>& node);
 
-    void update_lights(orendergraph::RenderGraph& rg, FrameResources& frame);
-
     void synchronize_shadow_range(FrameResources& frame, ShadowMapType type, Entity light);
     GpuAtlasShadowView make_gpu_shadow_view(ShadowMapType type, Entity light, uint32_t view_index) const;
     void upload_shadow_views(orendergraph::RenderGraph& rg, FrameResources& frame, const std::unordered_set<ShadowViewOwner, ShadowViewOwnerHash>& dirty, bool full_snapshot);
@@ -207,7 +199,7 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
 
     void execute(ogfx::CommandBuffer& cmd, FrameResources& frame);
     void bind_frame_sets(ogfx::CommandBuffer& cmd, const FrameResources& frame);
-    void push_frame_constants(ogfx::CommandBuffer& cmd, const FrameResources& frame);
+    void push_frame_constants(ogfx::CommandBuffer& cmd);
     void draw_renderables(ogfx::CommandBuffer& cmd, FrameResources& frame);
 };
 

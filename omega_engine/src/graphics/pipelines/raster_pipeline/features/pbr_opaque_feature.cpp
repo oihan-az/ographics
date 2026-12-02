@@ -20,6 +20,7 @@
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/graphics/resources/gpu_light_data.hpp>
 #include <omega/graphics/resources/gpu_shadow_atlas_data.hpp>
+#include <omega/graphics/pipelines/raster_pipeline/features/light_data_feature.hpp>
 #include <omega/loader/loader.hpp>
 #include <omega/material/material_system.hpp>
 #include <omega/mesh/gpu_mesh_system.hpp>
@@ -55,14 +56,6 @@ struct DrawConstants
 {
     Matrix4 model;
     Matrix4 view_projection;
-};
-
-struct LightingConstants
-{
-    uint32_t directional_light_count = 0;
-    uint32_t point_light_count = 0;
-    uint32_t spot_light_count = 0;
-    uint32_t padding = 0;
 };
 
 struct MaterialConstants
@@ -116,13 +109,14 @@ orendergraph::ImageBinding atlas_binding(uint32_t index, orendergraph::ResourceH
     return result;
 }
 
-void bind_set(ogfx::CommandBuffer& cmd, orendergraph::RasterContext& ctx, uint32_t set_index, uint32_t physical_index)
+void bind_set(ogfx::CommandBuffer& cmd, orendergraph::RasterContext& ctx, uint32_t set_index,
+              ogfx::ResourceSet* resource_set)
 {
     ogfx::ResourceSetBindInfo binding{};
     binding.layout = ctx.pipeline_layout;
     binding.pipeline_type = ogfx::PipelineType::Graphics;
     binding.set_index = set_index;
-    binding.resource_set = ctx.resource_sets[physical_index];
+    binding.resource_set = resource_set;
     cmd.bind_resource_set(binding);
 }
 
@@ -175,10 +169,6 @@ void PbrOpaqueRenderFeature::create_frame_resources(orendergraph::RenderGraph& r
     {
         m_frame_resources.emplace_back(m_desc.components);
         FrameResources& frame = m_frame_resources.back();
-
-        frame.directional_lights.create(rg);
-        frame.point_lights.create(rg);
-        frame.spot_lights.create(rg);
 
         frame.directional_shadow_lookup.create(rg);
         frame.spot_shadow_lookup.create(rg);
@@ -335,16 +325,7 @@ void PbrOpaqueRenderFeature::on_swapchain_recreated(orenderer::RenderFeatureCont
 void PbrOpaqueRenderFeature::describe_resource_layouts(orendergraph::RasterContext::Desc& desc)
 {
     // set 0: light buffers
-    ogfx::ResourceSetLayoutDesc lights{};
-    for (uint32_t binding = 0; binding < 3; ++binding)
-    {
-        ogfx::ResourceBindingDesc b{};
-        b.binding = binding;
-        b.type = ogfx::ResourceType::StorageBuffer;
-        b.stages = ogfx::ShaderStageFlags::Fragment;
-        lights.bindings.push_back(b);
-    }
-    desc.resource_set_layouts_desc.push_back(lights);
+    desc.resource_set_layouts_desc.push_back(m_desc.lights.resource_set_layout_desc());
 
     // set 1: 5 material textures
     ogfx::ResourceSetLayoutDesc materials{};
@@ -408,27 +389,6 @@ void PbrOpaqueRenderFeature::describe_resource_sets(orendergraph::RenderGraph& r
                                                     orendergraph::RasterContext::Desc& desc)
 {
     uint32_t index = 0;
-
-    // Set 0: one light descriptor set per frame
-    for (FrameResources& frame : m_frame_resources)
-    {
-        orendergraph::ResourceSetDesc set{};
-        set.resource_set_layout_idx = 0;
-        desc.resource_sets_desc.push_back(set);
-        const uint32_t set_index = index++;
-
-        const auto directional = buffer_binding(0, frame.directional_lights.get_buffer());
-        const auto point = buffer_binding(1, frame.point_lights.get_buffer());
-        const auto spot = buffer_binding(2, frame.spot_lights.get_buffer());
-        frame.directional_light_write = single_buffer_write(set_index, directional);
-        frame.point_light_write = single_buffer_write(set_index, point);
-        frame.spot_light_write = single_buffer_write(set_index, spot);
-
-        orendergraph::ResourceWriteDesc initial{};
-        initial.resource_set_idx = set_index;
-        initial.write_info.buffers = {directional, point, spot};
-        desc.resource_writes_desc.push_back(initial);
-    }
 
     // Set 2: global material sampler
     {
@@ -603,7 +563,7 @@ void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
 
     ogfx::InlineConstantRange fragment_constants{};
     fragment_constants.offset = sizeof(DrawConstants);
-    fragment_constants.size = sizeof(LightingConstants) + sizeof(MaterialConstants) + sizeof(CameraConstants);
+    fragment_constants.size = sizeof(GpuLightCounts) + sizeof(MaterialConstants) + sizeof(CameraConstants);
     fragment_constants.stages = ogfx::ShaderStageFlags::Fragment;
     desc.inline_constants_ranges.push_back(fragment_constants);
 
@@ -669,7 +629,10 @@ void PbrOpaqueRenderFeature::pre_execute(orendergraph::RenderGraph& rg, ogfx::Co
     uint32_t frame_index = m_desc.graphics.current_frame();
     FrameResources& frame = m_frame_resources[frame_index];
 
-    update_lights(rg, frame);
+    m_directional_light_events.capture(m_desc.events);
+    m_point_light_events.capture(m_desc.events);
+    m_spot_light_events.capture(m_desc.events);
+
     update_shadows(rg, frame);
 
     m_directional_light_events.clear(frame_index);
@@ -681,44 +644,6 @@ void PbrOpaqueRenderFeature::pre_execute(orendergraph::RenderGraph& rg, ogfx::Co
 
     update_materials(frame);
     orendergraph::NodePreExecute<orendergraph::RasterContext>::execute(rg, cmd, node);
-}
-
-void PbrOpaqueRenderFeature::update_lights(orendergraph::RenderGraph& rg, FrameResources& frame)
-{
-    auto light_mapper = [this](const auto& light, Entity entity)
-    { 
-        return gpu_component_data(light, entity, m_desc.transforms); 
-    };
-
-    const uint32_t frame_index = m_desc.graphics.current_frame();
-    auto& context = m_pbr_node->context();
-    m_directional_light_events.capture(m_desc.events);
-    m_point_light_events.capture(m_desc.events);
-    m_spot_light_events.capture(m_desc.events);
-
-    if (frame.directional_lights.process_frame(rg, m_directional_light_events.get_events(frame_index), light_mapper))
-    {
-        auto& buffer = frame.directional_lights.get_buffer();
-        frame.directional_light_write.write_info.buffers[0].buffer = buffer.get_handle();
-        frame.directional_light_write.write_info.buffers[0].range = buffer.get_capacity();
-        context.update_resource_set(rg, frame.directional_light_write);
-    }
-
-    if (frame.point_lights.process_frame(rg, m_point_light_events.get_events(frame_index), light_mapper))
-    {
-        auto& buffer = frame.point_lights.get_buffer();
-        frame.point_light_write.write_info.buffers[0].buffer = buffer.get_handle();
-        frame.point_light_write.write_info.buffers[0].range = buffer.get_capacity();
-        context.update_resource_set(rg, frame.point_light_write);
-    }
-
-    if (frame.spot_lights.process_frame(rg, m_spot_light_events.get_events(frame_index), light_mapper))
-    {
-        auto& buffer = frame.spot_lights.get_buffer();
-        frame.spot_light_write.write_info.buffers[0].buffer = buffer.get_handle();
-        frame.spot_light_write.write_info.buffers[0].range = buffer.get_capacity();
-        context.update_resource_set(rg, frame.spot_light_write);
-    }
 }
 
 void PbrOpaqueRenderFeature::update_atlas_descriptors(orendergraph::RenderGraph& rg, FrameResources& frame)
@@ -1354,23 +1279,22 @@ void PbrOpaqueRenderFeature::update_materials(FrameResources& frame)
 void PbrOpaqueRenderFeature::bind_frame_sets(ogfx::CommandBuffer& cmd, const FrameResources& frame)
 {
     auto& ctx = m_pbr_node->context();
-    const uint32_t frame_index = m_desc.graphics.current_frame();
-    const uint32_t frame_count = m_desc.graphics.max_frames_in_flight();
 
-    bind_set(cmd, ctx, 0, frame_index);
-    bind_set(cmd, ctx, 2, frame_count);
-    bind_set(cmd, ctx, 3, frame_count + 1);
-    bind_set(cmd, ctx, 4, frame.shadow_data_set_index);
-    bind_set(cmd, ctx, 5, frame.atlas_set_index);
+    const uint32_t frame_index = m_desc.graphics.current_frame();
+
+    bind_set(cmd, ctx, 0, m_desc.lights.resource_set(frame_index));
+    bind_set(cmd, ctx, 2, ctx.resource_sets[0]);
+    bind_set(cmd, ctx, 3, ctx.resource_sets[1]);
+    bind_set(cmd, ctx, 4, ctx.resource_sets[frame.shadow_data_set_index]);
+    bind_set(cmd, ctx, 5, ctx.resource_sets[frame.atlas_set_index]);
 }
 
-void PbrOpaqueRenderFeature::push_frame_constants(ogfx::CommandBuffer& cmd, const FrameResources& frame)
+void PbrOpaqueRenderFeature::push_frame_constants(ogfx::CommandBuffer& cmd)
 {
     auto& ctx = m_pbr_node->context();
-    LightingConstants lights{};
-    lights.directional_light_count = frame.directional_lights.size();
-    lights.point_light_count = frame.point_lights.size();
-    lights.spot_light_count = frame.spot_lights.size();
+
+    const uint32_t frame_index = m_desc.graphics.current_frame();
+    const GpuLightCounts lights = m_desc.lights.light_counts(frame_index);
 
     ogfx::InlineConstantsInfo push{};
     push.layout = ctx.pipeline_layout;
@@ -1384,7 +1308,7 @@ void PbrOpaqueRenderFeature::push_frame_constants(ogfx::CommandBuffer& cmd, cons
     CameraConstants camera{};
     camera.position = Vector4(Vector3(camera_world[3]), 1.0f);
     camera.forward = Vector4(normalize(Vector3(camera_world * Vector4(0.0f, 0.0f, -1.0f, 0.0f))), 0.0f);
-    push.offset = sizeof(DrawConstants) + sizeof(LightingConstants) + sizeof(MaterialConstants);
+    push.offset = sizeof(DrawConstants) + sizeof(GpuLightCounts) + sizeof(MaterialConstants);
     push.size = sizeof(camera);
     push.data = &camera;
     cmd.set_inline_constants(push);
@@ -1481,7 +1405,7 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd, FrameRes
             material_constants.texture_flags |= has_emissive;
 
         push.stages = ogfx::ShaderStageFlags::Fragment;
-        push.offset = sizeof(DrawConstants) + sizeof(LightingConstants);
+        push.offset = sizeof(DrawConstants) + sizeof(GpuLightCounts);
         push.size = sizeof(material_constants);
         push.data = &material_constants;
         cmd.set_inline_constants(push);
@@ -1505,7 +1429,7 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd, FrameRes
 
 void PbrOpaqueRenderFeature::execute(ogfx::CommandBuffer& cmd, FrameResources& frame)
 {
-    push_frame_constants(cmd, frame);
+    push_frame_constants(cmd);
     bind_frame_sets(cmd, frame);
     draw_renderables(cmd, frame);
 }

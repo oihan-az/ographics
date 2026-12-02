@@ -12,6 +12,7 @@
 #include <omega/graphics/pipelines/raster_pipeline/features/auto_exposure_feature.hpp>
 #include <omega/graphics/pipelines/raster_pipeline/features/tone_mapping_feature.hpp>
 #include <omega/graphics/pipelines/raster_pipeline/features/shadow_map_gen.hpp>
+#include <omega/graphics/pipelines/raster_pipeline/features/light_data_feature.hpp>
 
 #include <omega_editor/rendering/ui_feature.hpp>
 
@@ -64,6 +65,16 @@ void UIPipeline::setup(UIPipelineDesc& desc)
 
     m_shadow_map_gen = &add_feature<omega::ShadowMapGen>(shadow_map_gen_desc);
 
+    omega::LightDataFeatureDesc light_data_desc
+    {
+        desc.components, 
+        desc.events, 
+        desc.transforms, 
+        desc.graphics
+    };
+
+    m_light_data_feature = &add_feature<omega::LightDataFeature>(light_data_desc);
+
     omega::PbrOpaqueRenderFeatureDesc pbr_opaque_desc
     {
         desc.camera,
@@ -74,6 +85,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         m_environment_prefilter_feature->out_image_view(),
         m_brdf_lut_gen->brdf_lut(),
         m_brdf_lut_gen->brdf_lut_view(),
+        *m_light_data_feature,
         *m_shadow_map_gen,
         desc.components,
         desc.events,
@@ -84,6 +96,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
     
     m_pbr_opaque_feature = &add_feature<omega::PbrOpaqueRenderFeature>(pbr_opaque_desc);
 
+    m_render_graph.add_explicit_dependency(m_light_data_feature->node(), m_pbr_opaque_feature->node());
     m_render_graph.add_explicit_dependency(m_shadow_map_gen->node(), m_pbr_opaque_feature->node());
 
     omega::SkyboxRenderFeatureDesc skybox_desc

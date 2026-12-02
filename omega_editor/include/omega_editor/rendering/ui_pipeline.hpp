@@ -26,6 +26,7 @@ class BrdfLutGen;
 class AutoExposureFeature;
 class ToneMappingFeature;
 class ShadowMapGen;
+class LightDataFeature;
 struct RenderRegion;
 
 } // namespace omega
@@ -72,6 +73,7 @@ class UIPipeline : public orenderer::RenderPipeline
     omega::AutoExposureFeature* m_auto_exposure_feature = nullptr;
     omega::ToneMappingFeature* m_tone_mapping_feature = nullptr;
     omega::ShadowMapGen* m_shadow_map_gen = nullptr;
+    omega::LightDataFeature* m_light_data_feature = nullptr;
 };
 
 } // namespace omega_editor
