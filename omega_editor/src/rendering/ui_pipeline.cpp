@@ -13,6 +13,7 @@
 #include <omega/graphics/pipelines/raster_pipeline/features/tone_mapping_feature.hpp>
 #include <omega/graphics/pipelines/raster_pipeline/features/shadow_map_gen.hpp>
 #include <omega/graphics/pipelines/raster_pipeline/features/light_data_feature.hpp>
+#include <omega/graphics/pipelines/raster_pipeline/features/shadow_data_feature.hpp>
 
 #include <omega_editor/rendering/ui_feature.hpp>
 
@@ -65,6 +66,18 @@ void UIPipeline::setup(UIPipelineDesc& desc)
 
     m_shadow_map_gen = &add_feature<omega::ShadowMapGen>(shadow_map_gen_desc);
 
+    omega::ShadowDataFeatureDesc shadow_data_desc
+    {
+        *m_shadow_map_gen,
+        desc.components,
+        desc.events,
+        desc.graphics
+    };
+    
+    m_shadow_data_feature = &add_feature<omega::ShadowDataFeature>(shadow_data_desc);
+
+    m_render_graph.add_explicit_dependency(m_shadow_map_gen->node(), m_shadow_data_feature->node());
+
     omega::LightDataFeatureDesc light_data_desc
     {
         desc.components, 
@@ -86,7 +99,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         m_brdf_lut_gen->brdf_lut(),
         m_brdf_lut_gen->brdf_lut_view(),
         *m_light_data_feature,
-        *m_shadow_map_gen,
+        *m_shadow_data_feature,
         desc.components,
         desc.events,
         desc.transforms,
@@ -96,8 +109,8 @@ void UIPipeline::setup(UIPipelineDesc& desc)
     
     m_pbr_opaque_feature = &add_feature<omega::PbrOpaqueRenderFeature>(pbr_opaque_desc);
 
+    m_render_graph.add_explicit_dependency(m_shadow_data_feature->node(), m_pbr_opaque_feature->node());
     m_render_graph.add_explicit_dependency(m_light_data_feature->node(), m_pbr_opaque_feature->node());
-    m_render_graph.add_explicit_dependency(m_shadow_map_gen->node(), m_pbr_opaque_feature->node());
 
     omega::SkyboxRenderFeatureDesc skybox_desc
     {
@@ -173,6 +186,7 @@ void UIPipeline::set_viewport(const omega::RenderRegion& region)
 void UIPipeline::set_camera(omega::Entity camera, omega::CameraType camera_type)
 {
     m_environment_map_gen->set_camera(camera);
+    m_shadow_map_gen->set_camera(camera, camera_type);
     m_pbr_opaque_feature->set_camera(camera, camera_type);
     m_skybox_feature->set_camera(camera, camera_type);
 }

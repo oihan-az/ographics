@@ -57,6 +57,7 @@ target_sources(
         src/graphics/pipelines/raster_pipeline/features/auto_exposure_feature.cpp
         src/graphics/pipelines/raster_pipeline/features/shadow_map_gen.cpp
         src/graphics/pipelines/raster_pipeline/features/light_data_feature.cpp
+        src/graphics/pipelines/raster_pipeline/features/shadow_data_feature.cpp
 
         src/graphics/resources/gpu_dynamic_buffer.cpp
 
