@@ -2,6 +2,7 @@
 #define OMEGA_POINT_LIGHT_HLSLI
 
 #include "light_sample.hlsli"
+#include "light_attenuation.hlsli"
 
 struct PointLight
 {
@@ -12,7 +13,7 @@ struct PointLight
     float4 color_intensity;
 };
 
-LightSample sample_point_light(PointLight light, float3 position)
+LightSample sample_point_light(PointLight light, float3 position, float regularization_radius_squared = 0.0f)
 {
     LightSample sample;
     sample.direction = float3(0.0f, 0.0f, 1.0f);
@@ -20,17 +21,17 @@ LightSample sample_point_light(PointLight light, float3 position)
 
     float3 to_light = light.position_range.xyz - position;
     float distance_to_light = length(to_light);
+
     if (distance_to_light >= light.position_range.w || distance_to_light <= 0.0001f)
-    {
         return sample;
-    }
 
     sample.direction = to_light / distance_to_light;
 
-    // Inverse-square attenuation and smooth range cutoff
-    float range_ratio = distance_to_light / light.position_range.w;
-    float range_fade = saturate(1.0f - range_ratio * range_ratio);
-    float attenuation = range_fade * range_fade / max(distance_to_light * distance_to_light, 0.0001f);
+    float attenuation = punctual_light_attenuation(
+        distance_to_light,
+        light.position_range.w,
+        regularization_radius_squared
+    );
 
     sample.radiance = light.color_intensity.rgb * light.color_intensity.w * attenuation;
 

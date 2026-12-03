@@ -52,7 +52,7 @@ int main()
     omega::Entity directional_light_entity = engine.entities().create_entity();
     {
         omega::Transform transform;
-        transform.rotation = omega::Quaternion{0.70710678f, -0.2, 0.0f, 0.0f};
+        transform.rotation = omega::Quaternion{0.70710678f, -0.70710678f, 0.0f, 0.0f};
         engine.components().add(directional_light_entity, transform);
     
         omega::DirectionalLight directional_light;

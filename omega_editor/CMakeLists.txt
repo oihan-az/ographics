@@ -51,6 +51,7 @@ target_sources(
         "src/render_feature_editor/render_feature_editor_registry.cpp"
         "src/render_feature_editor/register_render_feature_editors.cpp"
         "src/render_feature_editor/editors/shadow_map_gen_editor.cpp"
+        "src/render_feature_editor/editors/volumetric_fog_editor.cpp"
  )
 
 find_package(imgui CONFIG REQUIRED)

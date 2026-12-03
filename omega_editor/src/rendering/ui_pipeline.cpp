@@ -14,6 +14,7 @@
 #include <omega/graphics/pipelines/raster_pipeline/features/shadow_map_gen.hpp>
 #include <omega/graphics/pipelines/raster_pipeline/features/light_data_feature.hpp>
 #include <omega/graphics/pipelines/raster_pipeline/features/shadow_data_feature.hpp>
+#include <omega/graphics/pipelines/raster_pipeline/features/volumetric_fog_feature.hpp>
 
 #include <omega_editor/rendering/ui_feature.hpp>
 
@@ -132,18 +133,43 @@ void UIPipeline::setup(UIPipelineDesc& desc)
     
     m_skybox_feature = &add_feature<omega::SkyboxRenderFeature>(skybox_desc);
 
+    // Volumetric fog
+    omega::VolumetricFogFeatureDesc volumetric_fog_desc
+    {
+        desc.camera,
+        desc.camera_type,
+
+        m_pbr_opaque_feature->out_image(),
+        m_pbr_opaque_feature->out_image_view(),
+
+        m_pbr_opaque_feature->depth_image(),
+        m_pbr_opaque_feature->depth_image_view(),
+
+        *m_light_data_feature,
+        *m_shadow_data_feature,
+
+        desc.cameras,
+        desc.transforms,
+        desc.graphics
+    };
+
+    m_volumetric_fog_feature = &add_feature<omega::VolumetricFogFeature>(volumetric_fog_desc);
+
+    m_render_graph.add_explicit_dependency(m_light_data_feature->node(), m_volumetric_fog_feature->injection_node());
+    m_render_graph.add_explicit_dependency(m_shadow_data_feature->node(), m_volumetric_fog_feature->injection_node());
+
     omega::AutoExposureFeatureDesc auto_exposure_desc
     {
-        m_pbr_opaque_feature->out_image(), 
-        m_pbr_opaque_feature->out_image_view()
+        m_volumetric_fog_feature->out_image(), 
+        m_volumetric_fog_feature->out_image_view()
     };
 
     m_auto_exposure_feature = &add_feature<omega::AutoExposureFeature>(auto_exposure_desc);
 
     omega::ToneMappingFeatureDesc tone_mapping_desc
     {
-        m_pbr_opaque_feature->out_image(), 
-        m_pbr_opaque_feature->out_image_view(), 
+        m_volumetric_fog_feature->out_image(), 
+        m_volumetric_fog_feature->out_image_view(), 
         m_auto_exposure_feature->exposure_buffer(),
         desc.graphics
     };
@@ -189,6 +215,7 @@ void UIPipeline::set_camera(omega::Entity camera, omega::CameraType camera_type)
     m_shadow_map_gen->set_camera(camera, camera_type);
     m_pbr_opaque_feature->set_camera(camera, camera_type);
     m_skybox_feature->set_camera(camera, camera_type);
+    m_volumetric_fog_feature->set_camera(camera, camera_type);
 }
 
 } // namespace omega_editor

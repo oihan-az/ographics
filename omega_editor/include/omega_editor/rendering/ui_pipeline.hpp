@@ -28,6 +28,7 @@ class ToneMappingFeature;
 class ShadowMapGen;
 class LightDataFeature;
 class ShadowDataFeature;
+class VolumetricFogFeature;
 struct RenderRegion;
 
 } // namespace omega
@@ -76,6 +77,7 @@ class UIPipeline : public orenderer::RenderPipeline
     omega::ShadowMapGen* m_shadow_map_gen = nullptr;
     omega::LightDataFeature* m_light_data_feature = nullptr;
     omega::ShadowDataFeature* m_shadow_data_feature = nullptr;
+    omega::VolumetricFogFeature* m_volumetric_fog_feature = nullptr;
 };
 
 } // namespace omega_editor

@@ -168,7 +168,7 @@ void PbrOpaqueRenderFeature::create_output_resources(orendergraph::RenderGraph& 
         desc.width = swapchain.width();
         desc.height = swapchain.height();
         desc.format = ogfx::Format::D32_FLOAT;
-        desc.usage = ogfx::ImageUsage::DepthStencil;
+        desc.usage = ogfx::ImageUsage::DepthStencil | ogfx::ImageUsage::Sampled;
 
         if (!m_depth_image.is_valid())
             m_depth_image = rg.create_resource<ogfx::Image>(desc);

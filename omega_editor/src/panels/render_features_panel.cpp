@@ -46,7 +46,7 @@ void RenderFeaturesPanel::render()
 
         if (begin_property_section("RenderFeature"))
         {
-            if (ImGui::CollapsingHeader(editor->name.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
+            if (ImGui::CollapsingHeader(editor->name.c_str(), ImGuiTreeNodeFlags_None))
             {
                 ImGui::Spacing();
 
