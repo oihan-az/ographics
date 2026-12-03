@@ -1,6 +1,10 @@
 #include <omega/graphics/pipelines/raster_pipeline/features/volumetric_fog_feature.hpp>
 #include <omega_editor/render_feature_editor/editors/volumetric_fog_editor.hpp>
 
+#include <omega_editor/widgets/inspector.hpp>
+#include <omega_editor/widgets/plot.hpp>
+#include <omega_editor/widgets/split_bar.hpp>
+
 #include <imgui.h>
 
 #include <algorithm>
@@ -13,146 +17,9 @@
 namespace
 {
 
-// Common editor utilities
+using namespace omega_editor::widgets;
 
-constexpr ImGuiTreeNodeFlags section_flags = ImGuiTreeNodeFlags_SpanAvailWidth;
-constexpr uint32_t plot_sample_count = 128;
 constexpr float pi = 3.14159265359f;
-
-bool begin_properties(const char* id)
-{
-    const float available_width = ImGui::GetContentRegionAvail().x;
-    const float label_width = std::min(ImGui::GetFontSize() * 10.0f, available_width * 0.45f);
-    constexpr ImGuiTableFlags flags = ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoSavedSettings;
-
-    if (!ImGui::BeginTable(id, 2, flags))
-        return false;
-
-    ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthFixed, label_width);
-    ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
-    return true;
-}
-
-void property(const char* label)
-{
-    ImGui::TableNextRow();
-    ImGui::TableSetColumnIndex(0);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(label);
-    ImGui::TableSetColumnIndex(1);
-    ImGui::SetNextItemWidth(-1.0f);
-}
-
-struct PlotArea
-{
-    ImDrawList* draw = nullptr;
-    ImVec2 min;
-    ImVec2 max;
-    bool hovered = false;
-
-    float width() const
-    {
-        return max.x - min.x;
-    }
-
-    float height() const
-    {
-        return max.y - min.y;
-    }
-
-    ImVec2 point(float x, float y) const
-    {
-        return ImVec2(min.x + x * width(), max.y - y * height());
-    }
-
-    float mouse_fraction() const
-    {
-        return std::clamp((ImGui::GetMousePos().x - min.x) / width(), 0.0f, 1.0f);
-    }
-};
-
-PlotArea begin_plot(const char* id, float height, bool grid = true)
-{
-    const float width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
-    const float font_size = ImGui::GetFontSize();
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    ImGui::InvisibleButton(id, ImVec2(width, height));
-
-    PlotArea plot{};
-    plot.draw = ImGui::GetWindowDrawList();
-    const float left_margin = std::min(font_size * 3.2f, width * 0.23f);
-    const float right_margin = std::min(font_size * 1.2f, width * 0.08f);
-    plot.min = ImVec2(origin.x + left_margin, origin.y + 4.0f);
-    plot.max = ImVec2(origin.x + width - right_margin, origin.y + height - font_size - 8.0f);
-    plot.hovered = ImGui::IsItemHovered() && ImGui::IsMouseHoveringRect(plot.min, plot.max);
-    plot.draw->AddRectFilled(plot.min, plot.max, ImGui::GetColorU32(ImGuiCol_FrameBg), 3.0f);
-
-    if (grid)
-    {
-        const ImU32 grid_color = ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.2f);
-        for (uint32_t i = 1; i < 4; ++i)
-        {
-            const float t = float(i) / 4.0f;
-            plot.draw->AddLine(plot.point(t, 0.0f), plot.point(t, 1.0f), grid_color);
-            plot.draw->AddLine(plot.point(0.0f, t), plot.point(1.0f, t), grid_color);
-        }
-    }
-
-    plot.draw->AddRect(plot.min, plot.max, ImGui::GetColorU32(ImGuiCol_Border), 3.0f);
-    return plot;
-}
-
-void draw_plot_axes(const PlotArea& plot, float x_min, float x_max, float y_min, float y_max, bool vertical_axis = true)
-{
-    const ImU32 color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
-    const uint32_t tick_count = plot.width() >= 180.0f ? 4u : 2u;
-
-    for (uint32_t i = 0; i <= tick_count; ++i)
-    {
-        const float t = float(i) / float(tick_count);
-        char label[32]{};
-        std::snprintf(label, sizeof(label), "%.3g", std::lerp(x_min, x_max, t));
-        const ImVec2 size = ImGui::CalcTextSize(label);
-        const ImVec2 position = plot.point(t, 0.0f);
-        plot.draw->AddText(ImVec2(position.x - size.x * 0.5f, position.y + 4.0f), color, label);
-    }
-
-    if (!vertical_axis)
-        return;
-
-    for (uint32_t i = 0; i <= 2; ++i)
-    {
-        const float t = float(i) / 2.0f;
-        char label[32]{};
-        std::snprintf(label, sizeof(label), "%.3g", std::lerp(y_min, y_max, t));
-        const ImVec2 size = ImGui::CalcTextSize(label);
-        const ImVec2 position = plot.point(0.0f, t);
-        plot.draw->AddText(ImVec2(position.x - size.x - 6.0f, position.y - size.y * 0.5f), color, label);
-    }
-}
-
-template <typename F> void draw_plot_curve(const PlotArea& plot, F&& evaluate, ImU32 color)
-{
-    std::array<ImVec2, plot_sample_count + 1> points{};
-    for (uint32_t i = 0; i <= plot_sample_count; ++i)
-    {
-        const float x = float(i) / float(plot_sample_count);
-        const float y = std::clamp(float(evaluate(x)), 0.0f, 1.0f);
-        points[i] = plot.point(x, y);
-    }
-
-    plot.draw->PushClipRect(plot.min, plot.max, true);
-    plot.draw->AddPolyline(points.data(), static_cast<int>(points.size()), color, ImDrawFlags_None, 2.0f);
-    plot.draw->PopClipRect();
-}
-
-void draw_plot_cursor(const PlotArea& plot, float fraction, float value)
-{
-    const ImU32 color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
-    plot.draw->AddLine(plot.point(fraction, 0.0f), plot.point(fraction, 1.0f), color);
-    plot.draw->AddCircleFilled(plot.point(fraction, std::clamp(value, 0.0f, 1.0f)), 3.5f,
-                               ImGui::GetColorU32(ImGuiCol_SliderGrabActive));
-}
 
 // Froxel grid
 
@@ -246,7 +113,8 @@ void render_depth_slice_strip(const char* id, const DepthDistribution& distribut
         return;
 
     const double hovered_depth = distribution.near_depth + visible_range * plot.mouse_fraction();
-    const uint32_t slice = std::min(static_cast<uint32_t>(distribution.inverse(hovered_depth) * slice_count), slice_count - 1u);
+    const uint32_t slice =
+        std::min(static_cast<uint32_t>(distribution.inverse(hovered_depth) * slice_count), slice_count - 1u);
     const double near_depth = distribution.depth(double(slice) / slice_count);
     const double far_depth = distribution.depth(double(slice + 1u) / slice_count);
     const float x0 = float((near_depth - distribution.near_depth) / visible_range);
@@ -279,8 +147,11 @@ void render_depth_distribution(const omega::VolumetricFogFeature& fog, const ome
     ImGui::SeparatorText("Depth Distribution");
     const PlotArea plot = begin_plot("##DepthDistribution", 150.0f);
     plot.draw->AddLine(plot.point(0.0f, 0.0f), plot.point(1.0f, 1.0f), ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.5f));
-    draw_plot_curve(plot, [&distribution](float t) { return distribution.fraction(t); }, ImGui::GetColorU32(ImGuiCol_SliderGrabActive));
-    draw_plot_axes(plot, 0.0f, float(settings.depth_slices), float(distribution.near_depth), float(distribution.far_depth));
+    draw_plot_curve(
+        plot, [&distribution](float t) { return distribution.fraction(t); },
+        ImGui::GetColorU32(ImGuiCol_SliderGrabActive));
+    draw_plot_axes(plot, 0.0f, float(settings.depth_slices), float(distribution.near_depth),
+                   float(distribution.far_depth));
 
     if (plot.hovered)
     {
@@ -301,7 +172,8 @@ void render_depth_distribution(const omega::VolumetricFogFeature& fog, const ome
     ImGui::Spacing();
 
     const double first_slice = distribution.depth(1.0 / settings.depth_slices) - distribution.near_depth;
-    const double last_slice = distribution.far_depth - distribution.depth(double(settings.depth_slices - 1u) / settings.depth_slices);
+    const double last_slice =
+        distribution.far_depth - distribution.depth(double(settings.depth_slices - 1u) / settings.depth_slices);
     const double midpoint = (distribution.near_depth + distribution.far_depth) * 0.5;
     const double near_fraction = distribution.inverse(midpoint);
 
@@ -330,7 +202,8 @@ bool edit_depth_slices(uint32_t& depth_slices, uint32_t& preview_slices)
     const ImGuiID value_id = ImGui::GetID("DepthSlicesValue");
     const ImGuiID editing_id = ImGui::GetID("DepthSlicesEditing");
     const bool was_editing = storage->GetBool(editing_id, false);
-    int value = was_editing ? storage->GetInt(value_id, static_cast<int>(depth_slices)) : static_cast<int>(depth_slices);
+    int value =
+        was_editing ? storage->GetInt(value_id, static_cast<int>(depth_slices)) : static_cast<int>(depth_slices);
     const bool edited = ImGui::SliderInt("##DepthSlices", &value, 16, 256, "%d", ImGuiSliderFlags_AlwaysClamp);
     const bool active = ImGui::IsItemActive();
     const bool commit = ImGui::IsItemDeactivatedAfterEdit() || (edited && !active);
@@ -407,7 +280,8 @@ void edit_froxel_grid(omega::VolumetricFogFeature& fog)
     ImGui::Spacing();
     if (preview_slices != settings.depth_slices)
     {
-        ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram), "Previewing %u depth slices", preview_slices);
+        ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram), "Previewing %u depth slices",
+                           preview_slices);
     }
     render_depth_distribution(fog, preview);
     ImGui::TreePop();
@@ -522,7 +396,8 @@ void render_phase_function(float anisotropy)
     const float radius = std::max(1.0f, std::min(width, height) * 0.5f - 18.0f);
     const ImU32 grid_color = ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.3f);
     const ImU32 curve_color = ImGui::GetColorU32(ImGuiCol_SliderGrabActive);
-    draw->AddRectFilled(origin, ImVec2(origin.x + width, origin.y + height), ImGui::GetColorU32(ImGuiCol_FrameBg), 3.0f);
+    draw->AddRectFilled(origin, ImVec2(origin.x + width, origin.y + height), ImGui::GetColorU32(ImGuiCol_FrameBg),
+                        3.0f);
     for (uint32_t i = 1; i <= 4; ++i)
         draw->AddCircle(center, radius * float(i) / 4.0f, grid_color, 64);
     draw->AddLine(ImVec2(center.x - radius, center.y), ImVec2(center.x + radius, center.y), grid_color);
@@ -1441,16 +1316,8 @@ void render_temporal_response(const omega::VolumetricTemporalSettings& settings)
     const float blend_factor = effective_blend_factor(settings);
     const float history_weight = 1.0f - blend_factor;
     ImGui::TextUnformatted("Accumulation Weights");
-    const float width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
-    const float height = ImGui::GetFrameHeight() * 0.5f;
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const ImVec2 end(origin.x + width, origin.y + height);
-    ImGui::InvisibleButton("##AccumulationWeights", ImVec2(width, height));
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    draw->AddRectFilled(origin, end, ImGui::GetColorU32(ImGuiCol_FrameBg), 3.0f);
-    draw->AddRectFilled(origin, ImVec2(origin.x + width * blend_factor, end.y),
-                        ImGui::GetColorU32(ImGuiCol_SliderGrabActive));
-    draw->AddRect(origin, end, ImGui::GetColorU32(ImGuiCol_Border), 3.0f);
+    draw_split_bar("##AccumulationWeights", blend_factor, ImGui::GetFrameHeight() * 0.5f,
+                   ImGui::GetColorU32(ImGuiCol_SliderGrabActive), ImGui::GetColorU32(ImGuiCol_FrameBg));
     ImGui::TextDisabled("Current: %.1f%%", blend_factor * 100.0f);
     ImGui::SameLine();
     ImGui::TextDisabled("History: %.1f%%", history_weight * 100.0f);
@@ -1544,11 +1411,11 @@ void edit_volumetric_temporal(omega::VolumetricFogFeature& fog)
         }
         else if (fog.history_valid())
         {
-            ImGui::TextColored(ImVec4(0.45f, 0.75f, 0.55f, 1.0f), "Valid");
+            ImGui::TextColored(status_valid_color, "Valid");
         }
         else
         {
-            ImGui::TextColored(ImVec4(0.90f, 0.65f, 0.35f, 1.0f), "Invalid");
+            ImGui::TextColored(status_pending_color, "Invalid");
         }
         ImGui::SetItemTooltip("Whether previous-frame history is available. "
                               "Individual froxels may still reject their history during reprojection.");
@@ -1721,21 +1588,12 @@ void render_spatial_filter_weights(const SpatialFilterKernel& kernel)
     ImGui::SeparatorText("Weight Distribution");
     const float center_weight = kernel.center_weight();
     const float neighbor_weight = kernel.neighbor_weight();
-    const float width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
-    const float height = ImGui::GetFrameHeight() * 0.5f;
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const ImVec2 end(origin.x + width, origin.y + height);
-    ImGui::InvisibleButton("##SpatialFilterWeights", ImVec2(width, height));
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    const ImU32 center_color = ImGui::GetColorU32(ImGuiCol_SliderGrabActive);
-    const ImU32 neighbor_color = ImGui::GetColorU32(ImGuiCol_Header);
-    const float split = origin.x + width * center_weight;
-    draw->AddRectFilled(origin, end, neighbor_color, 3.0f);
-    draw->AddRectFilled(origin, ImVec2(split, end.y), center_color);
-    draw->AddRect(origin, end, ImGui::GetColorU32(ImGuiCol_Border), 3.0f);
-    if (ImGui::IsItemHovered())
+    const SplitBar bar =
+        draw_split_bar("##SpatialFilterWeights", center_weight, ImGui::GetFrameHeight() * 0.5f,
+                       ImGui::GetColorU32(ImGuiCol_SliderGrabActive), ImGui::GetColorU32(ImGuiCol_Header));
+    if (bar.hovered)
     {
-        const bool center = ImGui::GetMousePos().x < split;
+        const bool center = bar.first_hovered;
         ImGui::BeginTooltip();
         if (center)
         {
@@ -1902,21 +1760,12 @@ void render_volume_memory(uint64_t scattering_size, uint64_t integration_size)
         return;
 
     const float scattering_fraction = float(double(scattering_size) / double(total_size));
-    const float width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
-    const float height = ImGui::GetFrameHeight();
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const ImVec2 end(origin.x + width, origin.y + height);
-    ImGui::InvisibleButton("##VolumeMemory", ImVec2(width, height));
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    const ImU32 scattering_color = ImGui::GetColorU32(ImGuiCol_SliderGrabActive);
-    const ImU32 integration_color = ImGui::GetColorU32(ImGuiCol_PlotHistogram);
-    const float split = origin.x + width * scattering_fraction;
-    draw->AddRectFilled(origin, ImVec2(split, end.y), scattering_color);
-    draw->AddRectFilled(ImVec2(split, origin.y), end, integration_color);
-    draw->AddRect(origin, end, ImGui::GetColorU32(ImGuiCol_Border), 3.0f);
-    if (ImGui::IsItemHovered())
+    const SplitBar bar =
+        draw_split_bar("##VolumeMemory", scattering_fraction, ImGui::GetFrameHeight(),
+                       ImGui::GetColorU32(ImGuiCol_SliderGrabActive), ImGui::GetColorU32(ImGuiCol_PlotHistogram));
+    if (bar.hovered)
     {
-        const bool scattering = ImGui::GetMousePos().x < split;
+        const bool scattering = bar.first_hovered;
         ImGui::BeginTooltip();
         if (scattering)
         {
@@ -1989,15 +1838,11 @@ void render_volumetric_overview(const omega::VolumetricFogFeature& fog)
 {
     const auto& grid = fog.grid_size();
     const VolumeStatistics stats = make_volume_statistics(fog);
-    constexpr ImGuiTableFlags flags = ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoSavedSettings;
-    if (ImGui::BeginTable("VolumetricOverview", 2, flags))
+    if (begin_overview("VolumetricOverview"))
     {
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::TextDisabled("Froxel Grid");
+        overview_column(0, "Froxel Grid");
         ImGui::Text("%u x %u x %u", grid.width, grid.height, grid.depth);
-        ImGui::TableSetColumnIndex(1);
-        ImGui::TextDisabled("Volume Memory");
+        overview_column(1, "Volume Memory");
         ImGui::Text("%.2f MiB", double(stats.total_size()) / bytes_per_mib);
         ImGui::EndTable();
     }
