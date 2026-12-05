@@ -3,7 +3,6 @@
 
 #include "../froxels/froxel_grid.hlsli"
 #include "../froxels/froxel_footprint.hlsli"
-#include "../froxels/froxel_history.hlsli"
 #include "../noise/interleaved_gradient_noise.hlsli"
 #include "../noise/stratified_temporal_noise.hlsli"
 #include "fog_medium.hlsli"
@@ -41,13 +40,7 @@ ConstantBuffer<FroxelInjectionConstants> constants;
 
 // Set 0: Froxel resources
 [[vk::binding(0, 0)]]
-RWTexture3D<half4> scattering_volume;
-[[vk::binding(1, 0)]]
-Texture3D<half4> history_volume;
-[[vk::binding(2, 0)]]
-SamplerState history_sampler;
-[[vk::binding(3, 0)]]
-StructuredBuffer<FroxelHistoryData> history_data;
+RWTexture3D<half4> raw_scattering_volume;
 
 // Set 1: Shared light resources
 [[vk::binding(0, 1)]]
@@ -85,13 +78,13 @@ Texture2D<float> shadow_atlases[];
 void CSMain(uint3 dispatch_id : SV_DispatchThreadID)
 {
     uint width, height, depth;
-    scattering_volume.GetDimensions(width, height, depth);
+    raw_scattering_volume.GetDimensions(width, height, depth);
     if (any(dispatch_id >= uint3(width, height, depth)))
         return;
 
     if (constants.extinction <= 0.0f)
     {
-        scattering_volume[dispatch_id] = 0.0f;
+        raw_scattering_volume[dispatch_id] = 0.0f;
         return;
     }
 
@@ -103,7 +96,7 @@ void CSMain(uint3 dispatch_id : SV_DispatchThreadID)
     const FroxelRay ray = make_froxel_ray(constants.camera, uv);
     if (ray.far_depth <= ray.near_depth)
     {
-        scattering_volume[dispatch_id] = 0.0f;
+        raw_scattering_volume[dispatch_id] = 0.0f;
         return;
     }
 
@@ -159,12 +152,7 @@ void CSMain(uint3 dispatch_id : SV_DispatchThreadID)
         );
     }
 
-    const float4 current_sample = float4(scattering, medium.extinction);
-    const float4 accumulated = accumulate_froxel_history(
-        history_volume, history_sampler, history_data[0], center_position, current_sample, depth
-    );
-
-    scattering_volume[dispatch_id] = accumulated;
+    raw_scattering_volume[dispatch_id] = float4(scattering, medium.extinction);
 }
 
 #endif // OMEGA_FROXEL_INJECTION_COMP_HLSL

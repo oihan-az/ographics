@@ -64,11 +64,11 @@ static_assert(sizeof(GpuVolumetricHistoryData) == 112);
 
 struct FroxelGridSettings
 {
-    uint32_t tile_size = 16;
-    uint32_t depth_slices = 64;
+    uint32_t tile_size = 8;
+    uint32_t depth_slices = 128;
 
     float max_distance = 100.0f;
-    float depth_distribution = 1.0f;
+    float depth_distribution = 0.6f;
 };
 
 struct VolumetricMediumSettings
@@ -94,12 +94,20 @@ struct VolumetricTemporalSettings
 
     // Weight of the new sample, not the history
     float blend_factor = 0.1f;
+
+    // Variance clipping
+    bool variance_clipping_enabled = true;
+    float variance_gamma = 1.5f;
+
+    // Minimum neighborhood uncertainty
+    float absolute_uncertainty = 0.00001f;
+    float relative_uncertainty = 0.05f;
 };
 
 struct VolumetricLightingSettings
 {
     float punctual_attenuation_scale = 1.0f;
-    float spot_cone_filter_scale = 1.0f;
+    float spot_cone_filter_scale = 2.0f;
 
     float spot_cone_filter_start = 0.5f;
     float spot_cone_filter_end = 2.0f;
@@ -187,6 +195,7 @@ class VolumetricFogFeature : public orenderer::IRenderFeature
     const VolumetricFogSettings& settings() const { return m_desc.settings; }
     const FroxelGridSize& grid_size() const { return m_grid_size; }
 
+    const FroxelVolume& raw_scattering_volume() const { return m_raw_scattering_volume; }
     const FroxelVolume& scattering_volume() const { return m_scattering_volumes[m_current_volume_index]; }
     const FroxelVolume& history_volume() const { return m_scattering_volumes[m_current_volume_index ^ 1u]; }
     const FroxelVolume& integrated_volume() const { return m_integrated_volume; }
@@ -196,6 +205,7 @@ class VolumetricFogFeature : public orenderer::IRenderFeature
 
     orendergraph::RenderGraphNode<orendergraph::ComputeContext>* injection_node() const { return m_injection_node; }
     orendergraph::RenderGraphNode<orendergraph::ComputeContext>* integration_node() const { return m_integration_node; }
+    orendergraph::RenderGraphNode<orendergraph::ComputeContext>* temporal_node() const { return m_temporal_node; }
     orendergraph::RenderGraphNode<orendergraph::ComputeContext>* composition_node() const { return m_composition_node; }
 
     orendergraph::ResourceHandle<ogfx::Image> out_image() const { return m_out_image; }
@@ -207,6 +217,8 @@ class VolumetricFogFeature : public orenderer::IRenderFeature
     uint32_t m_frame_index = 0;
 
     FroxelGridSize m_grid_size;
+
+    FroxelVolume m_raw_scattering_volume;
 
     static constexpr uint32_t scattering_volume_count = 2;
     std::array<FroxelVolume, scattering_volume_count> m_scattering_volumes;
@@ -241,6 +253,7 @@ class VolumetricFogFeature : public orenderer::IRenderFeature
 
     orendergraph::RenderGraphNode<orendergraph::ComputeContext>* m_injection_node = nullptr;
     orendergraph::RenderGraphNode<orendergraph::ComputeContext>* m_integration_node = nullptr;
+    orendergraph::RenderGraphNode<orendergraph::ComputeContext>* m_temporal_node = nullptr;
     orendergraph::RenderGraphNode<orendergraph::ComputeContext>* m_composition_node = nullptr;
 
     orendergraph::ResourceHandle<ogfx::Image> m_out_image;
@@ -253,25 +266,29 @@ class VolumetricFogFeature : public orenderer::IRenderFeature
     void add_nodes(orendergraph::RenderGraph& rg);
     void add_injection_node(orendergraph::RenderGraph& rg);
     void add_integration_node(orendergraph::RenderGraph& rg);
+    void add_temporal_node(orendergraph::RenderGraph& rg);
     void add_composition_node(orendergraph::RenderGraph& rg);
 
     void describe_injection_pipeline(orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc);
     void describe_integration_pipeline(orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc);
+    void describe_temporal_pipeline(orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc);
     void describe_composition_pipeline(orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc);
 
-    orendergraph::ResourceWriteDesc injection_resource_write(uint32_t frame_index, uint32_t volume_index) const;
+    orendergraph::ResourceWriteDesc injection_resource_write() const;
     orendergraph::ResourceWriteDesc integration_resource_write(uint32_t volume_index) const;
+    orendergraph::ResourceWriteDesc temporal_resource_write(uint32_t frame_index, uint32_t volume_index) const;
     orendergraph::ResourceWriteDesc composition_resource_write() const;
 
-    void execute_injection(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd);
+    void execute_injection(ogfx::CommandBuffer& cmd);
     void execute_integration(ogfx::CommandBuffer& cmd);
+    void execute_temporal(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd);
     void execute_composition(ogfx::CommandBuffer& cmd);
 
     void update_dispatch_dimensions();
     void update_resource_sets(orendergraph::RenderGraph& rg);
 
     void prepare_scattering_volumes(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd);
-    void finish_scattering_injection(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd);
+    void finish_temporal_reconstruction(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd);
 
     orendergraph::RenderGraph* m_render_graph = nullptr;
 };

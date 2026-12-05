@@ -507,113 +507,9 @@ void edit_volumetric_medium(omega::VolumetricFogFeature& fog)
 
 // Lighting
 
-constexpr float cone_epsilon = 1e-4f;
-constexpr float rms_to_sphere_radius = 1.2909944487f;
 constexpr int cone_min_samples = 1;
 constexpr int cone_max_samples = 5;
 constexpr float cone_min_transition_width = 0.01f;
-
-struct QuadratureSample
-{
-    float node;
-    float weight;
-};
-
-// Same packed Gauss-Legendre rules as math/gauss_legendre.hlsli.
-constexpr QuadratureSample gauss_legendre_rules[] = {{0.0f, 2.0f},
-                                                     {-0.5773502692f, 1.0f},
-                                                     {0.5773502692f, 1.0f},
-                                                     {-0.7745966692f, 5.0f / 9.0f},
-                                                     {0.0f, 8.0f / 9.0f},
-                                                     {0.7745966692f, 5.0f / 9.0f},
-                                                     {-0.8611363116f, 0.3478548451f},
-                                                     {-0.3399810436f, 0.6521451549f},
-                                                     {0.3399810436f, 0.6521451549f},
-                                                     {0.8611363116f, 0.3478548451f},
-                                                     {-0.9061798459f, 0.2369268851f},
-                                                     {-0.5384693101f, 0.4786286705f},
-                                                     {0.0f, 0.5688888889f},
-                                                     {0.5384693101f, 0.4786286705f},
-                                                     {0.9061798459f, 0.2369268851f}};
-
-QuadratureSample gauss_legendre_sample(uint32_t order, uint32_t index)
-{
-    return gauss_legendre_rules[order * (order - 1u) / 2u + index];
-}
-
-float circle_intersection_area(float radius_a, float radius_b, float distance)
-{
-    if (radius_a <= 0.0f || radius_b <= 0.0f || distance >= radius_a + radius_b)
-        return 0.0f;
-
-    if (distance <= std::abs(radius_a - radius_b))
-    {
-        const float radius = std::min(radius_a, radius_b);
-        return pi * radius * radius;
-    }
-
-    const float a2 = radius_a * radius_a;
-    const float b2 = radius_b * radius_b;
-    const float d2 = distance * distance;
-    const float angle_a = std::acos(std::clamp((d2 + a2 - b2) / (2.0f * distance * radius_a), -1.0f, 1.0f));
-    const float angle_b = std::acos(std::clamp((d2 + b2 - a2) / (2.0f * distance * radius_b), -1.0f, 1.0f));
-    const float determinant = (-distance + radius_a + radius_b) * (distance + radius_a - radius_b) *
-                              (distance - radius_a + radius_b) * (distance + radius_a + radius_b);
-    return a2 * angle_a + b2 * angle_b - 0.5f * std::sqrt(std::max(determinant, 0.0f));
-}
-
-float cone_half_angle_tangent(float cone_cos)
-{
-    return std::sqrt(std::max(1.0f - cone_cos * cone_cos, 0.0f)) / std::max(cone_cos, cone_epsilon);
-}
-
-float sphere_cone_coverage(float axial_distance, float radial_distance, float outer_cos, float inner_cos,
-                           uint32_t axial_samples, uint32_t angular_samples)
-{
-    const float near_depth = std::max(axial_distance - 1.0f, 0.0f);
-    const float far_depth = axial_distance + 1.0f;
-    if (far_depth <= near_depth)
-        return 0.0f;
-
-    axial_samples = std::clamp(axial_samples, uint32_t(cone_min_samples), uint32_t(cone_max_samples));
-    angular_samples = std::clamp(angular_samples, uint32_t(cone_min_samples), uint32_t(cone_max_samples));
-    const float cosine_range = std::max(inner_cos - outer_cos, cone_epsilon);
-    const float center_depth = (near_depth + far_depth) * 0.5f;
-    const float half_depth = (far_depth - near_depth) * 0.5f;
-    float integrated_area = 0.0f;
-
-    for (uint32_t i = 0; i < axial_samples; ++i)
-    {
-        const auto axial = gauss_legendre_sample(axial_samples, i);
-        const float axial_depth = center_depth + half_depth * axial.node;
-        const float offset = axial_depth - axial_distance;
-        const float footprint_radius = std::sqrt(std::max(1.0f - offset * offset, 0.0f));
-        float area = 0.0f;
-
-        for (uint32_t j = 0; j < angular_samples; ++j)
-        {
-            const auto angular = gauss_legendre_sample(angular_samples, j);
-            const float threshold = angular.node * 0.5f + 0.5f;
-            const float cone_cos = outer_cos + cosine_range * threshold;
-            if (cone_cos >= 1.0f)
-                continue;
-
-            const float cone_radius = axial_depth * cone_half_angle_tangent(cone_cos);
-            area += circle_intersection_area(footprint_radius, cone_radius, radial_distance) * (angular.weight * 0.5f);
-        }
-        integrated_area += area * axial.weight;
-    }
-
-    return std::clamp(integrated_area * half_depth / (4.0f * pi / 3.0f), 0.0f, 1.0f);
-}
-
-float spot_cone_filter_weight(float relative_cone_radius, const omega::VolumetricLightingSettings& settings)
-{
-    const float t = std::clamp((relative_cone_radius - settings.spot_cone_filter_start) /
-                                   (settings.spot_cone_filter_end - settings.spot_cone_filter_start),
-                               0.0f, 1.0f);
-    return 1.0f - t * t * (3.0f - 2.0f * t);
-}
 
 float punctual_attenuation_retention(float distance, float scale)
 {
@@ -668,168 +564,6 @@ bool edit_quadrature_order(const char* id, uint32_t& order)
 
     order = static_cast<uint32_t>(value);
     return true;
-}
-
-void render_spot_cone_filter_transition(const omega::VolumetricLightingSettings& settings)
-{
-    ImGui::TextUnformatted("Adaptive Filter Weight");
-    const float max_radius = std::max(3.0f, settings.spot_cone_filter_end * 1.25f);
-    const PlotArea plot = begin_plot("##ConeFilterTransition", 130.0f);
-    const auto evaluate = [&](float t)
-    { return settings.spot_cone_filter_scale > 0.0f ? spot_cone_filter_weight(t * max_radius, settings) : 0.0f; };
-    draw_plot_curve(plot, evaluate, ImGui::GetColorU32(ImGuiCol_SliderGrabActive));
-    draw_plot_axes(plot, 0.0f, max_radius, 0.0f, 100.0f);
-    const ImU32 marker = ImGui::GetColorU32(ImGuiCol_PlotHistogram, 0.7f);
-    const float start = settings.spot_cone_filter_start / max_radius;
-    const float end = settings.spot_cone_filter_end / max_radius;
-    plot.draw->AddLine(plot.point(start, 0.0f), plot.point(start, 1.0f), marker);
-    plot.draw->AddLine(plot.point(end, 0.0f), plot.point(end, 1.0f), marker);
-    if (plot.hovered)
-    {
-        const float t = plot.mouse_fraction();
-        const float weight = evaluate(t);
-        draw_plot_cursor(plot, t, weight);
-        ImGui::BeginTooltip();
-        ImGui::Text("Cone / footprint radius: %.3f", t * max_radius);
-        ImGui::Text("Filtered: %.2f%%", weight * 100.0f);
-        ImGui::Text("Point sampled: %.2f%%", (1.0f - weight) * 100.0f);
-        ImGui::EndTooltip();
-    }
-    ImGui::TextDisabled("Cone radius / sphere radius");
-    ImGui::PushTextWrapPos();
-    ImGui::TextDisabled("w = 1 - smoothstep(start, end, cone / footprint)");
-    ImGui::PopTextWrapPos();
-}
-
-struct ConePreviewState
-{
-    float outer_angle = 10.0f;
-    float inner_angle = 5.0f;
-    float radial_distance = 0.0f;
-    float axial_distance = 2.0f;
-};
-
-ConePreviewState load_cone_preview_state()
-{
-    ImGuiStorage* storage = ImGui::GetStateStorage();
-    ConePreviewState state{};
-    state.outer_angle = storage->GetFloat(ImGui::GetID("ConePreviewOuter"), state.outer_angle);
-    state.inner_angle = storage->GetFloat(ImGui::GetID("ConePreviewInner"), state.inner_angle);
-    state.radial_distance = storage->GetFloat(ImGui::GetID("ConePreviewRadial"), state.radial_distance);
-    state.axial_distance = storage->GetFloat(ImGui::GetID("ConePreviewAxial"), state.axial_distance);
-    return state;
-}
-
-void store_cone_preview_state(const ConePreviewState& state)
-{
-    ImGuiStorage* storage = ImGui::GetStateStorage();
-    storage->SetFloat(ImGui::GetID("ConePreviewOuter"), state.outer_angle);
-    storage->SetFloat(ImGui::GetID("ConePreviewInner"), state.inner_angle);
-    storage->SetFloat(ImGui::GetID("ConePreviewRadial"), state.radial_distance);
-    storage->SetFloat(ImGui::GetID("ConePreviewAxial"), state.axial_distance);
-}
-
-void render_spot_cone_coverage(const omega::VolumetricLightingSettings& settings)
-{
-    ImGui::SeparatorText("Cone Coverage Preview");
-    ImGui::PushTextWrapPos();
-    ImGui::TextDisabled("Illustrative footprint with an RMS radius of one. Preview controls do not modify any light.");
-    ImGui::PopTextWrapPos();
-
-    ConePreviewState state = load_cone_preview_state();
-    if (begin_properties("ConePreviewProperties"))
-    {
-        property("Outer Half-angle");
-        ImGui::SliderFloat("##PreviewOuterAngle", &state.outer_angle, 1.0f, 80.0f, "%.1f deg",
-                           ImGuiSliderFlags_AlwaysClamp);
-        state.inner_angle = std::min(state.inner_angle, state.outer_angle);
-        property("Inner Half-angle");
-        ImGui::SliderFloat("##PreviewInnerAngle", &state.inner_angle, 0.0f, state.outer_angle, "%.1f deg",
-                           ImGuiSliderFlags_AlwaysClamp);
-        property("Radial Offset");
-        ImGui::SliderFloat("##PreviewRadialDistance", &state.radial_distance, 0.0f, 4.0f, "%.2f RMS",
-                           ImGuiSliderFlags_AlwaysClamp);
-        property("Axial Distance");
-        ImGui::SliderFloat("##PreviewAxialDistance", &state.axial_distance, -2.0f, 30.0f, "%.2f RMS",
-                           ImGuiSliderFlags_AlwaysClamp);
-        ImGui::EndTable();
-    }
-    store_cone_preview_state(state);
-
-    const float radius = rms_to_sphere_radius * settings.spot_cone_filter_scale;
-    if (radius <= cone_epsilon)
-    {
-        ImGui::TextDisabled("Cone filtering disabled.");
-        return;
-    }
-
-    const float outer_cos = std::cos(state.outer_angle * pi / 180.0f);
-    const float inner_cos = std::cos(state.inner_angle * pi / 180.0f);
-    const float tangent = cone_half_angle_tangent(outer_cos);
-    const auto coverage = [&](float axial)
-    {
-        return sphere_cone_coverage(axial / radius, state.radial_distance / radius, outer_cos, inner_cos,
-                                    settings.spot_cone_axial_samples, settings.spot_cone_angular_samples);
-    };
-    const auto center_sample = [&](float axial)
-    {
-        const float length_squared = axial * axial + state.radial_distance * state.radial_distance;
-        const float cosine = axial / std::sqrt(std::max(length_squared, 1e-8f));
-        return std::clamp((cosine - outer_cos) / std::max(inner_cos - outer_cos, cone_epsilon), 0.0f, 1.0f);
-    };
-    const auto weight = [&](float axial)
-    { return spot_cone_filter_weight(std::max(axial, 0.0f) * tangent / radius, settings); };
-    const auto filtered = [&](float axial) { return std::lerp(center_sample(axial), coverage(axial), weight(axial)); };
-
-    // Fixed range for comparison while tuning the shader settings.
-    constexpr float min_depth = -2.0f;
-    constexpr float max_depth = 30.0f;
-    const PlotArea plot = begin_plot("##ConeCoverage", 150.0f);
-    const ImU32 center_color = ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.65f);
-    const ImU32 filtered_color = ImGui::GetColorU32(ImGuiCol_SliderGrabActive);
-    const ImU32 coverage_color = ImGui::GetColorU32(ImGuiCol_PlotHistogram);
-    draw_plot_curve(plot, [&](float t) { return center_sample(std::lerp(min_depth, max_depth, t)); }, center_color);
-    draw_plot_curve(plot, [&](float t) { return coverage(std::lerp(min_depth, max_depth, t)); }, coverage_color);
-    draw_plot_curve(plot, [&](float t) { return filtered(std::lerp(min_depth, max_depth, t)); }, filtered_color);
-    draw_plot_axes(plot, min_depth, max_depth, 0.0f, 100.0f);
-    const float selected = (state.axial_distance - min_depth) / (max_depth - min_depth);
-    draw_plot_cursor(plot, selected, filtered(state.axial_distance));
-    if (plot.hovered)
-    {
-        const float depth = std::lerp(min_depth, max_depth, plot.mouse_fraction());
-        ImGui::BeginTooltip();
-        ImGui::Text("Axial distance: %.3f RMS", depth);
-        ImGui::Text("Center sample: %.3f%%", center_sample(depth) * 100.0f);
-        ImGui::Text("Sphere coverage: %.3f%%", coverage(depth) * 100.0f);
-        ImGui::Text("Filter weight: %.3f%%", weight(depth) * 100.0f);
-        ImGui::Text("Blended: %.3f%%", filtered(depth) * 100.0f);
-        ImGui::EndTooltip();
-    }
-    ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled), "Center sample");
-    ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram), "Sphere coverage");
-    ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_SliderGrabActive), "Blended attenuation");
-    ImGui::TextDisabled("Axial distance / original RMS radius");
-
-    if (begin_properties("ConeCoverageStatistics"))
-    {
-        property("Sphere Radius");
-        ImGui::Text("%.3f RMS", radius);
-        property("Fully Filtered To");
-        ImGui::Text("%.3f RMS", settings.spot_cone_filter_start * radius / tangent);
-        property("Unfiltered From");
-        ImGui::Text("%.3f RMS", settings.spot_cone_filter_end * radius / tangent);
-        property("Sphere Coverage");
-        ImGui::Text("%.4f%%", coverage(state.axial_distance) * 100.0f);
-        property("Filter Weight");
-        ImGui::Text("%.2f%%", weight(state.axial_distance) * 100.0f);
-        property("Blended Attenuation");
-        ImGui::Text("%.4f%%", filtered(state.axial_distance) * 100.0f);
-        ImGui::EndTable();
-    }
-    ImGui::PushTextWrapPos();
-    ImGui::TextDisabled("Angular attenuation only. The blended curve uses the center instead of the jittered sample. "
-                        "Distance attenuation, shadows and phase are not represented.");
-    ImGui::PopTextWrapPos();
 }
 
 void edit_volumetric_lighting(omega::VolumetricFogFeature& fog)
@@ -905,10 +639,6 @@ void edit_volumetric_lighting(omega::VolumetricFogFeature& fog)
     }
     if (changed)
         fog.set_lighting(settings);
-    ImGui::Spacing();
-    render_spot_cone_filter_transition(settings);
-    ImGui::Spacing();
-    render_spot_cone_coverage(settings);
     ImGui::TreePop();
 }
 
@@ -1117,10 +847,10 @@ void draw_jitter_projection(ImDrawList* draw, const ImVec2& origin, float size, 
 void render_jitter_sample_weights(const omega::VolumetricTemporalSettings& temporal)
 {
     const float blend_factor = effective_blend_factor(temporal);
-    ImGui::TextUnformatted("Temporal Sample Weights");
+    ImGui::TextUnformatted("Base Temporal Sample Weights");
     if (blend_factor <= 0.0f)
     {
-        ImGui::TextDisabled("History frozen. New samples have zero weight.");
+        ImGui::TextDisabled("New samples have zero base weight; clipping may still rectify history.");
         return;
     }
 
@@ -1155,7 +885,7 @@ void render_jitter_sample_weights(const omega::VolumetricTemporalSettings& tempo
         ImGui::Text("Relative weight: %.2f%%", relative_weight * 100.0f);
         ImGui::EndTooltip();
     }
-    ImGui::TextDisabled("Sample age (frames) / relative weight");
+    ImGui::TextDisabled("Sample age (frames) / relative weight (without clipping)");
     ImGui::Spacing();
     if (begin_properties("JitterWeightStatistics"))
     {
@@ -1229,9 +959,10 @@ void render_jitter_distribution(float strength, const omega::VolumetricTemporalS
     const ImVec2 xz_label = ImGui::CalcTextSize("XZ");
     draw->AddText(ImVec2(xy_origin.x + (size - xy_label.x) * 0.5f, origin.y + size + 2.0f), text_color, "XY");
     draw->AddText(ImVec2(xz_origin.x + (size - xz_label.x) * 0.5f, origin.y + size + 2.0f), text_color, "XZ");
-    ImGui::SetItemTooltip("Animated stratified R3 temporal sequence. Every eight consecutive samples visit all eight "
-                          "strata before jitter scaling (apart from floating-point boundary cases). "
-                          "Historical sample opacity represents its relative contribution to temporal accumulation.");
+    ImGui::SetItemTooltip(
+        "Animated stratified R3 temporal sequence. Every eight consecutive samples visit all eight "
+        "strata before jitter scaling (apart from floating-point boundary cases). "
+        "Historical sample opacity represents the ideal fixed-blend weight, without history rectification.");
     ImGui::TextColored(jitter_current_color, "Current sample");
     if (temporal.enabled && temporal.blend_factor > 0.0f && temporal.blend_factor < 1.0f)
     {
@@ -1315,14 +1046,14 @@ void render_temporal_response(const omega::VolumetricTemporalSettings& settings)
 {
     const float blend_factor = effective_blend_factor(settings);
     const float history_weight = 1.0f - blend_factor;
-    ImGui::TextUnformatted("Accumulation Weights");
+    ImGui::TextUnformatted("Base Accumulation Weights");
     draw_split_bar("##AccumulationWeights", blend_factor, ImGui::GetFrameHeight() * 0.5f,
                    ImGui::GetColorU32(ImGuiCol_SliderGrabActive), ImGui::GetColorU32(ImGuiCol_FrameBg));
     ImGui::TextDisabled("Current: %.1f%%", blend_factor * 100.0f);
     ImGui::SameLine();
     ImGui::TextDisabled("History: %.1f%%", history_weight * 100.0f);
     ImGui::Spacing();
-    ImGui::TextUnformatted("Temporal Response");
+    ImGui::TextUnformatted("Base Temporal Response");
     const PlotArea plot = begin_plot("##TemporalResponse", 140.0f);
     const auto evaluate = [&](float t) { return temporal_response(blend_factor, t * float(temporal_preview_frames)); };
     draw_plot_curve(plot, evaluate, ImGui::GetColorU32(ImGuiCol_SliderGrabActive));
@@ -1343,7 +1074,7 @@ void render_temporal_response(const omega::VolumetricTemporalSettings& settings)
     }
     ImGui::TextDisabled("Frames / response to a lighting change");
     ImGui::PushTextWrapPos();
-    ImGui::TextDisabled("R(n) = 1 - (1 - blend)^n");
+    ImGui::TextDisabled("R(n) = 1 - (1 - blend)^n (without history rectification)");
     ImGui::PopTextWrapPos();
     if (begin_properties("TemporalStatistics"))
     {
@@ -1371,9 +1102,44 @@ void render_temporal_response(const omega::VolumetricTemporalSettings& settings)
         {
             ImGui::TextDisabled("Undefined");
         }
-        ImGui::SetItemTooltip("Ideal steady-state sample count assuming independent samples and perfect reprojection.");
+        ImGui::SetItemTooltip("Ideal steady-state sample count assuming independent samples, perfect reprojection and "
+                              "no history rectification.");
         ImGui::EndTable();
     }
+}
+
+bool edit_variance_clipping(omega::VolumetricTemporalSettings& settings)
+{
+    bool changed = false;
+    ImGui::SeparatorText("Variance Clipping");
+    ImGui::BeginDisabled(!settings.enabled);
+    if (begin_properties("VarianceClippingProperties"))
+    {
+        property("Enabled");
+        changed |= ImGui::Checkbox("##VarianceClippingEnabled", &settings.variance_clipping_enabled);
+
+        ImGui::BeginDisabled(!settings.variance_clipping_enabled);
+        property("Tolerance");
+        changed |= ImGui::SliderFloat("##VarianceGamma", &settings.variance_gamma, 0.0f, 5.0f, "%.2f sigma",
+                                      ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip(
+            "Allowed deviation around the current neighborhood mean, in effective standard deviations.");
+        property("Absolute Floor");
+        changed |= ImGui::DragFloat("##AbsoluteUncertainty", &settings.absolute_uncertainty, 0.000001f, 0.0f, 0.01f,
+                                    "%.6f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Minimum uncertainty in scattering units.");
+        property("Relative Floor");
+        changed |= ImGui::SliderFloat("##RelativeUncertainty", &settings.relative_uncertainty, 0.0f, 0.5f, "%.3f",
+                                      ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Minimum uncertainty relative to the neighborhood mean.");
+        ImGui::EndDisabled();
+        ImGui::EndTable();
+    }
+    ImGui::EndDisabled();
+    if (settings.enabled && settings.variance_clipping_enabled && settings.blend_factor >= 1.0f)
+        ImGui::TextDisabled("Clipping bypassed at a blend factor of 1.");
+
+    return changed;
 }
 
 void edit_volumetric_temporal(omega::VolumetricFogFeature& fog)
@@ -1383,6 +1149,7 @@ void edit_volumetric_temporal(omega::VolumetricFogFeature& fog)
 
     auto settings = fog.settings().temporal;
     bool changed = false;
+    ImGui::SeparatorText("Accumulation");
     if (begin_properties("TemporalProperties"))
     {
         property("Enabled");
@@ -1396,10 +1163,12 @@ void edit_volumetric_temporal(omega::VolumetricFogFeature& fog)
         ImGui::EndDisabled();
         ImGui::EndTable();
     }
-    if (changed)
-        fog.set_temporal(settings);
     ImGui::Spacing();
     render_temporal_response(settings);
+    ImGui::Spacing();
+    changed |= edit_variance_clipping(settings);
+    if (changed)
+        fog.set_temporal(settings);
     ImGui::Spacing();
     ImGui::SeparatorText("History");
     if (begin_properties("HistoryProperties"))
@@ -1422,8 +1191,8 @@ void edit_volumetric_temporal(omega::VolumetricFogFeature& fog)
         property("Reset");
         if (ImGui::Button("Reset History", ImVec2(-1.0f, 0.0f)))
             fog.invalidate_history();
-        ImGui::SetItemTooltip(
-            "Discard accumulated scattering history. The next injection pass will use only the current sample.");
+        ImGui::SetItemTooltip("Discard accumulated scattering history. The next temporal reconstruction pass will use "
+                              "only the current sample.");
         ImGui::EndTable();
     }
     ImGui::TreePop();
@@ -1723,7 +1492,8 @@ void edit_volumetric_spatial_filter(omega::VolumetricFogFeature& fog)
 // Statistics
 
 constexpr uint64_t froxel_texel_size = 8; // RGBA16_FLOAT
-constexpr uint64_t scattering_volume_count = 2;
+constexpr uint64_t raw_scattering_volume_count = 1;
+constexpr uint64_t history_volume_count = 2;
 constexpr uint64_t integrated_volume_count = 1;
 constexpr double bytes_per_mib = 1024.0 * 1024.0;
 
@@ -1732,12 +1502,13 @@ struct VolumeStatistics
     uint64_t column_count = 0;
     uint64_t froxel_count = 0;
     uint64_t volume_size = 0;
-    uint64_t scattering_size = 0;
+    uint64_t raw_size = 0;
+    uint64_t history_size = 0;
     uint64_t integration_size = 0;
 
     uint64_t total_size() const
     {
-        return scattering_size + integration_size;
+        return raw_size + history_size + integration_size;
     }
 };
 
@@ -1748,41 +1519,65 @@ VolumeStatistics make_volume_statistics(const omega::VolumetricFogFeature& fog)
     result.column_count = uint64_t(grid.width) * grid.height;
     result.froxel_count = result.column_count * grid.depth;
     result.volume_size = result.froxel_count * froxel_texel_size;
-    result.scattering_size = result.volume_size * scattering_volume_count;
+    result.raw_size = result.volume_size * raw_scattering_volume_count;
+    result.history_size = result.volume_size * history_volume_count;
     result.integration_size = result.volume_size * integrated_volume_count;
     return result;
 }
 
-void render_volume_memory(uint64_t scattering_size, uint64_t integration_size)
+void render_volume_memory(const VolumeStatistics& stats)
 {
-    const uint64_t total_size = scattering_size + integration_size;
+    const uint64_t total_size = stats.total_size();
     if (total_size == 0)
         return;
 
-    const float scattering_fraction = float(double(scattering_size) / double(total_size));
-    const SplitBar bar =
-        draw_split_bar("##VolumeMemory", scattering_fraction, ImGui::GetFrameHeight(),
-                       ImGui::GetColorU32(ImGuiCol_SliderGrabActive), ImGui::GetColorU32(ImGuiCol_PlotHistogram));
-    if (bar.hovered)
+    struct Segment
     {
-        const bool scattering = bar.first_hovered;
+        const char* label;
+        uint64_t size;
+        uint64_t count;
+        ImVec4 color;
+    };
+    const Segment segments[] = {
+        {"Raw", stats.raw_size, raw_scattering_volume_count, jitter_current_color},
+        {"History", stats.history_size, history_volume_count, ImGui::GetStyleColorVec4(ImGuiCol_SliderGrabActive)},
+        {"Integrated", stats.integration_size, integrated_volume_count, status_valid_color}};
+    const float width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+    const float height = ImGui::GetFrameHeight();
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const ImVec2 end(origin.x + width, origin.y + height);
+    ImGui::InvisibleButton("##VolumeMemory", ImVec2(width, height));
+    const bool hovered = ImGui::IsItemHovered();
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const float mouse_x = ImGui::GetMousePos().x;
+    float x = origin.x;
+    uint64_t cumulative = 0;
+    const Segment* hovered_segment = nullptr;
+    for (const Segment& segment : segments)
+    {
+        cumulative += segment.size;
+        const float next = origin.x + width * float(double(cumulative) / double(total_size));
+        draw->AddRectFilled(ImVec2(x, origin.y), ImVec2(next, end.y), ImGui::GetColorU32(segment.color));
+        if (hovered && mouse_x >= x && mouse_x < next)
+            hovered_segment = &segment;
+        x = next;
+    }
+    draw->AddRect(origin, end, ImGui::GetColorU32(ImGuiCol_Border));
+    if (hovered_segment)
+    {
         ImGui::BeginTooltip();
-        if (scattering)
-        {
-            ImGui::TextUnformatted("Scattering volumes");
-            ImGui::Text("%.2f MiB", double(scattering_size) / bytes_per_mib);
-            ImGui::Text("%llu textures", static_cast<unsigned long long>(scattering_volume_count));
-        }
-        else
-        {
-            ImGui::TextUnformatted("Integrated volume");
-            ImGui::Text("%.2f MiB", double(integration_size) / bytes_per_mib);
-        }
+        ImGui::TextUnformatted(hovered_segment->label);
+        ImGui::Text("%.2f MiB", double(hovered_segment->size) / bytes_per_mib);
+        ImGui::Text("%llu texture(s)", static_cast<unsigned long long>(hovered_segment->count));
+        ImGui::Text("%.1f%% of volume memory", 100.0 * double(hovered_segment->size) / double(total_size));
         ImGui::EndTooltip();
     }
-    ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_SliderGrabActive), "Scattering");
-    ImGui::SameLine();
-    ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram), "Integration");
+    for (const Segment& segment : segments)
+    {
+        if (&segment != &segments[0])
+            ImGui::SameLine();
+        ImGui::TextColored(segment.color, "%s", segment.label);
+    }
 }
 
 void render_volumetric_statistics(const omega::VolumetricFogFeature& fog)
@@ -1819,8 +1614,10 @@ void render_volumetric_statistics(const omega::VolumetricFogFeature& fog)
     {
         property("Single Volume");
         ImGui::Text("%.2f MiB", double(stats.volume_size) / bytes_per_mib);
-        property("Scattering");
-        ImGui::Text("%.2f MiB", double(stats.scattering_size) / bytes_per_mib);
+        property("Raw Scattering");
+        ImGui::Text("%.2f MiB", double(stats.raw_size) / bytes_per_mib);
+        property("Scattering History");
+        ImGui::Text("%.2f MiB", double(stats.history_size) / bytes_per_mib);
         property("Integration");
         ImGui::Text("%.2f MiB", double(stats.integration_size) / bytes_per_mib);
         property("Total");
@@ -1830,7 +1627,7 @@ void render_volumetric_statistics(const omega::VolumetricFogFeature& fog)
             "history data buffers and the full-resolution composition output.");
         ImGui::EndTable();
     }
-    render_volume_memory(stats.scattering_size, stats.integration_size);
+    render_volume_memory(stats);
     ImGui::TreePop();
 }
 

@@ -31,6 +31,7 @@ namespace
 {
 
 constexpr uint32_t injection_workgroup_size = 4;
+constexpr uint32_t temporal_workgroup_size = 4;
 constexpr uint32_t integration_workgroup_size = 8;
 constexpr uint32_t composition_workgroup_size = 8;
 
@@ -46,6 +47,24 @@ struct FroxelCameraConstants
     // w: depth distribution
     Vector4 forward;
 };
+
+static_assert(sizeof(FroxelCameraConstants) == 96);
+
+struct FroxelTemporalConstants
+{
+    FroxelCameraConstants camera;
+
+    float variance_gamma;
+    float absolute_uncertainty;
+    float relative_uncertainty;
+    uint32_t variance_clipping_enabled;
+};
+
+static_assert(sizeof(FroxelTemporalConstants) == 112);
+static_assert(offsetof(FroxelTemporalConstants, variance_gamma) == 96);
+static_assert(offsetof(FroxelTemporalConstants, absolute_uncertainty) == 100);
+static_assert(offsetof(FroxelTemporalConstants, relative_uncertainty) == 104);
+static_assert(offsetof(FroxelTemporalConstants, variance_clipping_enabled) == 108);
 
 struct FroxelIntegrationConstants
 {
@@ -177,6 +196,21 @@ void validate_spatial_filter(const VolumetricSpatialFilterSettings& spatial_filt
     }
 }
 
+void validate_temporal(const VolumetricTemporalSettings& temporal)
+{
+    if (!std::isfinite(temporal.blend_factor))
+        throw std::invalid_argument("Invalid volumetric temporal blend factor");
+
+    if (!std::isfinite(temporal.variance_gamma) || temporal.variance_gamma < 0.0f)
+        throw std::invalid_argument("Invalid volumetric variance clipping tolerance");
+
+    if (!std::isfinite(temporal.absolute_uncertainty) || temporal.absolute_uncertainty < 0.0f ||
+        !std::isfinite(temporal.relative_uncertainty) || temporal.relative_uncertainty < 0.0f)
+    {
+        throw std::invalid_argument("Invalid volumetric history uncertainty");
+    }
+}
+
 ogfx::ResourceBindingDesc resource_binding(uint32_t binding, ogfx::ResourceType type)
 {
     ogfx::ResourceBindingDesc result{};
@@ -305,7 +339,7 @@ GpuVolumetricHistoryData make_history_data(const FroxelCameraConstants& camera, 
     return result;
 }
 
-uint32_t injection_set_index(uint32_t frame_index, uint32_t volume_index)
+uint32_t temporal_set_index(uint32_t frame_index, uint32_t volume_index)
 {
     return frame_index * 2u + volume_index;
 }
@@ -367,8 +401,7 @@ void VolumetricFogFeature::set_medium(const VolumetricMediumSettings& medium)
 
 void VolumetricFogFeature::set_temporal(const VolumetricTemporalSettings& temporal)
 {
-    if (!std::isfinite(temporal.blend_factor))
-        throw std::invalid_argument("Invalid volumetric temporal blend factor");
+    validate_temporal(temporal);
 
     if (m_desc.settings.temporal.enabled != temporal.enabled)
         invalidate_history();
@@ -497,6 +530,7 @@ void VolumetricFogFeature::validate_settings() const
     validate_medium(m_desc.settings.medium);
     validate_lighting(m_desc.settings.lighting);
     validate_spatial_filter(m_desc.settings.spatial_filter);
+    validate_temporal(m_desc.settings.temporal);
 }
 
 FroxelGridSize VolumetricFogFeature::calculate_grid_size() const
@@ -521,6 +555,8 @@ void VolumetricFogFeature::create_volume_resources(orendergraph::RenderGraph& rg
 
     if (size == m_grid_size)
         return;
+
+    create_volume(rg, m_raw_scattering_volume, size);
 
     for (FroxelVolume& volume : m_scattering_volumes)
         create_volume(rg, volume, size);
@@ -647,24 +683,35 @@ void VolumetricFogFeature::create_resources(orendergraph::RenderGraph& rg)
     m_volume_sampler = rg.create_resource<ogfx::Sampler>(sampler);
 }
 
-orendergraph::ResourceWriteDesc VolumetricFogFeature::injection_resource_write(uint32_t frame_index, uint32_t volume_index) const
+orendergraph::ResourceWriteDesc VolumetricFogFeature::injection_resource_write() const
+{
+    orendergraph::ResourceWriteDesc write{};
+    write.resource_set_idx = 0;
+
+    write.write_info.textures = {image_binding(0, m_raw_scattering_volume.view, ogfx::ImageState::Common)};
+
+    return write;
+}
+
+orendergraph::ResourceWriteDesc VolumetricFogFeature::temporal_resource_write(uint32_t frame_index, uint32_t volume_index) const
 {
     const FroxelVolume& current = m_scattering_volumes[volume_index];
     const FroxelVolume& history = m_scattering_volumes[volume_index ^ 1u];
 
     orendergraph::BufferBinding history_data{};
-    history_data.binding = 3;
+    history_data.binding = 4;
     history_data.buffer = m_frame_resources[frame_index].history_data;
-
     history_data.offset = 0;
     history_data.range = sizeof(GpuVolumetricHistoryData);
 
     orendergraph::ResourceWriteDesc write{};
-    write.resource_set_idx = injection_set_index(frame_index, volume_index);
-    write.write_info.textures = {image_binding(0, current.view, ogfx::ImageState::Common),
-                                 image_binding(1, history.view, ogfx::ImageState::ShaderRead)};
+    write.resource_set_idx = temporal_set_index(frame_index, volume_index);
 
-    write.write_info.samplers = {sampler_binding(2, m_volume_sampler)};
+    write.write_info.textures = {image_binding(0, m_raw_scattering_volume.view, ogfx::ImageState::ShaderRead),
+                                 image_binding(1, history.view, ogfx::ImageState::ShaderRead),
+                                 image_binding(2, current.view, ogfx::ImageState::Common)};
+
+    write.write_info.samplers = {sampler_binding(3, m_volume_sampler)};
 
     write.write_info.buffers = {history_data};
 
@@ -703,16 +750,15 @@ orendergraph::ResourceWriteDesc VolumetricFogFeature::composition_resource_write
 void VolumetricFogFeature::describe_injection_pipeline(orendergraph::RenderGraph& rg,
                                                        orendergraph::ComputeContext::Desc& desc)
 {
+    rg.write(m_raw_scattering_volume.image, ogfx::ImageState::Common, {ogfx::ImageAspect::Color});
+    
     const std::filesystem::path shader_path = std::filesystem::path("shaders") / ("volumetric/froxel_injection.comp." OGRAPHICS_SHADER_FORMAT);
 
     desc.compute_shader_desc = compute_shader(shader_path);
 
-    // Set 0: local scattering volume
+    // Set 0: Raw scattering volume
     ogfx::ResourceSetLayoutDesc local{};
-    local.bindings = {resource_binding(0, ogfx::ResourceType::StorageTexture),
-                      resource_binding(1, ogfx::ResourceType::SampledTexture),
-                      resource_binding(2, ogfx::ResourceType::Sampler),
-                      resource_binding(3, ogfx::ResourceType::StorageBuffer)};
+    local.bindings = {resource_binding(0, ogfx::ResourceType::StorageTexture)};
 
     desc.resource_set_layouts_desc.push_back(local);
 
@@ -728,34 +774,26 @@ void VolumetricFogFeature::describe_injection_pipeline(orendergraph::RenderGraph
     describe_inline_constants(desc, sizeof(FroxelInjectionConstants));
 
     // Allocate only the local resource sets
-    for (uint32_t frame_index = 0; frame_index < m_frame_resources.size(); ++frame_index)
-    {
-        for (uint32_t volume_index = 0; volume_index < scattering_volume_count; ++volume_index)
-        {
-            orendergraph::ResourceSetDesc set{};
-            set.resource_set_layout_idx = 0;
-            desc.resource_sets_desc.push_back(set);
-            desc.resource_writes_desc.push_back(injection_resource_write(frame_index, volume_index));
-        }
-    }
+    orendergraph::ResourceSetDesc set{};
+    set.resource_set_layout_idx = 0;
+
+    desc.resource_sets_desc.push_back(set);
+    desc.resource_writes_desc.push_back(injection_resource_write());
 
     desc.group_count_x = divide_round_up(m_grid_size.width, injection_workgroup_size);
     desc.group_count_y = divide_round_up(m_grid_size.height, injection_workgroup_size);
     desc.group_count_z = divide_round_up(m_grid_size.depth, injection_workgroup_size);
 }
 
-void VolumetricFogFeature::execute_injection(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd)
+void VolumetricFogFeature::execute_injection(ogfx::CommandBuffer& cmd)
 {
     const uint32_t frame_index = m_desc.graphics.current_frame();
 
     const auto& ctx = m_injection_node->context();
     const auto& desc = m_injection_node->descriptor();
 
-    update_history_data(rg);
-    prepare_scattering_volumes(rg, cmd);
-
     // Local scattering volume
-    bind_set(cmd, ctx, 0, ctx.resource_sets[injection_set_index(frame_index, m_current_volume_index)]);
+    bind_set(cmd, ctx, 0, ctx.resource_sets[0]);
 
     // Shared GPU scene lighting resources
     bind_set(cmd, ctx, 1, m_desc.lights.resource_set(frame_index));
@@ -788,8 +826,6 @@ void VolumetricFogFeature::execute_injection(orendergraph::RenderGraph& rg, ogfx
     push_constants(cmd, ctx, constants);
 
     cmd.dispatch({desc.group_count_x, desc.group_count_y, desc.group_count_z});
-
-    finish_scattering_injection(rg, cmd);
 }
 
 void VolumetricFogFeature::add_injection_node(orendergraph::RenderGraph& rg)
@@ -807,7 +843,90 @@ void VolumetricFogFeature::add_injection_node(orendergraph::RenderGraph& rg)
     (
         [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, orendergraph::RenderGraphNode<orendergraph::ComputeContext>&)
         {
-            execute_injection(rg, cmd);
+            execute_injection(cmd);
+        }
+    );
+}
+
+void VolumetricFogFeature::describe_temporal_pipeline(orendergraph::RenderGraph& rg,
+                                                      orendergraph::ComputeContext::Desc& desc)
+{
+    rg.read(m_raw_scattering_volume.image, ogfx::ImageState::ShaderRead, {ogfx::ImageAspect::Color});
+
+    const std::filesystem::path shader_path = std::filesystem::path("shaders") / ("volumetric/froxel_temporal.comp." OGRAPHICS_SHADER_FORMAT);
+
+    desc.compute_shader_desc = compute_shader(shader_path);
+
+    ogfx::ResourceSetLayoutDesc local{};
+    local.bindings = {resource_binding(0, ogfx::ResourceType::SampledTexture),
+                      resource_binding(1, ogfx::ResourceType::SampledTexture),
+                      resource_binding(2, ogfx::ResourceType::StorageTexture),
+                      resource_binding(3, ogfx::ResourceType::Sampler),
+                      resource_binding(4, ogfx::ResourceType::StorageBuffer)};
+
+    desc.resource_set_layouts_desc.push_back(local);
+
+    describe_inline_constants(desc, sizeof(FroxelTemporalConstants));
+
+    for (uint32_t frame_index = 0; frame_index < m_frame_resources.size(); ++frame_index)
+    {
+        for (uint32_t volume_index = 0; volume_index < scattering_volume_count; ++volume_index)
+        {
+            orendergraph::ResourceSetDesc set{};
+            set.resource_set_layout_idx = 0;
+
+            desc.resource_sets_desc.push_back(set);
+            desc.resource_writes_desc.push_back(temporal_resource_write(frame_index, volume_index));
+        }
+    }
+
+    desc.group_count_x = divide_round_up(m_grid_size.width, temporal_workgroup_size);
+    desc.group_count_y = divide_round_up(m_grid_size.height, temporal_workgroup_size);
+    desc.group_count_z = divide_round_up(m_grid_size.depth, temporal_workgroup_size);
+}
+
+void VolumetricFogFeature::execute_temporal(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd)
+{
+    const uint32_t frame_index = m_desc.graphics.current_frame();
+
+    const auto& ctx = m_temporal_node->context();
+    const auto& desc = m_temporal_node->descriptor();
+
+    update_history_data(rg);
+    prepare_scattering_volumes(rg, cmd);
+
+    bind_set(cmd, ctx, 0, ctx.resource_sets[temporal_set_index(frame_index, m_current_volume_index)]);
+
+    const auto& settings = m_desc.settings.temporal;
+
+    FroxelTemporalConstants constants{};
+    constants.camera = make_camera_constants(m_desc);
+    constants.variance_gamma = settings.variance_gamma;
+    constants.absolute_uncertainty = settings.absolute_uncertainty;
+    constants.relative_uncertainty = settings.relative_uncertainty;
+    constants.variance_clipping_enabled = settings.variance_clipping_enabled ? 1u : 0u;
+
+    push_constants(cmd, ctx, constants);
+
+    cmd.dispatch({desc.group_count_x, desc.group_count_y, desc.group_count_z});
+
+    finish_temporal_reconstruction(rg, cmd);
+}
+
+void VolumetricFogFeature::add_temporal_node(orendergraph::RenderGraph& rg)
+{
+    m_temporal_node = rg.add_node<orendergraph::ComputeContext>(
+        "Froxel Temporal Reconstruction",
+        [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
+        { 
+            describe_temporal_pipeline(rg, desc); 
+        }
+    );
+
+    m_temporal_node->set_execute([this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
+                                        orendergraph::RenderGraphNode<orendergraph::ComputeContext>&)
+        { 
+            execute_temporal(rg, cmd); 
         }
     );
 }
@@ -957,10 +1076,11 @@ void VolumetricFogFeature::add_composition_node(orendergraph::RenderGraph& rg)
 void VolumetricFogFeature::add_nodes(orendergraph::RenderGraph& rg)
 {
     add_injection_node(rg);
+    add_temporal_node(rg);
     add_integration_node(rg);
     add_composition_node(rg);
 
-    rg.add_explicit_dependency(m_injection_node, m_integration_node);
+    rg.add_explicit_dependency(m_temporal_node, m_integration_node);
 }
 
 void VolumetricFogFeature::update_resource_sets(orendergraph::RenderGraph& rg)
@@ -971,10 +1091,12 @@ void VolumetricFogFeature::update_resource_sets(orendergraph::RenderGraph& rg)
         node->context().update_resource_set(rg, write);
     };
 
+    update_node(m_injection_node, injection_resource_write());
+
     for (uint32_t frame_index = 0; frame_index < m_frame_resources.size(); ++frame_index)
     {
         for (uint32_t volume_index = 0; volume_index < scattering_volume_count; ++volume_index)
-            update_node(m_injection_node, injection_resource_write(frame_index, volume_index));
+            update_node(m_temporal_node, temporal_resource_write(frame_index, volume_index));
     }
 
     for (uint32_t volume_index = 0; volume_index < scattering_volume_count; ++volume_index)
@@ -994,6 +1116,11 @@ void VolumetricFogFeature::update_dispatch_dimensions()
     integration.group_count_x = divide_round_up(m_grid_size.width, integration_workgroup_size);
     integration.group_count_y = divide_round_up(m_grid_size.height, integration_workgroup_size);
     integration.group_count_z = 1;
+
+    auto& temporal = m_temporal_node->descriptor();
+    temporal.group_count_x = divide_round_up(m_grid_size.width, temporal_workgroup_size);
+    temporal.group_count_y = divide_round_up(m_grid_size.height, temporal_workgroup_size);
+    temporal.group_count_z = divide_round_up(m_grid_size.depth, temporal_workgroup_size);
 
     const ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
 
@@ -1020,7 +1147,7 @@ void VolumetricFogFeature::prepare_scattering_volumes(orendergraph::RenderGraph&
     transition_image(cmd, current, ogfx::ImageState::ShaderRead, ogfx::ImageState::Common);
 }
 
-void VolumetricFogFeature::finish_scattering_injection(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd)
+void VolumetricFogFeature::finish_temporal_reconstruction(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd)
 {
     ogfx::Image* current = rg.get_resource(scattering_volume().image);
 
