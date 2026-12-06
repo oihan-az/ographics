@@ -1,6 +1,7 @@
-#ifndef OGFX_VK_QUEUE_FAMILIES_HPP
-#define OGFX_VK_QUEUE_FAMILIES_HPP
+#ifndef OGFX_QUEUE_FAMILIES_HPP
+#define OGFX_QUEUE_FAMILIES_HPP
 
+#include <cstdint>
 #include <optional>
 
 namespace ogfx
@@ -16,4 +17,4 @@ struct QueueFamilyIndices
 
 } // namespace ogfx
 
-#endif // OGFX_VK_QUEUE_FAMILIES_HPP
+#endif // OGFX_QUEUE_FAMILIES_HPP

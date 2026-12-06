@@ -1,12 +1,9 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_queue.hpp"
-#include "vk_command_buffer.hpp"
-#include "vk_semaphore.hpp"
-#include "vk_fence.hpp"
 #include "vk_pipeline_stage.hpp"
-#include "vk_swapchain.hpp"
 #include "vk_present_result.hpp"
 
 #include <vector>
@@ -33,7 +30,7 @@ void Queue::submit(const SubmitDesc& desc)
     {
         const CommandBuffer* command_buffer = desc.command_buffers[i];
 
-        command_buffers.push_back(command_buffer->m_impl->m_command_buffer);
+        command_buffers.push_back(vulkan::VulkanAccess::command_buffer(*command_buffer));
     }
 
     OGFX_LOG("Waiting on " + std::to_string(desc.wait_semaphores.size()) + " semaphore(s)");
@@ -47,7 +44,7 @@ void Queue::submit(const SubmitDesc& desc)
     {
         const SubmitWait& wait = desc.wait_semaphores[i];
 
-        wait_semaphores.push_back(wait.semaphore->m_impl->m_semaphore);
+        wait_semaphores.push_back(vulkan::VulkanAccess::semaphore(*wait.semaphore));
 
         wait_stages.push_back(to_vk_pipeline_stage(wait.stage));
 
@@ -62,8 +59,7 @@ void Queue::submit(const SubmitDesc& desc)
     for (size_t i = 0; i < desc.signal_semaphores.size(); ++i)
     {
         const Semaphore* semaphore = desc.signal_semaphores[i];
-
-        signal_semaphores.push_back(semaphore->m_impl->m_semaphore);
+        signal_semaphores.push_back(vulkan::VulkanAccess::semaphore(*semaphore));
     }
 
     VkSubmitInfo submit_info{};
@@ -87,7 +83,7 @@ void Queue::submit(const SubmitDesc& desc)
 
     if (desc.fence)
     {
-        fence = desc.fence->m_impl->m_fence;
+        fence = vulkan::VulkanAccess::fence(*desc.fence);
 
         OGFX_LOG("Signaling fence on submission");
     }
@@ -117,11 +113,11 @@ PresentResult Queue::present(const Swapchain& swapchain, uint32_t image_index, c
     VkPresentInfoKHR present_info{};
     present_info.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
 
-    VkSemaphore vk_wait_semaphore = wait_semaphore.m_impl->m_semaphore;
+    VkSemaphore vk_wait_semaphore = vulkan::VulkanAccess::semaphore(wait_semaphore);
     present_info.waitSemaphoreCount = 1;
     present_info.pWaitSemaphores = &vk_wait_semaphore;
 
-    VkSwapchainKHR vk_swapchain = swapchain.m_impl->m_swapchain;
+    VkSwapchainKHR vk_swapchain = vulkan::VulkanAccess::swapchain(swapchain);
     present_info.swapchainCount = 1;
     present_info.pSwapchains = &vk_swapchain;
 

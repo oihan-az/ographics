@@ -1,15 +1,12 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/buffer.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_ray_tracing_pipeline.hpp"
 #include "vk_pipeline.hpp"
-#include "vk_device.hpp"
 #include "vk_device_functions.hpp"
-#include "vk_physical_device.hpp"
-#include "vk_pipeline_layout.hpp"
-#include "vk_shader.hpp"
 #include "vk_shader_stage.hpp"
-#include "vk_buffer.hpp"
 
 #include <stdexcept>
 
@@ -20,7 +17,7 @@ RayTracingPipeline::RayTracingPipeline(const PhysicalDevice& physical_device, co
                                        const RayTracingPipelineDesc& desc)
     : Pipeline(device), m_impl(std::make_unique<Impl>())
 {
-    if (desc.layout == nullptr || !desc.layout->m_impl)
+    if (desc.layout == nullptr || !vulkan::VulkanAccess::pipeline_layout(*desc.layout))
     {
         OGFX_LOG_ERROR("Cannot create ray tracing pipeline: invalid pipeline layout");
         throw std::invalid_argument("Ray tracing pipeline requires a valid pipeline layout.");
@@ -40,16 +37,16 @@ RayTracingPipeline::RayTracingPipeline(const PhysicalDevice& physical_device, co
 
     auto add_shader_stage = [&](const Shader* shader) -> uint32_t
     {
-        if (shader == nullptr || !shader->m_impl)
+        if (shader == nullptr || !vulkan::VulkanAccess::shader_module(*shader))
         {
             return VK_SHADER_UNUSED_KHR;
         }
 
         VkPipelineShaderStageCreateInfo stage_info{};
         stage_info.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        stage_info.stage = to_vk_shader_stage(shader->m_stage);
-        stage_info.module = shader->m_impl->m_shader_module;
-        stage_info.pName = shader->m_entry_point.c_str();
+        stage_info.stage = to_vk_shader_stage(shader->shader_stage());
+        stage_info.module = vulkan::VulkanAccess::shader_module(*shader);
+        stage_info.pName = shader->entry_point().c_str();
 
         shader_stages.push_back(stage_info);
         return static_cast<uint32_t>(shader_stages.size() - 1);
@@ -140,7 +137,7 @@ RayTracingPipeline::RayTracingPipeline(const PhysicalDevice& physical_device, co
     pipeline_info.groupCount = static_cast<uint32_t>(groups.size());
     pipeline_info.pGroups = groups.data();
     pipeline_info.maxPipelineRayRecursionDepth = desc.max_recursion_depth;
-    pipeline_info.layout = desc.layout->m_impl->m_pipeline_layout;
+    pipeline_info.layout = vulkan::VulkanAccess::pipeline_layout(*desc.layout);
 
     VkResult result = vkCreateRayTracingPipelinesKHR(Pipeline::m_impl->m_device, VK_NULL_HANDLE, VK_NULL_HANDLE, 1,
                                                      &pipeline_info, nullptr, &Pipeline::m_impl->m_pipeline);
@@ -158,7 +155,7 @@ RayTracingPipeline::RayTracingPipeline(const PhysicalDevice& physical_device, co
     device_properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
     device_properties.pNext = &rt_properties;
 
-    vkGetPhysicalDeviceProperties2(physical_device.m_impl->m_physical_device, &device_properties);
+    vkGetPhysicalDeviceProperties2(vulkan::VulkanAccess::physical_device(physical_device), &device_properties);
 
     m_impl->m_raw_handle_size = rt_properties.shaderGroupHandleSize;
     uint32_t base_alignment = rt_properties.shaderGroupBaseAlignment;

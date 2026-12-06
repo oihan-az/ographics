@@ -21,6 +21,7 @@ namespace ogfx
 
 class Image;
 class ImageView;
+class CommandBuffer;
 
 } // namespace ogfx
 

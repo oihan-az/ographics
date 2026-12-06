@@ -9,7 +9,13 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class Device;
+class ResourceSet;
 
 struct DescriptorPoolSize
 {
@@ -36,12 +42,11 @@ class ResourceAllocator
     ResourceAllocator& operator=(ResourceAllocator&&) noexcept;
 
     void create_pool(const DescriptorPoolDesc& desc);
-
-  private:
-    friend class ResourceSet;
-
     void allocate(ResourceSet& resource_set);
     void free(ResourceSet& resource_set);
+
+  private:
+    friend class vulkan::VulkanAccess;
 
     uint32_t m_max_sets_per_pool = 0;
 

@@ -10,6 +10,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class PhysicalDevice;
 class Device;
 
@@ -70,9 +75,7 @@ class Image
     [[nodiscard]] uint32_t array_layers() const { return m_desc.array_layers; }
 
   private:
-    friend class Swapchain;
-    friend class ImageView;
-    friend class CommandBuffer;
+    friend class vulkan::VulkanAccess;
 
     ImageDesc m_desc;
 

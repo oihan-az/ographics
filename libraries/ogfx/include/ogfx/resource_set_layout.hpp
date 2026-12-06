@@ -10,6 +10,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class Device;
 
 OGFX_BITMASK_ENUM(ResourceBindingFlags, uint32_t,
@@ -44,10 +49,10 @@ class ResourceSetLayout
     ResourceSetLayout(ResourceSetLayout&&) noexcept;
     ResourceSetLayout& operator=(ResourceSetLayout&&) noexcept;
 
+    const std::vector<ResourceBindingDesc>& bindings() const {return m_desc.bindings; }
+
   private:
-    friend class ResourceAllocator;
-    friend class ResourceSet;
-    friend class PipelineLayout;
+    friend class vulkan::VulkanAccess;
 
     ResourceSetLayoutDesc m_desc{};
 

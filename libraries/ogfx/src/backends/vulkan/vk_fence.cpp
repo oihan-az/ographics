@@ -1,7 +1,7 @@
 #include <debug.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_fence.hpp"
-#include "vk_device.hpp"
 
 #include <stdexcept>
 
@@ -10,7 +10,7 @@ namespace ogfx
 
 Fence::Fence(const Device& device, bool signaled) : m_impl(std::make_unique<Impl>())
 {
-    m_impl->m_device = device.m_impl->m_device;
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
 
     VkFenceCreateInfo create_info{};
     create_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;

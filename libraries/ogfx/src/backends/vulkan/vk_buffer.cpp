@@ -1,11 +1,10 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_buffer.hpp"
 #include "vk_buffer_usage.hpp"
 #include "vk_memory_property.hpp"
-#include "vk_physical_device.hpp"
-#include "vk_device.hpp"
 #include "vk_device_functions.hpp"
 
 #include <stdexcept>
@@ -16,8 +15,8 @@ namespace ogfx
 Buffer::Buffer(const PhysicalDevice& physical_device, const Device& device, const BufferDesc& desc)
     : m_desc(desc), m_impl(std::make_unique<Impl>())
 {
-    m_impl->m_device = device.m_impl->m_device;
-    m_impl->m_physical_device = physical_device.m_impl->m_physical_device;
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
+    m_impl->m_physical_device = vulkan::VulkanAccess::physical_device(physical_device);
 
     create();
 }

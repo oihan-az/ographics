@@ -10,6 +10,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class Device;
 class PhysicalDevice;
 class Shader;
@@ -57,7 +62,7 @@ class RayTracingPipeline : public Pipeline
     }
 
 private:
-    friend class CommandBuffer;
+    friend class vulkan::VulkanAccess;
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

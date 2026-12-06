@@ -1,8 +1,8 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_image_view.hpp"
-#include "vk_image.hpp"
 #include "vk_format.hpp"
 #include "vk_image_aspect.hpp"
 
@@ -72,8 +72,8 @@ ImageViewType from_vk_image_view_type(VkImageViewType type)
 
 ImageView::ImageView(const ImageViewDesc& desc) : m_impl(std::make_unique<Impl>())
 {
-    const VkDevice device = desc.image->m_impl->m_device;
-    const VkImage vk_image = desc.image->m_impl->m_image;
+    const VkDevice device = vulkan::VulkanAccess::image_device(*desc.image);
+    const VkImage vk_image = vulkan::VulkanAccess::image(*desc.image);
     const VkFormat format = to_vk_format(desc.image->format());
 
     OGFX_LOG("Creating Vulkan image view:");

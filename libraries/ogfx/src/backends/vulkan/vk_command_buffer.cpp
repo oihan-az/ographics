@@ -1,7 +1,7 @@
 #include <debug.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_command_buffer.hpp"
-#include "vk_command_pool.hpp"
 
 #include <stdexcept>
 
@@ -10,8 +10,8 @@ namespace ogfx
 
 CommandBuffer::CommandBuffer(const CommandPool& command_pool) : m_impl(std::make_unique<Impl>())
 {
-    m_impl->m_device = command_pool.m_impl->m_device;
-    m_impl->m_command_pool = command_pool.m_impl->m_command_pool;
+    m_impl->m_device = vulkan::VulkanAccess::command_pool_device(command_pool);
+    m_impl->m_command_pool = vulkan::VulkanAccess::command_pool(command_pool);
 
     VkCommandBufferAllocateInfo allocate_info{};
     allocate_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;

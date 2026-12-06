@@ -51,9 +51,6 @@ class RenderPass
 
   private:
     friend class vulkan::VulkanAccess;
-    friend class Framebuffer;
-    friend class CommandBuffer;
-    friend class GraphicsPipeline;
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

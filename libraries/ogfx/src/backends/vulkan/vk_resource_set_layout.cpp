@@ -1,7 +1,7 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
-#include "vk_device.hpp"
 #include "vk_resource_set_layout.hpp"
 #include "vk_resource_type.hpp"
 #include "vk_shader_stage.hpp"
@@ -46,7 +46,7 @@ ResourceBindingFlags from_vk_resource_binding_flags(VkDescriptorBindingFlags fla
 ResourceSetLayout::ResourceSetLayout(const Device& device, const ResourceSetLayoutDesc& desc) 
     : m_desc(desc), m_impl(std::make_unique<Impl>())
 {
-    m_impl->m_device = device.m_impl->m_device;
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
 
     OGFX_LOG("Creating resource set layout:");
 

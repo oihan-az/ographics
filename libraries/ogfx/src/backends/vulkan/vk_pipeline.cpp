@@ -1,13 +1,12 @@
 #include "vk_pipeline.hpp"
-
-#include "vk_device.hpp"
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 namespace ogfx
 {
 
 Pipeline::Pipeline(const Device& device) : m_impl(std::make_unique<Impl>())
 {
-    m_impl->m_device = device.m_impl->m_device;
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
 }
 
 Pipeline::~Pipeline()

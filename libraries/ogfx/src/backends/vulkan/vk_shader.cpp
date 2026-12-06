@@ -1,8 +1,8 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_shader.hpp"
-#include "vk_device.hpp"
 
 namespace ogfx
 {
@@ -10,7 +10,7 @@ namespace ogfx
 Shader::Shader(const Device& device, const ShaderDesc& desc)
     : m_stage(desc.stage), m_entry_point(desc.entry_point), m_impl(std::make_unique<Impl>())
 {
-    m_impl->m_device = device.m_impl->m_device;
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
 
     OGFX_LOG("Creating Vulkan " + to_string_enum(desc.stage) + " shader");
 

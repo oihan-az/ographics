@@ -16,6 +16,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class PhysicalDevice;
 class Device;
 class Surface;
@@ -116,8 +121,7 @@ class Swapchain
     }
 
   private:
-
-    friend class Queue;
+    friend class vulkan::VulkanAccess;
 
     void create();
 

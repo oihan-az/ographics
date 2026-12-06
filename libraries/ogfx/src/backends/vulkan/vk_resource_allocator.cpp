@@ -1,10 +1,9 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/resource_set_layout.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_resource_allocator.hpp"
-#include "vk_device.hpp"
-#include "vk_resource_set_layout.hpp"
-#include "vk_resource_set.hpp"
 #include "vk_resource_type.hpp"
 
 #include <array>
@@ -54,7 +53,7 @@ struct DescriptorPoolSizes
 ResourceAllocator::ResourceAllocator(const Device& device, uint32_t max_sets_per_pool)
     : m_impl(std::make_unique<Impl>()), m_max_sets_per_pool(max_sets_per_pool)
 {
-    m_impl->m_device = device.m_impl->m_device;
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
 
     OGFX_LOG("Resource allocator created");
     OGFX_LOG("  Max sets per pool: " + std::to_string(max_sets_per_pool));
@@ -138,17 +137,17 @@ void ResourceAllocator::create_pool(const DescriptorPoolDesc& desc)
 
 void ResourceAllocator::allocate(ResourceSet& resource_set)
 {
-    if (resource_set.m_impl->m_descriptor_set != VK_NULL_HANDLE)
+    if (vulkan::VulkanAccess::descriptor_set(resource_set) != VK_NULL_HANDLE)
     {
         OGFX_LOG("Resource set is already allocated");
         return;
     }
 
-    const ResourceSetLayout& layout = *resource_set.m_desc.layout;
+    const ResourceSetLayout& layout = resource_set.layout();
 
     bool has_variable_binding = false;
     uint32_t variable_descriptor_count = 0;
-    for (const ResourceBindingDesc& binding : layout.m_desc.bindings)
+    for (const ResourceBindingDesc& binding : layout.bindings())
     {
         if (!has_flag(binding.flags, ResourceBindingFlags::VariableDescriptorCount))
             continue;
@@ -159,15 +158,15 @@ void ResourceAllocator::allocate(ResourceSet& resource_set)
         has_variable_binding = true;
 
         // Zero means use the full layout capacity
-        variable_descriptor_count = resource_set.m_desc.variable_descriptor_count == 0
+        variable_descriptor_count = resource_set.variable_descriptor_count() == 0
                                     ? binding.array_count
-                                    : resource_set.m_desc.variable_descriptor_count;
+                                    : resource_set.variable_descriptor_count();
 
         if (variable_descriptor_count > binding.array_count)
             throw std::runtime_error("Variable descriptor count exceeds the layout maximum");
     }
 
-    if (!has_variable_binding && resource_set.m_desc.variable_descriptor_count != 0)
+    if (!has_variable_binding && resource_set.variable_descriptor_count() != 0)
         throw std::runtime_error("Variable descriptor count specified for a fixed-size resource set");
 
     OGFX_LOG("Allocating resource set:");
@@ -194,7 +193,8 @@ void ResourceAllocator::allocate(ResourceSet& resource_set)
             allocate_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
             allocate_info.descriptorPool = pool;
             allocate_info.descriptorSetCount = 1;
-            allocate_info.pSetLayouts = &layout.m_impl->m_descriptor_set_layout;
+            VkDescriptorSetLayout vk_layout = vulkan::VulkanAccess::descriptor_set_layout(layout);
+            allocate_info.pSetLayouts = &vk_layout;
 
             if (has_variable_binding)
             {
@@ -208,8 +208,7 @@ void ResourceAllocator::allocate(ResourceSet& resource_set)
                 continue;
             }
 
-            resource_set.m_impl->m_descriptor_set = descriptor_set;
-            resource_set.m_impl->m_device = m_impl->m_device;
+            vulkan::VulkanAccess::set_descriptor_set(resource_set, descriptor_set);
 
             m_impl->m_set_pools.emplace(descriptor_set, pool);
 
@@ -234,7 +233,7 @@ void ResourceAllocator::allocate(ResourceSet& resource_set)
     pool_desc.max_sets = has_variable_binding ? 1u : m_max_sets_per_pool;
 
     DescriptorPoolSizes required_sizes;
-    for (const ResourceBindingDesc& binding : layout.m_desc.bindings)
+    for (const ResourceBindingDesc& binding : layout.bindings())
     {
         const VkDescriptorType type = to_vk_descriptor_type(binding.type);
 
@@ -280,15 +279,14 @@ void ResourceAllocator::allocate(ResourceSet& resource_set)
 
 void ResourceAllocator::free(ResourceSet& resource_set)
 {
-    if (!m_impl || !resource_set.m_impl)
+    if (!m_impl)
     {
         return;
     }
 
     OGFX_LOG("Freeing resource set");
 
-    const VkDescriptorSet descriptor_set = resource_set.m_impl->m_descriptor_set;
-
+    const VkDescriptorSet descriptor_set = vulkan::VulkanAccess::descriptor_set(resource_set);
     if (descriptor_set == VK_NULL_HANDLE)
     {
         return;
@@ -313,9 +311,6 @@ void ResourceAllocator::free(ResourceSet& resource_set)
     }
 
     m_impl->m_set_pools.erase(it);
-
-    resource_set.m_impl->m_descriptor_set = VK_NULL_HANDLE;
-    resource_set.m_impl->m_device = VK_NULL_HANDLE;
 
     OGFX_LOG("Resource set freed successfully");
 }

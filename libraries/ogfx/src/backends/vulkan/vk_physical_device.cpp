@@ -1,7 +1,7 @@
 #include <debug.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_physical_device.hpp"
-#include "vk_surface.hpp"
 
 #include <cstring>
 #include <stdexcept>
@@ -66,15 +66,15 @@ const PhysicalDeviceDesc& PhysicalDevice::desc() const
     return m_desc;
 }
 
-QueueFamilyIndices PhysicalDevice::Impl::FindQueueFamilies(const Surface* surface) const
+QueueFamilyIndices PhysicalDevice::FindQueueFamilies(const Surface* surface) const
 {
     QueueFamilyIndices indices;
 
     uint32_t queueFamilyCount = 0;
-    vkGetPhysicalDeviceQueueFamilyProperties(m_physical_device, &queueFamilyCount, nullptr);
+    vkGetPhysicalDeviceQueueFamilyProperties(m_impl->m_physical_device, &queueFamilyCount, nullptr);
 
     std::vector<VkQueueFamilyProperties> queueFamilies(queueFamilyCount);
-    vkGetPhysicalDeviceQueueFamilyProperties(m_physical_device, &queueFamilyCount, queueFamilies.data());
+    vkGetPhysicalDeviceQueueFamilyProperties(m_impl->m_physical_device, &queueFamilyCount, queueFamilies.data());
 
     // Get queue family indeces
     // Prefer dedicated over shared queues
@@ -118,7 +118,7 @@ QueueFamilyIndices PhysicalDevice::Impl::FindQueueFamilies(const Surface* surfac
         {
             VkBool32 present_support = VK_FALSE;
             
-            vkGetPhysicalDeviceSurfaceSupportKHR(m_physical_device, i, surface->m_impl->m_surface, &present_support);
+            vkGetPhysicalDeviceSurfaceSupportKHR(m_impl->m_physical_device, i, vulkan::VulkanAccess::surface(*surface), &present_support);
 
             if (present_support && !indices.present_family.has_value())
             {

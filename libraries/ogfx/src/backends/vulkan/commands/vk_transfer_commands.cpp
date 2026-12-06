@@ -1,5 +1,6 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include <ogfx/command_buffer.hpp>
 #include <ogfx/commands/transfer_commands.hpp>
@@ -9,8 +10,6 @@
 
 #include "../vk_command_buffer.hpp"
 #include "../vk_format.hpp"
-#include "../vk_buffer.hpp"
-#include "../vk_image.hpp"
 #include "../vk_image_aspect.hpp"
 
 namespace ogfx
@@ -24,8 +23,8 @@ void CommandBuffer::copy_buffer_to_buffer(const BufferToBufferCopyInfo& info)
         return;
     }
 
-    const uint64_t src_size = info.src_buffer->m_desc.size;
-    const uint64_t dst_size = info.dst_buffer->m_desc.size;
+    const uint64_t src_size = info.src_buffer->size();
+    const uint64_t dst_size = info.dst_buffer->size();
 
     if (info.src_offset > src_size || info.size > src_size - info.src_offset || info.dst_offset > dst_size ||
         info.size > dst_size - info.dst_offset)
@@ -51,7 +50,7 @@ void CommandBuffer::copy_buffer_to_buffer(const BufferToBufferCopyInfo& info)
     copy_region.dstOffset = info.dst_offset;
     copy_region.size = info.size;
 
-    vkCmdCopyBuffer(m_impl->m_command_buffer, info.src_buffer->m_impl->m_buffer, info.dst_buffer->m_impl->m_buffer, 1,
+    vkCmdCopyBuffer(m_impl->m_command_buffer, vulkan::VulkanAccess::buffer(*info.src_buffer), vulkan::VulkanAccess::buffer(*info.dst_buffer), 1,
                     &copy_region);
 
     OGFX_LOG("Recorded Vulkan buffer-to-buffer copy:");
@@ -69,8 +68,8 @@ void CommandBuffer::copy_buffer_to_image(const BufferToImageCopyInfo& info)
         return;
     }
 
-    if (info.mip_level >= info.image->m_desc.mip_levels || info.base_array_layer >= info.image->m_desc.array_layers ||
-        info.array_layer_count > info.image->m_desc.array_layers - info.base_array_layer)
+    if (info.mip_level >= info.image->mip_levels() || info.base_array_layer >= info.image->array_layers() ||
+        info.array_layer_count > info.image->array_layers() - info.base_array_layer)
     {
         OGFX_LOG_ERROR("Cannot copy buffer to image: mip level or array layer range is out of bounds");
         return;
@@ -99,7 +98,7 @@ void CommandBuffer::copy_buffer_to_image(const BufferToImageCopyInfo& info)
     copy_region.imageOffset = {0, 0, 0};
     copy_region.imageExtent = {info.width, info.height, info.depth};
 
-    vkCmdCopyBufferToImage(m_impl->m_command_buffer, info.buffer->m_impl->m_buffer, info.image->m_impl->m_image,
+    vkCmdCopyBufferToImage(m_impl->m_command_buffer, vulkan::VulkanAccess::buffer(*info.buffer), vulkan::VulkanAccess::image(*info.image),
                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy_region);
 
     OGFX_LOG("Recorded Vulkan buffer-to-image copy:");
@@ -122,17 +121,17 @@ void CommandBuffer::copy_image_to_image(const ImageToImageCopyInfo& info)
         return;
     }
 
-    if (info.src_mip_level >= info.src_image->m_desc.mip_levels ||
-        info.src_base_array_layer >= info.src_image->m_desc.array_layers ||
-        info.array_layer_count > info.src_image->m_desc.array_layers - info.src_base_array_layer)
+    if (info.src_mip_level >= info.src_image->mip_levels() ||
+        info.src_base_array_layer >= info.src_image->array_layers() ||
+        info.array_layer_count > info.src_image->array_layers() - info.src_base_array_layer)
     {
         OGFX_LOG_ERROR("Cannot copy image to image: source mip level or array layer range out of bounds");
         return;
     }
 
-    if (info.dst_mip_level >= info.dst_image->m_desc.mip_levels ||
-        info.dst_base_array_layer >= info.dst_image->m_desc.array_layers ||
-        info.array_layer_count > info.dst_image->m_desc.array_layers - info.dst_base_array_layer)
+    if (info.dst_mip_level >= info.dst_image->mip_levels() ||
+        info.dst_base_array_layer >= info.dst_image->array_layers() ||
+        info.array_layer_count > info.dst_image->array_layers() - info.dst_base_array_layer)
     {
         OGFX_LOG_ERROR("Cannot copy image to image: destination mip level or array layer range out of bounds");
         return;
@@ -169,8 +168,8 @@ void CommandBuffer::copy_image_to_image(const ImageToImageCopyInfo& info)
 
     copy_region.extent = {info.width, info.height, info.depth};
 
-    vkCmdCopyImage(m_impl->m_command_buffer, info.src_image->m_impl->m_image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                   info.dst_image->m_impl->m_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy_region);
+    vkCmdCopyImage(m_impl->m_command_buffer, vulkan::VulkanAccess::image(*info.src_image), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                   vulkan::VulkanAccess::image(*info.dst_image), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy_region);
 
     OGFX_LOG("Recorded Vulkan image-to-image copy:");
     OGFX_LOG("  Src Mip level: " + std::to_string(info.src_mip_level) +
@@ -192,9 +191,9 @@ void CommandBuffer::blit_image(const ImageBlitInfo& info)
         return;
     }
 
-    if (info.src_mip_level >= info.src_image->m_desc.mip_levels ||
-        info.src_base_array_layer >= info.src_image->m_desc.array_layers ||
-        info.array_layer_count > info.src_image->m_desc.array_layers - info.src_base_array_layer)
+    if (info.src_mip_level >= info.src_image->mip_levels() ||
+        info.src_base_array_layer >= info.src_image->array_layers() ||
+        info.array_layer_count > info.src_image->array_layers() - info.src_base_array_layer)
     {
         OGFX_LOG_ERROR("Cannot blit image: source mip level or array layer range is out of bounds");
         return;
@@ -203,10 +202,10 @@ void CommandBuffer::blit_image(const ImageBlitInfo& info)
     const auto& src = *info.src_image;
     const auto& dst = *info.dst_image;
 
-    if (info.src_mip_level >= src.m_desc.mip_levels || info.dst_mip_level >= dst.m_desc.mip_levels ||
-        info.src_base_array_layer >= src.m_desc.array_layers || info.dst_base_array_layer >= dst.m_desc.array_layers ||
-        info.array_layer_count > src.m_desc.array_layers - info.src_base_array_layer ||
-        info.array_layer_count > dst.m_desc.array_layers - info.dst_base_array_layer)
+    if (info.src_mip_level >= src.mip_levels() || info.dst_mip_level >= dst.mip_levels() ||
+        info.src_base_array_layer >= src.array_layers() || info.dst_base_array_layer >= dst.array_layers() ||
+        info.array_layer_count > src.array_layers() - info.src_base_array_layer ||
+        info.array_layer_count > dst.array_layers() - info.dst_base_array_layer)
     {
         OGFX_LOG_ERROR("Cannot blit image: invalid mip or array layer range");
         return;
@@ -250,8 +249,8 @@ void CommandBuffer::blit_image(const ImageBlitInfo& info)
     region.dstOffsets[1] = {info.dst_x + static_cast<int32_t>(info.dst_width),
                             info.dst_y + static_cast<int32_t>(info.dst_height), static_cast<int32_t>(info.depth)};
 
-    vkCmdBlitImage(m_impl->m_command_buffer, info.src_image->m_impl->m_image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                   info.dst_image->m_impl->m_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region,
+    vkCmdBlitImage(m_impl->m_command_buffer, vulkan::VulkanAccess::image(*info.src_image), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                   vulkan::VulkanAccess::image(*info.dst_image), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region,
                    VK_FILTER_NEAREST);
 
     OGFX_LOG("Recorded Vulkan image-to-image blit:");
@@ -282,11 +281,9 @@ void CommandBuffer::clear_image(const ImageClearInfo& info)
         return;
     }
 
-    const auto& desc = info.image->m_desc;
-
-    if (info.mip_level_count == 0 || info.array_layer_count == 0 || info.base_mip_level >= desc.mip_levels ||
-        info.base_array_layer >= desc.array_layers || info.mip_level_count > desc.mip_levels - info.base_mip_level ||
-        info.array_layer_count > desc.array_layers - info.base_array_layer)
+    if (info.mip_level_count == 0 || info.array_layer_count == 0 || info.base_mip_level >= info.image->mip_levels() ||
+        info.base_array_layer >= info.image->array_layers() || info.mip_level_count > info.image->mip_levels() - info.base_mip_level ||
+        info.array_layer_count > info.image->array_layers() - info.base_array_layer)
     {
         OGFX_LOG_ERROR("Cannot clear image: subresource range out of bounds");
         return;
@@ -305,7 +302,7 @@ void CommandBuffer::clear_image(const ImageClearInfo& info)
     range.baseArrayLayer = info.base_array_layer;
     range.layerCount = info.array_layer_count;
 
-    vkCmdClearColorImage(m_impl->m_command_buffer, info.image->m_impl->m_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+    vkCmdClearColorImage(m_impl->m_command_buffer, vulkan::VulkanAccess::image(*info.image), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                          &color, 1, &range);
 
     OGFX_LOG("Recorded Vulkan image clear:");
@@ -328,7 +325,7 @@ void CommandBuffer::generate_mipmaps(const GenerateMipmapsInfo& info)
     }
 
     const Image& image = *info.image;
-    const uint32_t mip_levels = image.m_desc.mip_levels;
+    const uint32_t mip_levels = image.mip_levels();
 
     if (mip_levels <= 1)
     {
@@ -336,11 +333,11 @@ void CommandBuffer::generate_mipmaps(const GenerateMipmapsInfo& info)
         return;
     }
 
-    const VkImage vk_image = image.m_impl->m_image;
+    const VkImage vk_image = vulkan::VulkanAccess::image(image);
     const VkFormat format = to_vk_format(image.format());
 
     VkFormatProperties format_properties{};
-    vkGetPhysicalDeviceFormatProperties(image.m_impl->m_physical_device, format, &format_properties);
+    vkGetPhysicalDeviceFormatProperties(vulkan::VulkanAccess::image_physical_device(image), format, &format_properties);
 
     if ((format_properties.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT) == 0 ||
         (format_properties.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT) == 0 ||
@@ -368,7 +365,7 @@ void CommandBuffer::generate_mipmaps(const GenerateMipmapsInfo& info)
         source_transition.base_mip_level = level - 1;
         source_transition.mip_level_count = 1;
         source_transition.base_array_layer = 0;
-        source_transition.array_layer_count = image.m_desc.array_layers;
+        source_transition.array_layer_count = image.array_layers();
 
         transition_image(source_transition);
 
@@ -380,7 +377,7 @@ void CommandBuffer::generate_mipmaps(const GenerateMipmapsInfo& info)
         destination_transition.base_mip_level = level;
         destination_transition.mip_level_count = 1;
         destination_transition.base_array_layer = 0;
-        destination_transition.array_layer_count = image.m_desc.array_layers;
+        destination_transition.array_layer_count = image.array_layers();
 
         transition_image(destination_transition);
 
@@ -391,14 +388,14 @@ void CommandBuffer::generate_mipmaps(const GenerateMipmapsInfo& info)
         blit.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
         blit.srcSubresource.mipLevel = level - 1;
         blit.srcSubresource.baseArrayLayer = 0;
-        blit.srcSubresource.layerCount = image.m_desc.array_layers;
+        blit.srcSubresource.layerCount = image.array_layers();
         blit.srcOffsets[0] = {0, 0, 0};
         blit.srcOffsets[1] = {static_cast<int32_t>(mip_width), static_cast<int32_t>(mip_height), 1};
 
         blit.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
         blit.dstSubresource.mipLevel = level;
         blit.dstSubresource.baseArrayLayer = 0;
-        blit.dstSubresource.layerCount = image.m_desc.array_layers;
+        blit.dstSubresource.layerCount = image.array_layers();
         blit.dstOffsets[0] = {0, 0, 0};
         blit.dstOffsets[1] = {static_cast<int32_t>(next_width), static_cast<int32_t>(next_height), 1};
 
@@ -421,7 +418,7 @@ void CommandBuffer::generate_mipmaps(const GenerateMipmapsInfo& info)
     last_transition.base_mip_level = mip_levels - 1;
     last_transition.mip_level_count = 1;
     last_transition.base_array_layer = 0;
-    last_transition.array_layer_count = image.m_desc.array_layers;
+    last_transition.array_layer_count = image.array_layers();
 
     transition_image(last_transition);
 
@@ -433,7 +430,7 @@ void CommandBuffer::generate_mipmaps(const GenerateMipmapsInfo& info)
     source_levels_transition.base_mip_level = 0;
     source_levels_transition.mip_level_count = mip_levels - 1;
     source_levels_transition.base_array_layer = 0;
-    source_levels_transition.array_layer_count = image.m_desc.array_layers;
+    source_levels_transition.array_layer_count = image.array_layers();
 
     transition_image(source_levels_transition);
 

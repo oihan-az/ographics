@@ -9,6 +9,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class Device;
 class ResourceSetLayout;
 
@@ -31,10 +36,7 @@ class PipelineLayout
     PipelineLayout& operator=(PipelineLayout&&) noexcept;
 
   private:
-    friend class GraphicsPipeline;
-    friend class ComputePipeline;
-    friend class RayTracingPipeline;
-    friend class CommandBuffer;
+    friend class vulkan::VulkanAccess;
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

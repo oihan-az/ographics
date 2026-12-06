@@ -11,6 +11,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class Device;
 
 struct ShaderDesc
@@ -32,10 +37,11 @@ class Shader
     Shader(Shader&&) noexcept;
     Shader& operator=(Shader&&) noexcept;
 
+    ShaderStage shader_stage() const { return m_stage; }
+    const std::string& entry_point() const { return m_entry_point; }
+
   private:
-    friend class GraphicsPipeline;
-    friend class ComputePipeline;
-    friend class RayTracingPipeline;
+    friend class vulkan::VulkanAccess;
 
     ShaderStage m_stage;
     std::string m_entry_point;

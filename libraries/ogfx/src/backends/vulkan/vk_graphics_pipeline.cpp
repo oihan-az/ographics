@@ -1,12 +1,9 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_graphics_pipeline.hpp"
 #include "vk_pipeline.hpp"
-#include "vk_device.hpp"
-#include "vk_render_pass.hpp"
-#include "vk_pipeline_layout.hpp"
-#include "vk_shader.hpp"
 #include "vk_shader_stage.hpp"
 #include "vk_format.hpp"
 #include "vk_input_assembly.hpp"
@@ -36,13 +33,13 @@ GraphicsPipeline::GraphicsPipeline(const Device& device, const GraphicsPipelineD
 
     if (desc.vertex_shader != nullptr)
     {
-        if (!desc.vertex_shader->m_impl)
+        if (!vulkan::VulkanAccess::shader_module(*desc.vertex_shader))
         {
             OGFX_LOG_ERROR("Graphics pipeline contains an invalid vertex shader");
             throw std::invalid_argument("Graphics pipeline contains an invalid vertex shader.");
         }
 
-        if (desc.vertex_shader->m_stage != ShaderStage::Vertex)
+        if (desc.vertex_shader->shader_stage() != ShaderStage::Vertex)
         {
             OGFX_LOG_ERROR("Graphics pipeline vertex shader has an invalid stage: " +
                            to_string_enum(desc.vertex_shader->m_stage));
@@ -51,9 +48,9 @@ GraphicsPipeline::GraphicsPipeline(const Device& device, const GraphicsPipelineD
 
         VkPipelineShaderStageCreateInfo stage_info{};
         stage_info.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        stage_info.stage = to_vk_shader_stage(desc.vertex_shader->m_stage);
-        stage_info.module = desc.vertex_shader->m_impl->m_shader_module;
-        stage_info.pName = desc.vertex_shader->m_entry_point.c_str();
+        stage_info.stage = to_vk_shader_stage(desc.vertex_shader->shader_stage());
+        stage_info.module = vulkan::VulkanAccess::shader_module(*desc.vertex_shader);
+        stage_info.pName = desc.vertex_shader->entry_point().c_str();
 
         shader_stages.push_back(stage_info);
 
@@ -62,13 +59,13 @@ GraphicsPipeline::GraphicsPipeline(const Device& device, const GraphicsPipelineD
 
     if (desc.fragment_shader != nullptr)
     {
-        if (!desc.fragment_shader->m_impl)
+        if (!vulkan::VulkanAccess::shader_module(*desc.fragment_shader))
         {
             OGFX_LOG_ERROR("Graphics pipeline contains an invalid fragment shader");
             throw std::invalid_argument("Graphics pipeline contains an invalid fragment shader.");
         }
 
-        if (desc.fragment_shader->m_stage != ShaderStage::Fragment)
+        if (desc.fragment_shader->shader_stage() != ShaderStage::Fragment)
         {
             OGFX_LOG_ERROR("Graphics pipeline fragment shader has an invalid stage: " +
                            to_string_enum(desc.fragment_shader->m_stage));
@@ -77,9 +74,9 @@ GraphicsPipeline::GraphicsPipeline(const Device& device, const GraphicsPipelineD
 
         VkPipelineShaderStageCreateInfo stage_info{};
         stage_info.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        stage_info.stage = to_vk_shader_stage(desc.fragment_shader->m_stage);
-        stage_info.module = desc.fragment_shader->m_impl->m_shader_module;
-        stage_info.pName = desc.fragment_shader->m_entry_point.c_str();
+        stage_info.stage = to_vk_shader_stage(desc.fragment_shader->shader_stage());
+        stage_info.module = vulkan::VulkanAccess::shader_module(*desc.fragment_shader);
+        stage_info.pName = desc.fragment_shader->entry_point().c_str();
 
         shader_stages.push_back(stage_info);
 
@@ -358,8 +355,8 @@ GraphicsPipeline::GraphicsPipeline(const Device& device, const GraphicsPipelineD
     pipeline_info.pDepthStencilState = &depth_stencil;
     pipeline_info.pColorBlendState = &color_blend;
     pipeline_info.pDynamicState = dynamic_states.empty() ? nullptr : &dynamic_state;
-    pipeline_info.layout = desc.layout->m_impl->m_pipeline_layout;
-    pipeline_info.renderPass = desc.render_pass->m_impl->m_render_pass;
+    pipeline_info.layout = vulkan::VulkanAccess::pipeline_layout(*desc.layout);
+    pipeline_info.renderPass = vulkan::VulkanAccess::render_pass(*desc.render_pass);
     pipeline_info.subpass = desc.subpass;
 
     if (vkCreateGraphicsPipelines(m_impl->m_device, VK_NULL_HANDLE, 1, &pipeline_info, nullptr, &m_impl->m_pipeline) !=

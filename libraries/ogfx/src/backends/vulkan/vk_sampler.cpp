@@ -1,8 +1,8 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_sampler.hpp"
-#include "vk_device.hpp"
 #include "vk_compare_op.hpp"
 
 namespace ogfx
@@ -152,7 +152,7 @@ BorderColor from_vk_border_color(VkBorderColor color)
 
 Sampler::Sampler(const Device& device, const SamplerDesc& desc) : m_impl(std::make_unique<Impl>())
 {
-    m_impl->m_device = device.m_impl->m_device;
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
 
     OGFX_LOG("Creating sampler:");
     OGFX_LOG("  Min filter: " + to_string_enum(desc.min_filter));

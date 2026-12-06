@@ -6,6 +6,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class Instance;
 
 using NativeSurfaceHandle = void*;
@@ -26,8 +31,7 @@ class Surface
     Surface& operator=(Surface&&) noexcept;
 
   private:
-    friend class PhysicalDevice;
-    friend class Swapchain;
+    friend class vulkan::VulkanAccess;
 
     std::unique_ptr<Impl> m_impl;
 };

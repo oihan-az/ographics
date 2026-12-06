@@ -6,6 +6,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class Device;
 
 class Semaphore
@@ -21,8 +26,7 @@ class Semaphore
     Semaphore& operator=(Semaphore&&) noexcept;
 
   private:
-    friend class Queue;
-    friend class Swapchain;
+    friend class vulkan::VulkanAccess;
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

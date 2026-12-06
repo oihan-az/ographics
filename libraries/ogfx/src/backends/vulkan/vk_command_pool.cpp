@@ -1,8 +1,7 @@
 #include <debug.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_command_pool.hpp"
-#include "vk_device.hpp"
-#include "vk_queue.hpp"
 
 #include <stdexcept>
 
@@ -12,11 +11,11 @@ namespace ogfx
 CommandPool::CommandPool(const Device& device, const Queue& queue, const CommandPoolDesc& desc)
     : m_impl(std::make_unique<Impl>())
 {
-    m_impl->m_device = device.m_impl->m_device;
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
 
     VkCommandPoolCreateInfo create_info{};
     create_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-    create_info.queueFamilyIndex = queue.m_impl->m_family_index;
+    create_info.queueFamilyIndex = vulkan::VulkanAccess::queue_family_index(queue);
 
     if (desc.transient)
     {

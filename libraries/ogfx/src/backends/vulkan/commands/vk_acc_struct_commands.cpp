@@ -1,5 +1,6 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include <ogfx/command_buffer.hpp>
 #include <ogfx/commands/acc_struct_commands.hpp>
@@ -7,12 +8,10 @@
 #include <vulkan/vulkan.h>
 
 #include "../vk_command_buffer.hpp"
-#include "../vk_acc_struct.hpp"
 #include "../vk_acc_struct_type.hpp"
 #include "../vk_acc_struct_geometry.hpp"
 #include "../vk_acc_struct_build_preference.hpp"
 #include "../vk_device_functions.hpp"
-#include "../vk_buffer.hpp"
 
 namespace ogfx
 {
@@ -25,14 +24,14 @@ void CommandBuffer::build_acceleration_structure(const AccelerationStructureBuil
         return;
     }
 
-    if (info.destination->m_impl->m_scratch_buffer == nullptr)
+    if (vulkan::VulkanAccess::scratch_buffer(*info.destination) == nullptr)
     {
         OGFX_LOG_ERROR("Cannot build acceleration structure: missing scratch buffer");
         return;
     }
 
     VkAccelerationStructureTypeKHR type = to_vk_acceleration_structure_type(info.destination->type());
-    VkBuildAccelerationStructureFlagsKHR flags = info.destination->m_impl->m_build_flags;
+    VkBuildAccelerationStructureFlagsKHR flags = vulkan::VulkanAccess::build_flags(*info.destination);
 
     if (info.allow_update)
     {
@@ -45,10 +44,10 @@ void CommandBuffer::build_acceleration_structure(const AccelerationStructureBuil
     OGFX_LOG("  Geometries to build: " + std::to_string(info.destination->m_impl->m_primitive_counts.size()));
 
     std::vector<VkAccelerationStructureBuildRangeInfoKHR> build_ranges;
-    build_ranges.reserve(info.destination->m_impl->m_primitive_counts.size());
+    build_ranges.reserve(vulkan::VulkanAccess::primitive_counts(*info.destination).size());
 
     size_t geometry_index = 0;
-    for (const uint32_t primitive_count : info.destination->m_impl->m_primitive_counts)
+    for (const uint32_t primitive_count : vulkan::VulkanAccess::primitive_counts(*info.destination))
     {
         OGFX_LOG("    Geometry [" + std::to_string(geometry_index++) + "] Primitive count: " + std::to_string(primitive_count));
 
@@ -61,7 +60,7 @@ void CommandBuffer::build_acceleration_structure(const AccelerationStructureBuil
         build_ranges.push_back(range);
     }
 
-    const uint64_t scratch_address = info.destination->m_impl->m_scratch_buffer.get()->device_address();
+    const uint64_t scratch_address = vulkan::VulkanAccess::scratch_buffer(*info.destination).get()->device_address();
     if (scratch_address == 0)
     {
         OGFX_LOG_ERROR("Cannot build acceleration structure: invalid scratch address");
@@ -73,9 +72,9 @@ void CommandBuffer::build_acceleration_structure(const AccelerationStructureBuil
     build_info.type = type;
     build_info.flags = flags;
     build_info.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
-    build_info.dstAccelerationStructure = info.destination->m_impl->m_acceleration_structure;
-    build_info.geometryCount = static_cast<uint32_t>(info.destination->m_impl->m_geometries.size());
-    build_info.pGeometries = info.destination->m_impl->m_geometries.data();
+    build_info.dstAccelerationStructure = vulkan::VulkanAccess::acceleration_structure(*info.destination);
+    build_info.geometryCount = static_cast<uint32_t>(vulkan::VulkanAccess::geometries(*info.destination).size());
+    build_info.pGeometries = vulkan::VulkanAccess::geometries(*info.destination).data();
     build_info.scratchData.deviceAddress = scratch_address;
 
     std::vector<const VkAccelerationStructureBuildRangeInfoKHR*> range_ptrs;

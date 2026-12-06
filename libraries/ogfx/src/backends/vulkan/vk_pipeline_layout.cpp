@@ -1,9 +1,9 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/resource_set_layout.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_pipeline_layout.hpp"
-#include "vk_device.hpp"
-#include "vk_resource_set_layout.hpp"
 #include "vk_shader_stage.hpp"
 
 #include <string>
@@ -14,7 +14,7 @@ namespace ogfx
 
 PipelineLayout::PipelineLayout(const Device& device, const PipelineLayoutDesc& desc) : m_impl(std::make_unique<Impl>())
 {
-    m_impl->m_device = device.m_impl->m_device;
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
 
     OGFX_LOG("Creating pipeline layout:");
     OGFX_LOG("  Set layout count: " + std::to_string(desc.set_layouts.size()));
@@ -28,12 +28,12 @@ PipelineLayout::PipelineLayout(const Device& device, const PipelineLayoutDesc& d
     {
         const ResourceSetLayout* layout = desc.set_layouts[i];
 
-        set_layouts.push_back(layout->m_impl->m_descriptor_set_layout);
+        set_layouts.push_back(vulkan::VulkanAccess::descriptor_set_layout(*layout));
 
         OGFX_LOG("  Set layout " + std::to_string(i) + ":");
         OGFX_LOG("    Binding count: " + std::to_string(layout->m_desc.bindings.size()));
 
-        for (const ResourceBindingDesc& binding : layout->m_desc.bindings)
+        for (const ResourceBindingDesc& binding : layout->bindings())
         {
             OGFX_LOG("    Binding " + std::to_string(binding.binding) + ":");
             OGFX_LOG("      Type: " + to_string_enum(binding.type));

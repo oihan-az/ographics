@@ -7,6 +7,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class Device;
 class RenderPass;
 class ImageView;
@@ -35,7 +40,7 @@ class Framebuffer
     Framebuffer& operator=(Framebuffer&&) noexcept;
 
   private:
-    friend class CommandBuffer;
+    friend class vulkan::VulkanAccess;
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

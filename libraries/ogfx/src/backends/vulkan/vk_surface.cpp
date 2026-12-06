@@ -1,7 +1,7 @@
 #include <debug.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_surface.hpp"
-#include "vk_instance.hpp"
 
 #include <stdexcept>
 
@@ -11,7 +11,7 @@ namespace ogfx
 Surface::Surface(const Instance& instance, NativeSurfaceHandle handle) : m_impl(std::make_unique<Impl>())
 {
     m_impl->m_surface = reinterpret_cast<VkSurfaceKHR>(handle);
-    m_impl->m_instance = instance.m_impl->m_instance;
+    m_impl->m_instance = vulkan::VulkanAccess::instance(instance);
 }
 
 Surface::~Surface() 

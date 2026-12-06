@@ -9,6 +9,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class Image;
 
 enum class ImageViewType
@@ -50,8 +55,7 @@ class ImageView
     ImageView& operator=(ImageView&&) noexcept;
 
   private:
-    friend class Framebuffer;
-    friend class ResourceSet;
+    friend class vulkan::VulkanAccess;
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

@@ -1,9 +1,7 @@
 #include <debug.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_framebuffer.hpp"
-#include "vk_device.hpp"
-#include "vk_image_view.hpp"
-#include "vk_render_pass.hpp"
 
 #include <stdexcept>
 
@@ -12,7 +10,7 @@ namespace ogfx
 
 Framebuffer::Framebuffer(const Device& device, const FramebufferDesc& desc) : m_impl(std::make_unique<Impl>())
 {
-    m_impl->m_device = device.m_impl->m_device;
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
 
     std::vector<VkImageView> attachments;
     attachments.reserve(desc.attachments.size());
@@ -23,13 +21,13 @@ Framebuffer::Framebuffer(const Device& device, const FramebufferDesc& desc) : m_
     {
         const ImageView* image_view = desc.attachments[i];
 
-        attachments.push_back(image_view->m_impl->m_image_view);
+        attachments.push_back(vulkan::VulkanAccess::image_view(*image_view));
     }
 
     VkFramebufferCreateInfo create_info{};
     create_info.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
 
-    create_info.renderPass = desc.render_pass->m_impl->m_render_pass;
+    create_info.renderPass = vulkan::VulkanAccess::render_pass(*desc.render_pass);
 
     create_info.attachmentCount = static_cast<uint32_t>(attachments.size());
     create_info.pAttachments = attachments.data();

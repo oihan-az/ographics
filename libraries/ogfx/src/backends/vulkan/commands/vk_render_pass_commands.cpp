@@ -1,4 +1,5 @@
 #include <debug.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include <ogfx/command_buffer.hpp>
 #include <ogfx/commands/render_pass_commands.hpp>
@@ -6,8 +7,6 @@
 #include <vulkan/vulkan.h>
 
 #include "../vk_command_buffer.hpp"
-#include "../vk_framebuffer.hpp"
-#include "../vk_render_pass.hpp"
 
 namespace ogfx
 {
@@ -24,8 +23,8 @@ void CommandBuffer::begin_render_pass(const RenderPassBeginInfo& begin_info)
 
     VkRenderPassBeginInfo vk_begin_info{};
     vk_begin_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-    vk_begin_info.renderPass = begin_info.render_pass->m_impl->m_render_pass;
-    vk_begin_info.framebuffer = begin_info.framebuffer->m_impl->m_framebuffer;
+    vk_begin_info.renderPass = vulkan::VulkanAccess::render_pass(*begin_info.render_pass);
+    vk_begin_info.framebuffer = vulkan::VulkanAccess::framebuffer(*begin_info.framebuffer);
 
     vk_begin_info.renderArea.offset = {static_cast<int32_t>(begin_info.offset_x),
                                        static_cast<int32_t>(begin_info.offset_y)};

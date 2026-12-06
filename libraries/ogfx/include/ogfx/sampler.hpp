@@ -8,6 +8,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class Device;
 
 enum class Filter
@@ -79,7 +84,7 @@ class Sampler
     Sampler& operator=(Sampler&&) noexcept;
 
   private:
-    friend class ResourceSet;
+    friend class vulkan::VulkanAccess;
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

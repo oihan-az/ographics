@@ -1,4 +1,5 @@
 #include <debug.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include <ogfx/command_buffer.hpp>
 #include <ogfx/commands/draw_commands.hpp>
@@ -6,7 +7,6 @@
 #include <vulkan/vulkan.h>
 
 #include "../vk_command_buffer.hpp"
-#include "../vk_buffer.hpp"
 
 namespace ogfx
 {
@@ -47,7 +47,7 @@ void CommandBuffer::draw_indexed_indirect(const DrawIndexedIndirectInfo& draw_in
     OGFX_LOG("  Draw count: " + std::to_string(draw_info.draw_count));
     OGFX_LOG("  Stride: " + std::to_string(draw_info.stride));
 
-    VkBuffer buffer = draw_info.buffer->m_impl->m_buffer;
+    VkBuffer buffer = vulkan::VulkanAccess::buffer(*draw_info.buffer);
     VkDeviceSize offset = static_cast<VkDeviceSize>(draw_info.offset);
 
     vkCmdDrawIndexedIndirect(m_impl->m_command_buffer, buffer, offset, draw_info.draw_count, draw_info.stride);

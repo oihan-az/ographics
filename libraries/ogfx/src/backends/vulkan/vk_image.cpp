@@ -1,9 +1,8 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_image.hpp"
-#include "vk_device.hpp"
-#include "vk_physical_device.hpp"
 #include "vk_format.hpp"
 #include "vk_image_usage.hpp"
 
@@ -67,8 +66,8 @@ VkImageCreateFlags to_vk_image_create_flags(ImageType type)
 Image::Image(const PhysicalDevice& physical_device, const Device& device, const ImageDesc& desc)
     : m_desc(desc), m_impl(std::make_unique<Impl>())
 {
-    m_impl->m_device = device.m_impl->m_device;
-    m_impl->m_physical_device = physical_device.m_impl->m_physical_device;
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
+    m_impl->m_physical_device = vulkan::VulkanAccess::physical_device(physical_device);
 
     OGFX_LOG("Creating image:");
     OGFX_LOG("  Type: " + to_string_enum(m_desc.type));

@@ -1,6 +1,8 @@
 #ifndef OGFX_PHYSICAL_DEVICE_HPP
 #define OGFX_PHYSICAL_DEVICE_HPP
 
+#include <ogfx/queue_families.hpp>
+
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -12,6 +14,8 @@ namespace vulkan
 {
 class VulkanAccess;
 } // namespace vulkan
+
+class Surface;
 
 struct PhysicalDeviceDesc
 {
@@ -40,16 +44,10 @@ class PhysicalDevice
     PhysicalDevice& operator=(PhysicalDevice&&) noexcept;
 
     const PhysicalDeviceDesc& desc() const;
+    QueueFamilyIndices FindQueueFamilies(const Surface* surface = nullptr) const;
 
   private:
     friend class vulkan::VulkanAccess;
-    friend class Instance;
-    friend class Device;
-    friend class Swapchain;
-    friend class Buffer;
-    friend class Image;
-    friend class AccelerationStructure;
-    friend class RayTracingPipeline;
 
     PhysicalDeviceDesc m_desc;
 

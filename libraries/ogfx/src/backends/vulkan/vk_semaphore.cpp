@@ -1,7 +1,7 @@
 #include <debug.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_semaphore.hpp"
-#include "vk_device.hpp"
 
 #include <stdexcept>
 
@@ -10,7 +10,7 @@ namespace ogfx
 
 Semaphore::Semaphore(const Device& device) : m_impl(std::make_unique<Impl>())
 {
-    m_impl->m_device = device.m_impl->m_device;
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
 
     VkSemaphoreCreateInfo create_info{};
     create_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;

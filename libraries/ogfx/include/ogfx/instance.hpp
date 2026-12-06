@@ -46,7 +46,6 @@ class Instance
 
   private:
     friend class vulkan::VulkanAccess;
-    friend class Surface;
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

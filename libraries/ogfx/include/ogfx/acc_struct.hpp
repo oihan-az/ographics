@@ -13,6 +13,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class PhysicalDevice;
 class Device;
 
@@ -48,8 +53,7 @@ class AccelerationStructure
     virtual AccelerationStructureType type() const = 0;
 
   protected:
-    friend class CommandBuffer;
-    friend class ResourceSet;
+    friend class vulkan::VulkanAccess;
 
     AccelerationStructure(const PhysicalDevice& physical_device, const Device& device,
                           const AccelerationStructureDesc& desc);

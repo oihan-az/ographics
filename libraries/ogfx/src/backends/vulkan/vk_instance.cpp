@@ -1,5 +1,6 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_instance.hpp"
 #include "vk_instance_extensions.hpp"
@@ -227,7 +228,7 @@ std::vector<PhysicalDevice> Instance::enumerate_physical_devices() const
         desc.driver_version = properties.driverVersion;
 
         // Create a physical device abstraction
-        std::unique_ptr<PhysicalDevice::Impl> impl = std::make_unique<PhysicalDevice::Impl>();
+        auto impl = vulkan::VulkanAccess::create_physical_device();
         impl->m_physical_device = vk_device;
         devices.emplace_back(desc, std::move(impl));
 
@@ -250,10 +251,10 @@ PhysicalDevice Instance::pick_physical_device(const std::vector<PhysicalDevice>&
 
     OGFX_LOG("Selected physical device: " + selectedDevice.m_desc.name);
 
-    auto impl = std::make_unique<PhysicalDevice::Impl>();
-    impl->m_physical_device = selectedDevice.m_impl->m_physical_device;
+   auto impl = vulkan::VulkanAccess::create_physical_device();
+    impl->m_physical_device = vulkan::VulkanAccess::physical_device(selectedDevice);
 
-    return PhysicalDevice(selectedDevice.m_desc, std::move(impl));
+    return PhysicalDevice(selectedDevice.desc(), std::move(impl));
 }
 
 } // namespace ogfx

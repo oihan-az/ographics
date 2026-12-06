@@ -10,6 +10,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class PhysicalDevice;
 class Device;
 
@@ -50,9 +55,7 @@ class Buffer
     uint32_t size() const { return m_desc.size; }
 
   private:
-    friend class CommandBuffer;
-    friend class ResourceSet;
-    friend class AccelerationStructure;
+    friend class vulkan::VulkanAccess;
 
     void create();
     void destroy();

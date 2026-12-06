@@ -10,6 +10,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class Device;
 class ResourceSetLayout;
 class ResourceAllocator;
@@ -80,9 +85,11 @@ class ResourceSet
 
     void write(const ResourceSetWriteInfo& info);
 
+    const ResourceSetLayout& layout() const {return *m_desc.layout; }
+    uint32_t variable_descriptor_count() const {return m_desc.variable_descriptor_count; }
+
   private:
-    friend class CommandBuffer;
-    friend class ResourceAllocator;
+    friend class vulkan::VulkanAccess;
 
     ResourceSetDesc m_desc{};
 

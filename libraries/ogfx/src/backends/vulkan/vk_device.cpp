@@ -1,9 +1,8 @@
 #include <debug.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_device.hpp"
 #include "vk_device_functions.hpp"
-#include "vk_physical_device.hpp"
-#include "vk_queue.hpp"
 
 #include <stdexcept>
 #include <vector>
@@ -117,10 +116,10 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
 {
     OGFX_LOG("Creating Vulkan logical device");
 
-    VkPhysicalDevice vk_physical_device = physical_device.m_impl->m_physical_device;
+    VkPhysicalDevice vk_physical_device = vulkan::VulkanAccess::physical_device(physical_device);
     m_impl->m_physical_device = vk_physical_device;
 
-    ogfx::QueueFamilyIndices indices = physical_device.m_impl->FindQueueFamilies(surface);
+    ogfx::QueueFamilyIndices indices = physical_device.FindQueueFamilies(surface);
     std::set<uint32_t> uniqueQueueFamilies;
 
     const bool request_graphics = ogfx::has_flag(desc.queues, ogfx::DeviceQueue::Graphics);
@@ -328,9 +327,9 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
     {
         Queue& queue = this->queue(QueueType::Transfer);
 
-        queue.m_impl->m_family_index = indices.transfer_family.value();
-
-        vkGetDeviceQueue(m_impl->m_device, queue.m_impl->m_family_index, 0, &queue.m_impl->m_queue);
+        vulkan::VulkanAccess::set_queue_family_index(queue, indices.transfer_family.value());
+        VkQueue& vk_queue = vulkan::VulkanAccess::queue(queue);
+        vkGetDeviceQueue(m_impl->m_device, vulkan::VulkanAccess::queue_family_index(queue), 0, &vk_queue);
 
         OGFX_LOG("Retrieved transfer queue (family " + std::to_string(indices.transfer_family.value()) + ")");
     }
@@ -339,9 +338,9 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
     {
         Queue& queue = this->queue(QueueType::Graphics);
 
-        queue.m_impl->m_family_index = indices.graphics_family.value();
-
-        vkGetDeviceQueue(m_impl->m_device, queue.m_impl->m_family_index, 0, &queue.m_impl->m_queue);
+        vulkan::VulkanAccess::set_queue_family_index(queue, indices.graphics_family.value());
+        VkQueue& vk_queue = vulkan::VulkanAccess::queue(queue);
+        vkGetDeviceQueue(m_impl->m_device, vulkan::VulkanAccess::queue_family_index(queue), 0, &vk_queue);
 
         OGFX_LOG("Retrieved graphics queue (family " + std::to_string(indices.graphics_family.value()) + ")");
     }
@@ -350,9 +349,9 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
     {
         Queue& queue = this->queue(QueueType::Compute);
 
-        queue.m_impl->m_family_index = indices.compute_family.value();
-
-        vkGetDeviceQueue(m_impl->m_device, queue.m_impl->m_family_index, 0, &queue.m_impl->m_queue);
+        vulkan::VulkanAccess::set_queue_family_index(queue, indices.compute_family.value());
+        VkQueue& vk_queue = vulkan::VulkanAccess::queue(queue);
+        vkGetDeviceQueue(m_impl->m_device, vulkan::VulkanAccess::queue_family_index(queue), 0, &vk_queue);
 
         OGFX_LOG("Retrieved compute queue (family " + std::to_string(indices.compute_family.value()) + ")");
     }
@@ -361,9 +360,9 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
     {
         Queue& queue = this->queue(QueueType::Present);
 
-        queue.m_impl->m_family_index = indices.present_family.value();
-
-        vkGetDeviceQueue(m_impl->m_device, queue.m_impl->m_family_index, 0, &queue.m_impl->m_queue);
+        vulkan::VulkanAccess::set_queue_family_index(queue, indices.present_family.value());
+        VkQueue& vk_queue = vulkan::VulkanAccess::queue(queue);
+        vkGetDeviceQueue(m_impl->m_device, vulkan::VulkanAccess::queue_family_index(queue), 0, &vk_queue);
 
         OGFX_LOG("Retrieved present queue (family " + std::to_string(indices.present_family.value()) + ")");
     }

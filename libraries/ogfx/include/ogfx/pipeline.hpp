@@ -8,6 +8,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class Device;
 class PipelineLayout;
 
@@ -25,7 +30,7 @@ class Pipeline
     virtual PipelineType type() const noexcept = 0;
 
   protected:
-    friend class CommandBuffer;
+    friend class vulkan::VulkanAccess;
 
     Pipeline(const Device& device);
 

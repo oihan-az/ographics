@@ -1,13 +1,12 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_acc_struct.hpp"
 #include "vk_acc_struct_type.hpp"
 #include "vk_acc_struct_geometry.hpp"
 #include "vk_acc_struct_build_preference.hpp"
 #include "vk_device_functions.hpp"
-#include "vk_buffer.hpp"
-#include "vk_device.hpp"
 #include "vk_physical_device.hpp"
 
 #include <stdexcept>
@@ -19,7 +18,7 @@ AccelerationStructure::AccelerationStructure(const PhysicalDevice& physical_devi
                                              const AccelerationStructureDesc& desc)
     : m_impl(std::make_unique<Impl>())
 {
-    m_impl->m_device = device.m_impl->m_device;
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
     m_impl->m_build_flags = to_vk_acceleration_structure_build_preference(desc.build_preference);
 }
 
@@ -96,7 +95,7 @@ void AccelerationStructure::create(const PhysicalDevice& physical_device, const 
     // Acceleration structure handle
     VkAccelerationStructureCreateInfoKHR create_info{};
     create_info.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR;
-    create_info.buffer = m_impl->m_storage_buffer->m_impl->m_buffer;
+    create_info.buffer = vulkan::VulkanAccess::buffer(*m_impl->m_storage_buffer);
     create_info.size = sizes.accelerationStructureSize;
     create_info.type = type;
 

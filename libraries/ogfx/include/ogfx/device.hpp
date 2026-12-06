@@ -92,23 +92,6 @@ class Device
 
   private:
     friend class vulkan::VulkanAccess;
-    friend class Swapchain;
-    friend class Image;
-    friend class CommandPool;
-    friend class Semaphore;
-    friend class Fence;
-    friend class RenderPass;
-    friend class Framebuffer;
-    friend class Shader;
-    friend class Pipeline;
-    friend class GraphicsPipeline;
-    friend class ComputePipeline;
-    friend class Buffer;
-    friend class ResourceSetLayout;
-    friend class ResourceAllocator;
-    friend class PipelineLayout;
-    friend class Sampler;
-    friend class AccelerationStructure;
 
     std::array<Queue, to_index(QueueType::Count)> m_queues;
 

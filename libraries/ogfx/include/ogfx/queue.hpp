@@ -55,8 +55,6 @@ class Queue
 
   private:
     friend class vulkan::VulkanAccess;
-    friend class Device;
-    friend class CommandPool;
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

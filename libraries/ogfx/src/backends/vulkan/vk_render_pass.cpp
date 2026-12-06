@@ -1,8 +1,8 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_render_pass.hpp"
-#include "vk_device.hpp"
 #include "vk_format.hpp"
 #include "vk_image_state.hpp"
 #include "vk_load_store_op.hpp"
@@ -14,7 +14,7 @@ namespace ogfx
 
 RenderPass::RenderPass(const Device& device, const RenderPassDesc& desc) : m_impl(std::make_unique<Impl>())
 {
-    m_impl->m_device = device.m_impl->m_device;
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
 
     OGFX_LOG("Creating Vulkan render pass with " + std::to_string(desc.attachments.size()) + " attachment(s)");
 

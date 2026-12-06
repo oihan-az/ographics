@@ -79,7 +79,6 @@ class CommandBuffer
 
   private:
     friend class vulkan::VulkanAccess;
-    friend class Queue;
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

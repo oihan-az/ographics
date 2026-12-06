@@ -6,6 +6,11 @@
 namespace ogfx
 {
 
+namespace vulkan
+{
+class VulkanAccess;
+} // namespace vulkan
+
 class Device;
 
 class Fence
@@ -24,7 +29,7 @@ class Fence
     void reset();
 
   private:
-    friend class Queue;
+    friend class vulkan::VulkanAccess;
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

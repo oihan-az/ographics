@@ -1,5 +1,6 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include <ogfx/command_buffer.hpp>
 #include <ogfx/commands/barrier_commands.hpp>
@@ -10,8 +11,6 @@
 #include "../vk_pipeline_stage.hpp"
 #include "../vk_access_flags.hpp"
 #include "../vk_image_state.hpp"
-#include "../vk_buffer.hpp"
-#include "../vk_image.hpp"
 #include "../vk_image_aspect.hpp"
 
 namespace ogfx
@@ -53,7 +52,7 @@ void CommandBuffer::buffer_barrier(const BufferBarrierInfo& info)
     barrier.dstAccessMask = to_vk_access_flags(info.memory_barrier_info.dst_access);
     barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.buffer = info.buffer->m_impl->m_buffer;
+    barrier.buffer = vulkan::VulkanAccess::buffer(*info.buffer);
     barrier.offset = static_cast<VkDeviceSize>(info.offset);
     barrier.size = static_cast<VkDeviceSize>(info.size);
 
@@ -87,7 +86,7 @@ void CommandBuffer::image_barrier(const ImageBarrierInfo& info)
     barrier.newLayout = to_vk_image_state(info.new_state);
     barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = info.image->m_impl->m_image;
+    barrier.image = vulkan::VulkanAccess::image(*info.image);
 
     barrier.subresourceRange.aspectMask = to_vk_image_aspect(info.aspect);
     barrier.subresourceRange.baseMipLevel = info.base_mip_level;

@@ -1,16 +1,12 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_swapchain.hpp"
-#include "vk_device.hpp"
-#include "vk_physical_device.hpp"
-#include "vk_surface.hpp"
 #include "vk_format.hpp"
 #include "vk_present_mode.hpp"
-#include "vk_image.hpp"
-#include "vk_image_view.hpp"
 #include "vk_image_usage.hpp"
-#include "vk_semaphore.hpp"
+#include "vk_image.hpp"
 
 #include <stdexcept>
 #include <algorithm>
@@ -136,9 +132,9 @@ Swapchain::Swapchain(const PhysicalDevice& physical_device, const Device& device
                      const SwapchainDesc& desc)
     : m_impl(std::make_unique<Impl>()), m_physical_device(physical_device), m_device(device), m_desc(desc)
 {
-    m_impl->m_physical_device = physical_device.m_impl->m_physical_device;
-    m_impl->m_device = device.m_impl->m_device;
-    m_impl->m_surface = surface.m_impl->m_surface;
+    m_impl->m_physical_device = vulkan::VulkanAccess::physical_device(physical_device);
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
+    m_impl->m_surface = vulkan::VulkanAccess::surface(surface);
 
     create();
 }
@@ -239,8 +235,7 @@ void Swapchain::create()
             desc.owned = false; // The VkImage is owned by the swapchain
 
             Image image(m_physical_device, m_device, desc);
-            image.m_impl->m_image = vk_image;
-            image.m_impl->m_device = m_device.m_impl->m_device;
+            vulkan::VulkanAccess::set_image(image, vk_image);
 
             m_images.emplace_back(std::move(image));
         }
@@ -266,7 +261,7 @@ AcquireResult Swapchain::acquire_next_image(Semaphore& signal_semaphore)
 {
     uint32_t image_index = 0;
     VkResult result = vkAcquireNextImageKHR(m_impl->m_device, m_impl->m_swapchain, UINT64_MAX,
-                                            signal_semaphore.m_impl->m_semaphore, VK_NULL_HANDLE, &image_index);
+                                            vulkan::VulkanAccess::semaphore(signal_semaphore), VK_NULL_HANDLE, &image_index);
 
     switch (result)
     {
