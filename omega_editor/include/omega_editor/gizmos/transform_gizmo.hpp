@@ -42,8 +42,16 @@ class TransformGizmo
     void set_rotation_snap(float value);
     void set_scale_snap(float value);
 
+    bool enabled() const;
+    void set_enabled(bool enabled);
+
+    void toggle_enabled();
+    void toggle_operation(ImGuizmo::OPERATION operation);
+
   private:
     void handle_shortcuts();
+
+    bool m_enabled = true;
 
     ImGuizmo::OPERATION m_operation = ImGuizmo::TRANSLATE;
     ImGuizmo::MODE m_mode = ImGuizmo::LOCAL;

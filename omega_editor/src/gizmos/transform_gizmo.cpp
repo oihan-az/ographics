@@ -22,14 +22,14 @@ void TransformGizmo::handle_shortcuts()
     if (io.WantTextInput || ImGuizmo::IsUsing())
         return;
 
-    if (ImGui::IsKeyPressed(ImGuiKey_W, false))
-        m_operation = ImGuizmo::TRANSLATE;
-
-    if (ImGui::IsKeyPressed(ImGuiKey_E, false))
-        m_operation = ImGuizmo::ROTATE;
-
-    if (ImGui::IsKeyPressed(ImGuiKey_R, false))
-        m_operation = ImGuizmo::SCALE;
+    if (ImGui::IsKeyPressed(ImGuiKey_Q, false))
+        toggle_enabled();
+    else if (ImGui::IsKeyPressed(ImGuiKey_W, false))
+        set_operation(ImGuizmo::TRANSLATE);
+    else if (ImGui::IsKeyPressed(ImGuiKey_E, false))
+        set_operation(ImGuizmo::ROTATE);
+    else if (ImGui::IsKeyPressed(ImGuiKey_R, false))
+        set_operation(ImGuizmo::SCALE);
 }
 
 void TransformGizmo::render(const CameraViewport& viewport, omega::Entity selected_entity, const glm::mat4& view_matrix,
@@ -44,7 +44,10 @@ void TransformGizmo::render(const CameraViewport& viewport, omega::Entity select
         handle_shortcuts();
     }
 
-    ImGuizmo::Enable(allow_gizmo);
+    ImGuizmo::Enable(m_enabled && allow_gizmo);
+
+    if (!m_enabled)
+        return;
 
     if (selected_entity == omega::Entity{})
         return;
@@ -148,6 +151,7 @@ ImGuizmo::OPERATION TransformGizmo::operation() const
 void TransformGizmo::set_operation(ImGuizmo::OPERATION operation)
 {
     m_operation = operation;
+    m_enabled = true;
 }
 
 bool TransformGizmo::snapping_enabled() const
@@ -188,6 +192,32 @@ void TransformGizmo::set_rotation_snap(float value)
 void TransformGizmo::set_scale_snap(float value)
 {
     m_scale_snap = std::max(value, 0.001f);
+}
+
+bool TransformGizmo::enabled() const
+{
+    return m_enabled;
+}
+
+void TransformGizmo::set_enabled(bool enabled)
+{
+    m_enabled = enabled;
+}
+
+void TransformGizmo::toggle_enabled()
+{
+    set_enabled(!m_enabled);
+}
+
+void TransformGizmo::toggle_operation(ImGuizmo::OPERATION operation)
+{
+    if (m_enabled && m_operation == operation)
+    {
+        set_enabled(false);
+        return;
+    }
+
+    set_operation(operation);
 }
 
 } // namespace omega_editor

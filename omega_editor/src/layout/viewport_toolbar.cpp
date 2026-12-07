@@ -374,25 +374,29 @@ void ViewportToolbar::draw_camera_picker(CameraViewport& viewport, bool& changed
 
 void ViewportToolbar::draw_transform_tools(TransformGizmo& gizmo)
 {
-    const ImGuizmo::OPERATION active = gizmo.operation();
+    const auto is_active = [&gizmo](ImGuizmo::OPERATION operation)
+    { return gizmo.enabled() && gizmo.operation() == operation; };
 
-    if (operation_button("##Translate", "Translate (W)", active == ImGuizmo::TRANSLATE, icons::draw_translate))
+    if (operation_button("##Translate", is_active(ImGuizmo::TRANSLATE) ? "Disable Translate (Q)" : "Translate (W)",
+                         is_active(ImGuizmo::TRANSLATE), icons::draw_translate))
     {
-        gizmo.set_operation(ImGuizmo::TRANSLATE);
+        gizmo.toggle_operation(ImGuizmo::TRANSLATE);
     }
 
     ImGui::SameLine(0.0f, 2.0f);
 
-    if (operation_button("##Rotate", "Rotate (E)", active == ImGuizmo::ROTATE, icons::draw_rotate))
+    if (operation_button("##Rotate", is_active(ImGuizmo::ROTATE) ? "Disable Rotate (Q)" : "Rotate (E)",
+                         is_active(ImGuizmo::ROTATE), icons::draw_rotate))
     {
-        gizmo.set_operation(ImGuizmo::ROTATE);
+        gizmo.toggle_operation(ImGuizmo::ROTATE);
     }
 
     ImGui::SameLine(0.0f, 2.0f);
 
-    if (operation_button("##Scale", "Scale (R)", active == ImGuizmo::SCALE, icons::draw_scale))
+    if (operation_button("##Scale", is_active(ImGuizmo::SCALE) ? "Disable Scale (Q)" : "Scale (R)",
+                         is_active(ImGuizmo::SCALE), icons::draw_scale))
     {
-        gizmo.set_operation(ImGuizmo::SCALE);
+        gizmo.toggle_operation(ImGuizmo::SCALE);
     }
 
     ImGui::SameLine(0.0f, 10.0f);
