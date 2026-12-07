@@ -2,6 +2,7 @@
 #define OGFX_PHYSICAL_DEVICE_HPP
 
 #include <ogfx/queue_families.hpp>
+#include <ogfx/timestamp_properties.hpp>
 
 #include <cstdint>
 #include <memory>
@@ -45,6 +46,7 @@ class PhysicalDevice
 
     const PhysicalDeviceDesc& desc() const;
     QueueFamilyIndices FindQueueFamilies(const Surface* surface = nullptr) const;
+    TimestampProperties timestamp_properties(uint32_t queue_family_index) const;
 
   private:
     friend class vulkan::VulkanAccess;

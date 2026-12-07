@@ -6,6 +6,17 @@
 #include <omega/core/performance/performance_system.hpp>
 
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+
+namespace orenderer
+{
+
+class Renderer;
+struct RenderPipelineTimings;
+
+} // namespace orenderer
 
 namespace omega_editor
 {
@@ -13,21 +24,44 @@ namespace omega_editor
 class PerformancePanel : public PanelContent
 {
   public:
-    explicit PerformancePanel(const omega::PerformanceSystem& performance);
+    PerformancePanel(const omega::PerformanceSystem& performance, const orenderer::Renderer& renderer);
 
     const char* title() const override;
     void render() override;
 
   private:
+    void render_overview(const orenderer::RenderPipelineTimings* timings);
+
     void render_frame_metrics();
     void render_frame_history();
     void render_cpu_metrics();
 
-    void render_cpu_scope(omega::CpuScopeId id, const std::vector<omega::CpuMetric>& scopes);
+    void render_gpu_metrics(const orenderer::RenderPipelineTimings* timings);
+
+    void render_gpu_history();
+    void render_gpu_timeline(const orenderer::RenderPipelineTimings& timings);
+
+    void update_gpu_history(const orenderer::RenderPipelineTimings* timings);
 
     const omega::PerformanceSystem& m_performance;
+    const orenderer::Renderer& m_renderer;
 
-    std::array<float, omega::PerformanceSystem::history_capacity> m_frame_history{};
+    static constexpr std::size_t history_capacity = omega::PerformanceSystem::history_capacity;
+
+    std::array<float, history_capacity> m_frame_history{};
+    std::array<float, history_capacity> m_gpu_history{};
+
+    std::size_t m_gpu_history_size = 0;
+
+    float m_timeline_zoom = 1.0f;
+    float m_timeline_offset = 0.0f;
+
+    bool m_timeline_hide_skipped = false;
+
+    std::optional<uint32_t> m_timeline_selected_node;
+
+    std::optional<std::size_t> m_gpu_pipeline_index;
+    std::optional<uint64_t> m_last_gpu_frame_index;
 };
 
 } // namespace omega_editor

@@ -27,6 +27,7 @@ target_sources(
     orendergraph
     PRIVATE
         src/render_graph.cpp
+        src/render_graph_profiler.cpp
         src/resource_pool_registry.cpp
         src/object_cache.cpp
         src/node_context/resource_set_context.cpp

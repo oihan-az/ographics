@@ -8,7 +8,9 @@ namespace orendergraph
 {
 
 RenderGraph::RenderGraph(ogfx::PhysicalDevice& pd, ogfx::Device& device, ogfx::ResourceAllocator& resource_allocator)
-    : m_physical_device(&pd), m_device(&device), m_resource_allocator(&resource_allocator), m_object_cache(pd, device)
+    : m_physical_device(&pd), m_device(&device), m_resource_allocator(&resource_allocator), 
+      m_profiler(device), 
+      m_object_cache(pd, device)
 {
 }
 
@@ -24,26 +26,35 @@ void RenderGraph::compile()
 
     // Determine execution order
     build_execution_order();
+
+    // Profiling
+    build_profiling_layout();
 }
 
-void RenderGraph::execute(ogfx::CommandBuffer& cmd)
+void RenderGraph::execute(ogfx::CommandBuffer& cmd, uint32_t frame_slot, uint64_t frame_index)
 {
     cmd.reset();
     cmd.begin();
+
+    m_profiler.begin(cmd, frame_slot, frame_index, m_profile_nodes);
 
     for (auto& access : m_begin_frame_transitions)
     {
         access->transition(cmd, m_registry);
     }
 
-    for (const auto& node : m_execution_order)
+    for (uint32_t i = 0; i < m_execution_order.size(); ++i)
     {
+        const auto& node = m_execution_order[i];
+
         if (node->execution_frequency() == ExecutionFrequency::Once && node->has_executed())
         {
             continue;
         }
 
         node->prepare(*this);
+
+        m_profiler.begin_node(cmd, frame_slot, i);
 
         for (auto& access : node->reads())
             access->transition(cmd, m_registry);
@@ -60,6 +71,8 @@ void RenderGraph::execute(ogfx::CommandBuffer& cmd)
             access->update_state(m_registry);
         }
 
+        m_profiler.end_node(cmd, frame_slot, i);
+
         if (node->execution_frequency() == ExecutionFrequency::Once)
             node->mark_executed();
     }
@@ -69,6 +82,8 @@ void RenderGraph::execute(ogfx::CommandBuffer& cmd)
         access->transition(cmd, m_registry);
     }
 
+    m_profiler.end(cmd, frame_slot);
+
     cmd.end();
 }
 
@@ -77,6 +92,38 @@ void RenderGraph::reset()
     m_nodes.clear();
     m_registry.reset();
     m_object_cache.clear();
+    m_profile_nodes.clear();
+}
+
+void RenderGraph::configure_profiling(uint32_t frame_count, const ogfx::TimestampProperties& properties)
+{
+    m_profiler.configure(frame_count, properties);
+}
+
+std::optional<RenderGraphTimings> RenderGraph::collect_timings(uint32_t frame_slot)
+{
+    return m_profiler.collect(frame_slot);
+}
+
+void RenderGraph::build_profiling_layout()
+{
+    m_profile_nodes.clear();
+    m_profile_nodes.reserve(m_execution_order.size());
+
+    std::unordered_map<const IRenderGraphNode*, uint32_t> node_indices;
+    node_indices.reserve(m_nodes.size());
+    for (uint32_t i = 0; i < m_nodes.size(); ++i)
+    {
+        node_indices.emplace(m_nodes[i].get(), i);
+    }
+
+    for (const auto* node : m_execution_order)
+    {
+        RenderGraphNodeTiming timing{};
+        timing.node_index = node_indices.at(node);
+        timing.name = node->name();
+        m_profile_nodes.push_back(std::move(timing));
+    }
 }
 
 void RenderGraph::add_explicit_dependency(uint32_t from, uint32_t to)

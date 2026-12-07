@@ -8,6 +8,8 @@
 #include <orendergraph/node_context/all.hpp>
 #include <orendergraph/node.hpp>
 
+#include <orendergraph/render_graph_profiler.hpp>
+
 #include <memory>
 #include <vector>
 
@@ -61,8 +63,14 @@ class RenderGraph
     void add_explicit_dependency(const RenderGraphNode<TFrom>* from, const RenderGraphNode<TTo>* to);
 
     void compile();
-    void execute(ogfx::CommandBuffer& cmd);
+    void execute(ogfx::CommandBuffer& cmd, uint32_t frame_slot, uint64_t frame_index);
     void reset();
+
+    void configure_profiling(uint32_t frame_count, const ogfx::TimestampProperties& properties);
+    std::optional<RenderGraphTimings> collect_timings(uint32_t frame_slot);
+    bool profiling_enabled() const { return m_profiler.enabled(); }
+
+    uint32_t node_count() const { return static_cast<uint32_t>(m_nodes.size()); }
 
     ogfx::Device& device() { return *m_device; }
     ogfx::ResourceAllocator& get_resource_allocator() { return *m_resource_allocator; }
@@ -71,6 +79,10 @@ class RenderGraph
     ogfx::PhysicalDevice* m_physical_device = nullptr;
     ogfx::Device* m_device = nullptr;
     ogfx::ResourceAllocator* m_resource_allocator = nullptr;
+
+    RenderGraphProfiler m_profiler;
+    std::vector<RenderGraphNodeTiming> m_profile_nodes;
+    void build_profiling_layout();
 
     ObjectCache m_object_cache;
     ResourcePoolRegistry m_registry;

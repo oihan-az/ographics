@@ -10,6 +10,7 @@
 #include <ogfx/commands/barrier_commands.hpp>
 #include <ogfx/commands/acc_struct_commands.hpp>
 #include <ogfx/commands/ray_tracing_commands.hpp>
+#include <ogfx/commands/query_commands.hpp>
 #include <ogfx/viewport.hpp>
 
 #include <memory>
@@ -76,6 +77,9 @@ class CommandBuffer
     void build_acceleration_structure(const AccelerationStructureBuildInfo& info);
 
     void trace_rays(const TraceRaysInfo& info);
+
+    void reset_query_pool(const QueryPoolResetInfo& info);
+    void write_timestamp(const TimestampWriteInfo& info);
 
   private:
     friend class vulkan::VulkanAccess;

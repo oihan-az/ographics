@@ -94,6 +94,7 @@ class GraphicsSystem
     const uint32_t m_max_frames_in_flight = 0;
     uint32_t m_current_frame = 0;
     uint32_t m_current_image_index = 0;
+    uint64_t m_frame_index = 0;
 
     ogfx::AcquireResult m_frame_acquired;
     bool m_recreate_swapchain = false;

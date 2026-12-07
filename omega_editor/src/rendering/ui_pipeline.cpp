@@ -32,7 +32,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         desc.graphics
     };
 
-    m_environment_map_gen = &add_feature<omega::EnvironmentMapGen>(environment_desc);
+    m_environment_map_gen = &add_feature<omega::EnvironmentMapGen>(environment_desc, "Env. Map Gen.");
 
     omega::IrradianceMapGenDesc irradiance_map_gen_desc
     {
@@ -40,7 +40,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         m_environment_map_gen->environment_map_view()
     };
 
-    m_irradiance_map_gen = &add_feature<omega::IrradianceMapGen>(irradiance_map_gen_desc);
+    m_irradiance_map_gen = &add_feature<omega::IrradianceMapGen>(irradiance_map_gen_desc, "Irradiance Map Gen.");
 
     omega::EnvironmentPrefilterFeatureDesc prefilter_desc
     {
@@ -49,10 +49,10 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         desc.graphics
     };
 
-    m_environment_prefilter_feature = &add_feature<omega::EnvironmentPrefilterFeature>(prefilter_desc);
+    m_environment_prefilter_feature = &add_feature<omega::EnvironmentPrefilterFeature>(prefilter_desc, "Env. Prefilter");
 
     omega::BrdfLutGenDesc brdf_lut_desc{};
-    m_brdf_lut_gen = &add_feature<omega::BrdfLutGen>(brdf_lut_desc);
+    m_brdf_lut_gen = &add_feature<omega::BrdfLutGen>(brdf_lut_desc, "BRDF LUT Gen.");
 
     omega::ShadowMapGenDesc shadow_map_gen_desc
     {
@@ -65,7 +65,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         desc.graphics
     };
 
-    m_shadow_map_gen = &add_feature<omega::ShadowMapGen>(shadow_map_gen_desc);
+    m_shadow_map_gen = &add_feature<omega::ShadowMapGen>(shadow_map_gen_desc, "Shadow Map Gen.");
 
     omega::ShadowDataFeatureDesc shadow_data_desc
     {
@@ -75,7 +75,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         desc.graphics
     };
     
-    m_shadow_data_feature = &add_feature<omega::ShadowDataFeature>(shadow_data_desc);
+    m_shadow_data_feature = &add_feature<omega::ShadowDataFeature>(shadow_data_desc, "Shadow Data Sync");
 
     m_render_graph.add_explicit_dependency(m_shadow_map_gen->node(), m_shadow_data_feature->node());
 
@@ -87,7 +87,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         desc.graphics
     };
 
-    m_light_data_feature = &add_feature<omega::LightDataFeature>(light_data_desc);
+    m_light_data_feature = &add_feature<omega::LightDataFeature>(light_data_desc, "Light Data Sync");
 
     omega::PbrOpaqueRenderFeatureDesc pbr_opaque_desc
     {
@@ -108,7 +108,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         desc.graphics,
     };
     
-    m_pbr_opaque_feature = &add_feature<omega::PbrOpaqueRenderFeature>(pbr_opaque_desc);
+    m_pbr_opaque_feature = &add_feature<omega::PbrOpaqueRenderFeature>(pbr_opaque_desc, "PBR Opaque");
 
     m_render_graph.add_explicit_dependency(m_shadow_data_feature->node(), m_pbr_opaque_feature->node());
     m_render_graph.add_explicit_dependency(m_light_data_feature->node(), m_pbr_opaque_feature->node());
@@ -131,7 +131,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         desc.graphics
     };
     
-    m_skybox_feature = &add_feature<omega::SkyboxRenderFeature>(skybox_desc);
+    m_skybox_feature = &add_feature<omega::SkyboxRenderFeature>(skybox_desc, "Skybox");
 
     // Volumetric fog
     omega::VolumetricFogFeatureDesc volumetric_fog_desc
@@ -153,7 +153,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         desc.graphics
     };
 
-    m_volumetric_fog_feature = &add_feature<omega::VolumetricFogFeature>(volumetric_fog_desc);
+    m_volumetric_fog_feature = &add_feature<omega::VolumetricFogFeature>(volumetric_fog_desc, "Volumetric Fog");
 
     m_render_graph.add_explicit_dependency(m_light_data_feature->node(), m_volumetric_fog_feature->injection_node());
     m_render_graph.add_explicit_dependency(m_shadow_data_feature->node(), m_volumetric_fog_feature->injection_node());
@@ -164,7 +164,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         m_volumetric_fog_feature->out_image_view()
     };
 
-    m_auto_exposure_feature = &add_feature<omega::AutoExposureFeature>(auto_exposure_desc);
+    m_auto_exposure_feature = &add_feature<omega::AutoExposureFeature>(auto_exposure_desc, "Auto Exposure");
 
     omega::ToneMappingFeatureDesc tone_mapping_desc
     {
@@ -174,7 +174,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         desc.graphics
     };
 
-    m_tone_mapping_feature = &add_feature<omega::ToneMappingFeature>(tone_mapping_desc);
+    m_tone_mapping_feature = &add_feature<omega::ToneMappingFeature>(tone_mapping_desc, "Tone Mapping");
 
     omega::DitheringFeatureDesc dithering_desc
     {
@@ -183,7 +183,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         desc.graphics
     };
 
-    m_dithering_feature = &add_feature<omega::DitheringFeature>(dithering_desc);
+    m_dithering_feature = &add_feature<omega::DitheringFeature>(dithering_desc, "Dithering");
 
     omega::ToSwapchainDesc to_swapchain_desc
     {
@@ -191,7 +191,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         desc.graphics
     };
 
-    m_to_swapchain = &add_feature<omega::ToSwapchain>(to_swapchain_desc);
+    m_to_swapchain = &add_feature<omega::ToSwapchain>(to_swapchain_desc, "To Swapchain");
 
     UIFeatureDesc ui_feature_desc
     {
@@ -201,7 +201,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         desc.graphics
     };
 
-    add_feature<UIFeature>(ui_feature_desc);
+    add_feature<UIFeature>(ui_feature_desc, "UI");
 }
 
 void UIPipeline::set_viewport(const omega::RenderRegion& region)

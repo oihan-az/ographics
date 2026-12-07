@@ -23,6 +23,7 @@
 #include <ogfx/image_view.hpp>
 #include <ogfx/sampler.hpp>
 #include <ogfx/acc_struct.hpp>
+#include <ogfx/query_pool.hpp>
 
 #include <vulkan/vulkan.h>
 
@@ -69,6 +70,7 @@ class VulkanAccess
     static uint32_t handle_size(const RayTracingPipeline& ray_tracing_pipeline);
     static uint32_t miss_count(const RayTracingPipeline& ray_tracing_pipeline);
     static uint32_t hit_count(const RayTracingPipeline& ray_tracing_pipeline);
+    static VkQueryPool query_pool(const QueryPool& query_pool);
 };
 
 } // namespace ogfx::vulkan

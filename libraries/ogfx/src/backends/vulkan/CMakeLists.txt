@@ -90,9 +90,11 @@ target_sources(
         vk_acc_struct_build_preference.cpp
         commands/vk_acc_struct_commands.cpp
         vk_device_functions.cpp
-        vk_ray_tracing_pipeline.cpp
-        
+        vk_ray_tracing_pipeline.cpp   
         commands/vk_ray_tracing_commands.cpp
+        vk_query_type.cpp
+        vk_query_pool.cpp
+        commands/vk_query_commands.cpp
         
 )
 

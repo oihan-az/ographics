@@ -11,6 +11,9 @@ template <typename TPipeline>
 TPipeline& Renderer::create_pipeline()
 {
     auto pipeline = std::make_unique<TPipeline>(m_physical_device, m_device, m_resource_allocator, m_registry);
+
+    pipeline->configure_profiling(m_profiling_frame_count, m_timestamp_properties);
+
     TPipeline& result = *pipeline;
 
     m_pipelines.push_back(std::move(pipeline));

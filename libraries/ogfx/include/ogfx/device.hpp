@@ -90,6 +90,11 @@ class Device
         return m_queues[to_index(type)];
     }
 
+    [[nodiscard]] size_t queue_index(QueueType type) const
+    {
+        return to_index(type);
+    }
+
   private:
     friend class vulkan::VulkanAccess;
 

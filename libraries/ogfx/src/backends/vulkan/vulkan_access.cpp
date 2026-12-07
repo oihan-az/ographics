@@ -23,6 +23,7 @@
 #include "vk_sampler.hpp"
 #include "vk_acc_struct.hpp"
 #include "vk_ray_tracing_pipeline.hpp"
+#include "vk_query_pool.hpp"
 
 namespace ogfx::vulkan
 {
@@ -210,6 +211,11 @@ uint32_t VulkanAccess::miss_count(const RayTracingPipeline& ray_tracing_pipeline
 uint32_t VulkanAccess::hit_count(const RayTracingPipeline& ray_tracing_pipeline)
 {
     return ray_tracing_pipeline.m_impl->m_hit_count;
+}
+
+VkQueryPool VulkanAccess::query_pool(const QueryPool& query_pool)
+{
+    return query_pool.m_impl ? query_pool.m_impl->m_query_pool : VK_NULL_HANDLE;
 }
 
 } // namespace ogfx::vulkan

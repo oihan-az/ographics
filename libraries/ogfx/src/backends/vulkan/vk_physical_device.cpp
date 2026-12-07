@@ -130,4 +130,27 @@ QueueFamilyIndices PhysicalDevice::FindQueueFamilies(const Surface* surface) con
     return indices;
 }
 
+TimestampProperties PhysicalDevice::timestamp_properties(uint32_t queue_family_index) const
+{
+    VkPhysicalDeviceProperties properties{};
+    vkGetPhysicalDeviceProperties(m_impl->m_physical_device, &properties);
+
+    uint32_t queue_family_count = 0;
+    vkGetPhysicalDeviceQueueFamilyProperties(m_impl->m_physical_device, &queue_family_count, nullptr);
+
+    std::vector<VkQueueFamilyProperties> queue_families(queue_family_count);
+    vkGetPhysicalDeviceQueueFamilyProperties(m_impl->m_physical_device, &queue_family_count, queue_families.data());
+
+    if (queue_family_index >= queue_family_count)
+    {
+        OGFX_LOG_ERROR("Invalid queue family index");
+        throw std::out_of_range("Invalid queue family index");
+    }
+
+    TimestampProperties timestamp_properties{};
+    timestamp_properties.period_ns = properties.limits.timestampPeriod;
+    timestamp_properties.valid_bits = queue_families[queue_family_index].timestampValidBits;
+    return timestamp_properties;
+}
+
 } // namespace ogfx

@@ -5,6 +5,8 @@
 
 #include <orendergraph/resource_pool_registry.hpp>
 
+#include <ogfx/timestamp_properties.hpp>
+
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -40,13 +42,19 @@ class Renderer
 
     template <typename TPipeline, typename TDesc> void setup(TDesc& desc);
     void compile();
-    void execute(ogfx::CommandBuffer& command_buffer);
+    void execute(ogfx::CommandBuffer& command_buffer, uint32_t frame_slot, uint64_t frame_index);
     void on_swapchain_recreated();
+
+    void configure_profiling(uint32_t frame_count, const ogfx::TimestampProperties& properties);
+    void collect_timings(uint32_t frame_slot);
 
   private:
     ogfx::PhysicalDevice& m_physical_device;
     ogfx::Device& m_device;
     ogfx::ResourceAllocator& m_resource_allocator;
+
+    uint32_t m_profiling_frame_count = 0;
+    ogfx::TimestampProperties m_timestamp_properties{};
 
     orendergraph::ResourcePoolRegistry m_registry;
 

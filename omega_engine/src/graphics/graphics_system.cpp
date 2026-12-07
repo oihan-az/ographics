@@ -63,6 +63,10 @@ GraphicsSystem::GraphicsSystem(const std::string& application_name, uint32_t max
     {
         m_render_finished.push_back(std::make_unique<ogfx::Semaphore>(m_device));
     }
+
+    // Profiling
+    const auto timestamp_properties = m_physical_device.timestamp_properties(m_device.queue_index(ogfx::QueueType::Graphics));
+    m_renderer.configure_profiling(m_max_frames_in_flight, timestamp_properties);
 }
 
 GraphicsSystem::~GraphicsSystem() = default;
@@ -74,6 +78,11 @@ void GraphicsSystem::start_frame()
     {
         ScopedCpuTimer timer(m_performance, "Wait Frame");
         wait_frame();
+    }
+
+    {
+        ScopedCpuTimer timer(m_performance, "Collect GPU Timings");
+        m_renderer.collect_timings(m_current_frame);
     }
 
     {
@@ -196,7 +205,7 @@ void GraphicsSystem::render()
     {
         ScopedCpuTimer timer(m_performance, "Renderer Execute");
 
-        m_renderer.execute(*frame.command_buffer);
+        m_renderer.execute(*frame.command_buffer, m_current_frame, m_frame_index);
     }
 
     {
@@ -211,6 +220,8 @@ void GraphicsSystem::render()
         submitDesc.fence = frame.in_flight.get();
 
         m_device.queue(ogfx::QueueType::Graphics).submit(submitDesc);
+
+        ++m_frame_index;
     }
 
     {
@@ -270,6 +281,9 @@ bool GraphicsSystem::needs_swapchain_recreation() const
 void GraphicsSystem::recreate_swapchain(uint32_t width, uint32_t height)
 {
     m_device.wait_idle();
+
+    for (uint32_t i = 0; i < m_max_frames_in_flight; ++i)
+        m_renderer.collect_timings(i);
 
     m_swapchain.recreate(width, height);
     m_renderer.on_swapchain_recreated();

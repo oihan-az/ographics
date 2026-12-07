@@ -81,13 +81,30 @@ void Renderer::compile()
     pipeline->compile();
 }
 
-void Renderer::execute(ogfx::CommandBuffer& command_buffer)
+void Renderer::configure_profiling(uint32_t frame_count, const ogfx::TimestampProperties& properties)
+{
+    m_profiling_frame_count = frame_count;
+    m_timestamp_properties = properties;
+
+    for (auto& pipeline : m_pipelines)
+    {
+        pipeline->configure_profiling(frame_count, properties);
+    }
+}
+
+void Renderer::execute(ogfx::CommandBuffer& command_buffer, uint32_t frame_slot, uint64_t frame_index)
 {
     auto* pipeline = active_pipeline();
     if (!pipeline)
         throw std::runtime_error("No active render pipeline.");
 
-    pipeline->execute(command_buffer);
+    pipeline->execute(command_buffer, frame_slot, frame_index);
+}
+
+void Renderer::collect_timings(uint32_t frame_slot)
+{
+    for (auto& pipeline : m_pipelines)
+        pipeline->collect_timings(frame_slot);
 }
 
 void Renderer::on_swapchain_recreated() 
