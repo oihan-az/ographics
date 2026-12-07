@@ -37,6 +37,7 @@ target_sources(
         vk_present_mode.cpp
         vk_image.cpp
         vk_image_view.cpp
+        vk_image_view_type.cpp
         vk_image_usage.cpp
         vk_image_aspect.cpp
         vk_queue.cpp

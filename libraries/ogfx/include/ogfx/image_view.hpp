@@ -1,6 +1,7 @@
 #ifndef OGFX_IMAGE_VIEW_HPP
 #define OGFX_IMAGE_VIEW_HPP
 
+#include <ogfx/image_view_type.hpp>
 #include <ogfx/image_aspect.hpp>
 
 #include <cstdint>
@@ -15,18 +16,6 @@ class VulkanAccess;
 } // namespace vulkan
 
 class Image;
-
-enum class ImageViewType
-{
-    Undefined,
-    View1D,
-    View2D,
-    View3D,
-    View1DArray,
-    View2DArray,
-    Cube,
-    CubeArray
-};
 
 struct ImageViewDesc
 {
