@@ -7,6 +7,7 @@
 #include <vulkan/vulkan.h>
 
 #include "../vk_command_buffer.hpp"
+#include "../vk_device_functions.hpp"
 
 namespace ogfx
 {

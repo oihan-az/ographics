@@ -3,13 +3,11 @@
 
 #include <orendergraph/resource_descriptors.hpp>
 
-#include <ogfx/shader.hpp>
+#include <vector>
 
 namespace ogfx
 {
-
 class BLAS;
-
 } // namespace ogfx
 
 namespace orendergraph
@@ -25,17 +23,22 @@ struct BLASContext
         {
             std::vector<AccelerationStructureTriangleGeometry> triangle_geometries;
             std::vector<AccelerationStructureAABBGeometry> aabb_geometries;
-            ogfx::AccelerationStructureBuildPreference build_preference;
+            ogfx::AccelerationStructureBuildPreference build_preference{};
         };
 
         std::vector<GeometryDesc> geometries_desc;
     };
 
     void create(RenderGraph& graph, const Desc& desc);
-    void clear();
+
+    void create_blases(RenderGraph& graph, const Desc& desc);
+    void release_blases(RenderGraph& graph);
 
     std::vector<ResourceHandle<ogfx::BLAS>> blas_handles;
     std::vector<ogfx::BLAS*> blases;
+
+  private:
+    ResourceHandle<ogfx::BLAS> acquire_blas(RenderGraph& graph, const Desc::GeometryDesc& geometry_desc);
 };
 
 } // namespace orendergraph

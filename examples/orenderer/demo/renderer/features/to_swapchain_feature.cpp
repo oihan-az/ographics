@@ -36,8 +36,10 @@ void ToSwapchain::add_blit_node(orendergraph::RenderGraph& rg)
             desc.src_base_array_layer = 0;
             desc.dst_mip_level = 0;
             desc.dst_base_array_layer = 0;
-            desc.width = m_desc.swapchain_width;
-            desc.height = m_desc.swapchain_height;
+            desc.src_width = m_desc.swapchain_width;
+            desc.dst_width = m_desc.swapchain_width;
+            desc.src_height = m_desc.swapchain_height;
+            desc.dst_height = m_desc.swapchain_height;
             desc.depth = 1;
             desc.array_layer_count = 1;
 

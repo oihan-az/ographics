@@ -69,8 +69,7 @@ int main()
     ogfx::InstanceDesc instanceDesc;
     instanceDesc.application_name = "ogfx Instance Test";
     instanceDesc.engine_name = "ographics";
-    instanceDesc.debug = true;
-    instanceDesc.extensions = extensions;
+    instanceDesc.extensions = extensions | ogfx::InstanceExtension::DebugUtils;
 
     ogfx::Instance instance(instanceDesc);
 
@@ -235,7 +234,7 @@ int main()
     ogfx::Semaphore imageAvailable(device);
     ogfx::Semaphore renderFinished(device);
 
-    const uint32_t imageIndex = swapchain.acquire_next_image(imageAvailable);
+    ogfx::AcquireResult acq_result = swapchain.acquire_next_image(imageAvailable);
 
     ogfx::Fence inFlight(device);
 
@@ -249,7 +248,7 @@ int main()
     render_pass_begin_info.height = swapchainDesc.height;
     render_pass_begin_info.clear_values = {{.type = ogfx::ClearValueType::Color, .color = {0.0f, 0.0f, 0.0f, 1.0f}}};
     render_pass_begin_info.render_pass = &renderPass;
-    render_pass_begin_info.framebuffer = &framebuffers[imageIndex];
+    render_pass_begin_info.framebuffer = &framebuffers[acq_result.image_index];
     commandBuffer.begin_render_pass(render_pass_begin_info);
 
     ogfx::PipelineBindInfo graphics_pipeline_bind_info;
@@ -275,7 +274,7 @@ int main()
     inFlight.wait();
 
     ogfx::Queue& presentQueue = device.queue(ogfx::QueueType::Present);
-    ogfx::PresentResult presentResult = presentQueue.present(swapchain, imageIndex, renderFinished);
+    ogfx::PresentResult presentResult = presentQueue.present(swapchain, acq_result.image_index, renderFinished);
 
     while (!window.should_close())
     {

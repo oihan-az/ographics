@@ -6,6 +6,7 @@
 #include <orendergraph/resource_handle.hpp>
 #include <ogfx/buffer.hpp>
 #include <ogfx/image.hpp>
+#include <ogfx/image_view.hpp>
 
 #include "../../scene/geometry_generation.hpp"
 

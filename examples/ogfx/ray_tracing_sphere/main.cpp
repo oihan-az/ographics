@@ -107,8 +107,7 @@ int main()
     ogfx::InstanceDesc instanceDesc;
     instanceDesc.application_name = "ogfx Instance Test";
     instanceDesc.engine_name = "ographics";
-    instanceDesc.debug = true;
-    instanceDesc.extensions = extensions;
+    instanceDesc.extensions = extensions | ogfx::InstanceExtension::DebugUtils;
 
     ogfx::Instance instance(instanceDesc);
 
@@ -487,7 +486,7 @@ int main()
         window.poll_events();
 
         {
-            const uint32_t imageIndex = swapchain.acquire_next_image(imageAvailable);
+            ogfx::AcquireResult acq_result = swapchain.acquire_next_image(imageAvailable);
 
             commandBuffer.begin();
 
@@ -527,29 +526,31 @@ int main()
             commandBuffer.transition_image(offscreen_to_src);
 
             ogfx::ImageTransitionInfo swapchain_to_dst{};
-            swapchain_to_dst.image = &swapchain.image(imageIndex);
+            swapchain_to_dst.image = &swapchain.image(acq_result.image_index);
             swapchain_to_dst.old_state = ogfx::ImageState::Undefined;
             swapchain_to_dst.new_state = ogfx::ImageState::TransferDst;
             commandBuffer.transition_image(swapchain_to_dst);
 
-            ogfx::ImageToImageCopyInfo copy_info{};
-            copy_info.src_image = &rt_output_image;
-            copy_info.src_mip_level = 0;
-            copy_info.src_base_array_layer = 0;
+            ogfx::ImageBlitInfo blit_info{};
+            blit_info.src_image = &rt_output_image;
+            blit_info.src_mip_level = 0;
+            blit_info.src_base_array_layer = 0;
 
-            copy_info.dst_image = &swapchain.image(imageIndex);
-            copy_info.dst_mip_level = 0;
-            copy_info.dst_base_array_layer = 0;
+            blit_info.dst_image = &swapchain.image(acq_result.image_index);
+            blit_info.dst_mip_level = 0;
+            blit_info.dst_base_array_layer = 0;
 
-            copy_info.width = swapchainDesc.width;
-            copy_info.height = swapchainDesc.height;
-            copy_info.depth = 1;
-            copy_info.array_layer_count = 1;
+            blit_info.src_width = swapchainDesc.width;
+            blit_info.dst_width = swapchainDesc.width;
+            blit_info.src_height = swapchainDesc.height;
+            blit_info.dst_height = swapchainDesc.height;
+            blit_info.depth = 1;
+            blit_info.array_layer_count = 1;
 
-            commandBuffer.blit_image(copy_info);
+            commandBuffer.blit_image(blit_info);
 
             ogfx::ImageTransitionInfo swapchain_to_present{};
-            swapchain_to_present.image = &swapchain.image(imageIndex);
+            swapchain_to_present.image = &swapchain.image(acq_result.image_index);
             swapchain_to_present.old_state = ogfx::ImageState::TransferDst;
             swapchain_to_present.new_state = ogfx::ImageState::Present;
             swapchain_to_present.base_mip_level = 0;
@@ -572,7 +573,7 @@ int main()
             inFlight.wait();
             inFlight.reset();
 
-            ogfx::PresentResult presentResult = presentQueue.present(swapchain, imageIndex, renderFinished);
+            ogfx::PresentResult presentResult = presentQueue.present(swapchain, acq_result.image_index, renderFinished);
         }
     }
 

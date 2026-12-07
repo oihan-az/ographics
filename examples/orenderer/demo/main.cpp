@@ -50,8 +50,7 @@ int main()
     ogfx::InstanceDesc instance_desc;
     instance_desc.application_name = "ogfx Instance Test";
     instance_desc.engine_name = "ographics";
-    instance_desc.debug = true;
-    instance_desc.extensions = extensions;
+    instance_desc.extensions = extensions | ogfx::InstanceExtension::DebugUtils;
 
     ogfx::Instance instance(instance_desc);
 
@@ -77,7 +76,9 @@ int main()
     swapchain_desc.image_count = 3;
 
     ogfx::Swapchain swapchain(physical_device, device, surface, swapchain_desc);
-    uint32_t swapchainImageIndex = 0;
+
+    ogfx::AcquireResult acq_result;
+    acq_result.image_index = 0;
 
     // Submission queues
     ogfx::Queue& graphicsQueue = device.queue(ogfx::QueueType::Graphics);
@@ -171,7 +172,7 @@ int main()
 
             pipeline_desc.to_swapchain_feature_desc.swapchain_width = swapchain_desc.width;
             pipeline_desc.to_swapchain_feature_desc.swapchain_height = swapchain_desc.height;
-            pipeline_desc.to_swapchain_feature_desc.image_index = &swapchainImageIndex;
+            pipeline_desc.to_swapchain_feature_desc.image_index = &acq_result.image_index;
             pipeline_desc.to_swapchain_feature_desc.swapchain_images.resize(swapchain.image_count());
             for (uint32_t i = 0; i < swapchain.image_count(); i++)
             {
@@ -191,7 +192,7 @@ int main()
 
         frame.in_flight->wait();
 
-        swapchainImageIndex = swapchain.acquire_next_image(*frame.image_available.get());
+        acq_result = swapchain.acquire_next_image(*frame.image_available.get());
 
         ogfx::CommandBuffer& cmd = *frame.command_buffer;
 
@@ -203,12 +204,12 @@ int main()
             ogfx::SubmitDesc submitDesc;
             submitDesc.command_buffers.push_back(&cmd);
             submitDesc.wait_semaphores.push_back({frame.image_available.get(), ogfx::PipelineStage::ColorAttachmentOutput});
-            submitDesc.signal_semaphores.push_back(render_finished[swapchainImageIndex].get());
+            submitDesc.signal_semaphores.push_back(render_finished[acq_result.image_index].get());
             submitDesc.fence = frame.in_flight.get();
 
             graphicsQueue.submit(submitDesc);
 
-            ogfx::PresentResult presentResult = presentQueue.present(swapchain, swapchainImageIndex, *render_finished[swapchainImageIndex]);
+            ogfx::PresentResult presentResult = presentQueue.present(swapchain, acq_result.image_index, *render_finished[acq_result.image_index]);
 
             current_frame = (current_frame + 1) % MAX_FRAMES_IN_FLIGHT;
         }

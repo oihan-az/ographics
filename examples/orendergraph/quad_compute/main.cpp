@@ -118,8 +118,7 @@ int main()
     ogfx::InstanceDesc instanceDesc;
     instanceDesc.application_name = "ogfx Instance Test";
     instanceDesc.engine_name = "ographics";
-    instanceDesc.debug = true;
-    instanceDesc.extensions = extensions;
+    instanceDesc.extensions = extensions | ogfx::InstanceExtension::DebugUtils;
 
     ogfx::Instance instance(instanceDesc);
 
@@ -280,7 +279,8 @@ int main()
     constexpr uint32_t workgroup_size_x = 8;
     constexpr uint32_t workgroup_size_y = 8;
 
-    uint32_t imageIndex = 0;
+    ogfx::AcquireResult acq_result;
+    acq_result.image_index = 0;
 
     auto compute_node = graph.add_node<orendergraph::ComputeContext>
     (
@@ -529,7 +529,7 @@ int main()
     [&](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, orendergraph::RenderGraphNode<orendergraph::RasterContext>& node)
     {
         orendergraph::RasterContext::Desc& desc = node.descriptor();
-        desc.framebuffer_index = imageIndex;
+        desc.framebuffer_index = acq_result.image_index;
 
         orendergraph::NodePreExecute<orendergraph::RasterContext>::execute(graph, cmd, *raster_node);
     });
@@ -568,7 +568,7 @@ int main()
 
         frame.in_flight->wait();
 
-        imageIndex = swapchain.acquire_next_image(*frame.image_available.get());
+        acq_result = swapchain.acquire_next_image(*frame.image_available.get());
 
         ogfx::CommandBuffer& cmd = *frame.command_buffer;
         graph.execute(cmd);
@@ -579,12 +579,12 @@ int main()
             ogfx::SubmitDesc submitDesc;
             submitDesc.command_buffers.push_back(&cmd);
             submitDesc.wait_semaphores.push_back({frame.image_available.get(), ogfx::PipelineStage::ColorAttachmentOutput});
-            submitDesc.signal_semaphores.push_back(render_finished[imageIndex].get());
+            submitDesc.signal_semaphores.push_back(render_finished[acq_result.image_index].get());
             submitDesc.fence = frame.in_flight.get();
 
             graphicsQueue.submit(submitDesc);
 
-            ogfx::PresentResult presentResult = presentQueue.present(swapchain, imageIndex, *render_finished[imageIndex]);
+            ogfx::PresentResult presentResult = presentQueue.present(swapchain, acq_result.image_index, *render_finished[acq_result.image_index]);
 
             current_frame = (current_frame + 1) % MAX_FRAMES_IN_FLIGHT;
         }

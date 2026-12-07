@@ -44,7 +44,7 @@ class IRenderGraphNode
 
 protected:
     std::string m_name;
-    ExecutionFrequency m_exe_frec;
+  ExecutionFrequency m_exe_frec = ExecutionFrequency::EveryExecution;
     bool m_executed{false};
 
     std::vector<std::unique_ptr<IResourceAccess>> m_reads;
