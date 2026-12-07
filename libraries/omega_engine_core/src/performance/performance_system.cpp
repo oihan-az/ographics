@@ -29,6 +29,8 @@ void PerformanceSystem::begin_frame()
 
     m_frame_start = Clock::now();
     m_frame_active = true;
+
+    m_memory_monitor.update();
 }
 
 void PerformanceSystem::end_frame()
@@ -170,6 +172,11 @@ void PerformanceSystem::update_frame_statistics()
 const PerformanceMetrics& PerformanceSystem::metrics() const
 {
     return m_read_metrics;
+}
+
+const MemoryMonitor& PerformanceSystem::memory_monitor() const
+{
+    return m_memory_monitor;
 }
 
 std::size_t PerformanceSystem::frame_history_size() const

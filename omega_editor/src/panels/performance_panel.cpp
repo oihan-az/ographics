@@ -3,6 +3,8 @@
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/plot.hpp>
 
+#include <omega/graphics/performance/gpu_memory_monitor.hpp>
+
 #include <orenderer/renderer.hpp>
 
 #include <imgui.h>
@@ -352,13 +354,228 @@ void render_timeline_node_tooltip(const orendergraph::RenderGraphNodeTiming& nod
     ImGui::EndTooltip();
 }
 
+// Memory
+
+constexpr double bytes_per_kib = 1024.0;
+constexpr double bytes_per_mib = 1024.0 * bytes_per_kib;
+constexpr double bytes_per_gib = 1024.0 * bytes_per_mib;
+
+const ImVec4 memory_warning_color(0.90f, 0.68f, 0.35f, 1.0f);
+const ImVec4 memory_critical_color(0.90f, 0.35f, 0.35f, 1.0f);
+
+std::string format_memory(uint64_t bytes)
+{
+    char buffer[64]{};
+
+    if (bytes >= bytes_per_gib)
+    {
+        std::snprintf(buffer, sizeof(buffer), "%.2f GiB", double(bytes) / bytes_per_gib);
+    }
+    else if (bytes >= bytes_per_mib)
+    {
+        std::snprintf(buffer, sizeof(buffer), "%.2f MiB", double(bytes) / bytes_per_mib);
+    }
+    else if (bytes >= bytes_per_kib)
+    {
+        std::snprintf(buffer, sizeof(buffer), "%.2f KiB", double(bytes) / bytes_per_kib);
+    }
+    else
+    {
+        std::snprintf(buffer, sizeof(buffer), "%llu B", static_cast<unsigned long long>(bytes));
+    }
+
+    return buffer;
+}
+
+void memory_text(uint64_t bytes)
+{
+    ImGui::TextUnformatted(format_memory(bytes).c_str());
+
+    ImGui::SetItemTooltip("%llu bytes", static_cast<unsigned long long>(bytes));
+}
+
+void render_memory_bar(uint64_t usage, uint64_t budget)
+{
+    if (budget == 0)
+    {
+        ImGui::TextDisabled("Budget unavailable.");
+        return;
+    }
+
+    const double fraction = double(usage) / double(budget);
+
+    ImVec4 color = ImGui::GetStyleColorVec4(ImGuiCol_SliderGrabActive);
+
+    if (fraction >= 0.95)
+        color = memory_critical_color;
+    else if (fraction >= 0.80)
+        color = memory_warning_color;
+
+    char overlay[32]{};
+
+    std::snprintf(overlay, sizeof(overlay), "%.1f%%", fraction * 100.0);
+
+    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, color);
+
+    ImGui::ProgressBar(float(std::clamp(fraction, 0.0, 1.0)), ImVec2(-1.0f, 0.0f), overlay);
+
+    ImGui::PopStyleColor();
+
+    ImGui::SetItemTooltip("Usage: %s\nBudget: %s", format_memory(usage).c_str(), format_memory(budget).c_str());
+
+    ImGui::TextDisabled("%s / %s", format_memory(usage).c_str(), format_memory(budget).c_str());
+}
+
+template <typename THistory, typename TUsageAt, typename TBudgetAt>
+void render_memory_history(const char* id, const THistory& history, TUsageAt usage_at, TBudgetAt budget_at,
+                           bool show_budget)
+{
+    if (history.empty())
+    {
+        ImGui::TextDisabled("No memory history available.");
+        return;
+    }
+
+    double maximum = 0.0;
+    bool has_data = false;
+
+    for (const auto& sample : history)
+    {
+        const auto usage = usage_at(sample);
+
+        if (usage)
+        {
+            maximum = std::max(maximum, double(*usage));
+            has_data = true;
+        }
+
+        if (show_budget)
+        {
+            const auto budget = budget_at(sample);
+
+            if (budget)
+                maximum = std::max(maximum, double(*budget));
+        }
+    }
+
+    if (!has_data)
+    {
+        ImGui::TextDisabled("Memory measurements unavailable.");
+        return;
+    }
+
+    const double graph_max = std::max(bytes_per_mib, maximum * 1.1);
+
+    const float x_max = float(std::max<std::size_t>(history.size() - 1, 1));
+
+    const PlotArea plot = begin_plot(id, 140.0f);
+
+    const ImU32 usage_color = ImGui::GetColorU32(ImGuiCol_SliderGrabActive);
+
+    const ImU32 budget_color = ImGui::GetColorU32(memory_warning_color);
+
+    const auto point = [&](std::size_t index, uint64_t bytes)
+    { return plot.point(float(index) / x_max, float(double(bytes) / graph_max)); };
+
+    const auto draw_series = [&](const auto& value_at, ImU32 color)
+    {
+        for (std::size_t i = 0; i < history.size(); ++i)
+        {
+            const auto current = value_at(history[i]);
+
+            if (!current)
+                continue;
+
+            if (i > 0)
+            {
+                const auto previous = value_at(history[i - 1]);
+
+                if (previous)
+                {
+                    plot.draw->AddLine(point(i - 1, *previous), point(i, *current), color, 1.5f);
+
+                    continue;
+                }
+            }
+
+            plot.draw->AddCircleFilled(point(i, *current), 2.0f, color);
+        }
+    };
+
+    plot.draw->PushClipRect(plot.min, plot.max, true);
+
+    if (show_budget)
+        draw_series(budget_at, budget_color);
+
+    draw_series(usage_at, usage_color);
+
+    plot.draw->PopClipRect();
+
+    draw_plot_axes(plot, 0.0f, x_max, 0.0f, float(graph_max / bytes_per_gib));
+
+    if (plot.hovered)
+    {
+        const float fraction = std::clamp(plot.mouse_fraction(), 0.0f, 1.0f);
+
+        const std::size_t index = std::min(static_cast<std::size_t>(std::lround(fraction * x_max)), history.size() - 1);
+
+        const auto& sample = history[index];
+
+        const auto usage = usage_at(sample);
+
+        if (usage)
+        {
+            draw_plot_cursor(plot, float(index) / x_max, float(double(*usage) / graph_max));
+        }
+
+        ImGui::BeginTooltip();
+
+        ImGui::Text("Sample: %zu / %zu", index + 1, history.size());
+
+        ImGui::Separator();
+
+        if (usage)
+        {
+            ImGui::Text("Usage: %s", format_memory(*usage).c_str());
+        }
+        else
+        {
+            ImGui::TextDisabled("Usage unavailable");
+        }
+
+        if (show_budget)
+        {
+            const auto budget = budget_at(sample);
+
+            if (budget)
+            {
+                ImGui::Text("Budget: %s", format_memory(*budget).c_str());
+            }
+        }
+
+        ImGui::EndTooltip();
+    }
+
+    ImGui::TextDisabled("%zu samples | GiB", history.size());
+
+    ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_SliderGrabActive), "Usage");
+
+    if (show_budget)
+    {
+        ImGui::SameLine();
+
+        ImGui::TextColored(memory_warning_color, "Budget");
+    }
+}
+
 } // namespace
 
 namespace omega_editor
 {
 
-PerformancePanel::PerformancePanel(const omega::PerformanceSystem& performance, const orenderer::Renderer& renderer)
-    : m_performance(performance), m_renderer(renderer)
+PerformancePanel::PerformancePanel(const omega::PerformanceSystem& performance, const orenderer::Renderer& renderer,
+                                   const omega::GpuMemoryMonitor& gpu_memory_monitor)
+    : m_performance(performance), m_renderer(renderer), m_gpu_memory_monitor(gpu_memory_monitor)
 {
 }
 
@@ -406,6 +623,13 @@ void PerformancePanel::render()
         if (ImGui::BeginTabItem("GPU"))
         {
             render_gpu_metrics(timings);
+
+            ImGui::EndTabItem();
+        }
+
+        if (ImGui::BeginTabItem("Memory"))
+        {
+            render_memory_metrics();
 
             ImGui::EndTabItem();
         }
@@ -1153,6 +1377,235 @@ void PerformancePanel::render_gpu_metrics(const orenderer::RenderPipelineTimings
         }
 
         ImGui::EndTable();
+    }
+}
+
+void PerformancePanel::render_ram_metrics()
+{
+    const auto& monitor = m_performance.memory_monitor();
+    const auto& memory = monitor.metrics();
+
+    ImGui::SeparatorText("Process Memory");
+
+    if (memory.process_available)
+    {
+        if (begin_properties("ProcessMemory"))
+        {
+            property("Working Set");
+            memory_text(memory.working_set);
+            ImGui::SetItemTooltip("Physical memory currently resident in the process working set.");
+
+            property("Peak Working Set");
+            memory_text(memory.peak_working_set);
+
+            property("Private Committed");
+            memory_text(memory.private_usage);
+            ImGui::SetItemTooltip("Private committed memory, not necessarily resident in RAM.");
+
+            ImGui::EndTable();
+        }
+    }
+    else
+    {
+        ImGui::TextDisabled("Process memory information unavailable.");
+    }
+
+    ImGui::Spacing();
+    ImGui::SeparatorText("System Memory");
+
+    if (memory.system_available)
+    {
+        const uint64_t used = memory.total_physical - std::min(memory.available_physical, memory.total_physical);
+
+        render_memory_bar(used, memory.total_physical);
+
+        if (begin_properties("SystemMemory"))
+        {
+            property("Total");
+            memory_text(memory.total_physical);
+
+            property("Used");
+            memory_text(used);
+
+            property("Available");
+            memory_text(memory.available_physical);
+
+            ImGui::EndTable();
+        }
+    }
+    else
+    {
+        ImGui::TextDisabled("System memory information unavailable.");
+    }
+
+    ImGui::Spacing();
+    ImGui::SeparatorText("Process RAM History");
+
+    render_memory_history(
+        "##RamHistory", monitor.history(), [](const auto& sample) { return sample.ram; },
+        [](const auto&) -> std::optional<uint64_t> { return std::nullopt; }, false);
+}
+
+void PerformancePanel::render_gpu_memory_metrics()
+{
+    const auto& metrics = m_gpu_memory_monitor.metrics();
+
+    const auto& local = metrics.device_local;
+    const auto& non_local = metrics.non_device_local;
+
+    ImGui::SeparatorText("Device-local Memory");
+
+    render_memory_bar(local.usage, local.budget);
+
+    if (begin_properties("DeviceLocalMemory"))
+    {
+        property("Capacity");
+        memory_text(local.size);
+
+        property("Usage");
+        memory_text(local.usage);
+
+        property("Budget");
+        memory_text(local.budget);
+
+        property("Remaining Budget");
+        memory_text(local.budget > local.usage ? local.budget - local.usage : 0);
+
+        property("Budget Utilization");
+
+        if (local.budget > 0)
+        {
+            ImGui::Text("%.1f%%", 100.0 * double(local.usage) / double(local.budget));
+        }
+        else
+        {
+            ImGui::TextDisabled("Unavailable");
+        }
+
+        ImGui::EndTable();
+    }
+
+    if (non_local.size > 0)
+    {
+        ImGui::Spacing();
+        ImGui::SeparatorText("Non-device-local Memory");
+
+        render_memory_bar(non_local.usage, non_local.budget);
+
+        if (begin_properties("NonDeviceLocalMemory"))
+        {
+            property("Capacity");
+            memory_text(non_local.size);
+
+            property("Usage");
+            memory_text(non_local.usage);
+
+            property("Budget");
+            memory_text(non_local.budget);
+
+            ImGui::EndTable();
+        }
+    }
+
+    ImGui::Spacing();
+    ImGui::SeparatorText("Device-local Memory History");
+
+    render_memory_history(
+        "##GpuMemoryHistory", m_gpu_memory_monitor.history(), [](const auto& sample) { return sample.device_local; },
+        [](const auto& sample) { return sample.device_local_budget; }, true);
+
+    ImGui::Spacing();
+    ImGui::SeparatorText("Memory Heaps");
+
+    for (const auto& heap : metrics.gpu.heaps)
+    {
+        ImGui::PushID(static_cast<int>(heap.index));
+
+        const bool opened = ImGui::TreeNodeEx("##MemoryHeap", section_flags, "Heap %u - %s", heap.index,
+                                              heap.device_local ? "Device Local" : "Non-device Local");
+
+        if (opened)
+        {
+            render_memory_bar(heap.usage, heap.budget);
+
+            if (begin_properties("HeapProperties"))
+            {
+                property("Capacity");
+                memory_text(heap.size);
+
+                property("Usage");
+                memory_text(heap.usage);
+
+                property("Budget");
+                memory_text(heap.budget);
+
+                property("Remaining Budget");
+                memory_text(heap.budget > heap.usage ? heap.budget - heap.usage : 0);
+
+                property("Device Local");
+                ImGui::TextUnformatted(heap.device_local ? "Yes" : "No");
+
+                ImGui::EndTable();
+            }
+
+            ImGui::TreePop();
+        }
+
+        ImGui::PopID();
+    }
+
+    ImGui::Spacing();
+    ImGui::PushTextWrapPos();
+
+    ImGui::PopTextWrapPos();
+}
+
+void PerformancePanel::render_memory_metrics()
+{
+    const auto& ram = m_performance.memory_monitor().metrics();
+    const auto& gpu = m_gpu_memory_monitor.metrics();
+
+    if (begin_overview("MemoryOverview"))
+    {
+        overview_column(0, "Process RAM");
+
+        if (ram.process_available)
+        {
+            memory_text(ram.working_set);
+
+            ImGui::TextDisabled("Peak: %s", format_memory(ram.peak_working_set).c_str());
+        }
+        else
+        {
+            ImGui::TextDisabled("Unavailable");
+        }
+
+        overview_column(1, "Device Local");
+
+        memory_text(gpu.device_local.usage);
+        ImGui::TextDisabled("Budget: %s", format_memory(gpu.device_local.budget).c_str());
+
+        ImGui::EndTable();
+    }
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    if (ImGui::TreeNodeEx("RAM", section_flags))
+    {
+        render_ram_metrics();
+
+        ImGui::TreePop();
+    }
+
+    ImGui::Spacing();
+
+    if (ImGui::TreeNodeEx("GPU Memory", section_flags))
+    {
+        render_gpu_memory_metrics();
+
+        ImGui::TreePop();
     }
 }
 

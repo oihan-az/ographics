@@ -57,7 +57,14 @@ target_sources(
         "src/memory/range_allocator.cpp"
 
         "src/performance/performance_system.cpp"
+        "src/performance/process_memory_info.cpp"
+        "src/performance/memory_monitor.cpp"
 )
 
 find_package(glm CONFIG REQUIRED)
 target_link_libraries(omega_engine_core PUBLIC glm::glm)
+
+if(WIN32)
+    target_compile_definitions(omega_engine_core PRIVATE PSAPI_VERSION=1)
+    target_link_libraries(omega_engine_core PRIVATE Psapi)
+endif()

@@ -76,7 +76,7 @@ class Editor
     HierarchyPanel m_hierarchy_content{m_engine, m_selected_entity, m_camera_entity};
     InspectionPanel m_inspection_content{m_engine, m_selected_entity, m_component_editors};
     EditorCameraPanel m_editor_camera_content{m_engine, m_camera_entity, m_editor_camera_controls, m_component_editors};
-    PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer()};
+    PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(), m_engine.graphics().gpu_memory_monitor()};
     RenderFeaturesPanel m_render_features_content{m_render_feature_editors};
 
     ViewportToolbar m_viewport_toolbar;

@@ -6,6 +6,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <vector>
+#include <algorithm>
 
 namespace ogfx
 {
@@ -151,6 +152,42 @@ TimestampProperties PhysicalDevice::timestamp_properties(uint32_t queue_family_i
     timestamp_properties.period_ns = properties.limits.timestampPeriod;
     timestamp_properties.valid_bits = queue_families[queue_family_index].timestampValidBits;
     return timestamp_properties;
+}
+
+MemoryInfo PhysicalDevice::memory_info() const
+{
+    const VkPhysicalDevice physical_device = vulkan::VulkanAccess::physical_device(*this);
+
+    MemoryInfo result{};
+
+    VkPhysicalDeviceMemoryBudgetPropertiesEXT budget_properties{};
+    budget_properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
+
+    VkPhysicalDeviceMemoryProperties2 memory_properties{};
+    memory_properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
+    memory_properties.pNext = &budget_properties;
+
+    vkGetPhysicalDeviceMemoryProperties2(physical_device, &memory_properties);
+
+    const auto& properties = memory_properties.memoryProperties;
+    result.heaps.reserve(properties.memoryHeapCount);
+    for (uint32_t i = 0; i < properties.memoryHeapCount; ++i)
+    {
+        const auto& heap = properties.memoryHeaps[i];
+
+        MemoryHeapInfo info{};
+
+        info.index = i;
+        info.size = heap.size;
+
+        info.device_local = (heap.flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0;
+        info.usage = budget_properties.heapUsage[i];
+        info.budget = budget_properties.heapBudget[i];
+
+        result.heaps.push_back(info);
+    }
+
+    return result;
 }
 
 } // namespace ogfx

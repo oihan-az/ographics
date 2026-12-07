@@ -73,6 +73,8 @@ GraphicsSystem::~GraphicsSystem() = default;
 
 void GraphicsSystem::start_frame()
 {
+    m_gpu_memory_monitor.update(m_physical_device);
+
     ScopedCpuTimer timer(m_performance, "Graphics Start Frame");
 
     {
@@ -358,6 +360,11 @@ MaterialSystem& GraphicsSystem::materials()
 ogfx::CommandBuffer& GraphicsSystem::current_command_buffer()
 {
     return *m_frames[m_current_frame].command_buffer;
+}
+
+const GpuMemoryMonitor& GraphicsSystem::gpu_memory_monitor() const
+{
+    return m_gpu_memory_monitor;
 }
 
 TextureAsset GraphicsSystem::create_missing_texture_asset()

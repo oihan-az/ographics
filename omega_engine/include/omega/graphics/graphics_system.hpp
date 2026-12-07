@@ -17,6 +17,7 @@
 #include <omega/material/material_system.hpp>
 
 #include <omega/core/performance/performance_system.hpp>
+#include <omega/graphics/performance/gpu_memory_monitor.hpp>
 
 #include <memory>
 #include <vector>
@@ -78,6 +79,8 @@ class GraphicsSystem
 
     ogfx::CommandBuffer& current_command_buffer();
 
+    const GpuMemoryMonitor& gpu_memory_monitor() const;
+
   private:
     struct Frame
     {
@@ -128,6 +131,8 @@ class GraphicsSystem
     static TextureAsset create_missing_texture_asset();
 
     PerformanceSystem& m_performance;
+
+    GpuMemoryMonitor m_gpu_memory_monitor;
 };
 
 } // namespace omega

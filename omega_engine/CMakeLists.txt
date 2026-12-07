@@ -62,6 +62,8 @@ target_sources(
 
         src/graphics/resources/gpu_dynamic_buffer.cpp
 
+        src/graphics/performance/gpu_memory_monitor.cpp
+
         src/loader/loader.cpp
         src/assets/assimp/assimp_model_importer.cpp
         src/assets/texture_loader.cpp

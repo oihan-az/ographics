@@ -2,6 +2,7 @@
 #define OMEGA_CORE_PERFORMANCE_SYSTEM_HPP
 
 #include <omega/core/performance/performance_metrics.hpp>
+#include <omega/core/performance/memory_monitor.hpp>
 
 #include <array>
 #include <chrono>
@@ -27,6 +28,7 @@ class PerformanceSystem
     void cancel_frame();
 
     const PerformanceMetrics& metrics() const;
+    const MemoryMonitor& memory_monitor() const;
 
     std::size_t frame_history_size() const;
     double frame_history_at(std::size_t index) const;
@@ -54,6 +56,8 @@ class PerformanceSystem
 
     TimePoint m_frame_start{};
     bool m_frame_active = false;
+
+    MemoryMonitor m_memory_monitor;
 };
 
 class ScopedCpuTimer
