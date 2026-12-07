@@ -405,8 +405,6 @@ GpuAtlasShadowView ShadowDataFeature::make_gpu_shadow_view(ShadowMapType type, E
     gpu.distances.w = static_cast<float>(view->resolution);
     gpu.indices = {page->handle.index, static_cast<uint32_t>(type), view_index, 0u};
 
-    const auto settings = m_desc.shadows.projection_settings();
-
     switch (type)
     {
     case ShadowMapType::Directional:
@@ -427,10 +425,11 @@ GpuAtlasShadowView ShadowDataFeature::make_gpu_shadow_view(ShadowMapType type, E
     case ShadowMapType::Spot:
     {
         const auto* spot = m_desc.components.get<SpotLight>(light);
-        if (!spot)
-            throw std::logic_error("Missing spot light component");
+        const auto* shadow = m_desc.components.get<SpotShadow>(light);
+        if (!spot || !shadow)
+            throw std::logic_error("Missing spot light or shadow component");
 
-        const float near_plane = std::max(settings.spot_near_plane, 0.001f);
+        const float near_plane = std::max(shadow->near_plane, 0.001f);
         const float far_plane = std::max(spot->range, near_plane + 0.01f);
         const float projection_scale = 0.5f / std::tan(spot->outer_angle * 0.5f);
         gpu.projection_parameters = Vector4(near_plane, far_plane, projection_scale, 0.0f);
@@ -441,10 +440,11 @@ GpuAtlasShadowView ShadowDataFeature::make_gpu_shadow_view(ShadowMapType type, E
     case ShadowMapType::Point:
     {
         const auto* point = m_desc.components.get<PointLight>(light);
-        if (!point)
-            throw std::logic_error("Missing point light component");
+        const auto* shadow = m_desc.components.get<PointShadow>(light);
+        if (!point || !shadow)
+            throw std::logic_error("Missing point light or shadow component");
 
-        const float near_plane = std::max(settings.point_near_plane, 0.001f);
+        const float near_plane = std::max(shadow->near_plane, 0.001f);
         const float far_plane = std::max(point->range, near_plane + 0.01f);
         gpu.projection_parameters = Vector4(near_plane, far_plane, 0.0f, 0.0f);
 

@@ -17,6 +17,7 @@ struct PointShadow
     ShadowMapSettings map{512};
     ShadowCompare compare{};
     ShadowFilter filter{};
+    float near_plane = 0.1f;
 };
 
 template<>

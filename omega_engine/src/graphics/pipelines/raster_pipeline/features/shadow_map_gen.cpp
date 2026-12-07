@@ -625,7 +625,7 @@ bool ShadowMapGen::synchronize_spot(orendergraph::RenderGraph& rg, Entity light)
         return true;
     }
 
-    const float near_plane = std::max(projection_settings().spot_near_plane, 0.001f);
+    const float near_plane = std::max(shadow->near_plane, 0.001f);
     const float far_plane = std::max(spot->range, near_plane + 0.01f);
 
     PerspectiveProjection projection{};
@@ -665,7 +665,7 @@ bool ShadowMapGen::synchronize_point(orendergraph::RenderGraph& rg, Entity light
         return true;
     }
 
-    const float near_plane = std::max(projection_settings().point_near_plane, 0.001f);
+    const float near_plane = std::max(shadow->near_plane, 0.001f);
     const float far_plane = std::max(point->range, near_plane + 0.01f);
 
     PerspectiveProjection projection{};

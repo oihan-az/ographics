@@ -76,6 +76,31 @@ template <typename TShadow> bool edit_shadow(TShadow& shadow, uint32_t min_resol
 
     ImGui::Spacing();
 
+    // Shadow projection
+
+    if constexpr (requires { shadow.near_plane; })
+    {
+        if (ImGui::TreeNodeEx("Shadow Projection", section_flags | ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            if (begin_properties("ShadowProjectionProperties"))
+            {
+                property("Near Plane");
+                changed |= ImGui::DragFloat("##NearPlane", &shadow.near_plane, 0.001f, 0.001f, 100.0f, "%.4f",
+                                            ImGuiSliderFlags_AlwaysClamp);
+
+                ImGui::SetItemTooltip("Near clipping distance of the shadow projection. "
+                                      "Increasing this value improves perspective depth precision "
+                                      "but excludes shadow casters close to the light source.");
+
+                ImGui::EndTable();
+            }
+
+            ImGui::TreePop();
+        }
+
+        ImGui::Spacing();
+    }
+
     // Shadow comparison
 
     if (ImGui::TreeNodeEx("Shadow Comparison", section_flags | ImGuiTreeNodeFlags_DefaultOpen))

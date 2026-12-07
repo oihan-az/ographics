@@ -63,12 +63,6 @@ enum class ShadowMapType : uint8_t
     Point
 };
 
-struct ShadowProjectionSettings
-{
-    float spot_near_plane = 0.05f;
-    float point_near_plane = 0.05f;
-};
-
 struct ShadowMapGenDesc
 {
     Entity camera;
@@ -80,7 +74,6 @@ struct ShadowMapGenDesc
     CameraSystem& cameras;
     GraphicsSystem& graphics;
 
-    ShadowProjectionSettings proj_setting{};
     ShadowAtlasSettings atlas_settings{};
     ShadowLodSettings lod_settings{};
 };
@@ -141,9 +134,6 @@ class ShadowMapGen : public orenderer::IRenderFeature
     orendergraph::ResourceHandle<ogfx::Image> image(ShadowMapType type, Entity light, uint32_t index = 0) const;
     orendergraph::ResourceHandle<ogfx::ImageView> sampled_view(ShadowMapType type, Entity light, uint32_t index = 0) const;
     orendergraph::ResourceHandle<ogfx::ImageView> fallback_view(ShadowMapType type) const;
-
-    ShadowProjectionSettings projection_settings() const { return m_desc.proj_setting; }
-    void set_projection_settings(const ShadowProjectionSettings& settings) { m_desc.proj_setting = settings; }
 
     const ShadowLodSettings& lod_settings() const { return m_desc.lod_settings; }
     void set_lod_settings(const ShadowLodSettings& settings) { m_desc.lod_settings = settings; }
