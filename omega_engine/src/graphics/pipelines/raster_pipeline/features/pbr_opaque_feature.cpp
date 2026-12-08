@@ -58,23 +58,26 @@ struct MaterialConstants
     Vector4 factors;
     Vector4 base_color;
     Vector4 emissive;
-    uint32_t texture_flags = 0;
-    uint32_t padding0 = 0;
+    uint32_t flags = 0;
+    float alpha_cutoff = 0.5f;
     uint32_t padding1 = 0;
     uint32_t padding2 = 0;
 };
 
-struct CameraConstants
-{
-    Vector4 position;
-    Vector4 forward;
-};
+static_assert(sizeof(MaterialConstants) == 64);
 
 constexpr uint32_t has_base_color = 1u << 0;
 constexpr uint32_t has_metallic_roughness = 1u << 1;
 constexpr uint32_t has_normal = 1u << 2;
 constexpr uint32_t has_occlusion = 1u << 3;
 constexpr uint32_t has_emissive = 1u << 4;
+constexpr uint32_t alpha_mask_enabled = 1u << 5;
+
+struct CameraConstants
+{
+    Vector4 position;
+    Vector4 forward;
+};
 
 void bind_set(ogfx::CommandBuffer& cmd, orendergraph::RasterContext& ctx, uint32_t set_index,
               ogfx::ResourceSet* resource_set)
@@ -750,17 +753,20 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd, FrameRes
                                              material->normal_scale, material->occlusion_strength);
         material_constants.emissive =Vector4(material->emissive_factor.x, material->emissive_factor.y, 
                                              material->emissive_factor.z, 0.0f);
+        material_constants.alpha_cutoff = std::clamp(material->alpha_cutoff, 0.0f, 1.0f);
 
         if (material->base_color_texture.is_valid())
-            material_constants.texture_flags |= has_base_color;
+            material_constants.flags |= has_base_color;
         if (material->metallic_roughness_texture.is_valid())
-            material_constants.texture_flags |= has_metallic_roughness;
+            material_constants.flags |= has_metallic_roughness;
         if (material->normal_texture.is_valid())
-            material_constants.texture_flags |= has_normal;
+            material_constants.flags |= has_normal;
         if (material->occlusion_texture.is_valid())
-            material_constants.texture_flags |= has_occlusion;
+            material_constants.flags |= has_occlusion;
         if (material->emissive_texture.is_valid())
-            material_constants.texture_flags |= has_emissive;
+            material_constants.flags |= has_emissive;
+        if (material->alpha_mask)
+            material_constants.flags |= alpha_mask_enabled;
 
         push.stages = ogfx::ShaderStageFlags::Fragment;
         push.offset = sizeof(DrawConstants) + sizeof(GpuLightCounts);

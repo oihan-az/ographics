@@ -8,6 +8,7 @@
 #include <assimp/postprocess.h>
 #include <assimp/scene.h>
 #include <assimp/material.h>
+#include <assimp/GltfMaterial.h>
 
 #include <map>
 #include <utility>
@@ -267,6 +268,11 @@ ImportedPbrOpaqueMaterial convert_material(const aiMaterial& source, const Textu
         result.base_color_factor = {base_color.r, base_color.g, base_color.b, base_color.a};
     }
 
+    // Alpha masking
+    aiString alpha_mode;
+    if (source.Get(AI_MATKEY_GLTF_ALPHAMODE, alpha_mode) == AI_SUCCESS)
+        result.alpha_mask = std::string_view(alpha_mode.C_Str()) == "MASK";
+
     float metallic = 1.0f;
     if (source.Get(AI_MATKEY_METALLIC_FACTOR, metallic) == AI_SUCCESS)
         result.metallic_factor = metallic;
@@ -277,15 +283,11 @@ ImportedPbrOpaqueMaterial convert_material(const aiMaterial& source, const Textu
 
     aiColor3D emissive{0.0f, 0.0f, 0.0f};
     if (source.Get(AI_MATKEY_COLOR_EMISSIVE, emissive) == AI_SUCCESS)
-    {
         result.emissive_factor = {emissive.r, emissive.g, emissive.b};
-    }
 
     result.base_color_texture = textures.find(source, aiTextureType_BASE_COLOR, MaterialTextureColorSpace::SRGB);
     if (result.base_color_texture == invalid_imported_index)
-    {
         result.base_color_texture = textures.find(source, aiTextureType_DIFFUSE, MaterialTextureColorSpace::SRGB);
-    }
 
     result.metallic_roughness_texture = textures.find(source, aiTextureType_METALNESS, MaterialTextureColorSpace::Linear);
 

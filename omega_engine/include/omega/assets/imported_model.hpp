@@ -48,6 +48,9 @@ struct ImportedPbrOpaqueMaterial
     uint32_t normal_texture = invalid_imported_index;
     uint32_t occlusion_texture = invalid_imported_index;
     uint32_t emissive_texture = invalid_imported_index;
+
+    bool alpha_mask = false;
+    float alpha_cutoff = 0.5f;
 };
 
 struct ImportedNode

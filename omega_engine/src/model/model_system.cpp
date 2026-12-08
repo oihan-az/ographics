@@ -172,6 +172,10 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root)
         PbrOpaqueMaterial material;
 
         material.base_color_factor = imported.base_color_factor;
+
+        material.alpha_mask = imported.alpha_mask;
+        material.alpha_cutoff = imported.alpha_cutoff;
+
         material.metallic_factor = imported.metallic_factor;
         material.roughness_factor = imported.roughness_factor;
 
@@ -180,13 +184,9 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root)
         material.occlusion_strength = imported.occlusion_strength;
 
         material.base_color_texture = resolve_texture(imported.base_color_texture);
-
         material.metallic_roughness_texture = resolve_texture(imported.metallic_roughness_texture);
-
         material.normal_texture = resolve_texture(imported.normal_texture);
-
         material.occlusion_texture = resolve_texture(imported.occlusion_texture);
-
         material.emissive_texture = resolve_texture(imported.emissive_texture);
 
         const auto handle = m_graphics.materials().create(material);

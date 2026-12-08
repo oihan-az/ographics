@@ -2,6 +2,7 @@
 #include "specular_aa.hlsli"
 #include "ibl.hlsli"
 #include "../normal_mapping/normal_mapping.hlsli"
+#include "../materials/alpha_mask.hlsli"
 
 struct PSInput
 {
@@ -102,8 +103,8 @@ struct FragmentConstants
     float4 base_color;
     float4 emissive;
 
-    uint texture_flags;
-    uint padding0;
+    uint flags;
+    float alpha_cutoff;
     uint padding1;
     uint padding2;
 
@@ -119,11 +120,12 @@ static const uint HAS_METALLIC_ROUGHNESS = 1u << 1;
 static const uint HAS_NORMAL = 1u << 2;
 static const uint HAS_OCCLUSION = 1u << 3;
 static const uint HAS_EMISSIVE = 1u << 4;
+static const uint ALPHA_MASK_ENABLED = 1u << 5;
 
 PSOutput PSMain(PSInput input)
 {
     PSOutput output;
-    const uint flags = constants.texture_flags;
+    const uint flags = constants.flags;
 
     float4 base_color = constants.base_color;
     if ((flags & HAS_BASE_COLOR) != 0)
@@ -155,6 +157,9 @@ PSOutput PSMain(PSInput input)
     if ((flags & HAS_EMISSIVE) != 0)
         emissive *= emissive_texture.Sample(material_sampler, input.uv).rgb;
 
+    if ((flags & ALPHA_MASK_ENABLED) != 0)
+        apply_alpha_mask(base_color.a, constants.alpha_cutoff);
+    
     PbrSurface surface;
     surface.position = input.world_position;
     surface.normal = N;

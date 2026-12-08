@@ -14,6 +14,10 @@ struct PbrOpaqueMaterial
 
     TextureHandle base_color_texture{};
 
+    // Alpha masking
+    bool alpha_mask = false;
+    float alpha_cutoff = 0.5f;
+
     // Metallic-roughness workflow
     float metallic_factor = 1.0f;
     float roughness_factor = 1.0f;
