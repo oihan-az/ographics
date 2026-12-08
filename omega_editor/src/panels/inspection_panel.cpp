@@ -7,6 +7,9 @@
 
 #include <imgui.h>
 
+#include <algorithm>
+#include <unordered_set>
+
 namespace
 {
 
@@ -26,20 +29,17 @@ const char* component_name(ComponentType type, omega_editor::ComponentEditorRegi
 std::vector<ComponentType> affected_components(ComponentType type, omega::Entity entity,
                                                omega::ComponentSystem& components, bool adding)
 {
-    const auto& graph = components.dependency_graph();
-
-    const auto order = adding ? graph.dependency_order(type) : graph.removal_order(type);
-
     std::vector<ComponentType> result;
 
+    const auto& graph = components.dependency_graph();
+    const auto order = adding ? graph.dependency_order(type) : graph.removal_order(type, entity);
     for (const auto& current : order)
     {
         if (current == type)
             continue;
 
         const auto* node = graph.find(current);
-
-        if (!node)
+        if (!node || node->alternative)
             continue;
 
         const bool exists = node->operations.has(entity);
@@ -52,6 +52,39 @@ std::vector<ComponentType> affected_components(ComponentType type, omega::Entity
     }
 
     return result;
+}
+
+void draw_unsatisfied_alternatives(ComponentType type, omega::Entity entity, omega::ComponentSystem& components,
+                                   omega_editor::ComponentEditorRegistry& registry)
+{
+    const auto& graph = components.dependency_graph();
+    const auto missing = graph.unsatisfied_alternatives(type, entity);
+    if (missing.empty())
+        return;
+
+    ImGui::TextUnformatted("Missing component dependencies");
+
+    for (ComponentType requirement : missing)
+    {
+        const auto* node = graph.find(requirement);
+
+        if (!node)
+            continue;
+
+        ImGui::Spacing();
+        ImGui::TextDisabled("Requires at least one of:");
+
+        if (node->dependencies.empty())
+        {
+            ImGui::BulletText("No compatible component types registered");
+            continue;
+        }
+
+        for (ComponentType provider : node->dependencies)
+        {
+            ImGui::BulletText("%s", component_name(provider, registry));
+        }
+    }
 }
 
 std::optional<ComponentType> draw_component_relationships(const omega_editor::ComponentEditor& editor,
@@ -79,80 +112,154 @@ std::optional<ComponentType> draw_component_relationships(const omega_editor::Co
         const ImVec4 dependency_color(0.40f, 0.65f, 0.95f, 1.0f);
         const ImVec4 dependant_color(0.75f, 0.55f, 0.95f, 1.0f);
 
-        auto draw_list =
-            [&](const char* label, const std::vector<ComponentType>& types, const ImVec4& color, const char* indicator)
+        // Draw a concrete component relationship.
+        const auto draw_row = [&](ComponentType type, const ImVec4& color, const char* indicator) -> bool
         {
-            ImGui::PushID(label);
+            const auto* related = graph.find(type);
 
-            ImGui::TextDisabled("%s", label);
-            ImGui::Spacing();
+            if (!related || related->alternative)
+                return false;
 
-            bool found = false;
+            if (!related->operations.has(entity))
+                return false;
 
-            for (const auto& type : types)
+            ImGui::PushID(type.name());
+
+            const float row_height = ImGui::GetFrameHeight() + 4.0f;
+
+            ImGui::PushStyleColor(ImGuiCol_Header, ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
+
+            ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImGui::GetStyleColorVec4(ImGuiCol_FrameBgHovered));
+
+            ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImGui::GetStyleColorVec4(ImGuiCol_FrameBgActive));
+
+            if (ImGui::Selectable("##RelationshipRow", false, ImGuiSelectableFlags_None, ImVec2(0.0f, row_height)))
             {
-                const auto* related = graph.find(type);
-
-                if (!related || !related->operations.has(entity))
-                    continue;
-
-                found = true;
-
-                ImGui::PushID(type.hash_code());
-
-                const float row_height = ImGui::GetFrameHeight() + 4.0f;
-
-                // Original subtle background with hover feedback.
-                ImGui::PushStyleColor(ImGuiCol_Header, ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
-
-                ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImGui::GetStyleColorVec4(ImGuiCol_FrameBgHovered));
-
-                ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImGui::GetStyleColorVec4(ImGuiCol_FrameBgActive));
-
-                // Full-width clickable row.
-                if (ImGui::Selectable("##RelationshipRow", false, ImGuiSelectableFlags_None, ImVec2(0.0f, row_height)))
-                {
-                    navigation_target = type;
-                }
-
-                ImGui::PopStyleColor(3);
-
-                // Draw the original colored indicator and component name
-                // over the selectable background.
-                const ImVec2 row_min = ImGui::GetItemRectMin();
-                const ImVec2 row_max = ImGui::GetItemRectMax();
-
-                ImDrawList* draw_list = ImGui::GetWindowDrawList();
-
-                const float text_y = row_min.y + (row_max.y - row_min.y - ImGui::GetTextLineHeight()) * 0.5f;
-
-                const float padding = 10.0f;
-
-                const ImVec2 indicator_pos(row_min.x + padding, text_y);
-
-                draw_list->AddText(indicator_pos, ImGui::GetColorU32(color), indicator);
-
-                const float indicator_width = ImGui::CalcTextSize(indicator).x;
-
-                const ImVec2 name_pos(indicator_pos.x + indicator_width + 10.0f, text_y);
-
-                draw_list->AddText(name_pos, ImGui::GetColorU32(ImGuiCol_Text), component_name(type, registry));
-
-                ImGui::Spacing();
-                ImGui::PopID();
+                navigation_target = type;
             }
 
-            if (!found)
-                ImGui::TextDisabled("  None");
+            ImGui::PopStyleColor(3);
 
+            const ImVec2 row_min = ImGui::GetItemRectMin();
+            const ImVec2 row_max = ImGui::GetItemRectMax();
+
+            ImDrawList* draw_list = ImGui::GetWindowDrawList();
+
+            const float text_y = row_min.y + (row_max.y - row_min.y - ImGui::GetTextLineHeight()) * 0.5f;
+
+            constexpr float padding = 10.0f;
+
+            const ImVec2 indicator_pos(row_min.x + padding, text_y);
+
+            draw_list->AddText(indicator_pos, ImGui::GetColorU32(color), indicator);
+
+            const float indicator_width = ImGui::CalcTextSize(indicator).x;
+
+            const ImVec2 name_pos(indicator_pos.x + indicator_width + 10.0f, text_y);
+
+            draw_list->AddText(name_pos, ImGui::GetColorU32(ImGuiCol_Text), component_name(type, registry));
+
+            ImGui::Spacing();
             ImGui::PopID();
+
+            return true;
         };
 
-        draw_list("Dependencies", node->dependencies, dependency_color, ">");
+        // Dependencies
+        ImGui::PushID("Dependencies");
+
+        ImGui::TextDisabled("Dependencies");
+        ImGui::Spacing();
+
+        bool found_dependency = false;
+
+        for (ComponentType type : node->dependencies)
+        {
+            const auto* dependency = graph.find(type);
+
+            if (!dependency)
+                continue;
+
+            if (!dependency->alternative)
+            {
+                found_dependency |= draw_row(type, dependency_color, ">");
+                continue;
+            }
+
+            // Alternative dependency group
+            found_dependency = true;
+
+            ImGui::PushID(type.name());
+
+            ImGui::TextDisabled("Any of");
+            ImGui::Indent(10.0f);
+
+            bool found_provider = false;
+
+            for (ComponentType provider : dependency->dependencies)
+            {
+                found_provider |= draw_row(provider, dependency_color, ">");
+            }
+
+            if (!found_provider)
+            {
+                ImGui::TextColored(ImVec4(0.90f, 0.35f, 0.35f, 1.0f), "No compatible component");
+            }
+
+            ImGui::Unindent(10.0f);
+            ImGui::PopID();
+        }
+
+        if (!found_dependency)
+            ImGui::TextDisabled("  None");
+
+        ImGui::PopID();
 
         ImGui::Spacing();
 
-        draw_list("Dependants", node->dependants, dependant_color, "<");
+        // Dependants
+        ImGui::PushID("Dependants");
+
+        ImGui::TextDisabled("Dependants");
+        ImGui::Spacing();
+
+        bool found_dependant = false;
+
+        std::unordered_set<ComponentType> displayed_dependants;
+
+        const auto draw_dependant = [&](ComponentType type)
+        {
+            if (!displayed_dependants.insert(type).second)
+                return;
+
+            found_dependant |= draw_row(type, dependant_color, "<");
+        };
+
+        for (ComponentType type : node->dependants)
+        {
+            const auto* dependant = graph.find(type);
+
+            if (!dependant)
+                continue;
+
+            if (!dependant->alternative)
+            {
+                draw_dependant(type);
+                continue;
+            }
+
+            // Traverse the alternative group to reach
+            // the actual dependant components
+            for (ComponentType concrete : dependant->dependants)
+            {
+                draw_dependant(concrete);
+            }
+        }
+
+        if (!found_dependant)
+            ImGui::TextDisabled("  None");
+
+        ImGui::PopID();
 
         ImGui::TreePop();
     }
@@ -194,6 +301,14 @@ ConfirmationResult draw_component_confirmation(const omega_editor::ComponentEdit
     }
 
     const auto affected = affected_components(editor.type, entity, components, adding);
+    const bool can_confirm = !adding || components.dependency_graph().unsatisfied_alternatives(editor.type, entity).empty();
+
+    if (!can_confirm)
+    {
+        ImGui::Spacing();
+
+        draw_unsatisfied_alternatives(editor.type, entity, components, registry);
+    }
 
     const ImVec4 accent = adding ? ImVec4(0.30f, 0.75f, 0.50f, 1.0f) : ImVec4(0.90f, 0.35f, 0.35f, 1.0f);
 
@@ -282,11 +397,15 @@ ConfirmationResult draw_component_confirmation(const omega_editor::ComponentEdit
 
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, accent);
 
+    ImGui::BeginDisabled(!can_confirm);
+
     if (ImGui::Button(confirm_label))
     {
         result = ConfirmationResult::Confirmed;
         ImGui::CloseCurrentPopup();
     }
+
+    ImGui::EndDisabled();
 
     ImGui::PopStyleColor(3);
 
@@ -414,51 +533,86 @@ void InspectionPanel::render()
 
             if (ImGui::BeginPopup("AddComponentPopup"))
             {
+                // Register all available component types before evaluating dependencies
+                // Alternative requirements must know their available providers
                 for (ComponentEditor& editor : m_registry.editors())
                 {
-                    if (editor.has(m_selected_entity, components))
+                    if (editor.prepare)
+                        editor.prepare(components);
+                }
+
+                const auto& graph = components.dependency_graph();
+
+                for (ComponentEditor& editor : m_registry.editors())
+                {
+                    const auto* node = graph.find(editor.type);
+                    if (!node || node->alternative)
                         continue;
 
-                    if (ImGui::MenuItem(editor.name.c_str()))
+                    if (node->operations.has(m_selected_entity))
+                        continue;
+
+                    const auto missing = graph.unsatisfied_alternatives(editor.type, m_selected_entity);
+                    const bool can_add = missing.empty();
+
+                    ImGui::PushID(editor.name.c_str());
+
+                    if (ImGui::MenuItem(editor.name.c_str(), nullptr, false, can_add))
                     {
                         m_pending_action = ComponentAction::Add;
                         m_pending_type = editor.type;
                     }
+
+                    if (!can_add && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                    {
+                        ImGui::BeginTooltip();
+
+                        draw_unsatisfied_alternatives(editor.type, m_selected_entity, components, m_registry);
+
+                        ImGui::EndTooltip();
+                    }
+
+                    ImGui::PopID();
                 }
 
                 ImGui::EndPopup();
             }
         }
 
-        ComponentEditor* editor =
-            m_pending_type.has_value() ? find_component_editor(*m_pending_type, m_registry) : nullptr;
+        ComponentEditor* editor = m_pending_type.has_value() ? find_component_editor(*m_pending_type, m_registry) : nullptr;
 
         // Evaluate pending operation
         if (valid_selection && m_pending_action != ComponentAction::None && editor != nullptr && !m_confirmation_open)
         {
             const bool adding = m_pending_action == ComponentAction::Add;
 
-            // Lazily register its component type and dependencies
             if (adding && editor->prepare)
                 editor->prepare(components);
 
-            const auto affected = affected_components(editor->type, m_selected_entity, components, adding);
+            const auto& graph = components.dependency_graph();
 
-            if (affected.empty())
+            if (adding && !graph.unsatisfied_alternatives(editor->type, m_selected_entity).empty())
             {
-                // No cascading effect: perform immediately
-                if (adding)
-                    editor->create(m_selected_entity, components);
-                else
-                    editor->remove(m_selected_entity, components);
-
                 clear_pending_action();
             }
             else
             {
-                // Other components are affected: ask for confirmation
-                ImGui::OpenPopup("Confirm component change");
-                m_confirmation_open = true;
+                const auto affected = affected_components(editor->type, m_selected_entity, components, adding);
+
+                if (affected.empty())
+                {
+                    if (adding)
+                        editor->create(m_selected_entity, components);
+                    else
+                        editor->remove(m_selected_entity, components);
+
+                    clear_pending_action();
+                }
+                else
+                {
+                    ImGui::OpenPopup("Confirm component change");
+                    m_confirmation_open = true;
+                }
             }
         }
 

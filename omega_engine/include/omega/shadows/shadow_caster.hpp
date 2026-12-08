@@ -2,17 +2,17 @@
 #define OMEGA_SHADOW_CASTER_HPP
 
 #include <omega/core/component/component_traits.hpp>
-#include <omega/renderable/pbr_opaque_renderable.hpp> 
+#include <omega/renderable/opaque_renderable.hpp>
 
 namespace omega
 {
 
 struct ShadowCaster {};
 
-template<>
+template <>
 struct ComponentTraits<ShadowCaster>
 {
-    using Dependencies = TypeList<PbrOpaqueRenderable>;
+    using Dependencies = TypeList<AnyDerived<OpaqueRenderable>>;
 };
 
 } // namespace omega

@@ -47,6 +47,7 @@ target_sources(
         "src/component_editor/editors/spot_light_editor.cpp"
         "src/component_editor/editors/spot_shadow_editor.cpp"
         "src/component_editor/editors/transform_editor.cpp"
+        "src/component_editor/editors/pbr_opaque_renderable_editor.cpp"
 
         "src/render_feature_editor/render_feature_editor_registry.cpp"
         "src/render_feature_editor/register_render_feature_editors.cpp"

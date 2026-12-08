@@ -12,6 +12,7 @@
 #include <omega_editor/component_editor/editors/spot_light_editor.hpp>
 #include <omega_editor/component_editor/editors/spot_shadow_editor.hpp>
 #include <omega_editor/component_editor/editors/transform_editor.hpp>
+#include <omega_editor/component_editor/editors/pbr_opaque_renderable_editor.hpp>
 
 #include <omega/atmosphere/atmosphere.hpp>
 #include <omega/camera/camera.hpp>
@@ -23,6 +24,7 @@
 #include <omega/shadows/shadow_caster.hpp>
 #include <omega/shadows/spot_shadow.hpp>
 #include <omega/transform/transform.hpp>
+#include <omega/renderable/pbr_opaque_renderable.hpp>
 
 namespace omega_editor
 {
@@ -43,6 +45,8 @@ void register_component_editors(ComponentEditorRegistry& registry)
     registry.register_component<omega::DirectionalShadow>("Directional Shadow", edit_directional_shadow);
     registry.register_component<omega::PointShadow>("Point Shadow", edit_point_shadow);
     registry.register_component<omega::SpotShadow>("Spot Shadow", edit_spot_shadow);
+
+    registry.register_component<omega::PbrOpaqueRenderable>("PBR Opaque Renderable", edit_pbr_opaque_renderable);
 
     registry.register_component<omega::ShadowCaster>("Shadow Caster", edit_shadow_caster);
 }

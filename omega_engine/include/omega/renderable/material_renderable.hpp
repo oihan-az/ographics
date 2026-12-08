@@ -1,17 +1,20 @@
 #ifndef OMEGA_MATERIAL_RENDERABLE_HPP
 #define OMEGA_MATERIAL_RENDERABLE_HPP
 
+#include <omega/renderable/renderable.hpp>
 #include <omega/material/material_handle.hpp>
-#include <omega/mesh/mesh_handle.hpp>
+
+#include <type_traits>
 
 namespace omega
 {
 
-template <typename T> 
-struct MaterialRenderable
+template <typename T, typename TBase = Renderable>
+struct MaterialRenderable : public TBase
 {
-    MeshHandle mesh;
-    MaterialHandle<T> material;
+    static_assert(std::is_base_of_v<Renderable, TBase>);
+
+    MaterialHandle<T> material{};
 };
 
 } // namespace omega

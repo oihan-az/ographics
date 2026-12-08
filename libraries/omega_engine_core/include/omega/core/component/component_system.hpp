@@ -34,13 +34,17 @@ class ComponentSystem
     template <typename T> bool remove(Entity entity);
     template <typename T> bool mark_dirty(Entity entity, ComponentModifiedOrigin origin = ComponentModifiedOrigin::Direct);
     template <typename T> bool has(Entity entity) const;
+    template <typename T> bool has_derived(Entity entity) const;
 
     template <typename T> T* get(Entity entity);
     template <typename T> const T* get(Entity entity) const;
+    template <typename T> std::vector<T*> get_derived(Entity entity);
+    template <typename T> std::vector<const T*> get_derived(Entity entity) const;
 
     template <typename T> std::vector<Entity> entities_with() const;
 
     template <typename T> bool has_requested(Entity entity) const;
+    template <typename T> bool has_requested_derived(Entity entity) const;
 
     template <typename T> T* get_pending(Entity entity);
     template <typename T> const T* get_pending(Entity entity) const;
@@ -49,8 +53,22 @@ class ComponentSystem
     std::unordered_map<std::type_index, std::unique_ptr<IComponentStorage>> m_storages;
 
     template <typename T> void register_component_type();
+    template <typename T, typename Dependency> void register_dependency();
     template <typename T, typename... Deps> void register_dependencies(TypeList<Deps...>);
     ComponentDependencyGraph m_dependency_graph;
+
+    struct DerivedComponentAccess
+    {
+        std::type_index type;
+
+        std::function<void*(Entity)> get;
+        std::function<const void*(Entity)> get_const;
+    };
+
+    std::unordered_map<std::type_index, std::vector<DerivedComponentAccess>> m_derived_components;
+    template <typename T, typename... Bases> void register_bases(TypeList<Bases...>);
+    template <typename T, typename Base> void register_base();
+    template <typename Base> void register_alternative();
 
     EventSystem& m_events;
     EntitySystem& m_entities;

@@ -19,7 +19,7 @@
 #include <omega/loader/loader.hpp>
 #include <omega/mesh/gpu_mesh_system.hpp>
 #include <omega/mesh/vertex.hpp>
-#include <omega/renderable/pbr_opaque_renderable.hpp>
+#include <omega/renderable/opaque_renderable.hpp>
 #include <omega/transform/transform_system.hpp>
 
 #include <algorithm>
@@ -872,63 +872,66 @@ void ShadowMapGen::draw_shadow_casters(ogfx::CommandBuffer& cmd, const Matrix4& 
 
     for (Entity entity : m_desc.components.entities_with<ShadowCaster>())
     {
-        const PbrOpaqueRenderable* renderable = m_desc.components.get<PbrOpaqueRenderable>(entity);
-        if (!renderable)
-            continue;
-
-        if (!gpu_meshes.is_resident(renderable->mesh))
+        const auto renderables = m_desc.components.get_derived<OpaqueRenderable>(entity);
+        for (const OpaqueRenderable* renderable : renderables)
         {
-            gpu_meshes.make_resident(renderable->mesh);
-            continue;
-        }
+            if (!renderable)
+                continue;
 
-        const GpuMeshDrawData draw_data = gpu_meshes.get_draw_data(renderable->mesh);
-        if (!draw_data.is_valid())
-            continue;
+            if (!gpu_meshes.is_resident(renderable->mesh))
+            {
+                gpu_meshes.make_resident(renderable->mesh);
+                continue;
+            }
 
-        for (const GpuMeshVertexBinding& binding : draw_data.vertex_bindings)
-        {
-            ogfx::VertexBufferBindInfo bind{};
-            bind.buffer = binding.buffer;
-            bind.binding = binding.binding;
-            bind.offset = binding.offset;
-            cmd.bind_vertex_buffer(bind);
-        }
+            const GpuMeshDrawData draw_data = gpu_meshes.get_draw_data(renderable->mesh);
+            if (!draw_data.is_valid())
+                continue;
 
-        if (draw_data.is_indexed())
-        {
-            ogfx::IndexBufferBindInfo bind{};
-            bind.buffer = draw_data.index_buffer;
-            bind.offset = draw_data.index_offset;
-            bind.index_type = draw_data.index_type;
-            cmd.bind_index_buffer(bind);
-        }
+            for (const GpuMeshVertexBinding& binding : draw_data.vertex_bindings)
+            {
+                ogfx::VertexBufferBindInfo bind{};
+                bind.buffer = binding.buffer;
+                bind.binding = binding.binding;
+                bind.offset = binding.offset;
+                cmd.bind_vertex_buffer(bind);
+            }
 
-        ShadowDrawConstants constants{};
-        constants.model = m_desc.transforms.get_world_matrix(entity);
-        constants.light_view_projection = view_projection;
+            if (draw_data.is_indexed())
+            {
+                ogfx::IndexBufferBindInfo bind{};
+                bind.buffer = draw_data.index_buffer;
+                bind.offset = draw_data.index_offset;
+                bind.index_type = draw_data.index_type;
+                cmd.bind_index_buffer(bind);
+            }
 
-        ogfx::InlineConstantsInfo push{};
-        push.layout = ctx.pipeline_layout;
-        push.stages = ogfx::ShaderStageFlags::Vertex;
-        push.offset = 0;
-        push.size = sizeof(constants);
-        push.data = &constants;
-        cmd.set_inline_constants(push);
+            ShadowDrawConstants constants{};
+            constants.model = m_desc.transforms.get_world_matrix(entity);
+            constants.light_view_projection = view_projection;
 
-        if (draw_data.is_indexed())
-        {
-            ogfx::DrawIndexedInfo draw{};
-            draw.index_count = draw_data.index_count;
-            draw.first_index = 0;
-            cmd.draw_indexed(draw);
-        }
-        else
-        {
-            ogfx::DrawInfo draw{};
-            draw.vertex_count = draw_data.vertex_count;
-            draw.first_vertex = 0;
-            cmd.draw(draw);
+            ogfx::InlineConstantsInfo push{};
+            push.layout = ctx.pipeline_layout;
+            push.stages = ogfx::ShaderStageFlags::Vertex;
+            push.offset = 0;
+            push.size = sizeof(constants);
+            push.data = &constants;
+            cmd.set_inline_constants(push);
+
+            if (draw_data.is_indexed())
+            {
+                ogfx::DrawIndexedInfo draw{};
+                draw.index_count = draw_data.index_count;
+                draw.first_index = 0;
+                cmd.draw_indexed(draw);
+            }
+            else
+            {
+                ogfx::DrawInfo draw{};
+                draw.vertex_count = draw_data.vertex_count;
+                draw.first_vertex = 0;
+                cmd.draw(draw);
+            }
         }
     }
 }

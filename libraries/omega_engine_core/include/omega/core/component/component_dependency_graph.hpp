@@ -31,9 +31,10 @@ class ComponentDependencyGraph
         std::vector<Type> dependants;
         Operations operations;
         bool registered = false;
+        bool alternative = false;
     };
 
-    void register_type(Type type, Operations operations);
+    void register_type(Type type, Operations operations, bool alternative = false);
     void add_dependency(Type type, Type dependency);
 
     bool is_registered(Type type) const;
@@ -42,6 +43,9 @@ class ComponentDependencyGraph
 
     std::vector<Type> dependency_order(Type type) const;
     std::vector<Type> removal_order(Type type) const;
+    std::vector<Type> removal_order(Type type, Entity entity) const;
+
+    std::vector<Type> unsatisfied_alternatives(Type type, Entity entity) const;
 
   private:
     bool reaches(Type from, Type target) const;
