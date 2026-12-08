@@ -1,4 +1,5 @@
 #include <omega/graphics/graphics_system.hpp>
+#include <omega/renderable/register_renderables.hpp>
 
 #include <omega/platform/platform_system.hpp>
 
@@ -16,7 +17,8 @@ namespace omega
 {
 
 GraphicsSystem::GraphicsSystem(const std::string& application_name, uint32_t max_frames_in_flight,
-                               PlatformSystem& platform, EventSystem& events, PerformanceSystem& performance)
+                               PlatformSystem& platform, EventSystem& events, ComponentSystem& components, 
+                               PerformanceSystem& performance)
     : m_instance(
       ogfx::InstanceDesc
       {
@@ -41,6 +43,7 @@ GraphicsSystem::GraphicsSystem(const std::string& application_name, uint32_t max
       m_renderer(m_physical_device, m_device, m_resource_allocator),
       m_meshes(events), m_gpu_meshes(m_physical_device, m_device, m_renderer.resource_registry(), m_meshes, events), 
       m_textures(events), m_gpu_textures(m_physical_device, m_device, m_renderer.resource_registry(), m_textures, events),
+      m_materials(events), m_materials_usage(components, events),
       m_performance(performance)
 {
     // Frame sync
@@ -63,6 +66,9 @@ GraphicsSystem::GraphicsSystem(const std::string& application_name, uint32_t max
     {
         m_render_finished.push_back(std::make_unique<ogfx::Semaphore>(m_device));
     }
+
+    // Renderables
+    register_renderables(m_materials_usage);
 
     // Profiling
     const auto timestamp_properties = m_physical_device.timestamp_properties(m_device.queue_index(ogfx::QueueType::Graphics));
@@ -193,6 +199,8 @@ void GraphicsSystem::update()
         // TODO: Change to transfer queue.
         m_device.queue(ogfx::QueueType::Graphics).submit(upload_submit);
     }
+
+    m_materials_usage.update(m_materials);
 }
 
 void GraphicsSystem::render()
@@ -355,6 +363,11 @@ TextureViewHandle GraphicsSystem::missing_texture_view() const
 MaterialSystem& GraphicsSystem::materials()
 {
     return m_materials;
+}
+
+MaterialUsageSystem& GraphicsSystem::materials_usage()
+{
+    return m_materials_usage;
 }
 
 ogfx::CommandBuffer& GraphicsSystem::current_command_buffer()

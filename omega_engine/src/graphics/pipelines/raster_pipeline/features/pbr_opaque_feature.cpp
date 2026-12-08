@@ -241,10 +241,10 @@ void PbrOpaqueRenderFeature::describe_resource_layouts(orendergraph::RasterConte
     desc.resource_set_layouts_desc.push_back(m_desc.lights.resource_set_layout_desc());
 
     // Set 1: common opaque material
-    desc.resource_set_layouts_desc.push_back(m_desc.materials.opaque_layout_desc());
+    desc.resource_set_layouts_desc.push_back(m_desc.materials.resource_set_layout_desc<OpaqueMaterial>());
 
     // Set 2: PBR-specific material
-    desc.resource_set_layouts_desc.push_back(m_desc.materials.pbr_layout_desc());
+    desc.resource_set_layouts_desc.push_back(m_desc.materials.resource_set_layout_desc<PbrOpaqueMaterial>());
 
     // set 3: IBL
     ogfx::ResourceSetLayoutDesc ibl{};
@@ -474,17 +474,17 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd)
         if (!draw.is_valid())
             continue;
 
-        const PbrOpaqueMaterial* material = materials.get(renderable->material);
+        PbrOpaqueMaterial* material = materials.get(renderable->material);
         if (!material)
             continue;
 
-        const OpaqueMaterial* opaque = materials.get(material->opaque_material);
+        OpaqueMaterial* opaque = materials.get(material->opaque_material);
 
         if (!opaque)
             continue;
 
-        const ogfx::ResourceSet* opaque_set = m_desc.materials.opaque_set(frame_index, material->opaque_material);
-        const ogfx::ResourceSet* pbr_set = m_desc.materials.pbr_set(frame_index, renderable->material);
+        auto* opaque_set = m_desc.materials.resource_set(frame_index, material->opaque_material);
+        auto* pbr_set = m_desc.materials.resource_set(frame_index, renderable->material);
 
         // Use the default material only for fully opaque surfaces
         if (!opaque_set || !pbr_set)
@@ -492,14 +492,14 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd)
             if (opaque->alpha_mask)
                 continue;
 
-            const auto fallback_pbr = m_desc.materials.default_pbr_material();
-            const auto fallback_opaque = m_desc.materials.default_opaque_material();
+            const auto fallback_pbr = m_desc.materials.default_material<PbrOpaqueMaterial>();
+            const auto fallback_opaque = m_desc.materials.default_material<OpaqueMaterial>();
 
             material = materials.get(fallback_pbr);
             opaque = materials.get(fallback_opaque);
 
-            opaque_set = m_desc.materials.opaque_set(frame_index, fallback_opaque);
-            pbr_set = m_desc.materials.pbr_set(frame_index, fallback_pbr);
+            opaque_set = m_desc.materials.resource_set(frame_index, material->opaque_material);
+            pbr_set = m_desc.materials.resource_set(frame_index, renderable->material);
         }
 
         if (!material || !opaque || !opaque_set || !pbr_set)

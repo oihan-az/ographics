@@ -42,7 +42,15 @@ const MaterialPool<T>* MaterialSystem::find_pool() const
 template <typename T> 
 MaterialHandle<T> MaterialSystem::create(T material)
 {
-    return get_or_create_pool<T>().create(std::move(material));
+    const MaterialHandle<T> handle = get_or_create_pool<T>().create(std::move(material));
+
+    if (handle.is_valid())
+    {
+        ++m_revision;
+        m_events.publish(MaterialEvent<T>{MaterialEventType::Created, handle});
+    }
+
+    return handle;
 }
 
 template <typename T> 
@@ -69,7 +77,25 @@ template <typename T>
 bool MaterialSystem::destroy(MaterialHandle<T> handle)
 {
     auto* pool = find_pool<T>();
-    return pool ? pool->destroy(handle) : false;
+    if (!pool || !pool->destroy(handle))
+        return false;
+
+    ++m_revision;
+    m_events.publish(MaterialEvent<T>{MaterialEventType::Destroyed, handle});
+
+    return true;
+}
+
+template <typename T>
+bool MaterialSystem::mark_dirty(MaterialHandle<T> handle)
+{
+    if (!has(handle))
+        return false;
+
+    ++m_revision;
+    m_events.publish(MaterialEvent<T>{MaterialEventType::Modified, handle});
+
+    return true;
 }
 
 } // namespace omega

@@ -1082,7 +1082,7 @@ void ShadowMapGen::add_node(orendergraph::RenderGraph& rg)
             desc.inline_constants_ranges.push_back(fragment_constants);
 
             // Set 0: shared opaque material
-            desc.resource_set_layouts_desc.push_back(m_desc.materials.opaque_layout_desc());
+            desc.resource_set_layouts_desc.push_back(m_desc.materials.resource_set_layout_desc<OpaqueMaterial>());
 
             desc.vertex_input = standard_vertex_layout();
             desc.input_assembly.topology = ogfx::PrimitiveTopology::TriangleList;
@@ -1273,7 +1273,8 @@ void ShadowMapGen::collect_shadow_casters()
     auto& materials = m_desc.graphics.materials();
     auto& material_data = m_desc.materials;
 
-    const ogfx::ResourceSet* default_set = material_data.opaque_set(frame_index, material_data.default_opaque_material());
+    const auto default_material = material_data.default_material<OpaqueMaterial>();
+    const auto* default_set = material_data.resource_set(frame_index, default_material);
 
     for (Entity entity : m_desc.components.entities_with<ShadowCaster>())
     {
@@ -1307,8 +1308,7 @@ void ShadowMapGen::collect_shadow_casters()
             const bool textured_mask = material->alpha_mask && material->base_color_texture.is_valid();
 
             // Only textured alpha masks require the actual material texture
-            const ogfx::ResourceSet* material_set = textured_mask ? material_data.opaque_set(frame_index, material_handle) : default_set;
-
+            const ogfx::ResourceSet* material_set = textured_mask ? material_data.resource_set(frame_index, material_handle) : default_set;
             if (!material_set)
                 continue;
 

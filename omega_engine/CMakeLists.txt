@@ -77,7 +77,7 @@ target_sources(
         "src/shadows/atlas/shadow_atlas_manager.cpp" 
         "src/shadows/atlas/shadow_view_range_table.cpp" 
         "src/shadows/atlas/shadow_change_journal.cpp"
-)
+ "src/material/material_system.cpp" "src/material/material_usage_system.cpp" "src/renderable/register_renderables.cpp")
 
 if(BUILD_TESTING)
     add_subdirectory(tests)

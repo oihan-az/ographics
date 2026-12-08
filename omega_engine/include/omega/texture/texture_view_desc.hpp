@@ -16,6 +16,8 @@ struct TextureViewDesc
 
     uint32_t base_array_layer = 0;
     uint32_t array_layer_count = 1;
+
+    bool operator==(const TextureViewDesc& other) const = default;
 };
 
 } // namespace omega

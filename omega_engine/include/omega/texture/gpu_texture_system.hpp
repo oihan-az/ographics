@@ -59,9 +59,14 @@ class GpuTextureSystem
   public:
     GpuTextureSystem(const ogfx::PhysicalDevice& physical_device, const ogfx::Device& device,
                      orendergraph::ResourcePoolRegistry& resource_registry, 
-                     const TextureSystem& texture_system, EventSystem& events);
+                     TextureSystem& texture_system, EventSystem& events);
 
     ~GpuTextureSystem();
+    
+    bool acquire(TextureHandle handle);
+    bool release(TextureHandle handle);
+
+    uint32_t reference_count(TextureHandle handle) const;
 
     bool make_resident(TextureHandle handle);
     bool make_non_resident(TextureHandle handle);
@@ -78,6 +83,9 @@ class GpuTextureSystem
     bool release_view(TextureViewHandle handle);
     bool is_view_valid(TextureViewHandle handle) const;
 
+    TextureViewHandle acquire_view(TextureHandle texture, const TextureViewDesc& desc);
+    uint32_t view_reference_count(TextureViewHandle handle) const;
+
     const ogfx::Image* get_image(TextureHandle handle) const;
     const ogfx::ImageView* get_view(TextureViewHandle handle) const;
 
@@ -91,7 +99,12 @@ class GpuTextureSystem
         uint32_t generation = 0;
         bool occupied = false;
         bool pending = false;
+
+        uint32_t reference_count = 0;
+        bool manually_resident = false;
         bool requested_resident = false;
+
+        bool cpu_reference_acquired = false;
 
         GpuTextureState state = GpuTextureState::NotResident;
 
@@ -104,6 +117,8 @@ class GpuTextureSystem
         uint32_t generation = 0;
         bool occupied = false;
         bool pending = false;
+
+        uint32_t reference_count = 0;
 
         TextureHandle texture;
         TextureViewDesc desc;
@@ -131,6 +146,8 @@ class GpuTextureSystem
     bool is_valid_slot(TextureHandle handle) const;
     bool is_valid_view_slot(TextureViewHandle handle) const;
 
+    TextureViewHandle find_view(TextureHandle texture, const TextureViewDesc& desc) const;
+
     bool ensure_texture_slot(TextureHandle handle);
     TextureUploadBatch create_upload_batch();
     void process_pending_requests(ogfx::CommandBuffer& cmd, UploadBatch& batch);
@@ -138,7 +155,7 @@ class GpuTextureSystem
 
     void enqueue_pending(TextureHandle handle);
 
-    const TextureSystem& m_texture_system;
+    TextureSystem& m_texture_system;
     EventSystem& m_events;
 
     const ogfx::PhysicalDevice& m_physical_device;
@@ -158,6 +175,9 @@ class GpuTextureSystem
 
     uint32_t m_resident_texture_count = 0;
     uint32_t m_texture_view_count = 0;
+
+    bool retain_cpu_texture(TextureHandle handle);
+    void update_residency_request(TextureHandle handle);
 };
 
 } // namespace omega

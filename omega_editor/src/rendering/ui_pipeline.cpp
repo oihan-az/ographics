@@ -17,6 +17,8 @@
 #include <omega/graphics/pipelines/raster_pipeline/features/volumetric_fog_feature.hpp>
 #include <omega/graphics/pipelines/raster_pipeline/features/material_data_feature.hpp>
 
+#include <omega/material/materials/opaque_material_gpu_traits.hpp>
+
 namespace omega_editor
 {
 
@@ -53,8 +55,21 @@ void UIPipeline::setup(UIPipelineDesc& desc)
     omega::BrdfLutGenDesc brdf_lut_desc{};
     m_brdf_lut_gen = &add_feature<omega::BrdfLutGen>(brdf_lut_desc, "BRDF LUT Gen.");
 
-    omega::MaterialDataFeatureDesc material_data_desc{desc.components, desc.graphics};
-    auto material_data_feature = &add_feature<omega::MaterialDataFeature>(material_data_desc, "Material Data Sync");
+    using RasterMaterialDataFeature = omega::TypedMaterialDataFeature<omega::OpaqueMaterial, omega::PbrOpaqueMaterial>;
+
+    omega::MaterialDataFeatureDesc material_data_desc
+    {
+        desc.graphics
+    };
+
+    auto material_data_feature = &add_feature<RasterMaterialDataFeature>(material_data_desc, "Material Data Sync");
+
+    const auto default_opaque = material_data_feature->create_default_material(omega::OpaqueMaterial{});
+
+    omega::PbrOpaqueMaterial default_pbr{};
+    default_pbr.opaque_material = default_opaque;
+
+    material_data_feature->create_default_material(default_pbr);
 
     omega::ShadowMapGenDesc shadow_map_gen_desc
     {

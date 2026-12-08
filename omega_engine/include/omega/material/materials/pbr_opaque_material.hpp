@@ -32,6 +32,27 @@ struct PbrOpaqueMaterial
     TextureHandle emissive_texture{};
 };
 
+template <>
+struct MaterialTraits<PbrOpaqueMaterial>
+{
+    static auto textures(const PbrOpaqueMaterial& material)
+    {
+        return std::array
+        {
+            material.metallic_roughness_texture,
+            material.normal_texture,
+            material.occlusion_texture,
+            material.emissive_texture
+        };
+    }
+
+    template <typename TVisitor>
+    static void visit_materials(const PbrOpaqueMaterial& material, TVisitor&& visitor)
+    {
+        visitor(material.opaque_material);
+    }
+};
+
 } // namespace omega
 
 #endif // OMEGA_PBR_OPAQUE_MATERIAL_HPP

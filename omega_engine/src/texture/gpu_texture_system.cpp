@@ -15,7 +15,7 @@ namespace omega
 
 GpuTextureSystem::GpuTextureSystem(const ogfx::PhysicalDevice& physical_device, const ogfx::Device& device,
                                    orendergraph::ResourcePoolRegistry& resource_registry,
-                                   const TextureSystem& texture_system, EventSystem& events)
+                                   TextureSystem& texture_system, EventSystem& events)
     : m_texture_system(texture_system), m_events(events), 
       m_physical_device(physical_device), m_device(device),
       m_resources(resource_registry)
@@ -40,18 +40,61 @@ GpuTextureSystem::~GpuTextureSystem()
     }
 }
 
-bool GpuTextureSystem::make_resident(TextureHandle handle)
+bool GpuTextureSystem::acquire(TextureHandle handle)
 {
     if (!ensure_texture_slot(handle))
         return false;
 
     TextureSlot& slot = m_texture_slots[handle.index];
-    slot.requested_resident = true;
-    if (slot.state == GpuTextureState::NotResident)
-        slot.state = GpuTextureState::UploadPending;
+    if (slot.reference_count == std::numeric_limits<uint32_t>::max())
+        return false;
 
-    if (slot.state != GpuTextureState::Resident)
-        enqueue_pending(handle);
+    if (!retain_cpu_texture(handle))
+        return false;
+
+    ++slot.reference_count;
+
+    update_residency_request(handle);
+
+    return true;
+}
+
+bool GpuTextureSystem::release(TextureHandle handle)
+{
+    if (!is_valid_slot(handle))
+        return false;
+
+    TextureSlot& slot = m_texture_slots[handle.index];
+    if (slot.reference_count == 0)
+        return false;
+
+    --slot.reference_count;
+
+    update_residency_request(handle);
+
+    return true;
+}
+
+uint32_t GpuTextureSystem::reference_count(TextureHandle handle) const
+{
+    if (!is_valid_slot(handle))
+        return 0;
+
+    return m_texture_slots[handle.index].reference_count;
+}
+
+bool GpuTextureSystem::make_resident(TextureHandle handle)
+{
+    if (!ensure_texture_slot(handle))
+        return false;
+
+    if (!retain_cpu_texture(handle))
+        return false;
+
+    TextureSlot& slot = m_texture_slots[handle.index];
+    slot.manually_resident = true;
+
+    update_residency_request(handle);
 
     return true;
 }
@@ -62,9 +105,9 @@ bool GpuTextureSystem::make_non_resident(TextureHandle handle)
         return false;
 
     TextureSlot& slot = m_texture_slots[handle.index];
+    slot.manually_resident = false;
 
-    slot.requested_resident = false;
-    enqueue_pending(handle);
+    update_residency_request(handle);
 
     return true;
 }
@@ -174,17 +217,86 @@ bool GpuTextureSystem::is_pending(TextureHandle handle) const
 
 TextureViewHandle GpuTextureSystem::create_view(TextureHandle texture, const TextureViewDesc& desc)
 {
+    return acquire_view(texture, desc);
+}
+
+bool GpuTextureSystem::release_view(TextureViewHandle handle)
+{
+    if (!is_valid_view_slot(handle))
+        return false;
+
+    TextureViewSlot& view_slot = m_view_slots[handle.index];
+
+    if (view_slot.reference_count == 0)
+        return false;
+
+    --view_slot.reference_count;
+
+    if (view_slot.reference_count > 0)
+        return true;
+
+    const TextureHandle texture = view_slot.texture;
+
+    if (is_valid_slot(texture))
+    {
+        TextureSlot& texture_slot = m_texture_slots[texture.index];
+
+        auto& views = texture_slot.views;
+
+        views.erase(std::remove(views.begin(), views.end(), handle), views.end());
+    }
+
+    view_slot.view.reset();
+    view_slot.occupied = false;
+    view_slot.pending = false;
+    view_slot.reference_count = 0;
+    view_slot.texture = {};
+    view_slot.desc = {};
+
+    if (m_texture_view_count > 0)
+        --m_texture_view_count;
+
+    ++view_slot.generation;
+
+    m_free_view_indices.push_back(handle.index);
+
+    return true;
+}
+
+bool GpuTextureSystem::is_view_valid(TextureViewHandle handle) const
+{
+    if (!is_valid_view_slot(handle))
+        return false;
+
+    return is_valid_slot(m_view_slots[handle.index].texture);
+}
+
+TextureViewHandle GpuTextureSystem::acquire_view(TextureHandle texture, const TextureViewDesc& desc)
+{
     if (!ensure_texture_slot(texture))
         return {};
 
     const TextureData* texture_data = m_texture_system.get(texture);
-    if (texture_data == nullptr || !validate_view_desc(texture_data->asset, desc))
-    {
+
+    if (!texture_data || !validate_view_desc(texture_data->asset, desc))
         return {};
+
+    // Reuse an existing view
+    const TextureViewHandle existing = find_view(texture, desc);
+    if (existing.is_valid())
+    {
+        TextureViewSlot& slot = m_view_slots[existing.index];
+
+        if (slot.reference_count == std::numeric_limits<uint32_t>::max())
+            return {};
+
+        ++slot.reference_count;
+
+        return existing;
     }
 
+    // Allocate a new view slot
     uint32_t index;
-
     if (!m_free_view_indices.empty())
     {
         index = m_free_view_indices.back();
@@ -197,8 +309,10 @@ TextureViewHandle GpuTextureSystem::create_view(TextureHandle texture, const Tex
     }
 
     TextureViewSlot& view_slot = m_view_slots[index];
+
     view_slot.occupied = true;
     view_slot.pending = true;
+    view_slot.reference_count = 1;
     view_slot.texture = texture;
     view_slot.desc = desc;
     view_slot.view.reset();
@@ -209,43 +323,16 @@ TextureViewHandle GpuTextureSystem::create_view(TextureHandle texture, const Tex
     m_pending_views.push_back(handle);
 
     ++m_texture_view_count;
+
     return handle;
 }
 
-bool GpuTextureSystem::release_view(TextureViewHandle handle)
+uint32_t GpuTextureSystem::view_reference_count(TextureViewHandle handle) const
 {
     if (!is_valid_view_slot(handle))
-        return false;
+        return 0;
 
-    TextureViewSlot& view_slot = m_view_slots[handle.index];
-    const TextureHandle texture = view_slot.texture;
-
-    if (is_valid_slot(texture))
-    {
-        TextureSlot& texture_slot = m_texture_slots[texture.index];
-
-        auto& views = texture_slot.views;
-        views.erase(std::remove(views.begin(), views.end(), handle), views.end());
-    }
-
-    view_slot.view.reset();
-    view_slot.occupied = false;
-    view_slot.pending = false;
-    view_slot.texture = {};
-    view_slot.desc = {};
-
-    if (m_texture_view_count > 0)
-        --m_texture_view_count;
-
-    ++view_slot.generation;
-    m_free_view_indices.push_back(handle.index);
-
-    return true;
-}
-
-bool GpuTextureSystem::is_view_valid(TextureViewHandle handle) const
-{
-    return is_valid_view_slot(handle);
+    return m_view_slots[handle.index].reference_count;
 }
 
 const ogfx::Image* GpuTextureSystem::get_image(TextureHandle handle) const
@@ -262,7 +349,7 @@ const ogfx::ImageView* GpuTextureSystem::get_view(TextureViewHandle handle) cons
         return nullptr;
 
     const TextureViewSlot& slot = m_view_slots[handle.index];
-    if (slot.pending)
+    if (slot.pending || !is_resident(slot.texture))
         return nullptr;
 
     return slot.view.get();
@@ -477,21 +564,8 @@ bool GpuTextureSystem::upload_texture(TextureHandle handle, ogfx::CommandBuffer&
         cmd.transition_image(transition);
     }
 
-    // Create requested image views
+    // Keep the GPU image alive until upload completion
     slot.image = std::move(image);
-    for (const TextureViewHandle view_handle : slot.views)
-    {
-        if (!is_valid_view_slot(view_handle))
-            continue;
-
-        TextureViewSlot& view_slot = m_view_slots[view_handle.index];
-        if (!create_gpu_view(view_slot, *slot.image))
-        {
-            release_gpu_texture(handle);
-            return false;
-        }
-    }
-
     slot.state = GpuTextureState::Uploading;
 
     batch.staging_buffers.push_back(std::move(staging_buffer));
@@ -507,6 +581,7 @@ void GpuTextureSystem::release_gpu_texture(TextureHandle handle)
         return;
 
     TextureSlot& slot = m_texture_slots[handle.index];
+
     if (!slot.occupied || slot.generation != handle.generation)
         return;
 
@@ -522,12 +597,16 @@ void GpuTextureSystem::release_gpu_texture(TextureHandle handle)
     }
 
     if (slot.state == GpuTextureState::Resident && m_resident_texture_count > 0)
-    {
         --m_resident_texture_count;
-    }
 
     slot.image.reset();
     slot.state = GpuTextureState::NotResident;
+
+    if (slot.cpu_reference_acquired)
+    {
+        m_texture_system.release_gpu(handle);
+        slot.cpu_reference_acquired = false;
+    }
 }
 
 void GpuTextureSystem::invalidate_texture_views(TextureSlot& slot)
@@ -541,10 +620,13 @@ void GpuTextureSystem::invalidate_texture_views(TextureSlot& slot)
 
         view_slot.view.reset();
         view_slot.occupied = false;
+        view_slot.pending = false;
+        view_slot.reference_count = 0;
         view_slot.texture = {};
         view_slot.desc = {};
 
         ++view_slot.generation;
+
         m_free_view_indices.push_back(handle.index);
 
         if (m_texture_view_count > 0)
@@ -636,6 +718,26 @@ bool GpuTextureSystem::is_valid_view_slot(TextureViewHandle handle) const
     const TextureViewSlot& slot = m_view_slots[handle.index];
 
     return slot.occupied && slot.generation == handle.generation;
+}
+
+TextureViewHandle GpuTextureSystem::find_view(TextureHandle texture, const TextureViewDesc& desc) const
+{
+    if (!is_valid_slot(texture))
+        return {};
+
+    const TextureSlot& slot = m_texture_slots[texture.index];
+    for (TextureViewHandle handle : slot.views)
+    {
+        if (!is_valid_view_slot(handle))
+            continue;
+
+        const TextureViewSlot& view = m_view_slots[handle.index];
+
+        if (view.desc == desc)
+            return handle;
+    }
+
+    return {};
 }
 
 bool GpuTextureSystem::ensure_texture_slot(TextureHandle handle)
@@ -733,7 +835,6 @@ void GpuTextureSystem::process_pending_views()
             continue;
 
         TextureViewSlot& view_slot = m_view_slots[handle.index];
-
         if (!view_slot.pending)
             continue;
 
@@ -742,12 +843,9 @@ void GpuTextureSystem::process_pending_views()
 
         TextureSlot& texture_slot = m_texture_slots[view_slot.texture.index];
 
+        // Upload completion will enqueue the view again
         if (texture_slot.state != GpuTextureState::Resident || !texture_slot.image)
-        {
-            // Keep waiting until the texture is resident
-            m_pending_views.push_back(handle);
             continue;
-        }
 
         if (create_gpu_view(view_slot, *texture_slot.image))
             view_slot.pending = false;
@@ -768,6 +866,36 @@ void GpuTextureSystem::enqueue_pending(TextureHandle handle)
 
     slot.pending = true;
     m_pending_textures.push_back(handle);
+}
+
+bool GpuTextureSystem::retain_cpu_texture(TextureHandle handle)
+{
+    TextureSlot& slot = m_texture_slots[handle.index];
+    if (slot.cpu_reference_acquired)
+        return true;
+
+    if (!m_texture_system.retain_gpu(handle))
+        return false;
+
+    slot.cpu_reference_acquired = true;
+
+    return true;
+}
+
+void GpuTextureSystem::update_residency_request(TextureHandle handle)
+{
+    TextureSlot& slot = m_texture_slots[handle.index];
+
+    const bool requested = slot.manually_resident || slot.reference_count > 0;
+    if (slot.requested_resident == requested)
+        return;
+
+    slot.requested_resident = requested;
+
+    if (requested && slot.state == GpuTextureState::NotResident)
+        slot.state = GpuTextureState::UploadPending;
+
+    enqueue_pending(handle);
 }
 
 }

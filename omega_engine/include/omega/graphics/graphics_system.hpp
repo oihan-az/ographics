@@ -15,6 +15,7 @@
 #include <omega/texture/texture_system.hpp>
 #include <omega/texture/gpu_texture_system.hpp>
 #include <omega/material/material_system.hpp>
+#include <omega/material/material_usage_system.hpp>
 
 #include <omega/core/performance/performance_system.hpp>
 #include <omega/graphics/performance/gpu_memory_monitor.hpp>
@@ -34,12 +35,14 @@ namespace omega
 {
 
 class PlatformSystem;
+class ComponentSystem;
 
 class GraphicsSystem
 {
   public:
-    GraphicsSystem(const std::string& application_name, uint32_t max_frames_in_flight, 
-                   PlatformSystem& platform, EventSystem& events, PerformanceSystem& performance);
+    GraphicsSystem(const std::string& application_name, uint32_t max_frames_in_flight,
+                   PlatformSystem& platform, EventSystem& events, ComponentSystem& components, 
+                   PerformanceSystem& performance);
     ~GraphicsSystem();
 
     void start_frame();
@@ -76,6 +79,7 @@ class GraphicsSystem
     TextureViewHandle missing_texture_view() const;
 
     MaterialSystem& materials();
+    MaterialUsageSystem& materials_usage();
 
     ogfx::CommandBuffer& current_command_buffer();
 
@@ -112,11 +116,6 @@ class GraphicsSystem
     std::vector<Frame> m_frames;
     std::vector<std::unique_ptr<ogfx::Semaphore>> m_render_finished;
 
-    orenderer::Renderer m_renderer;
-
-    MeshSystem m_meshes;
-    GpuMeshSystem m_gpu_meshes;
-
     TextureSystem m_textures;
     GpuTextureSystem m_gpu_textures;
 
@@ -124,6 +123,12 @@ class GraphicsSystem
     TextureViewHandle m_missing_texture_view;
 
     MaterialSystem m_materials;
+    MaterialUsageSystem m_materials_usage;
+
+    orenderer::Renderer m_renderer;
+
+    MeshSystem m_meshes;
+    GpuMeshSystem m_gpu_meshes;
 
     void wait_frame();
     void complete_uploads();

@@ -1,129 +1,104 @@
 #ifndef OMEGA_MATERIAL_DATA_FEATURE_HPP
 #define OMEGA_MATERIAL_DATA_FEATURE_HPP
 
+#include <omega/material/gpu_material_storage.hpp>
+
 #include <orenderer/render_feature.hpp>
-#include <orendergraph/node_context/resource_set_context.hpp>
 #include <orendergraph/resource_handle.hpp>
 
-#include <omega/graphics/resources/resource_set_cache.hpp>
-#include <omega/material/material_handle.hpp>
-#include <omega/material/materials/opaque_material.hpp>
-#include <omega/material/materials/pbr_opaque_material.hpp>
-#include <omega/texture/texture_handle.hpp>
 #include <omega/texture/texture_view_handle.hpp>
 
-#include <cstdint>
+#include <any>
+#include <functional>
 #include <memory>
+#include <typeindex>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
-
-namespace ogfx
-{
-class Sampler;
-class ImageView;
-class ResourceSet;
-} // namespace ogfx
-
-namespace orendergraph
-{
-class RenderGraph;
-template <typename TContext> class RenderGraphNode;
-} // namespace orendergraph
 
 namespace omega
 {
 
-class ComponentSystem;
 class GraphicsSystem;
+class MaterialUsageSystem;
 
 struct MaterialDataFeatureDesc
 {
-    ComponentSystem& components;
     GraphicsSystem& graphics;
 };
 
 class MaterialDataFeature : public orenderer::IRenderFeature
 {
   public:
-    using OpaqueHandle = MaterialHandle<OpaqueMaterial>;
-    using PbrHandle = MaterialHandle<PbrOpaqueMaterial>;
-
     MaterialDataFeature(const MaterialDataFeatureDesc& desc);
+    ~MaterialDataFeature() override;
 
     void build(orenderer::RenderFeatureContext& ctx) override;
+
+    template <typename T> void register_material();
+
+    template <typename T>
+    const ogfx::ResourceSetLayoutDesc& resource_set_layout_desc() const;
+
+    template <typename T>
+    const ogfx::ResourceSet* resource_set(uint32_t frame_index, MaterialHandle<T> handle) const;
+
+    template <typename T>
+    bool is_ready(uint32_t frame_index, MaterialHandle<T> handle) const;
+
+    template <typename T>
+    MaterialHandle<T> create_default_material(T material);
+
+    template <typename T>
+    MaterialHandle<T> default_material() const;
 
     orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>* node() const
     {
         return m_node;
     }
 
-    const ogfx::ResourceSetLayoutDesc& opaque_layout_desc() const
-    {
-        return m_opaque_layout_desc;
-    }
-
-    const ogfx::ResourceSetLayoutDesc& pbr_layout_desc() const
-    {
-        return m_pbr_layout_desc;
-    }
-
-    const ogfx::ResourceSet* opaque_set(uint32_t frame_index, OpaqueHandle handle) const;
-    const ogfx::ResourceSet* pbr_set(uint32_t frame_index, PbrHandle handle) const;
-
-    OpaqueHandle default_opaque_material() const
-    {
-        return m_default_opaque;
-    }
-    PbrHandle default_pbr_material() const
-    {
-        return m_default_pbr;
-    }
-
   private:
-    template <typename T> struct MaterialResources
+    struct RegisteredMaterial
     {
-        using Handle = MaterialHandle<T>;
-        using Hash = MaterialHandleHash<T>;
+        std::unique_ptr<IGpuMaterialStorage> storage;
 
-        std::unique_ptr<ResourceSetCache<Handle, Hash>> sets;
+        uint32_t layout_index = 0;
 
-        std::unordered_set<Handle, Hash> active;
-        std::unordered_set<Handle, Hash> ready;
-    };
-
-    struct FrameResources
-    {
-        MaterialResources<OpaqueMaterial> opaque;
-        MaterialResources<PbrOpaqueMaterial> pbr;
+        std::any default_material;
     };
 
     MaterialDataFeatureDesc m_desc;
 
-    OpaqueHandle m_default_opaque{};
-    PbrHandle m_default_pbr{};
+    std::unordered_map<std::type_index, RegisteredMaterial> m_storages;
 
-    std::vector<FrameResources> m_frame_resources;
-
-    std::unordered_map<TextureHandle, TextureViewHandle, TextureHandleHash> m_texture_views;
+    std::vector<std::function<void()>> m_default_material_cleanup;
 
     orendergraph::ResourceHandle<ogfx::Sampler> m_sampler;
 
-    ogfx::ResourceSetLayoutDesc m_opaque_layout_desc;
-    ogfx::ResourceSetLayoutDesc m_pbr_layout_desc;
-
     orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>* m_node = nullptr;
 
-    void create_resource_layouts();
+    template <typename T> const GpuMaterialStorage<T>* find_storage() const;
+
     void create_resources(orendergraph::RenderGraph& rg);
-    void create_frame_resources(orendergraph::RenderGraph& rg);
     void add_node(orendergraph::RenderGraph& rg);
 
-    void update_materials(orendergraph::RenderGraph& rg, FrameResources& frame);
+    void synchronize(orendergraph::RenderGraph& rg);
 
-    const ogfx::ImageView* resolve_texture(TextureHandle texture);
+    void release_resources();
+};
+
+template <typename... TMaterials>
+class TypedMaterialDataFeature : public MaterialDataFeature
+{
+  public:
+    TypedMaterialDataFeature(const MaterialDataFeatureDesc& desc)
+        : MaterialDataFeature(desc)
+    {
+        (register_material<TMaterials>(), ...);
+    }
 };
 
 } // namespace omega
+
+#include <omega/graphics/pipelines/raster_pipeline/features/material_data_feature.tpp>
 
 #endif // OMEGA_MATERIAL_DATA_FEATURE_HPP

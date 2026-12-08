@@ -32,6 +32,7 @@ bool TextureSystem::create_texture(const TextureAsset& asset, TextureHandle& out
 
     TextureSlot& slot = m_texture_slots[texture_index];
     slot.occupied = true;
+    slot.gpu_references = 0;
 
     const TextureHandle handle{texture_index, slot.generation};
 
@@ -48,15 +49,14 @@ bool TextureSystem::create_texture(const TextureAsset& asset, TextureHandle& out
 bool TextureSystem::release_texture(TextureHandle handle)
 {
     if (!handle.is_valid() || handle.index >= m_texture_slots.size())
-    {
         return false;
-    }
 
     TextureSlot& slot = m_texture_slots[handle.index];
     if (!slot.occupied || slot.generation != handle.generation)
-    {
         return false;
-    }
+
+    if (slot.gpu_references != 0)
+        return false;
 
     slot.occupied = false;
     slot.data = {};
@@ -107,6 +107,30 @@ const TextureData* TextureSystem::get(TextureHandle handle) const
 uint32_t TextureSystem::texture_count() const
 {
     return m_texture_count;
+}
+
+bool TextureSystem::retain_gpu(TextureHandle handle)
+{
+    if (!get(handle))
+        return false;
+
+    ++m_texture_slots[handle.index].gpu_references;
+
+    return true;
+}
+
+bool TextureSystem::release_gpu(TextureHandle handle)
+{
+    if (!get(handle))
+        return false;
+
+    TextureSlot& slot = m_texture_slots[handle.index];
+    if (slot.gpu_references == 0)
+        return false;
+
+    --slot.gpu_references;
+
+    return true;
 }
 
 } // namespace omega

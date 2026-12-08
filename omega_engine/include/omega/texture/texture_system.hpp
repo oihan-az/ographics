@@ -13,6 +13,7 @@ namespace omega
 {
 
 class EventSystem;
+class GpuTextureSystem;
 
 class TextureSystem
 {
@@ -32,6 +33,9 @@ class TextureSystem
     {
         uint32_t generation = 0;
         bool occupied = false;
+
+        uint32_t gpu_references = 0;
+
         TextureData data;
     };
 
@@ -39,6 +43,11 @@ class TextureSystem
     std::vector<uint32_t> m_free_texture_indices;
 
     uint32_t m_texture_count = 0;
+
+    friend class GpuTextureSystem;
+
+    bool retain_gpu(TextureHandle handle);
+    bool release_gpu(TextureHandle handle);
 
     EventSystem& m_events;
 };
