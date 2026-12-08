@@ -8,11 +8,24 @@ struct ShadowDrawConstants
 
 struct VSInput
 {
-    [[vk::location(0)]] float3 position : POSITION;
+    float3 position : POSITION;
+    float2 uv : TEXCOORD0;
 };
 
-float4 VSMain(VSInput input) : SV_Position
+struct VSOutput
 {
+    float4 position : SV_Position;
+    float2 uv : TEXCOORD0;
+};
+
+VSOutput VSMain(VSInput input)
+{
+    VSOutput output;
+
     const float4 world_position = mul(constants.model, float4(input.position, 1.0f));
-    return mul(constants.light_view_projection, world_position);
+
+    output.position = mul(constants.light_view_projection, world_position);
+    output.uv = input.uv;
+
+    return output;
 }

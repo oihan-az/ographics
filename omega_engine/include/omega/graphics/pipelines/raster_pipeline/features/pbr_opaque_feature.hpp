@@ -50,7 +50,7 @@ class CameraSystem;
 class GraphicsSystem;
 class LightDataFeature;
 class ShadowDataFeature;
-template <typename Handle, typename Hash> class ResourceSetCache;
+class MaterialDataFeature;
 
 struct PbrOpaqueRenderFeatureDesc
 {
@@ -66,6 +66,7 @@ struct PbrOpaqueRenderFeatureDesc
 
     LightDataFeature& lights;
     ShadowDataFeature& shadows;
+    MaterialDataFeature& materials;
 
     ComponentSystem& components;
     EventSystem& events;
@@ -90,33 +91,14 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
     orendergraph::ResourceHandle<ogfx::ImageView> depth_image_view() const { return m_depth_image_view; }
 
   private:
-    using PbrMaterialHandle = MaterialHandle<PbrOpaqueMaterial>;
-    using PbrMaterialHash = MaterialHandleHash<PbrOpaqueMaterial>;
-
-    struct FrameResources
-    {
-        bool materials_initialized = false;
-        bool default_material_acquired = false;
-
-        std::unordered_map<Entity, PbrMaterialHandle, EntityHash> renderable_materials;
-        std::unique_ptr<ResourceSetCache<PbrMaterialHandle, PbrMaterialHash>> material_resource_sets;
-        std::unordered_set<PbrMaterialHandle, PbrMaterialHash> pending_materials;
-    };
 
     PbrOpaqueRenderFeatureDesc m_desc;
-    PbrMaterialHandle m_default_material{};
-
-    FrameEventQueue<ComponentEvent<PbrOpaqueRenderable>> m_renderable_events;
-
-    std::vector<FrameResources> m_frame_resources;
-    std::unordered_map<TextureHandle, TextureViewHandle, TextureHandleHash> m_texture_views;
 
     orendergraph::RenderGraphNode<orendergraph::RasterContext>* m_pbr_node = nullptr;
     orendergraph::ResourceHandle<ogfx::Image> m_out_image;
     orendergraph::ResourceHandle<ogfx::ImageView> m_out_image_view;
     orendergraph::ResourceHandle<ogfx::Image> m_depth_image;
     orendergraph::ResourceHandle<ogfx::ImageView> m_depth_image_view;
-    orendergraph::ResourceHandle<ogfx::Sampler> m_sampler;
     orendergraph::ResourceHandle<ogfx::Sampler> m_environment_sampler;
     orendergraph::ResourceHandle<ogfx::Sampler> m_brdf_lut_sampler;
     orendergraph::ResourceHandle<ogfx::Sampler> m_shadow_sampler;
@@ -124,7 +106,6 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
 
     void validate_shadow_limits(orendergraph::RenderGraph& rg);
 
-    void create_frame_resources(orendergraph::RenderGraph& rg);
     void create_output_resources(orendergraph::RenderGraph& rg);
     void create_resources(orendergraph::RenderGraph& rg);
     void add_node(orendergraph::RenderGraph& rg);
@@ -133,16 +114,10 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
     void describe_resource_layouts(orendergraph::RasterContext::Desc& desc);
     void describe_resource_sets(orendergraph::RasterContext::Desc& desc);
 
-    void pre_execute(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
-                     orendergraph::RenderGraphNode<orendergraph::RasterContext>& node);
-
-
-    void update_materials(FrameResources& frame);
-
-    void execute(ogfx::CommandBuffer& cmd, FrameResources& frame);
-    void bind_frame_sets(ogfx::CommandBuffer& cmd, const FrameResources& frame);
+    void execute(ogfx::CommandBuffer& cmd);
+    void bind_frame_sets(ogfx::CommandBuffer& cmd);
     void push_frame_constants(ogfx::CommandBuffer& cmd);
-    void draw_renderables(ogfx::CommandBuffer& cmd, FrameResources& frame);
+    void draw_renderables(ogfx::CommandBuffer& cmd);
 };
 
 } // namespace omega

@@ -1,4 +1,5 @@
 #include <omega/graphics/pipelines/raster_pipeline/features/shadow_map_gen.hpp>
+#include <omega/graphics/pipelines/raster_pipeline/features/material_data_feature.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/node_context/raster_context.hpp>
@@ -21,6 +22,8 @@
 #include <omega/mesh/vertex.hpp>
 #include <omega/renderable/opaque_renderable.hpp>
 #include <omega/transform/transform_system.hpp>
+#include <omega/material/material_system.hpp>
+#include <omega/material/materials/opaque_material.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -41,6 +44,20 @@ struct ShadowDrawConstants
     Matrix4 model;
     Matrix4 light_view_projection;
 };
+
+struct ShadowAlphaConstants
+{
+    float alpha_factor = 1.0f;
+    float alpha_cutoff = 0.5f;
+    uint32_t flags = 0;
+    uint32_t padding = 0;
+};
+
+static_assert(sizeof(ShadowDrawConstants) == 128);
+static_assert(sizeof(ShadowAlphaConstants) == 16);
+
+constexpr uint32_t alpha_mask_enabled = 1u << 0;
+constexpr uint32_t has_base_color = 1u << 1;
 
 uint32_t tile_resolution(uint32_t requested, const ShadowAtlasSettings& settings)
 {
@@ -868,70 +885,89 @@ void ShadowMapGen::transition_all(orendergraph::RenderGraph& rg, ogfx::CommandBu
 void ShadowMapGen::draw_shadow_casters(ogfx::CommandBuffer& cmd, const Matrix4& view_projection)
 {
     auto& ctx = m_shadow_node->context();
-    auto& gpu_meshes = m_desc.graphics.gpu_meshes();
 
-    for (Entity entity : m_desc.components.entities_with<ShadowCaster>())
+    const ogfx::ResourceSet* bound_material = nullptr;
+
+    for (const ShadowCasterDraw& caster : m_shadow_casters)
     {
-        const auto renderables = m_desc.components.get_derived<OpaqueRenderable>(entity);
-        for (const OpaqueRenderable* renderable : renderables)
+        const GpuMeshDrawData& draw_data = caster.mesh;
+
+        for (const GpuMeshVertexBinding& binding : draw_data.vertex_bindings)
         {
-            if (!renderable)
-                continue;
+            ogfx::VertexBufferBindInfo bind{};
+            bind.buffer = binding.buffer;
+            bind.binding = binding.binding;
+            bind.offset = binding.offset;
 
-            if (!gpu_meshes.is_resident(renderable->mesh))
-            {
-                gpu_meshes.make_resident(renderable->mesh);
-                continue;
-            }
+            cmd.bind_vertex_buffer(bind);
+        }
 
-            const GpuMeshDrawData draw_data = gpu_meshes.get_draw_data(renderable->mesh);
-            if (!draw_data.is_valid())
-                continue;
+        if (draw_data.is_indexed())
+        {
+            ogfx::IndexBufferBindInfo bind{};
+            bind.buffer = draw_data.index_buffer;
+            bind.offset = draw_data.index_offset;
+            bind.index_type = draw_data.index_type;
 
-            for (const GpuMeshVertexBinding& binding : draw_data.vertex_bindings)
-            {
-                ogfx::VertexBufferBindInfo bind{};
-                bind.buffer = binding.buffer;
-                bind.binding = binding.binding;
-                bind.offset = binding.offset;
-                cmd.bind_vertex_buffer(bind);
-            }
+            cmd.bind_index_buffer(bind);
+        }
 
-            if (draw_data.is_indexed())
-            {
-                ogfx::IndexBufferBindInfo bind{};
-                bind.buffer = draw_data.index_buffer;
-                bind.offset = draw_data.index_offset;
-                bind.index_type = draw_data.index_type;
-                cmd.bind_index_buffer(bind);
-            }
+        // Bind the opaque material resource set when necessary.
+        if (bound_material != caster.material_set)
+        {
+            ogfx::ResourceSetBindInfo bind{};
+            bind.layout = ctx.pipeline_layout;
+            bind.pipeline_type = ogfx::PipelineType::Graphics;
+            bind.set_index = 0;
+            bind.resource_set = const_cast<ogfx::ResourceSet*>(caster.material_set);
 
-            ShadowDrawConstants constants{};
-            constants.model = m_desc.transforms.get_world_matrix(entity);
-            constants.light_view_projection = view_projection;
+            cmd.bind_resource_set(bind);
 
-            ogfx::InlineConstantsInfo push{};
-            push.layout = ctx.pipeline_layout;
-            push.stages = ogfx::ShaderStageFlags::Vertex;
-            push.offset = 0;
-            push.size = sizeof(constants);
-            push.data = &constants;
-            cmd.set_inline_constants(push);
+            bound_material = caster.material_set;
+        }
 
-            if (draw_data.is_indexed())
-            {
-                ogfx::DrawIndexedInfo draw{};
-                draw.index_count = draw_data.index_count;
-                draw.first_index = 0;
-                cmd.draw_indexed(draw);
-            }
-            else
-            {
-                ogfx::DrawInfo draw{};
-                draw.vertex_count = draw_data.vertex_count;
-                draw.first_vertex = 0;
-                cmd.draw(draw);
-            }
+        // Vertex constants
+        ShadowDrawConstants constants{};
+        constants.model = caster.model;
+        constants.light_view_projection = view_projection;
+
+        ogfx::InlineConstantsInfo push{};
+        push.layout = ctx.pipeline_layout;
+        push.stages = ogfx::ShaderStageFlags::Vertex;
+        push.offset = 0;
+        push.size = sizeof(constants);
+        push.data = &constants;
+
+        cmd.set_inline_constants(push);
+
+        // Fragment constants
+        ShadowAlphaConstants alpha{};
+        alpha.alpha_factor = caster.alpha_factor;
+        alpha.alpha_cutoff = caster.alpha_cutoff;
+        alpha.flags = caster.flags;
+
+        push.stages = ogfx::ShaderStageFlags::Fragment;
+        push.offset = sizeof(ShadowDrawConstants);
+        push.size = sizeof(alpha);
+        push.data = &alpha;
+
+        cmd.set_inline_constants(push);
+
+        if (draw_data.is_indexed())
+        {
+            ogfx::DrawIndexedInfo draw{};
+            draw.index_count = draw_data.index_count;
+            draw.first_index = 0;
+
+            cmd.draw_indexed(draw);
+        }
+        else
+        {
+            ogfx::DrawInfo draw{};
+            draw.vertex_count = draw_data.vertex_count;
+            draw.first_vertex = 0;
+
+            cmd.draw(draw);
         }
     }
 }
@@ -1017,18 +1053,36 @@ void ShadowMapGen::add_node(orendergraph::RenderGraph& rg)
             desc.render_pass_desc.attachments = {depth};
             desc.framebuffers_desc.clear();
 
-            const std::filesystem::path path = std::filesystem::path("shaders") / ("shadows/shadow_map.vert." OGRAPHICS_SHADER_FORMAT);
+            const std::filesystem::path shader_dir = "shaders";
+
             ogfx::ShaderDesc vertex{};
             vertex.stage = ogfx::ShaderStage::Vertex;
             vertex.entry_point = "VSMain";
-            vertex.bytecode = load_shader(path);
+            vertex.bytecode = load_shader(shader_dir / ("shadows/shadow_map.vert." OGRAPHICS_SHADER_FORMAT));
             desc.vertex_shader_desc = vertex;
+            
+            ogfx::ShaderDesc fragment{};
+            fragment.stage = ogfx::ShaderStage::Fragment;
+            fragment.entry_point = "PSMain";
+            fragment.bytecode = load_shader(shader_dir / ("shadows/shadow_map.frag." OGRAPHICS_SHADER_FORMAT));
+            desc.fragment_shader_desc = fragment;
 
-            ogfx::InlineConstantRange constants{};
-            constants.stages = ogfx::ShaderStageFlags::Vertex;
-            constants.offset = 0;
-            constants.size = sizeof(ShadowDrawConstants);
-            desc.inline_constants_ranges.push_back(constants);
+            ogfx::InlineConstantRange vertex_constants{};
+            vertex_constants.stages = ogfx::ShaderStageFlags::Vertex;
+            vertex_constants.offset = 0;
+            vertex_constants.size = sizeof(ShadowDrawConstants);
+
+            desc.inline_constants_ranges.push_back(vertex_constants);
+
+            ogfx::InlineConstantRange fragment_constants{};
+            fragment_constants.stages = ogfx::ShaderStageFlags::Fragment;
+            fragment_constants.offset = sizeof(ShadowDrawConstants);
+            fragment_constants.size = sizeof(ShadowAlphaConstants);
+
+            desc.inline_constants_ranges.push_back(fragment_constants);
+
+            // Set 0: shared opaque material
+            desc.resource_set_layouts_desc.push_back(m_desc.materials.opaque_layout_desc());
 
             desc.vertex_input = standard_vertex_layout();
             desc.input_assembly.topology = ogfx::PrimitiveTopology::TriangleList;
@@ -1072,6 +1126,8 @@ void ShadowMapGen::add_node(orendergraph::RenderGraph& rg)
 
             retire_empty_atlas_pages();
             collect_retired_atlas_pages(rg);
+
+            collect_shadow_casters();
 
             initialize_atlas_fallback(rg, cmd);
             transition_all(rg, cmd, true);
@@ -1205,6 +1261,74 @@ uint32_t ShadowMapGen::local_shadow_resolution(const ShadowLodRegistry& registry
         return it->second.desired_resolution;
 
     return tile_resolution(configured_resolution, m_atlases.settings());
+}
+
+void ShadowMapGen::collect_shadow_casters()
+{
+    m_shadow_casters.clear();
+
+    const uint32_t frame_index = m_desc.graphics.current_frame();
+
+    auto& meshes = m_desc.graphics.gpu_meshes();
+    auto& materials = m_desc.graphics.materials();
+    auto& material_data = m_desc.materials;
+
+    const ogfx::ResourceSet* default_set = material_data.opaque_set(frame_index, material_data.default_opaque_material());
+
+    for (Entity entity : m_desc.components.entities_with<ShadowCaster>())
+    {
+        const auto renderables = m_desc.components.get_derived<OpaqueRenderable>(entity);
+
+        for (const OpaqueRenderable* renderable : renderables)
+        {
+            if (!renderable)
+                continue;
+
+            if (!renderable->mesh.is_valid())
+                continue;
+
+            const auto material_handle = renderable->opaque_material(materials);
+            const OpaqueMaterial* material = materials.get(material_handle);
+
+            if (!material)
+                continue;
+
+            if (!meshes.is_resident(renderable->mesh))
+            {
+                meshes.make_resident(renderable->mesh);
+                continue;
+            }
+
+            GpuMeshDrawData draw_data = meshes.get_draw_data(renderable->mesh);
+
+            if (!draw_data.is_valid())
+                continue;
+
+            const bool textured_mask = material->alpha_mask && material->base_color_texture.is_valid();
+
+            // Only textured alpha masks require the actual material texture
+            const ogfx::ResourceSet* material_set = textured_mask ? material_data.opaque_set(frame_index, material_handle) : default_set;
+
+            if (!material_set)
+                continue;
+
+            ShadowCasterDraw draw{};
+            draw.mesh = std::move(draw_data);
+            draw.model = m_desc.transforms.get_world_matrix(entity);
+            draw.material_set = material_set;
+
+            draw.alpha_factor = material->base_color_factor.a;
+            draw.alpha_cutoff = std::clamp(material->alpha_cutoff, 0.0f, 1.0f);
+
+            if (material->alpha_mask)
+                draw.flags |= alpha_mask_enabled;
+
+            if (textured_mask)
+                draw.flags |= has_base_color;
+
+            m_shadow_casters.push_back(std::move(draw));
+        }
+    }
 }
 
 } // namespace omega

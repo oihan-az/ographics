@@ -13,20 +13,13 @@ namespace omega
 template <typename T>
 struct OpaqueMaterialRenderable : public MaterialRenderable<T, OpaqueRenderable>
 {
-    std::optional<AlphaMaskProperties> alpha_mask_properties(
-        MaterialSystem& materials) const override
+    MaterialHandle<OpaqueMaterial> opaque_material(const MaterialSystem& materials) const override
     {
         const T* material = materials.get(this->material);
         if (!material)
-            return std::nullopt;
+            return {};
 
-        AlphaMaskProperties properties{};
-        properties.enabled = material->alpha_mask;
-        properties.cutoff = material->alpha_cutoff;
-        properties.factor = material->base_color_factor.a;
-        properties.texture = material->base_color_texture;
-
-        return properties;
+        return material->opaque_material;
     }
 };
 

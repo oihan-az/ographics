@@ -169,29 +169,27 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root)
     material_handles.reserve(imported_model->materials.size());
     for (const ImportedPbrOpaqueMaterial& imported : imported_model->materials)
     {
-        PbrOpaqueMaterial material;
+        OpaqueMaterial opaque{};
+        opaque.base_color_factor = imported.base_color_factor;
+        opaque.base_color_texture = resolve_texture(imported.base_color_texture);
+        opaque.alpha_mask = imported.alpha_mask;
+        opaque.alpha_cutoff = imported.alpha_cutoff;
 
-        material.base_color_factor = imported.base_color_factor;
-
-        material.alpha_mask = imported.alpha_mask;
-        material.alpha_cutoff = imported.alpha_cutoff;
+        PbrOpaqueMaterial material{};
+        material.opaque_material = m_graphics.materials().create(opaque);
 
         material.metallic_factor = imported.metallic_factor;
         material.roughness_factor = imported.roughness_factor;
-
         material.emissive_factor = imported.emissive_factor;
         material.normal_scale = imported.normal_scale;
         material.occlusion_strength = imported.occlusion_strength;
 
-        material.base_color_texture = resolve_texture(imported.base_color_texture);
         material.metallic_roughness_texture = resolve_texture(imported.metallic_roughness_texture);
         material.normal_texture = resolve_texture(imported.normal_texture);
         material.occlusion_texture = resolve_texture(imported.occlusion_texture);
         material.emissive_texture = resolve_texture(imported.emissive_texture);
 
-        const auto handle = m_graphics.materials().create(material);
-
-        material_handles.push_back(handle);
+        material_handles.push_back(m_graphics.materials().create(material));
     }
 
     std::vector<Entity> node_entities(imported_model->nodes.size());

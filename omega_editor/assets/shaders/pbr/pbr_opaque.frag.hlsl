@@ -18,6 +18,8 @@ struct PSOutput
     float4 color : SV_TARGET0;
 };
 
+// Set 0: Lights
+
 [[vk::binding(0, 0)]]
 StructuredBuffer<DirectionalLight> directional_lights;
 
@@ -27,23 +29,29 @@ StructuredBuffer<PointLight> point_lights;
 [[vk::binding(2, 0)]]
 StructuredBuffer<SpotLight> spot_lights;
 
+// Set 1: Opaque material
+
 [[vk::binding(0, 1)]]
 Texture2D<float4> base_color_texture;
 
 [[vk::binding(1, 1)]]
-Texture2D<float4> metallic_roughness_texture;
+SamplerState material_sampler;
 
-[[vk::binding(2, 1)]]
-Texture2D<float4> normal_texture;
-
-[[vk::binding(3, 1)]]
-Texture2D<float4> occlusion_texture;
-
-[[vk::binding(4, 1)]]
-Texture2D<float4> emissive_texture;
+// Set 2: PBR-specific material
 
 [[vk::binding(0, 2)]]
-SamplerState material_sampler;
+Texture2D<float4> metallic_roughness_texture;
+
+[[vk::binding(1, 2)]]
+Texture2D<float4> normal_texture;
+
+[[vk::binding(2, 2)]]
+Texture2D<float4> occlusion_texture;
+
+[[vk::binding(3, 2)]]
+Texture2D<float4> emissive_texture;
+
+// Set 3: IBL
 
 [[vk::binding(0, 3)]]
 TextureCube<half4> prefiltered_environment;

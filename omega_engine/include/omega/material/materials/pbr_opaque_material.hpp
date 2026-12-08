@@ -1,7 +1,9 @@
-#pragma once
+#ifndef OMEGA_PBR_OPAQUE_MATERIAL_HPP
+#define OMEGA_PBR_OPAQUE_MATERIAL_HPP
 
 #include <omega/core/math/vector3.hpp>
-#include <omega/core/math/vector4.hpp>
+#include <omega/material/material_handle.hpp>
+#include <omega/material/materials/opaque_material.hpp>
 #include <omega/texture/texture_handle.hpp>
 
 namespace omega
@@ -9,14 +11,7 @@ namespace omega
 
 struct PbrOpaqueMaterial
 {
-    // Base color
-    Vector4 base_color_factor{1.0f};
-
-    TextureHandle base_color_texture{};
-
-    // Alpha masking
-    bool alpha_mask = false;
-    float alpha_cutoff = 0.5f;
+    MaterialHandle<OpaqueMaterial> opaque_material{};
 
     // Metallic-roughness workflow
     float metallic_factor = 1.0f;
@@ -38,3 +33,5 @@ struct PbrOpaqueMaterial
 };
 
 } // namespace omega
+
+#endif // OMEGA_PBR_OPAQUE_MATERIAL_HPP

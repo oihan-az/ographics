@@ -15,8 +15,7 @@
 #include <omega/graphics/pipelines/raster_pipeline/features/light_data_feature.hpp>
 #include <omega/graphics/pipelines/raster_pipeline/features/shadow_data_feature.hpp>
 #include <omega/graphics/pipelines/raster_pipeline/features/volumetric_fog_feature.hpp>
-
-#include <omega_editor/rendering/ui_feature.hpp>
+#include <omega/graphics/pipelines/raster_pipeline/features/material_data_feature.hpp>
 
 namespace omega_editor
 {
@@ -54,10 +53,14 @@ void UIPipeline::setup(UIPipelineDesc& desc)
     omega::BrdfLutGenDesc brdf_lut_desc{};
     m_brdf_lut_gen = &add_feature<omega::BrdfLutGen>(brdf_lut_desc, "BRDF LUT Gen.");
 
+    omega::MaterialDataFeatureDesc material_data_desc{desc.components, desc.graphics};
+    auto material_data_feature = &add_feature<omega::MaterialDataFeature>(material_data_desc, "Material Data Sync");
+
     omega::ShadowMapGenDesc shadow_map_gen_desc
     {
         desc.camera,
         desc.camera_type,
+        *material_data_feature,
         desc.components,
         desc.events,
         desc.transforms,
@@ -66,6 +69,8 @@ void UIPipeline::setup(UIPipelineDesc& desc)
     };
 
     m_shadow_map_gen = &add_feature<omega::ShadowMapGen>(shadow_map_gen_desc, "Shadow Map Gen.");
+
+    m_render_graph.add_explicit_dependency(material_data_feature->node(), m_shadow_map_gen->node());
 
     omega::ShadowDataFeatureDesc shadow_data_desc
     {
@@ -101,6 +106,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
         m_brdf_lut_gen->brdf_lut_view(),
         *m_light_data_feature,
         *m_shadow_data_feature,
+        *material_data_feature,
         desc.components,
         desc.events,
         desc.transforms,

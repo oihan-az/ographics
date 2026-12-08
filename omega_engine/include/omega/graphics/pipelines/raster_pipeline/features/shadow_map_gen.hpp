@@ -28,6 +28,8 @@
 #include <omega/camera/camera_type.hpp>
 #include <omega/transform/transform.hpp>
 
+#include <omega/mesh/gpu_mesh_system.hpp>
+
 #include <cstdint>
 #include <deque>
 #include <optional>
@@ -38,6 +40,7 @@
 namespace ogfx
 {
 class CommandBuffer;
+class ResourceSet;
 } // namespace ogfx
 
 namespace orendergraph
@@ -55,6 +58,7 @@ class EventSystem;
 class TransformSystem;
 class CameraSystem;
 class GraphicsSystem;
+class MaterialDataFeature;
 
 enum class ShadowMapType : uint8_t
 {
@@ -67,6 +71,8 @@ struct ShadowMapGenDesc
 {
     Entity camera;
     CameraType camera_type = CameraType::Perspective;
+
+    MaterialDataFeature& materials;
 
     ComponentSystem& components;
     EventSystem& events;
@@ -253,6 +259,21 @@ class ShadowMapGen : public orenderer::IRenderFeature
     void draw_shadow_casters(ogfx::CommandBuffer& cmd, const Matrix4& view_projection);
 
     const ShadowRegistry& registry(ShadowMapType type) const;
+
+    struct ShadowCasterDraw
+    {
+        GpuMeshDrawData mesh;
+        Matrix4 model{1.0f};
+
+        const ogfx::ResourceSet* material_set = nullptr;
+
+        float alpha_factor = 1.0f;
+        float alpha_cutoff = 0.5f;
+
+        uint32_t flags = 0;
+    };
+    std::vector<ShadowCasterDraw> m_shadow_casters;
+    void collect_shadow_casters();
 };
 
 } // namespace omega
