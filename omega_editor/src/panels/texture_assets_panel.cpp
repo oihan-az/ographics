@@ -2,6 +2,7 @@
 
 #include <omega_editor/assets/texture_thumbnail_cache.hpp>
 #include <omega_editor/widgets/asset_thumbnail.hpp>
+#include <omega_editor/widgets/texture_drag_drop.hpp>
 
 #include <omega/texture/gpu_texture_system.hpp>
 #include <omega/texture/texture_system.hpp>
@@ -93,18 +94,22 @@ void TextureAssetsPanel::render()
 
     const auto items = collect_assets();
 
-    m_browser.render(items, {"Dimensions", "Mips", "Layers", "GPU State", "References", "Pinned"},
-        [this, previous_selection](const widgets::AssetBrowserKey& key) -> std::optional<ImTextureID>
+    m_browser.render(
+        items,
+        {"Dimensions", "Mips", "Layers", "GPU State", "References", "Pinned"},
+        [this, previous_selection](const widgets::AssetBrowserKey& key)
         {
-            if (!m_thumbnails)
-                return std::nullopt;
-
             const omega::TextureHandle handle{key.index, key.generation};
+
             const uint32_t layer = previous_selection && *previous_selection == key
                                    ? static_cast<uint32_t>(m_preview_layer)
                                    : 0u;
 
-            return m_thumbnails->get_thumbnail(handle, layer);
+            return get_thumbnail(handle, layer);
+        },
+        [](const widgets::AssetBrowserKey& key)
+        {
+            widgets::begin_texture_drag(omega::TextureHandle{key.index, key.generation});
         });
 
     if (previous_selection != m_browser.selected())
@@ -196,6 +201,42 @@ void TextureAssetsPanel::render_toolbar()
 void TextureAssetsPanel::set_thumbnail_cache(TextureThumbnailCache& thumbnails)
 {
     m_thumbnails = &thumbnails;
+}
+
+bool TextureAssetsPanel::select(omega::TextureHandle handle)
+{
+    if (!m_textures.get(handle))
+        return false;
+
+    const auto key = widgets::asset_browser_key(handle);
+
+    if (m_browser.selected() != key)
+        m_preview_layer = 0;
+
+    m_resident_only = false;
+
+    m_browser.select(key);
+
+    return true;
+}
+
+omega::TextureHandle TextureAssetsPanel::selected() const
+{
+    const auto& selection = m_browser.selected();
+    if (!selection || selection->type != typeid(omega::TextureHandle))
+        return {};
+
+    const omega::TextureHandle handle{selection->index, selection->generation};
+
+    return m_textures.get(handle) ? handle : omega::TextureHandle{};
+}
+
+std::optional<ImTextureID> TextureAssetsPanel::get_thumbnail(omega::TextureHandle handle, uint32_t array_layer)
+{
+    if (!m_thumbnails)
+        return std::nullopt;
+
+    return m_thumbnails->get_thumbnail(handle, array_layer);
 }
 
 std::vector<widgets::AssetBrowserItem> TextureAssetsPanel::collect_assets() const

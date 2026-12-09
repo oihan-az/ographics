@@ -9,10 +9,10 @@
 namespace omega_editor
 {
 
-MaterialInspectionPanel::MaterialInspectionPanel(omega::MaterialSystem& materials,
-                                                 const MaterialEditorRegistry& editors,
-                                                 MaterialAssetsPanel& assets)
-    : m_materials(materials), m_editors(editors), m_assets(assets)
+MaterialInspectionPanel::MaterialInspectionPanel(omega::MaterialSystem& materials, omega::TextureSystem& textures,
+                                                const MaterialEditorRegistry& editors,
+                                                MaterialAssetsPanel& assets)
+    : m_materials(materials), m_textures(textures), m_editors(editors), m_assets(assets)
 {
 }
 
@@ -50,19 +50,38 @@ void MaterialInspectionPanel::render()
     ImGui::Separator();
     ImGui::Spacing();
 
-    std::optional<widgets::AssetBrowserKey> navigation_target;
+    std::optional<widgets::AssetBrowserKey> material_navigation;
+    std::optional<omega::TextureHandle> texture_navigation;
 
-    MaterialEditorContext ctx{m_materials, m_editors,
-                              [&](const widgets::AssetBrowserKey& key) { navigation_target = key; }};
+    MaterialEditorContext ctx{m_materials,
+                              m_editors,
+
+                              [&](const widgets::AssetBrowserKey& key) { material_navigation = key; },
+
+                              m_textures,
+                              m_texture_thumbnail,
+
+                              [&](omega::TextureHandle handle) { texture_navigation = handle; }};
 
     editor->edit(*selected, m_materials, ctx);
 
-    if (navigation_target)
-        m_assets.select(*navigation_target);
+    if (material_navigation)
+        m_assets.select(*material_navigation);
+
+    if (texture_navigation && m_select_texture)
+        m_select_texture(*texture_navigation);
 
     ImGui::PopID();
     ImGui::PopID();
     ImGui::PopID();
+}
+
+void MaterialInspectionPanel::set_texture_callbacks(
+    std::function<std::optional<ImTextureID>(omega::TextureHandle)> thumbnail,
+    std::function<void(omega::TextureHandle)> select)
+{
+    m_texture_thumbnail = std::move(thumbnail);
+    m_select_texture = std::move(select);
 }
 
 } // namespace omega_editor

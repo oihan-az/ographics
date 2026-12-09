@@ -17,6 +17,7 @@
 #include <omega_editor/panels/texture_assets_panel.hpp>
 #include <omega_editor/panels/material_assets_panel.hpp>
 #include <omega_editor/panels/material_inspection_panel.hpp>
+#include <omega_editor/panels/texture_inspection_panel.hpp>
 
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega_editor/render_feature_editor/render_feature_editor_registry.hpp>
@@ -89,7 +90,8 @@ class Editor
     RenderFeaturesPanel m_render_features_content{m_render_feature_editors};
     TextureAssetsPanel m_texture_assets_content{m_engine.graphics().textures(), m_engine.graphics().gpu_textures()};
     MaterialAssetsPanel m_material_assets_content{m_engine.graphics().materials(), m_engine.graphics().materials_usage(), m_material_editors};
-    MaterialInspectionPanel m_material_inspection_content{m_engine.graphics().materials(), m_material_editors, m_material_assets_content};
+    MaterialInspectionPanel m_material_inspection_content{m_engine.graphics().materials(), m_engine.graphics().textures(), m_material_editors, m_material_assets_content};
+    TextureInspectionPanel m_texture_inspection_content{m_engine.graphics().textures(), m_engine.graphics().gpu_textures(), m_texture_assets_content};
 
     void render_panels();
 

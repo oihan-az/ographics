@@ -52,12 +52,30 @@ void Editor::initialize()
 
     m_hierarchy_panel.set_content(m_hierarchy_content);
     m_properties_panel.add_content(m_inspection_content);
+    m_properties_panel.add_content(m_texture_inspection_content);
     m_properties_panel.add_content(m_material_inspection_content);
     m_properties_panel.add_content(m_editor_camera_content);
     m_properties_panel.add_content(m_performance_content);
     m_properties_panel.add_content(m_render_features_content);
     m_assets_panel.add_content(m_texture_assets_content);
     m_assets_panel.add_content(m_material_assets_content);
+
+    m_material_inspection_content.set_texture_callbacks(
+        [this](omega::TextureHandle handle) 
+        { 
+            return m_texture_assets_content.get_thumbnail(handle); 
+        },
+
+        [this](omega::TextureHandle handle)
+        {
+            if (!m_texture_assets_content.select(handle))
+                return;
+
+            m_assets_panel.select_content(m_texture_assets_content);
+
+            m_properties_panel.select_content(m_texture_inspection_content);
+        }
+    );
 }
 
 void Editor::render()

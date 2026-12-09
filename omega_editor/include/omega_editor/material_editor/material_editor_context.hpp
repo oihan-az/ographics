@@ -1,6 +1,7 @@
 #ifndef OMEGA_EDITOR_MATERIAL_EDITOR_CONTEXT_HPP
 #define OMEGA_EDITOR_MATERIAL_EDITOR_CONTEXT_HPP
 
+#include <omega/texture/texture_handle.hpp>
 #include <omega_editor/widgets/asset_browser.hpp>
 
 #include <functional>
@@ -9,6 +10,7 @@ namespace omega
 {
 
 class MaterialSystem;
+class TextureSystem;
 
 } // namespace omega
 
@@ -23,6 +25,12 @@ struct MaterialEditorContext
     const MaterialEditorRegistry& editors;
 
     std::function<void(const widgets::AssetBrowserKey&)> select_material;
+
+    const omega::TextureSystem& textures;
+
+    std::function<std::optional<ImTextureID>(omega::TextureHandle)> texture_thumbnail;
+
+    std::function<void(omega::TextureHandle)> select_texture;
 };
 
 } // namespace omega_editor

@@ -1,19 +1,22 @@
 #include <omega_editor/material_editor/editors/opaque_material_editor.hpp>
 
 #include <omega/material/materials/opaque_material.hpp>
+#include <omega_editor/widgets/texture_reference.hpp>
 
 #include <imgui.h>
 
 namespace omega_editor
 {
 
-bool edit_opaque_material(omega::OpaqueMaterial& material, MaterialEditorContext&)
+bool edit_opaque_material(omega::OpaqueMaterial& material, MaterialEditorContext& ctx)
 {
     bool changed = false;
 
     ImGui::SeparatorText("Base Color");
 
     changed |= ImGui::ColorEdit4("Color Factor", &material.base_color_factor.x);
+
+    changed |= widgets::edit_texture_reference("Base Color Texture", material.base_color_texture, ctx);
 
     ImGui::SeparatorText("Transparency");
 

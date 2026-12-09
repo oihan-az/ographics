@@ -26,6 +26,12 @@ class TextureAssetsPanel : public PanelContent
 
     void set_thumbnail_cache(TextureThumbnailCache& thumbnails);
 
+    bool select(omega::TextureHandle handle);
+
+    omega::TextureHandle selected() const;
+
+    std::optional<ImTextureID> get_thumbnail(omega::TextureHandle handle, uint32_t array_layer = 0);
+
   private:
 
     const omega::TextureSystem& m_textures;

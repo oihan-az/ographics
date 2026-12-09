@@ -16,12 +16,14 @@ class TabbedPanel : public Panel
     TabbedPanel(PanelSlot& slot, std::string title);
 
     void add_content(PanelContent& content);
+    void select_content(const PanelContent& content);
 
   protected:
     void render_content() override;
 
   private:
     std::vector<PanelContent*> m_contents;
+    const PanelContent* m_requested_content = nullptr;
 };
 
 } // namespace omega_editor

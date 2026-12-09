@@ -1,6 +1,8 @@
 #ifndef OMEGA_EDITOR_MATERIAL_REFERENCE_HPP
 #define OMEGA_EDITOR_MATERIAL_REFERENCE_HPP
 
+#include <omega_editor/widgets/asset_reference.hpp>
+
 #include <omega_editor/material_editor/material_editor_context.hpp>
 #include <omega_editor/material_editor/material_editor_registry.hpp>
 
@@ -12,49 +14,37 @@ namespace omega_editor::widgets
 template <typename T>
 bool edit_material_reference(const char* label, omega::MaterialHandle<T>& handle, MaterialEditorContext& ctx)
 {
-    ImGui::PushID(label);
-
-    ImGui::TextDisabled("%s", label);
-
-    const bool valid = ctx.materials.has(handle);
     const auto key = asset_browser_key(handle);
 
     const MaterialEditor* editor = ctx.editors.find(key);
 
-    std::string name = "None";
+    AssetReferencePresentation presentation{};
 
-    if (valid)
+    presentation.name = "None";
+
+    if (ctx.materials.has(handle))
     {
-        name = editor ? editor->name : "Material";
-        name += " " + std::to_string(handle.index);
+        presentation.name = "Material " + std::to_string(handle.index);
+        if (editor)
+            presentation.detail = editor->name;
+    }
+    else if (handle.is_valid())
+    {
+        presentation.name = "Missing material";
     }
 
-    name += "###MaterialReference";
+    return edit_asset_reference(
+        label, handle, presentation,
 
-    const bool clicked = ImGui::Button(name.c_str(), ImVec2(-1.0f, ImGui::GetFrameHeight() * 1.5f));
+        [&ctx]() { return ctx.editors.accept_drop<T>(ctx.materials); },
 
-    bool changed = false;
-
-    // Accept only compatible material types.
-    if (const auto dropped = ctx.editors.accept_drop<T>(ctx.materials))
-    {
-        if (handle != *dropped)
+        [&ctx](omega::MaterialHandle<T> selected)
         {
-            handle = *dropped;
-            changed = true;
-        }
-    }
+            if (ctx.materials.has(selected) && ctx.select_material)
+                ctx.select_material(asset_browser_key(selected));
+        },
 
-    // Navigate to the referenced material.
-    if (!changed && clicked && valid && ctx.select_material)
-        ctx.select_material(key);
-
-    if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Click to inspect or drop a compatible material here.");
-
-    ImGui::PopID();
-
-    return changed;
+        false);
 }
 
 } // namespace omega_editor::widgets

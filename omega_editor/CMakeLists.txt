@@ -33,6 +33,7 @@ target_sources(
         "src/panels/texture_assets_panel.cpp"
         "src/panels/material_assets_panel.cpp"
         "src/panels/material_inspection_panel.cpp"
+        "src/panels/texture_inspection_panel.cpp"
         "src/icons/icons.cpp"
         "src/gizmos/transform_gizmo.cpp"
         "src/camera/editor_camera_controller.cpp"
