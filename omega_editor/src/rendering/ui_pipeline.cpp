@@ -17,13 +17,21 @@
 #include <omega/graphics/pipelines/raster_pipeline/features/volumetric_fog_feature.hpp>
 #include <omega/graphics/pipelines/raster_pipeline/features/material_data_feature.hpp>
 
+#include <omega/core/component/component_system.hpp>
+#include <omega/transform/transform_system.hpp>
+#include <omega/renderable/pbr_opaque_renderable.hpp>
 #include <omega/material/materials/opaque_material_gpu_traits.hpp>
+
+#include <omega/graphics/render_view_utils.hpp>
 
 namespace omega_editor
 {
 
 void UIPipeline::setup(UIPipelineDesc& desc)
 {
+    m_camera = desc.camera;
+    m_camera_type = desc.camera_type;
+
     omega::EnvironmentMapGenDesc environment_desc
     {
         desc.camera,
@@ -111,22 +119,44 @@ void UIPipeline::setup(UIPipelineDesc& desc)
 
     omega::PbrOpaqueRenderFeatureDesc pbr_opaque_desc
     {
-        desc.camera,
-        desc.camera_type,
         m_irradiance_map_gen->irradiance_map(),
         m_irradiance_map_gen->irradiance_map_view(),
         m_environment_prefilter_feature->out_image(),
         m_environment_prefilter_feature->out_image_view(),
         m_brdf_lut_gen->brdf_lut(),
         m_brdf_lut_gen->brdf_lut_view(),
+
         *m_light_data_feature,
         *m_shadow_data_feature,
         *material_data_feature,
-        desc.components,
-        desc.events,
-        desc.transforms,
-        desc.cameras,
-        desc.graphics,
+
+        desc.graphics.gpu_meshes(),
+        desc.graphics.materials(),
+
+        [&graphics = desc.graphics]()
+        {
+            return graphics.current_frame();
+        },
+
+        [&graphics = desc.graphics]()
+        { return omega::RenderExtent{graphics.swapchain().width(), graphics.swapchain().height()}; },
+
+        [this, &cameras = desc.cameras]() { return omega::make_render_view(m_camera, m_camera_type, cameras); },
+
+        [this, &transforms = desc.transforms]() { return omega::make_render_view_pose(m_camera, transforms); },
+
+        [&components = desc.components,
+         &transforms = desc.transforms](std::vector<omega::RenderItem<omega::PbrOpaqueMaterial>>& items)
+        {
+            for (omega::Entity entity : components.entities_with<omega::PbrOpaqueRenderable>())
+            {
+                const auto* renderable = components.get<omega::PbrOpaqueRenderable>(entity);
+                if (!renderable)
+                    continue;
+
+                items.push_back({renderable->mesh, renderable->material, transforms.get_world_matrix(entity)});
+            }
+        }
     };
     
     m_pbr_opaque_feature = &add_feature<omega::PbrOpaqueRenderFeature>(pbr_opaque_desc, "PBR Opaque");
@@ -232,9 +262,11 @@ void UIPipeline::set_viewport(const omega::RenderRegion& region)
 
 void UIPipeline::set_camera(omega::Entity camera, omega::CameraType camera_type)
 {
+    m_camera = camera;
+    m_camera_type = camera_type;
+
     m_environment_map_gen->set_camera(camera);
     m_shadow_map_gen->set_camera(camera, camera_type);
-    m_pbr_opaque_feature->set_camera(camera, camera_type);
     m_skybox_feature->set_camera(camera, camera_type);
     m_volumetric_fog_feature->set_camera(camera, camera_type);
 }

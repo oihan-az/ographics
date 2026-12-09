@@ -3,26 +3,15 @@
 
 #include <orenderer/render_feature.hpp>
 #include <orendergraph/node_context/raster_context.hpp>
-#include <orendergraph/resource_descriptors.hpp>
-#include <orendergraph/resource_handle.hpp>
 
-#include <omega/camera/camera_type.hpp>
-#include <omega/core/component/component_event.hpp>
-#include <omega/core/entity/entity.hpp>
-#include <omega/frames_in_flight/frame_event_queue.hpp>
-#include <omega/graphics/resources/resource_set_cache.hpp>
-
-#include <omega/material/material_handle.hpp>
 #include <omega/material/materials/pbr_opaque_material.hpp>
-#include <omega/renderable/pbr_opaque_renderable.hpp>
 
-#include <omega/texture/texture_handle.hpp>
-#include <omega/texture/texture_view_handle.hpp>
+#include <omega/graphics/render_extent.hpp>
+#include <omega/graphics/render_view.hpp>
+#include <omega/graphics/render_view_pose.hpp>
+#include <omega/graphics/render_item.hpp>
 
-#include <cstdint>
-#include <memory>
-#include <unordered_map>
-#include <unordered_set>
+#include <functional>
 #include <vector>
 
 namespace ogfx
@@ -43,20 +32,14 @@ template <typename TContext> class RenderGraphNode;
 namespace omega
 {
 
-class ComponentSystem;
-class EventSystem;
-class TransformSystem;
-class CameraSystem;
-class GraphicsSystem;
-class LightDataFeature;
-class ShadowDataFeature;
-class MaterialDataFeature;
+class GpuMeshSystem;
+class MaterialSystem;
+class ILightDataProvider;
+class IShadowDataProvider;
+class IMaterialDataProvider;
 
 struct PbrOpaqueRenderFeatureDesc
 {
-    Entity camera;
-    CameraType camera_type;
-
     orendergraph::ResourceHandle<ogfx::Image> irradiance_map;
     orendergraph::ResourceHandle<ogfx::ImageView> irradiance_map_view;
     orendergraph::ResourceHandle<ogfx::Image> environment_map;
@@ -64,15 +47,18 @@ struct PbrOpaqueRenderFeatureDesc
     orendergraph::ResourceHandle<ogfx::Image> brdf_lut;
     orendergraph::ResourceHandle<ogfx::ImageView> brdf_lut_view;
 
-    LightDataFeature& lights;
-    ShadowDataFeature& shadows;
-    MaterialDataFeature& materials;
+    const ILightDataProvider& lights;
+    const IShadowDataProvider& shadows;
+    const IMaterialDataProvider& materials;
 
-    ComponentSystem& components;
-    EventSystem& events;
-    TransformSystem& transforms;
-    CameraSystem& cameras;
-    GraphicsSystem& graphics;
+    GpuMeshSystem& gpu_meshes;
+    const MaterialSystem& material_system;
+
+    std::function<uint32_t()> frame_index;
+    std::function<RenderExtent()> extent;
+    std::function<RenderView()> view;
+    std::function<RenderViewPose()> view_pose;
+    std::function<void(std::vector<RenderItem<PbrOpaqueMaterial>>&)> render_items;
 };
 
 class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
@@ -82,7 +68,8 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
 
     void build(orenderer::RenderFeatureContext& ctx) override;
     void on_swapchain_recreated(orenderer::RenderFeatureContext& ctx) override;
-    void set_camera(Entity camera, CameraType camera_type);
+
+    void set_view_provider(std::function<RenderView()> view, std::function<RenderViewPose()> pose);
 
     orendergraph::RenderGraphNode<orendergraph::RasterContext>* node() const { return m_pbr_node; }
     orendergraph::ResourceHandle<ogfx::Image> out_image() const { return m_out_image; }
@@ -94,6 +81,11 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
 
     PbrOpaqueRenderFeatureDesc m_desc;
 
+    RenderExtent m_extent;
+    RenderExtent resolve_extent() const;
+
+    std::vector<RenderItem<PbrOpaqueMaterial>> m_render_items;
+
     orendergraph::RenderGraphNode<orendergraph::RasterContext>* m_pbr_node = nullptr;
     orendergraph::ResourceHandle<ogfx::Image> m_out_image;
     orendergraph::ResourceHandle<ogfx::ImageView> m_out_image_view;
@@ -101,8 +93,6 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
     orendergraph::ResourceHandle<ogfx::ImageView> m_depth_image_view;
     orendergraph::ResourceHandle<ogfx::Sampler> m_environment_sampler;
     orendergraph::ResourceHandle<ogfx::Sampler> m_brdf_lut_sampler;
-    orendergraph::ResourceHandle<ogfx::Sampler> m_shadow_sampler;
-    orendergraph::ResourceHandle<ogfx::Sampler> m_shadow_depth_sampler;
 
     void validate_shadow_limits(orendergraph::RenderGraph& rg);
 

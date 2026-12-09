@@ -64,6 +64,9 @@ class UIPipeline : public orenderer::RenderPipeline
     void set_viewport(const omega::RenderRegion& region);
     void set_camera(omega::Entity camera, omega::CameraType camera_type);
 
+    omega::Entity m_camera{};
+    omega::CameraType m_camera_type{};
+
     omega::ToSwapchain* m_to_swapchain;
     omega::PbrOpaqueRenderFeature* m_pbr_opaque_feature;
     omega::EnvironmentMapGen* m_environment_map_gen = nullptr;

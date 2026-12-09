@@ -12,6 +12,7 @@
 #include <omega/graphics/resources/gpu_component_buffer.hpp>
 #include <omega/graphics/resources/gpu_dynamic_buffer.hpp>
 #include <omega/graphics/resources/gpu_shadow_atlas_data.hpp>
+#include <omega/graphics/resources/shadow_data_provider.hpp>
 
 #include <omega/lighting/directional_light.hpp>
 #include <omega/lighting/point_light.hpp>
@@ -62,7 +63,7 @@ struct ShadowDataFeatureDesc
     GraphicsSystem& graphics;
 };
 
-class ShadowDataFeature : public orenderer::IRenderFeature
+class ShadowDataFeature : public orenderer::IRenderFeature, public IShadowDataProvider
 {
   public:
     ShadowDataFeature(const ShadowDataFeatureDesc& desc);
@@ -74,20 +75,20 @@ class ShadowDataFeature : public orenderer::IRenderFeature
         return m_node;
     }
 
-    const ogfx::ResourceSetLayoutDesc& shadow_data_layout_desc() const
+    const ogfx::ResourceSetLayoutDesc& shadow_data_layout_desc() const override
     {
         return m_shadow_data_layout_desc;
     }
 
-    const ogfx::ResourceSetLayoutDesc& atlas_layout_desc() const
+    const ogfx::ResourceSetLayoutDesc& atlas_layout_desc() const override
     {
         return m_atlas_layout_desc;
     }
 
-    ogfx::ResourceSet* shadow_data_set(uint32_t frame_index) const;
-    ogfx::ResourceSet* atlas_set(uint32_t frame_index) const;
+    ogfx::ResourceSet* shadow_data_set(uint32_t frame_index) const override;
+    ogfx::ResourceSet* atlas_set(uint32_t frame_index) const override;
 
-    uint32_t max_atlas_descriptors() const
+    uint32_t max_atlas_descriptors() const override
     {
         return m_max_atlas_descriptors;
     }

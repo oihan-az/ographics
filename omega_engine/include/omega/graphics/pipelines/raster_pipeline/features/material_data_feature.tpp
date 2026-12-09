@@ -13,7 +13,6 @@ template <typename T>
 void MaterialDataFeature::register_material()
 {
     const std::type_index type = typeid(T);
-
     if (m_storages.contains(type))
         return;
 
@@ -24,49 +23,22 @@ void MaterialDataFeature::register_material()
 
     material.layout_index = static_cast<uint32_t>(m_storages.size());
 
-    material.storage = std::make_unique<GpuMaterialStorage<T>>(
-        m_desc.graphics.materials(), m_desc.graphics.materials_usage(), 
-        m_desc.graphics.gpu_textures(), m_desc.graphics.missing_texture());
+    auto storage = std::make_unique<GpuMaterialStorage<T>>(m_desc.graphics.materials(), m_desc.graphics.materials_usage(),
+                                                           m_desc.graphics.gpu_textures(), m_desc.graphics.missing_texture());
+
+    const auto* storage_ptr = storage.get();
+
+    material.layout_desc = &storage_ptr->layout_desc();
+
+    material.resource_set = [storage_ptr](uint32_t frame_index, uint32_t index, uint32_t generation)
+    { return storage_ptr->resource_set(frame_index, MaterialHandle<T>{index, generation}); };
+
+    material.is_ready = [storage_ptr](uint32_t frame_index, uint32_t index, uint32_t generation)
+    { return storage_ptr->is_ready(frame_index, MaterialHandle<T>{index, generation}); };
+
+    material.storage = std::move(storage);
 
     m_storages.emplace(type, std::move(material));
-}
-
-template <typename T> 
-const GpuMaterialStorage<T>* MaterialDataFeature::find_storage() const
-{
-    const auto it = m_storages.find(typeid(T));
-
-    if (it == m_storages.end())
-        return nullptr;
-
-    return static_cast<const GpuMaterialStorage<T>*>(it->second.storage.get());
-}
-
-template <typename T> 
-const ogfx::ResourceSetLayoutDesc& MaterialDataFeature::resource_set_layout_desc() const
-{
-    const auto* storage = find_storage<T>();
-
-    if (!storage)
-        throw std::logic_error("Material type not registered");
-
-    return storage->layout_desc();
-}
-
-template <typename T>
-const ogfx::ResourceSet* MaterialDataFeature::resource_set(uint32_t frame_index, MaterialHandle<T> handle) const
-{
-    const auto* storage = find_storage<T>();
-
-    return storage ? storage->resource_set(frame_index, handle) : nullptr;
-}
-
-template <typename T> 
-bool MaterialDataFeature::is_ready(uint32_t frame_index, MaterialHandle<T> handle) const
-{
-    const auto* storage = find_storage<T>();
-
-    return storage && storage->is_ready(frame_index, handle);
 }
 
 template <typename T> 
@@ -101,19 +73,6 @@ MaterialHandle<T> MaterialDataFeature::create_default_material(T material)
         });
 
     return handle;
-}
-
-template <typename T> 
-MaterialHandle<T> MaterialDataFeature::default_material() const
-{
-    const auto it = m_storages.find(typeid(T));
-
-    if (it == m_storages.end())
-        return {};
-
-    const auto* handle = std::any_cast<MaterialHandle<T>>(&it->second.default_material);
-
-    return handle ? *handle : MaterialHandle<T>{};
 }
 
 } // namespace omega

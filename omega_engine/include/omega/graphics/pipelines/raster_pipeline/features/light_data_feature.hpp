@@ -9,6 +9,7 @@
 #include <omega/frames_in_flight/frame_event_queue.hpp>
 #include <omega/graphics/resources/gpu_component_buffer.hpp>
 #include <omega/graphics/resources/gpu_light_data.hpp>
+#include <omega/graphics/resources/light_data_provider.hpp>
 
 #include <omega/lighting/directional_light.hpp>
 #include <omega/lighting/point_light.hpp>
@@ -41,16 +42,6 @@ class EventSystem;
 class TransformSystem;
 class GraphicsSystem;
 
-struct GpuLightCounts
-{
-    uint32_t directional_light_count = 0;
-    uint32_t point_light_count = 0;
-    uint32_t spot_light_count = 0;
-    uint32_t padding = 0;
-};
-
-static_assert(sizeof(GpuLightCounts) == 16);
-
 struct LightDataFeatureDesc
 {
     ComponentSystem& components;
@@ -59,7 +50,7 @@ struct LightDataFeatureDesc
     GraphicsSystem& graphics;
 };
 
-class LightDataFeature : public orenderer::IRenderFeature
+class LightDataFeature : public orenderer::IRenderFeature, public ILightDataProvider
 {
   public:
     LightDataFeature(const LightDataFeatureDesc& desc);
@@ -71,14 +62,14 @@ class LightDataFeature : public orenderer::IRenderFeature
         return m_node;
     }
 
-    const ogfx::ResourceSetLayoutDesc& resource_set_layout_desc() const
+    const ogfx::ResourceSetLayoutDesc& resource_set_layout_desc() const override
     {
         return m_resource_set_layout_desc;
     }
 
-    ogfx::ResourceSet* resource_set(uint32_t frame_index) const;
+    ogfx::ResourceSet* resource_set(uint32_t frame_index) const override;
 
-    GpuLightCounts light_counts(uint32_t frame_index) const;
+    GpuLightCounts light_counts(uint32_t frame_index) const override;
 
   private:
     struct FrameResources

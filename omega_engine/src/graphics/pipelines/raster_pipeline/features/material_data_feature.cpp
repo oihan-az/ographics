@@ -82,4 +82,39 @@ void MaterialDataFeature::release_resources()
     m_storages.clear();
 }
 
+const MaterialDataFeature::RegisteredMaterial* MaterialDataFeature::find_registered(std::type_index type) const
+{
+    const auto it = m_storages.find(type);
+    return it != m_storages.end() ? &it->second : nullptr;
+}
+
+const ogfx::ResourceSetLayoutDesc* MaterialDataFeature::find_resource_set_layout(std::type_index type) const
+{
+    const auto* material = find_registered(type);
+    return material ? material->layout_desc : nullptr;
+}
+
+const ogfx::ResourceSet* MaterialDataFeature::find_resource_set(std::type_index type, uint32_t frame_index,
+                                                                uint32_t index, uint32_t generation) const
+{
+    const auto* material = find_registered(type);
+    if (!material)
+        return nullptr;
+
+    return material->resource_set(frame_index, index, generation);
+}
+
+bool MaterialDataFeature::is_material_ready(std::type_index type, uint32_t frame_index, uint32_t index,
+                                            uint32_t generation) const
+{
+    const auto* material = find_registered(type);
+    return material && material->is_ready(frame_index, index, generation);
+}
+
+const std::any* MaterialDataFeature::find_default_material(std::type_index type) const
+{
+    const auto* material = find_registered(type);
+    return material ? &material->default_material : nullptr;
+}
+
 } // namespace omega

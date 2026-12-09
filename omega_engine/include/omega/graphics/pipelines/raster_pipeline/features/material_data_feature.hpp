@@ -2,6 +2,7 @@
 #define OMEGA_MATERIAL_DATA_FEATURE_HPP
 
 #include <omega/material/gpu_material_storage.hpp>
+#include <omega/graphics/resources/material_data_provider.hpp>
 
 #include <orenderer/render_feature.hpp>
 #include <orendergraph/resource_handle.hpp>
@@ -26,7 +27,7 @@ struct MaterialDataFeatureDesc
     GraphicsSystem& graphics;
 };
 
-class MaterialDataFeature : public orenderer::IRenderFeature
+class MaterialDataFeature : public orenderer::IRenderFeature, public IMaterialDataProvider
 {
   public:
     MaterialDataFeature(const MaterialDataFeatureDesc& desc);
@@ -37,19 +38,7 @@ class MaterialDataFeature : public orenderer::IRenderFeature
     template <typename T> void register_material();
 
     template <typename T>
-    const ogfx::ResourceSetLayoutDesc& resource_set_layout_desc() const;
-
-    template <typename T>
-    const ogfx::ResourceSet* resource_set(uint32_t frame_index, MaterialHandle<T> handle) const;
-
-    template <typename T>
-    bool is_ready(uint32_t frame_index, MaterialHandle<T> handle) const;
-
-    template <typename T>
     MaterialHandle<T> create_default_material(T material);
-
-    template <typename T>
-    MaterialHandle<T> default_material() const;
 
     orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>* node() const
     {
@@ -64,6 +53,12 @@ class MaterialDataFeature : public orenderer::IRenderFeature
         uint32_t layout_index = 0;
 
         std::any default_material;
+
+        const ogfx::ResourceSetLayoutDesc* layout_desc = nullptr;
+
+        std::function<const ogfx::ResourceSet*(uint32_t, uint32_t, uint32_t)> resource_set;
+
+        std::function<bool(uint32_t, uint32_t, uint32_t)> is_ready;
     };
 
     MaterialDataFeatureDesc m_desc;
@@ -76,14 +71,24 @@ class MaterialDataFeature : public orenderer::IRenderFeature
 
     orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>* m_node = nullptr;
 
-    template <typename T> const GpuMaterialStorage<T>* find_storage() const;
-
     void create_resources(orendergraph::RenderGraph& rg);
     void add_node(orendergraph::RenderGraph& rg);
 
     void synchronize(orendergraph::RenderGraph& rg);
 
     void release_resources();
+
+    const RegisteredMaterial* find_registered(std::type_index type) const;
+
+    const ogfx::ResourceSetLayoutDesc* find_resource_set_layout(std::type_index type) const override;
+
+    const ogfx::ResourceSet* find_resource_set(std::type_index type, uint32_t frame_index, uint32_t index,
+                                               uint32_t generation) const override;
+
+    bool is_material_ready(std::type_index type, uint32_t frame_index, uint32_t index,
+                           uint32_t generation) const override;
+
+    const std::any* find_default_material(std::type_index type) const override;
 };
 
 template <typename... TMaterials>

@@ -23,11 +23,6 @@ void MaterialAssetsPanel::render()
 {
     ImGui::PushID(this);
 
-    m_browser.render_toolbar();
-
-    ImGui::SameLine();
-    ImGui::Checkbox("Active Only", &m_active_only);
-
     std::vector<widgets::AssetBrowserItem> items;
 
     size_t loaded_count = 0;
@@ -67,12 +62,17 @@ void MaterialAssetsPanel::render()
             });
     }
 
-    ImGui::Spacing();
-
     render_overview(loaded_count, active_count);
 
     ImGui::Spacing();
     ImGui::Separator();
+    ImGui::Spacing();
+
+    m_browser.render_toolbar();
+
+    ImGui::SameLine();
+    ImGui::Checkbox("Active Only", &m_active_only);
+
     ImGui::Spacing();
 
     m_browser.render(items, {"Type", "State", "Root References"}, {},

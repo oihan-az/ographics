@@ -73,6 +73,16 @@ inline GpuComponentData<SpotLight> gpu_component_data(const SpotLight& light, En
     return result;
 }
 
+struct GpuLightCounts
+{
+    uint32_t directional_light_count = 0;
+    uint32_t point_light_count = 0;
+    uint32_t spot_light_count = 0;
+    uint32_t padding = 0;
+};
+
+static_assert(sizeof(GpuLightCounts) == 16);
+
 } // namespace omega
 
 #endif // OMEGA_GPU_LIGHT_DATA_HPP

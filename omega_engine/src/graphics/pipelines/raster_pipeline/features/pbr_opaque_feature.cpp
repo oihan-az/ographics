@@ -1,8 +1,8 @@
 #include <omega/graphics/pipelines/raster_pipeline/features/pbr_opaque_feature.hpp>
 
-#include <omega/graphics/pipelines/raster_pipeline/features/shadow_data_feature.hpp>
-#include <omega/graphics/pipelines/raster_pipeline/features/light_data_feature.hpp>
-#include <omega/graphics/pipelines/raster_pipeline/features/material_data_feature.hpp>
+#include <omega/graphics/resources/shadow_data_provider.hpp>
+#include <omega/graphics/resources/light_data_provider.hpp>
+#include <omega/graphics/resources/material_data_provider.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/node_context/raster_context.hpp>
@@ -12,22 +12,20 @@
 #include <ogfx/image.hpp>
 #include <ogfx/image_view.hpp>
 #include <ogfx/resource_allocator.hpp>
-#include <ogfx/swapchain.hpp>
 
-#include <omega/camera/camera_system.hpp>
-#include <omega/core/component/component_system.hpp>
+#include <omega/material/material_system.hpp>
+#include <omega/mesh/gpu_mesh_system.hpp>
+
 #include <omega/core/math/matrix4.hpp>
 #include <omega/core/math/matrix_transform.hpp>
 #include <omega/core/math/vector3.hpp>
 #include <omega/core/math/vector4.hpp>
-#include <omega/graphics/graphics_system.hpp>
 #include <omega/graphics/resources/gpu_light_data.hpp>
 #include <omega/loader/loader.hpp>
 #include <omega/material/material_system.hpp>
 #include <omega/mesh/gpu_mesh_system.hpp>
 #include <omega/mesh/vertex.hpp>
 #include <omega/texture/gpu_texture_system.hpp>
-#include <omega/transform/transform_system.hpp>
 
 #include <algorithm>
 #include <array>
@@ -109,25 +107,50 @@ void PbrOpaqueRenderFeature::build(orenderer::RenderFeatureContext& ctx)
 {
     orendergraph::RenderGraph& rg = ctx.render_graph();
 
+    m_extent = resolve_extent();
+
+    if (!m_desc.frame_index)
+        throw std::runtime_error("PBR frame index provider not specified");
+
+    if (!m_desc.view || !m_desc.view_pose)
+        throw std::runtime_error("PBR render view provider not specified");
+
+    if (!m_desc.render_items)
+        throw std::runtime_error("PBR render item provider not specified");
+
     validate_shadow_limits(rg);
 
     create_resources(rg);
     add_node(rg);
 }
 
-void PbrOpaqueRenderFeature::set_camera(Entity camera, CameraType camera_type)
+void PbrOpaqueRenderFeature::set_view_provider(std::function<RenderView()> view, std::function<RenderViewPose()> pose)
 {
-    m_desc.camera = camera;
-    m_desc.camera_type = camera_type;
+    if (!view || !pose)
+        throw std::invalid_argument("Invalid PBR render view providers");
+
+    m_desc.view = std::move(view);
+    m_desc.view_pose = std::move(pose);
+}
+
+RenderExtent PbrOpaqueRenderFeature::resolve_extent() const
+{
+    if (!m_desc.extent)
+        throw std::runtime_error("PBR render extent provider not specified");
+
+    const RenderExtent extent = m_desc.extent();
+    if (!extent.is_valid())
+        throw std::runtime_error("Invalid PBR render extent");
+
+    return extent;
 }
 
 void PbrOpaqueRenderFeature::create_output_resources(orendergraph::RenderGraph& rg)
 {
-    ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
     {
         ogfx::ImageDesc desc{};
-        desc.width = swapchain.width();
-        desc.height = swapchain.height();
+        desc.width = m_extent.width;
+        desc.height = m_extent.height;
         desc.format = ogfx::Format::RGBA16_FLOAT;
         desc.usage = ogfx::ImageUsage::ColorAttachment | ogfx::ImageUsage::Sampled | ogfx::ImageUsage::TransferSrc;
 
@@ -151,8 +174,8 @@ void PbrOpaqueRenderFeature::create_output_resources(orendergraph::RenderGraph& 
 
     {
         ogfx::ImageDesc desc{};
-        desc.width = swapchain.width();
-        desc.height = swapchain.height();
+        desc.width = m_extent.width;
+        desc.height = m_extent.height;
         desc.format = ogfx::Format::D32_FLOAT;
         desc.usage = ogfx::ImageUsage::DepthStencil | ogfx::ImageUsage::Sampled;
 
@@ -190,49 +213,44 @@ void PbrOpaqueRenderFeature::create_resources(orendergraph::RenderGraph& rg)
 
     ogfx::SamplerDesc lut = environment;
     m_brdf_lut_sampler = rg.create_resource<ogfx::Sampler>(lut);
-
-    ogfx::SamplerDesc compare = environment;
-    compare.compare_enable = true;
-    compare.compare_op = ogfx::CompareOp::LessOrEqual;
-    m_shadow_sampler = rg.create_resource<ogfx::Sampler>(compare);
-
-    ogfx::SamplerDesc raw = environment;
-    raw.min_filter = ogfx::Filter::Nearest;
-    raw.mag_filter = ogfx::Filter::Nearest;
-    raw.compare_enable = false;
-    m_shadow_depth_sampler = rg.create_resource<ogfx::Sampler>(raw);
 }
 
 void PbrOpaqueRenderFeature::on_swapchain_recreated(orenderer::RenderFeatureContext& ctx)
 {
+    const RenderExtent extent = resolve_extent();
+    if (extent == m_extent)
+        return;
+
+    m_extent = extent;
+
     orendergraph::RenderGraph& rg = ctx.render_graph();
     create_output_resources(rg);
 
-    ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
     auto& raster = m_pbr_node->context();
     auto& desc = m_pbr_node->descriptor();
 
     ogfx::FramebufferDesc framebuffer{};
     framebuffer.attachments = {rg.get_resource(m_out_image_view), rg.get_resource(m_depth_image_view)};
-    framebuffer.width = swapchain.width();
-    framebuffer.height = swapchain.height();
+    framebuffer.width = m_extent.width;
+    framebuffer.height = m_extent.height;
     desc.framebuffers_desc = {framebuffer};
     raster.create_framebuffers(rg, desc);
 
     ogfx::Viewport viewport{};
-    viewport.width = static_cast<float>(swapchain.width());
-    viewport.height = static_cast<float>(swapchain.height());
+    viewport.width = static_cast<float>(m_extent.width);
+    viewport.height = static_cast<float>(m_extent.height);
     viewport.max_depth = 1.0f;
     desc.viewport.viewports = {viewport};
 
     ogfx::Scissor scissor{};
-    scissor.width = swapchain.width();
-    scissor.height = swapchain.height();
+    scissor.width = m_extent.width;
+    scissor.height = m_extent.height;
     desc.viewport.scissors = {scissor};
 
     raster.create_pipeline(rg, desc);
-    desc.width = swapchain.width();
-    desc.height = swapchain.height();
+
+    desc.width = m_extent.width;
+    desc.height = m_extent.height;
 }
 
 void PbrOpaqueRenderFeature::describe_resource_layouts(orendergraph::RasterContext::Desc& desc)
@@ -327,11 +345,10 @@ void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     depth.image_aspect = ogfx::ImageAspect::Depth;
     desc.render_pass_desc.attachments = {color, depth};
 
-    ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
     ogfx::FramebufferDesc framebuffer{};
     framebuffer.attachments = {rg.get_resource(m_out_image_view), rg.get_resource(m_depth_image_view)};
-    framebuffer.width = swapchain.width();
-    framebuffer.height = swapchain.height();
+    framebuffer.width = m_extent.width;
+    framebuffer.height = m_extent.height;
     desc.framebuffers_desc = {framebuffer};
 
     const std::filesystem::path shader_dir = "shaders";
@@ -350,13 +367,13 @@ void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     desc.viewport.dynamic_viewport = false;
     desc.viewport.dynamic_scissor = false;
     ogfx::Viewport viewport{};
-    viewport.width = static_cast<float>(swapchain.width());
-    viewport.height = static_cast<float>(swapchain.height());
+    viewport.width = static_cast<float>(m_extent.width);
+    viewport.height = static_cast<float>(m_extent.height);
     viewport.max_depth = 1.0f;
     desc.viewport.viewports = {viewport};
     ogfx::Scissor scissor{};
-    scissor.width = swapchain.width();
-    scissor.height = swapchain.height();
+    scissor.width = static_cast<float>(m_extent.width);
+    scissor.height = static_cast<float>(m_extent.height);
     desc.viewport.scissors = {scissor};
 
     ogfx::InlineConstantRange vertex_constants{};
@@ -389,8 +406,8 @@ void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     blend.blend_enable = false;
     blend.write_mask = ogfx::ColorComponent::All;
     desc.color_blend.attachments = {blend};
-    desc.width = swapchain.width();
-    desc.height = swapchain.height();
+    desc.width = m_extent.width;
+    desc.height = m_extent.height;
     desc.clear_values = {{.type = ogfx::ClearValueType::Color, .color = {0.0f, 0.0f, 0.0f, 1.0f}},
                          {.type = ogfx::ClearValueType::DepthStencil, .depth = 1.0f, .stencil = 0}};
 }
@@ -417,7 +434,7 @@ void PbrOpaqueRenderFeature::bind_frame_sets(ogfx::CommandBuffer& cmd)
 {
     auto& ctx = m_pbr_node->context();
 
-    const uint32_t frame_index = m_desc.graphics.current_frame();
+    const uint32_t frame_index = m_desc.frame_index();
 
     bind_set(cmd, ctx, 0, m_desc.lights.resource_set(frame_index));
     bind_set(cmd, ctx, 3, ctx.resource_sets[0]);
@@ -429,7 +446,7 @@ void PbrOpaqueRenderFeature::push_frame_constants(ogfx::CommandBuffer& cmd)
 {
     auto& ctx = m_pbr_node->context();
 
-    const uint32_t frame_index = m_desc.graphics.current_frame();
+    const uint32_t frame_index = m_desc.frame_index();
     const GpuLightCounts lights = m_desc.lights.light_counts(frame_index);
 
     ogfx::InlineConstantsInfo push{};
@@ -440,10 +457,9 @@ void PbrOpaqueRenderFeature::push_frame_constants(ogfx::CommandBuffer& cmd)
     push.data = &lights;
     cmd.set_inline_constants(push);
 
-    const Matrix4& camera_world = m_desc.transforms.get_world_matrix(m_desc.camera);
     CameraConstants camera{};
-    camera.position = Vector4(Vector3(camera_world[3]), 1.0f);
-    camera.forward = Vector4(normalize(Vector3(camera_world * Vector4(0.0f, 0.0f, -1.0f, 0.0f))), 0.0f);
+    camera.position = Vector4(m_desc.view_pose().position, 1.0f);
+    camera.forward = Vector4(m_desc.view_pose().forward, 0.0f);
     push.offset = sizeof(DrawConstants) + sizeof(GpuLightCounts) + sizeof(MaterialConstants);
     push.size = sizeof(camera);
     push.data = &camera;
@@ -453,38 +469,34 @@ void PbrOpaqueRenderFeature::push_frame_constants(ogfx::CommandBuffer& cmd)
 void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd)
 {
     auto& ctx = m_pbr_node->context();
-    const CameraData camera = m_desc.cameras.get_camera_data(m_desc.camera, m_desc.camera_type);
-    auto& meshes = m_desc.graphics.gpu_meshes();
-    auto& materials = m_desc.graphics.materials();
-    uint32_t frame_index = m_desc.graphics.current_frame();
 
-    for (Entity entity : m_desc.components.entities_with<PbrOpaqueRenderable>())
+    auto& meshes = m_desc.gpu_meshes;
+    const auto& materials = m_desc.material_system;
+
+    uint32_t frame_index = m_desc.frame_index();
+
+    for (const auto& item : m_render_items)
     {
-        const PbrOpaqueRenderable* renderable = m_desc.components.get<PbrOpaqueRenderable>(entity);
-        if (!renderable)
-            continue;
-
-        if (!meshes.is_resident(renderable->mesh))
+        if (!meshes.is_resident(item.mesh))
         {
-            meshes.make_resident(renderable->mesh);
+            meshes.make_resident(item.mesh);
             continue;
         }
 
-        const GpuMeshDrawData draw = meshes.get_draw_data(renderable->mesh);
+        const GpuMeshDrawData draw = meshes.get_draw_data(item.mesh);
         if (!draw.is_valid())
             continue;
 
-        PbrOpaqueMaterial* material = materials.get(renderable->material);
+        const PbrOpaqueMaterial* material = materials.get(item.material);
         if (!material)
             continue;
 
-        OpaqueMaterial* opaque = materials.get(material->opaque_material);
-
+        const OpaqueMaterial* opaque = materials.get(material->opaque_material);
         if (!opaque)
             continue;
 
         auto* opaque_set = m_desc.materials.resource_set(frame_index, material->opaque_material);
-        auto* pbr_set = m_desc.materials.resource_set(frame_index, renderable->material);
+        auto* pbr_set = m_desc.materials.resource_set(frame_index, item.material);
 
         // Use the default material only for fully opaque surfaces
         if (!opaque_set || !pbr_set)
@@ -499,7 +511,7 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd)
             opaque = materials.get(fallback_opaque);
 
             opaque_set = m_desc.materials.resource_set(frame_index, material->opaque_material);
-            pbr_set = m_desc.materials.resource_set(frame_index, renderable->material);
+            pbr_set = m_desc.materials.resource_set(frame_index, item.material);
         }
 
         if (!material || !opaque || !opaque_set || !pbr_set)
@@ -524,8 +536,8 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd)
         }
 
         DrawConstants draw_constants{};
-        draw_constants.model = m_desc.transforms.get_world_matrix(entity);
-        draw_constants.view_projection = camera.view_projection;
+        draw_constants.model = item.model;
+        draw_constants.view_projection = m_desc.view().view_projection;
         ogfx::InlineConstantsInfo push{};
         push.layout = ctx.pipeline_layout;
         push.stages = ogfx::ShaderStageFlags::Vertex;
@@ -583,6 +595,9 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd)
 
 void PbrOpaqueRenderFeature::execute(ogfx::CommandBuffer& cmd)
 {
+    m_render_items.clear();
+    m_desc.render_items(m_render_items);
+
     push_frame_constants(cmd);
     bind_frame_sets(cmd);
     draw_renderables(cmd);
