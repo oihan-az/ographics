@@ -1,6 +1,8 @@
 #include <omega_editor/panels/material_assets_panel.hpp>
 #include <omega_editor/material_editor/material_editor_registry.hpp>
 
+#include <omega_editor/assets/material_thumbnail_cache.hpp>
+#include <omega_editor/assets/texture_thumbnail_cache.hpp>
 #include <omega_editor/widgets/inspector.hpp>
 
 #include <imgui.h>
@@ -50,7 +52,13 @@ void MaterialAssetsPanel::render()
                 item.detail = std::to_string(info.root_references) + " root refs";
 
                 item.status_color = color;
-                item.preview_color = info.preview_color;
+                if (info.preview)
+                {
+                    item.preview_color = info.preview->color;
+
+                    if (info.preview->texture.is_valid())
+                        item.preview_texture = widgets::asset_browser_key(info.preview->texture);
+                }
 
                 item.visible = !m_active_only || info.active;
 
@@ -75,7 +83,8 @@ void MaterialAssetsPanel::render()
 
     ImGui::Spacing();
 
-    m_browser.render(items, {"Type", "State", "Root References"}, {},
+    m_browser.render(items, {"Type", "State", "Root References"}, 
+                     [this](const widgets::AssetBrowserKey& key) { return get_thumbnail(key); },
                      [this](const widgets::AssetBrowserKey& key) { m_editors.begin_drag(key); });
 
     ImGui::PopID();
@@ -97,6 +106,35 @@ bool MaterialAssetsPanel::select(const widgets::AssetBrowserKey& key)
 const std::optional<widgets::AssetBrowserKey>& MaterialAssetsPanel::selected() const
 {
     return m_browser.selected();
+}
+
+void MaterialAssetsPanel::set_thumbnail_cache(MaterialThumbnailCache& cache)
+{
+    m_thumbnail_cache = &cache;
+}
+
+void MaterialAssetsPanel::set_texture_thumbnail_cache(TextureThumbnailCache& cache)
+{
+    m_texture_thumbnail_cache = &cache;
+}
+
+std::optional<ImTextureID> MaterialAssetsPanel::get_thumbnail(const widgets::AssetBrowserKey& key, bool priority)
+{
+    // Texture thumbnail used by a material preview
+    if (key.type == typeid(omega::TextureHandle))
+    {
+        if (!m_texture_thumbnail_cache)
+            return std::nullopt;
+
+        const omega::TextureHandle handle{key.index, key.generation};
+        return m_texture_thumbnail_cache->get_thumbnail(handle);
+    }
+
+    // Rendered material thumbnail
+    if (m_thumbnail_cache)
+        return m_thumbnail_cache->get_thumbnail(key, priority);
+
+    return std::nullopt;
 }
 
 void MaterialAssetsPanel::render_overview(size_t loaded, size_t active)

@@ -19,6 +19,12 @@ target_sources(
         "src/editor.cpp"
         "src/rendering/ui_pipeline.cpp"
         "src/rendering/ui_feature.cpp"
+
+        "src/rendering/preview_pipeline.cpp"
+        "src/rendering/static_light_data_feature.cpp"
+        "src/rendering/empty_shadow_data_feature.cpp"
+        "src/rendering/constant_cubemap_feature.cpp"
+
         "src/layout/panel_slot.cpp"
         "src/layout/panel.cpp"
         "src/layout/camera_viewport.cpp"
@@ -63,8 +69,10 @@ target_sources(
         "src/material_editor/editors/opaque_material_editor.cpp"
         "src/material_editor/editors/pbr_opaque_material_editor.cpp"
 
+        "src/assets/thumbnail_image.cpp"
         "src/assets/texture_thumbnail_cache.cpp"
         "src/assets/texture_preview_format.cpp"
+        "src/assets/material_thumbnail_cache.cpp"
 
         "src/widgets/asset_browser.cpp"
  )

@@ -67,7 +67,8 @@ void UIPipeline::setup(UIPipelineDesc& desc)
 
     omega::MaterialDataFeatureDesc material_data_desc
     {
-        desc.graphics
+        desc.graphics,
+        desc.graphics.materials_usage()
     };
 
     auto material_data_feature = &add_feature<RasterMaterialDataFeature>(material_data_desc, "Material Data Sync");

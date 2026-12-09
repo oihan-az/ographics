@@ -12,6 +12,9 @@
 #include <omega/core/event/event_system.hpp>
 #include <omega/graphics/graphics_system.hpp>
 
+#include <omega/graphics/resources/shadow_data_layout.hpp>
+#include <omega/graphics/resources/shadow_sampler_desc.hpp>
+
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -131,52 +134,14 @@ void ShadowDataFeature::create_frame_resources(orendergraph::RenderGraph& rg)
 
 void ShadowDataFeature::create_resources(orendergraph::RenderGraph& rg)
 {
-    ogfx::SamplerDesc compare{};
-    compare.min_filter = ogfx::Filter::Linear;
-    compare.mag_filter = ogfx::Filter::Linear;
-    compare.mip_filter = ogfx::MipmapFilter::Linear;
-    compare.address_u = ogfx::AddressMode::ClampToEdge;
-    compare.address_v = ogfx::AddressMode::ClampToEdge;
-    compare.address_w = ogfx::AddressMode::ClampToEdge;
-    compare.compare_enable = true;
-    compare.compare_op = ogfx::CompareOp::LessOrEqual;
-
-    m_shadow_sampler = rg.create_resource<ogfx::Sampler>(compare);
-
-    ogfx::SamplerDesc raw = compare;
-    raw.min_filter = ogfx::Filter::Nearest;
-    raw.mag_filter = ogfx::Filter::Nearest;
-    raw.compare_enable = false;
-
-    m_shadow_depth_sampler = rg.create_resource<ogfx::Sampler>(raw);
+    m_shadow_sampler = rg.create_resource<ogfx::Sampler>(make_shadow_sampler_desc());
+    m_shadow_depth_sampler = rg.create_resource<ogfx::Sampler>(make_shadow_depth_sampler_desc());
 }
 
 void ShadowDataFeature::create_resource_layouts()
 {
-    m_shadow_data_layout_desc = {};
-    m_atlas_layout_desc = {};
-
-    constexpr auto stages = ogfx::ShaderStageFlags::Fragment | ogfx::ShaderStageFlags::Compute;
-
-    // Layout 0: shadow metadata, lookups, samplers and views
-    for (uint32_t binding = 0; binding <= 8; ++binding)
-    {
-        ogfx::ResourceBindingDesc desc{};
-        desc.binding = binding;
-        desc.type = (binding == 6 || binding == 7) ? ogfx::ResourceType::Sampler : ogfx::ResourceType::StorageBuffer;
-        desc.stages = stages;
-
-        m_shadow_data_layout_desc.bindings.push_back(desc);
-    }
-
-    // Layout 1: physical atlas pages
-    ogfx::ResourceBindingDesc pages{};
-    pages.binding = 0;
-    pages.type = ogfx::ResourceType::SampledTexture;
-    pages.array_count = m_max_atlas_descriptors;
-    pages.stages = stages;
-
-    m_atlas_layout_desc.bindings.push_back(pages);
+    m_shadow_data_layout_desc = make_shadow_data_layout();
+    m_atlas_layout_desc = make_shadow_atlas_layout(m_max_atlas_descriptors);
 }
 
 void ShadowDataFeature::describe_resource_sets(orendergraph::ResourceSetContext::Desc& desc)

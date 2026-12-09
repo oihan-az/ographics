@@ -23,8 +23,7 @@ void MaterialDataFeature::register_material()
 
     material.layout_index = static_cast<uint32_t>(m_storages.size());
 
-    auto storage = std::make_unique<GpuMaterialStorage<T>>(m_desc.graphics.materials(), m_desc.graphics.materials_usage(),
-                                                           m_desc.graphics.gpu_textures(), m_desc.graphics.missing_texture());
+    auto storage = std::make_unique<GpuMaterialStorage<T>>(m_desc.graphics.materials(), m_desc.usage, m_desc.graphics.gpu_textures(), m_desc.graphics.missing_texture());
 
     const auto* storage_ptr = storage.get();
 
@@ -61,14 +60,14 @@ MaterialHandle<T> MaterialDataFeature::create_default_material(T material)
     if (!handle.is_valid())
         throw std::runtime_error("Failed to create default material");
 
-    m_desc.graphics.materials_usage().retain_root(handle);
+    m_desc.usage.retain_root(handle);
 
     registered.default_material = handle;
 
     m_default_material_cleanup.emplace_back(
         [this, handle]()
         {
-            m_desc.graphics.materials_usage().release_root(handle);
+            m_desc.usage.release_root(handle);
             m_desc.graphics.materials().destroy(handle);
         });
 

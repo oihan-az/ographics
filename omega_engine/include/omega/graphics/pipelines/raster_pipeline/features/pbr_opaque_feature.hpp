@@ -59,6 +59,8 @@ struct PbrOpaqueRenderFeatureDesc
     std::function<RenderView()> view;
     std::function<RenderViewPose()> view_pose;
     std::function<void(std::vector<RenderItem<PbrOpaqueMaterial>>&)> render_items;
+
+    Vector4 clear_color{0.0f, 0.0f, 0.0f, 1.0f};
 };
 
 class PbrOpaqueRenderFeature : public orenderer::IRenderFeature

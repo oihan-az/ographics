@@ -4,6 +4,7 @@
 #include <omega/graphics/resources/gpu_component_data.hpp>
 
 #include <omega/core/math/vector4.hpp>
+#include <omega/core/math/matrix4.hpp>
 
 #include <omega/lighting/directional_light.hpp>
 #include <omega/lighting/point_light.hpp>
@@ -38,12 +39,26 @@ struct GpuComponentData<SpotLight>
 };
 
 
+inline GpuComponentData<DirectionalLight> gpu_component_data(const DirectionalLight& light, const Matrix4& m2w = Matrix4{1.0f})
+{
+    GpuComponentData<DirectionalLight> result{};
+
+    result.direction = Vector4(normalize(Vector3(m2w * Vector4(0.0f, 0.0f, -1.0f, 0.0f))), 0.0f);
+    result.color_intensity = Vector4(light.color, light.intensity);
+
+    return result;
+}
+
 inline GpuComponentData<DirectionalLight> gpu_component_data(const DirectionalLight& light, Entity entity, TransformSystem& transforms)
 {
-    const Matrix4& world = transforms.get_world_matrix(entity);
+    return gpu_component_data(light, transforms.get_world_matrix(entity));
+}
 
-    GpuComponentData<DirectionalLight> result{};
-    result.direction = Vector4(normalize(Vector3(world * Vector4(0.0f, 0.0f, -1.0f, 0.0f))), 0.0f);
+inline GpuComponentData<PointLight> gpu_component_data(const PointLight& light, const Matrix4& m2w = Matrix4{1.0f})
+{
+    GpuComponentData<PointLight> result{};
+
+    result.position_range = Vector4(Vector3(m2w[3]), light.range);
     result.color_intensity = Vector4(light.color, light.intensity);
 
     return result;
@@ -51,26 +66,24 @@ inline GpuComponentData<DirectionalLight> gpu_component_data(const DirectionalLi
 
 inline GpuComponentData<PointLight> gpu_component_data(const PointLight& light, Entity entity, TransformSystem& transforms)
 {
-    const Matrix4& world = transforms.get_world_matrix(entity);
+    return gpu_component_data(light, transforms.get_world_matrix(entity));
+}
 
-    GpuComponentData<PointLight> result{};
-    result.position_range = Vector4(Vector3(world[3]), light.range);
+inline GpuComponentData<SpotLight> gpu_component_data(const SpotLight& light, const Matrix4& m2w = Matrix4{1.0f})
+{
+    GpuComponentData<SpotLight> result{};
+
+    result.position_range = Vector4(Vector3(m2w[3]), light.range);
+    result.direction = Vector4(normalize(Vector3(m2w * Vector4(0.0f, 0.0f, -1.0f, 0.0f))), 0.0f);
     result.color_intensity = Vector4(light.color, light.intensity);
+    result.outer_inner_cos = Vector4(std::cos(light.outer_angle * 0.5f), std::cos(light.inner_angle * 0.5f), 0.0f, 0.0f);
 
     return result;
 }
 
 inline GpuComponentData<SpotLight> gpu_component_data(const SpotLight& light, Entity entity, TransformSystem& transforms)
 {
-    const Matrix4& world = transforms.get_world_matrix(entity);
-
-    GpuComponentData<SpotLight> result{};
-    result.position_range = Vector4(Vector3(world[3]), light.range);
-    result.direction = Vector4(normalize(Vector3(world * Vector4(0.0f, 0.0f, -1.0f, 0.0f))), 0.0f);
-    result.color_intensity = Vector4(light.color, light.intensity);
-    result.outer_inner_cos = Vector4(std::cos(light.outer_angle * 0.5f), std::cos(light.inner_angle * 0.5f), 0.0f, 0.0f);
-
-    return result;
+    return gpu_component_data(light, transforms.get_world_matrix(entity));
 }
 
 struct GpuLightCounts

@@ -3,26 +3,29 @@
 
 #include <imgui.h>
 
-#include <optional>
 #include <memory>
+#include <optional>
 
 namespace ogfx
 {
+
 class CommandBuffer;
 class ImageView;
+
 } // namespace ogfx
 
 namespace omega
 {
+
 class PlatformSystem;
 class GraphicsSystem;
+
 } // namespace omega
 
 namespace omega_editor
 {
 
 class UIFeature;
-class TextureThumbnailCache;
 
 class ImGuiLayer
 {
@@ -42,15 +45,10 @@ class ImGuiLayer
     std::optional<ImTextureID> register_image(const ogfx::ImageView& view);
     void unregister_image(ImTextureID texture);
 
-    TextureThumbnailCache& thumbnails();
-
-    void prepare_render(ogfx::CommandBuffer& command_buffer);
-
   private:
     bool m_initialized = false;
 
     omega::GraphicsSystem* m_graphics = nullptr;
-    std::unique_ptr<TextureThumbnailCache> m_thumbnails;
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

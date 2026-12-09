@@ -24,6 +24,18 @@ struct AssetBrowserKey
     bool operator==(const AssetBrowserKey&) const = default;
 };
 
+struct AssetBrowserKeyHash
+{
+    size_t operator()(const AssetBrowserKey& key) const
+    {
+        size_t hash = key.type.hash_code();
+        hash ^= std::hash<uint32_t>{}(key.index) + 0x9e3779b9u + (hash << 6) + (hash >> 2);
+        hash ^= std::hash<uint32_t>{}(key.generation) + 0x9e3779b9u + (hash << 6) + (hash >> 2);
+
+        return hash;
+    }
+};
+
 template <typename THandle> AssetBrowserKey asset_browser_key(THandle handle)
 {
     return {typeid(THandle), handle.index, handle.generation};
@@ -46,8 +58,8 @@ struct AssetBrowserItem
     ImVec4 status_color{};
 
     float preview_aspect = 1.0f;
-
     std::optional<ImVec4> preview_color;
+    std::optional<AssetBrowserKey> preview_texture;
 
     std::vector<AssetBrowserCell> cells;
 

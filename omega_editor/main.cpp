@@ -166,6 +166,8 @@ int main()
             pipeline.set_viewport(region);
         }
 
+        editor.render_previews();
+
         engine.render();
 
         engine.end_frame();

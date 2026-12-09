@@ -78,6 +78,8 @@ class GraphicsSystem
     TextureHandle missing_texture() const;
     TextureViewHandle missing_texture_view() const;
 
+    MeshHandle sphere_mesh() const;
+
     MaterialSystem& materials();
     MaterialUsageSystem& materials_usage();
 
@@ -122,6 +124,8 @@ class GraphicsSystem
     TextureHandle m_missing_texture;
     TextureViewHandle m_missing_texture_view;
 
+    MeshHandle m_sphere_mesh;
+
     MaterialSystem m_materials;
     MaterialUsageSystem m_materials_usage;
 
@@ -134,6 +138,9 @@ class GraphicsSystem
     void complete_uploads();
 
     static TextureAsset create_missing_texture_asset();
+
+    void initialize_default_meshes();
+    void initialize_default_textures();
 
     PerformanceSystem& m_performance;
 

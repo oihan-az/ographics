@@ -2,6 +2,7 @@
 #define OMEGA_EDITOR_MATERIAL_EDITOR_HPP
 
 #include <omega_editor/widgets/asset_browser.hpp>
+#include <omega/texture/texture_handle.hpp>
 
 #include <functional>
 #include <optional>
@@ -21,6 +22,12 @@ namespace omega_editor
 
 struct MaterialEditorContext;
 
+struct MaterialPreview
+{
+    ImVec4 color{1.0f, 1.0f, 1.0f, 1.0f};
+    omega::TextureHandle texture;
+};
+
 struct MaterialAssetInfo
 {
     widgets::AssetBrowserKey key;
@@ -28,7 +35,7 @@ struct MaterialAssetInfo
     bool active = false;
     uint32_t root_references = 0;
 
-    std::optional<ImVec4> preview_color;
+    std::optional<MaterialPreview> preview;
 };
 
 using MaterialAssetVisitor = std::function<void(const MaterialAssetInfo&)>;

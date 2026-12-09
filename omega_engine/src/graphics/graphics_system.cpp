@@ -1,5 +1,6 @@
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/renderable/register_renderables.hpp>
+#include <omega/mesh/mesh_primitives.hpp>
 
 #include <omega/platform/platform_system.hpp>
 
@@ -125,6 +126,12 @@ void GraphicsSystem::end_frame()
 
 void GraphicsSystem::initialize()
 {
+    initialize_default_meshes();
+    initialize_default_textures();
+}
+
+void GraphicsSystem::initialize_default_textures()
+{
     // Create default graphics assets
     const TextureAsset asset = create_missing_texture_asset();
 
@@ -165,6 +172,26 @@ void GraphicsSystem::initialize()
         m_gpu_textures.complete_uploads(batch);
         frame.upload_batch = {};
     }
+}
+
+void GraphicsSystem::initialize_default_meshes()
+{
+    const MeshAsset sphere = create_sphere_mesh();
+
+    if (!m_meshes.create_mesh(sphere, m_sphere_mesh))
+        throw std::runtime_error("Failed to create default sphere mesh.");
+
+    m_gpu_meshes.make_resident(m_sphere_mesh);
+
+    m_gpu_meshes.synchronize();
+
+    if (!m_gpu_meshes.is_resident(m_sphere_mesh))
+        throw std::runtime_error("Failed to make default sphere mesh resident.");
+}
+
+MeshHandle GraphicsSystem::sphere_mesh() const
+{
+    return m_sphere_mesh;
 }
 
 void GraphicsSystem::update()

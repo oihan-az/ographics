@@ -16,6 +16,8 @@ namespace omega_editor
 {
 
 class MaterialEditorRegistry;
+class MaterialThumbnailCache;
+class TextureThumbnailCache;
 
 class MaterialAssetsPanel : public PanelContent
 {
@@ -30,6 +32,11 @@ class MaterialAssetsPanel : public PanelContent
     bool select(const widgets::AssetBrowserKey& key);
     const std::optional<widgets::AssetBrowserKey>& selected() const;
 
+    void set_thumbnail_cache(MaterialThumbnailCache& cache);
+    std::optional<ImTextureID> get_thumbnail(const widgets::AssetBrowserKey& key, bool priority = false);
+
+    void set_texture_thumbnail_cache(TextureThumbnailCache& cache);
+
   private:
     const omega::MaterialSystem& m_materials;
     const omega::MaterialUsageSystem& m_usage;
@@ -37,6 +44,9 @@ class MaterialAssetsPanel : public PanelContent
     const MaterialEditorRegistry& m_editors;
 
     widgets::AssetBrowser m_browser;
+
+    MaterialThumbnailCache* m_thumbnail_cache = nullptr;
+    TextureThumbnailCache* m_texture_thumbnail_cache = nullptr;
 
     bool m_active_only = false;
 

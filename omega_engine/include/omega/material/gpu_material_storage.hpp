@@ -5,7 +5,7 @@
 #include <omega/graphics/resources/resource_set_cache.hpp>
 
 #include <omega/material/material_system.hpp>
-#include <omega/material/material_usage_system.hpp>
+#include <omega/material/material_usage.hpp>
 #include <omega/texture/gpu_texture_system.hpp>
 #include <omega/texture/texture_view_handle.hpp>
 
@@ -63,7 +63,7 @@ template <typename T> class GpuMaterialStorage : public IGpuMaterialStorage
     using TextureArray = decltype(MaterialTraits<T>::textures(std::declval<const T&>()));
     using TextureViewArray = std::array<TextureViewHandle, std::tuple_size_v<TextureArray>>;
 
-    GpuMaterialStorage(const MaterialSystem& materials, const MaterialUsageSystem& usage, GpuTextureSystem& textures,
+    GpuMaterialStorage(const MaterialSystem& materials, const MaterialUsage& usage, GpuTextureSystem& textures,
                        TextureHandle missing_texture);
 
     ~GpuMaterialStorage() override;
@@ -105,7 +105,7 @@ template <typename T> class GpuMaterialStorage : public IGpuMaterialStorage
     };
 
     const MaterialSystem& m_materials;
-    const MaterialUsageSystem& m_usage;
+    const MaterialUsage& m_usage;
 
     GpuTextureSystem& m_textures;
     TextureHandle m_missing_texture;

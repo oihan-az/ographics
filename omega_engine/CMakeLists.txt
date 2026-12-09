@@ -37,12 +37,14 @@ target_sources(
         src/mesh/gpu_mesh_layout_group.cpp
         src/mesh/gpu_mesh_system.cpp
         src/mesh/vertex.cpp
+        src/mesh/mesh_primitives.cpp
 
         src/texture/texture_asset.cpp
         src/texture/texture_system.cpp
         src/texture/gpu_texture_system.cpp
 
         src/material/material_system.cpp
+        src/material/material_usage.cpp
         src/material/material_usage_system.cpp
 
         src/graphics/graphics_system.cpp

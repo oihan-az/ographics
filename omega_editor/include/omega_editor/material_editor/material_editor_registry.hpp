@@ -21,7 +21,7 @@ class MaterialEditorRegistry
   public:
     template <typename T>
     void register_material(std::string name, std::function<bool(T&, MaterialEditorContext&)> edit,
-                           std::function<std::optional<ImVec4>(const T&, const omega::MaterialSystem&)> preview = {});
+                           std::function<std::optional<MaterialPreview>(const T&, const omega::MaterialSystem&)> preview = {});
 
     const MaterialEditor* find(const widgets::AssetBrowserKey& key) const;
 

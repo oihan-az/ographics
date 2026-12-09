@@ -9,7 +9,6 @@
 #include <omega/graphics/graphics_system.hpp>
 
 #include <omega_editor/rendering/ui_feature.hpp>
-#include <omega_editor/assets/texture_thumbnail_cache.hpp>
 
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
@@ -82,15 +81,11 @@ void ImGuiLayer::initialize(omega::PlatformSystem& platform, omega::GraphicsSyst
     if (vkCreateSampler(init_info.Device, &sampler_info, nullptr, &m_impl->image_sampler) != VK_SUCCESS)
         throw std::runtime_error("Failed to create ImGui image sampler");
 
-    m_thumbnails = std::make_unique<TextureThumbnailCache>(graphics, *this);
-
     m_initialized = true;
 }
 
 void ImGuiLayer::begin_frame()
 {
-    m_thumbnails->begin_frame();
-
     ImGui_ImplVulkan_NewFrame();
     ImGui_ImplGlfw_NewFrame();
 
@@ -113,7 +108,6 @@ void ImGuiLayer::shutdown()
         return;
 
     m_graphics->wait();
-    m_thumbnails.reset();
 
     ImGui_ImplVulkan_Shutdown();
 
@@ -147,16 +141,6 @@ std::optional<ImTextureID> ImGuiLayer::register_image(const ogfx::ImageView& vie
 void ImGuiLayer::unregister_image(ImTextureID texture)
 {
     ImGui_ImplVulkan_RemoveTexture((VkDescriptorSet)texture);
-}
-
-TextureThumbnailCache& ImGuiLayer::thumbnails()
-{
-    return *m_thumbnails;
-}
-
-void ImGuiLayer::prepare_render(ogfx::CommandBuffer& command_buffer)
-{
-    m_thumbnails->record_uploads(command_buffer, m_graphics->current_frame());
 }
 
 } // namespace omega_editor

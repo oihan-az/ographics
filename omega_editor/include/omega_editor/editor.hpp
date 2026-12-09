@@ -28,6 +28,16 @@
 #include <omega_editor/gizmos/transform_gizmo.hpp>
 
 #include <omega/engine/engine.hpp>
+#include <omega/material/material_usage.hpp>
+
+#include <orenderer/renderer.hpp>
+
+namespace ogfx
+{
+class CommandPool;
+class CommandBuffer;
+class Fence;
+} // namespace ogfx
 
 namespace orenderer
 {
@@ -38,14 +48,20 @@ namespace omega_editor
 {
 
 class ImGuiLayer;
+class PreviewPipeline;
+class MaterialThumbnailCache;
+class TextureThumbnailCache;
 
 class Editor
 {
   public:
     Editor(omega::Engine& engine);
+    ~Editor();
 
     void initialize();
     void render();
+
+    void render_previews();
 
     void set_pipeline(orenderer::RenderPipeline& pipeline);
 
@@ -57,6 +73,28 @@ class Editor
 
   private:
     omega::Engine& m_engine;
+
+    // Preview rendering
+    struct PreviewFrame
+    {
+        std::unique_ptr<ogfx::CommandPool> command_pool;
+        std::unique_ptr<ogfx::CommandBuffer> command_buffer;
+        std::unique_ptr<ogfx::CommandBuffer> upload_command_buffer;
+        std::unique_ptr<ogfx::Fence> in_flight;
+    };
+
+    omega::MaterialUsage m_preview_material_usage;
+    orenderer::Renderer m_preview_renderer;
+    PreviewPipeline* m_preview_pipeline = nullptr;
+    std::vector<PreviewFrame> m_preview_frames;
+    uint64_t m_preview_frame_index = 0;
+
+    void initialize_preview_renderer();
+
+    std::unique_ptr<TextureThumbnailCache> m_texture_thumbnails;
+    std::unique_ptr<MaterialThumbnailCache> m_material_thumbnails;
+
+    void begin_preview_frame();
 
     omega::Entity m_selected_entity;
 

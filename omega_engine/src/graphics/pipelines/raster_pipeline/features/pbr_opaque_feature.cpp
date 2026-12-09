@@ -408,7 +408,7 @@ void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     desc.color_blend.attachments = {blend};
     desc.width = m_extent.width;
     desc.height = m_extent.height;
-    desc.clear_values = {{.type = ogfx::ClearValueType::Color, .color = {0.0f, 0.0f, 0.0f, 1.0f}},
+    desc.clear_values = {{.type = ogfx::ClearValueType::Color, .color = {m_desc.clear_color.x, m_desc.clear_color.y, m_desc.clear_color.z, m_desc.clear_color.w}},
                          {.type = ogfx::ClearValueType::DepthStencil, .depth = 1.0f, .stencil = 0}};
 }
 

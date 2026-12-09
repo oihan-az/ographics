@@ -1,28 +1,29 @@
 #ifndef OMEGA_EDITOR_TEXTURE_THUMBNAIL_CACHE_HPP
 #define OMEGA_EDITOR_TEXTURE_THUMBNAIL_CACHE_HPP
 
-#include <omega/texture/texture_handle.hpp>
+#include <omega_editor/assets/thumbnail_cache.hpp>
 
-#include <imgui.h>
+#include <omega/texture/texture_handle.hpp>
 
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <unordered_map>
 #include <vector>
 
 namespace ogfx
 {
-class Image;
-class ImageView;
+
 class Buffer;
 class CommandBuffer;
+
 } // namespace ogfx
 
 namespace omega
 {
+
 class GraphicsSystem;
 struct TextureAsset;
+
 } // namespace omega
 
 namespace omega_editor
@@ -36,7 +37,7 @@ class TextureThumbnailCache
     TextureThumbnailCache(omega::GraphicsSystem& graphics, ImGuiLayer& imgui);
     ~TextureThumbnailCache();
 
-    void begin_frame();
+    void begin_frame(uint32_t frame_index);
 
     std::optional<ImTextureID> get_thumbnail(omega::TextureHandle texture, uint32_t array_layer = 0);
 
@@ -76,20 +77,6 @@ class TextureThumbnailCache
         std::vector<uint8_t> pixels;
     };
 
-    struct Entry
-    {
-        uint64_t last_requested = 0;
-
-        bool unsupported = false;
-
-        std::vector<uint8_t> in_flight;
-
-        std::unique_ptr<ogfx::Image> image;
-        std::unique_ptr<ogfx::ImageView> view;
-
-        std::optional<ImTextureID> texture_id;
-    };
-
     struct FrameResources
     {
         std::vector<std::unique_ptr<ogfx::Buffer>> staging_buffers;
@@ -98,23 +85,14 @@ class TextureThumbnailCache
     omega::GraphicsSystem& m_graphics;
     ImGuiLayer& m_imgui;
 
-    uint64_t m_frame = 0;
-
-    std::unordered_map<ThumbnailKey, Entry, ThumbnailKeyHash> m_entries;
+    ThumbnailCache<ThumbnailKey, ThumbnailKeyHash> m_cache;
 
     std::vector<FrameResources> m_frames;
 
-    uint32_t m_thumbnail_count = 0;
-
     bool generate_thumbnail(const omega::TextureAsset& asset, uint32_t array_layer, ThumbnailData& thumbnail) const;
 
-    bool upload_thumbnail(ogfx::CommandBuffer& cmd, uint32_t frame_index, const ThumbnailData& thumbnail, Entry& entry);
-
-    bool can_evict(const Entry& entry) const;
-    bool evict_one();
-
-    void release_entry(Entry& entry);
-    void collect_unused();
+    bool upload_thumbnail(ogfx::CommandBuffer& cmd, uint32_t frame_index, const ThumbnailData& thumbnail,
+                          const ThumbnailKey& key);
 };
 
 } // namespace omega_editor

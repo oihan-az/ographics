@@ -25,6 +25,7 @@ class MaterialUsageSystem;
 struct MaterialDataFeatureDesc
 {
     GraphicsSystem& graphics;
+    MaterialUsage& usage;
 };
 
 class MaterialDataFeature : public orenderer::IRenderFeature, public IMaterialDataProvider

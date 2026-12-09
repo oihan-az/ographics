@@ -14,7 +14,7 @@ namespace omega_editor
 template <typename T>
 void MaterialEditorRegistry::register_material(
     std::string name, std::function<bool(T&, MaterialEditorContext&)> edit,
-    std::function<std::optional<ImVec4>(const T&, const omega::MaterialSystem&)> preview)
+    std::function<std::optional<MaterialPreview>(const T&, const omega::MaterialSystem&)> preview)
 {
     using Handle = omega::MaterialHandle<T>;
     const std::type_index type = typeid(Handle);
@@ -43,7 +43,7 @@ void MaterialEditorRegistry::register_material(
                 info.root_references = usage.root_reference_count(handle);
 
                 if (preview)
-                    info.preview_color = preview(material, materials);
+                    info.preview = preview(material, materials);
 
                 visitor(info);
             });

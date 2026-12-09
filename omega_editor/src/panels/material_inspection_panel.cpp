@@ -46,6 +46,24 @@ void MaterialInspectionPanel::render()
     ImGui::Text("Material %u", selected->index);
     ImGui::TextDisabled("%s", editor->name.c_str());
 
+    // Material preview
+    if (const auto thumbnail = m_assets.get_thumbnail(*selected, true))
+    {
+        ImGui::Spacing();
+
+        const float available_width = ImGui::GetContentRegionAvail().x;
+        const float preview_size = std::min(available_width, 256.0f);
+
+        if (preview_size > 0.0f)
+        {
+            const float offset = (available_width - preview_size) * 0.5f;
+
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offset);
+
+            ImGui::Image(*thumbnail, ImVec2(preview_size, preview_size));
+        }
+    }
+
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();

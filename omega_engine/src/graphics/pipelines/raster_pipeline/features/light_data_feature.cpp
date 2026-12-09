@@ -6,6 +6,7 @@
 #include <omega/core/component/component_system.hpp>
 #include <omega/core/event/event_system.hpp>
 #include <omega/graphics/graphics_system.hpp>
+#include <omega/graphics/resources/light_data_layout.hpp>
 #include <omega/transform/transform_system.hpp>
 
 #include <cassert>
@@ -43,15 +44,7 @@ LightDataFeature::LightDataFeature(const LightDataFeatureDesc& desc)
       m_point_light_events(desc.graphics.max_frames_in_flight()),
       m_spot_light_events(desc.graphics.max_frames_in_flight())
 {
-    for (uint32_t binding = 0; binding < 3; ++binding)
-    {
-        ogfx::ResourceBindingDesc desc{};
-        desc.binding = binding;
-        desc.type = ogfx::ResourceType::StorageBuffer;
-        desc.stages = ogfx::ShaderStageFlags::Fragment | ogfx::ShaderStageFlags::Compute;
-
-        m_resource_set_layout_desc.bindings.push_back(desc);
-    }
+    m_resource_set_layout_desc = make_light_data_layout();
 }
 
 void LightDataFeature::build(orenderer::RenderFeatureContext& ctx)

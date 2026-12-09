@@ -12,7 +12,7 @@ namespace omega
 
 template <typename T>
 GpuMaterialStorage<T>::GpuMaterialStorage(const MaterialSystem& materials,
-                                          const MaterialUsageSystem& usage,
+                                          const MaterialUsage& usage,
                                           GpuTextureSystem& textures,
                                           TextureHandle missing_texture)
     : m_materials(materials), m_usage(usage),

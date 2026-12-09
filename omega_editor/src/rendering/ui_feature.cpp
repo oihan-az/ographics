@@ -131,9 +131,6 @@ void UIFeature::add_node(orendergraph::RenderGraph& rg)
         [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
             orendergraph::RenderGraphNode<orendergraph::RasterContext>& node)
         {
-            // Process pending editor texture uploads
-            m_desc.imgui_layer.prepare_render(cmd);
-
             orendergraph::RasterContext& ctx = node.context();
             orendergraph::RasterContext::Desc& desc = node.descriptor();
             desc.framebuffer_index = m_desc.graphics.current_image_index();

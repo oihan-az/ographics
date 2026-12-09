@@ -10,7 +10,7 @@
 namespace
 {
 
-ImVec4 opaque_preview(const omega::OpaqueMaterial& material)
+ImVec4 opaque_preview_color(const omega::OpaqueMaterial& material)
 {
     const auto& color = material.base_color_factor;
 
@@ -26,19 +26,27 @@ void register_material_editors(MaterialEditorRegistry& registry)
 {
     registry.register_material<omega::OpaqueMaterial>(
         "Opaque", edit_opaque_material,
-        [](const omega::OpaqueMaterial& material, const omega::MaterialSystem&) -> std::optional<ImVec4>
-        { return opaque_preview(material); });
+        [](const omega::OpaqueMaterial& material, const omega::MaterialSystem&) -> std::optional<MaterialPreview>
+        {
+            return MaterialPreview
+            {
+                .color = opaque_preview_color(material),
+                .texture = material.base_color_texture
+            };
+        });
 
     registry.register_material<omega::PbrOpaqueMaterial>(
         "PBR Opaque", edit_pbr_opaque_material,
-        [](const omega::PbrOpaqueMaterial& material, const omega::MaterialSystem& materials) -> std::optional<ImVec4>
+        [](const omega::PbrOpaqueMaterial& material, const omega::MaterialSystem& materials) -> std::optional<MaterialPreview>
         {
             const auto* opaque = materials.get(material.opaque_material);
-
             if (!opaque)
                 return std::nullopt;
 
-            return opaque_preview(*opaque);
+            return MaterialPreview
+            {
+                .color = opaque_preview_color(*opaque)
+            };
         });
 }
 
