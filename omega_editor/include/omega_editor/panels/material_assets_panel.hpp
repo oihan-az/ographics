@@ -1,0 +1,48 @@
+#ifndef OMEGA_EDITOR_MATERIAL_ASSETS_PANEL_HPP
+#define OMEGA_EDITOR_MATERIAL_ASSETS_PANEL_HPP
+
+#include <omega_editor/layout/panel_content.hpp>
+#include <omega_editor/widgets/asset_browser.hpp>
+
+namespace omega
+{
+
+class MaterialSystem;
+class MaterialUsageSystem;
+
+} // namespace omega
+
+namespace omega_editor
+{
+
+class MaterialEditorRegistry;
+
+class MaterialAssetsPanel : public PanelContent
+{
+  public:
+    MaterialAssetsPanel(const omega::MaterialSystem& materials, const omega::MaterialUsageSystem& usage,
+                        const MaterialEditorRegistry& editors);
+
+    const char* title() const override;
+
+    void render() override;
+
+    bool select(const widgets::AssetBrowserKey& key);
+    const std::optional<widgets::AssetBrowserKey>& selected() const;
+
+  private:
+    const omega::MaterialSystem& m_materials;
+    const omega::MaterialUsageSystem& m_usage;
+
+    const MaterialEditorRegistry& m_editors;
+
+    widgets::AssetBrowser m_browser;
+
+    bool m_active_only = false;
+
+    void render_overview(size_t loaded, size_t active);
+};
+
+} // namespace omega_editor
+
+#endif // OMEGA_EDITOR_MATERIAL_ASSETS_PANEL_HPP

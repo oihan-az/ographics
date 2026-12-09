@@ -86,6 +86,20 @@ bool MaterialPool<T>::destroy(MaterialHandle<T> handle)
     return true;
 }
 
+template <typename T>
+template <typename TFunction>
+void MaterialPool<T>::for_each(TFunction&& function) const
+{
+    for (uint32_t i = 0; i < m_slots.size(); ++i)
+    {
+        const auto& slot = m_slots[i];
+        if (!slot.occupied)
+            continue;
+
+        function(MaterialHandle<T>{i, slot.generation}, slot.value);
+    }
+}
+
 } // namespace omega
 
 #endif // OMEGA_MATERIAL_POOL_TPP

@@ -30,6 +30,8 @@ class MaterialSystem
 
     uint64_t revision() const { return m_revision; }
 
+    template <typename T, typename TFunction> void for_each(TFunction&& function) const;
+
   private:
     template <typename T> MaterialPool<T>& get_or_create_pool();
     template <typename T> MaterialPool<T>* find_pool();

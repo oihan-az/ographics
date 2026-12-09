@@ -3,6 +3,7 @@
 
 #include <omega/texture/texture_handle.hpp>
 #include <omega_editor/layout/panel_content.hpp>
+#include <omega_editor/widgets/asset_browser.hpp>
 
 namespace omega
 {
@@ -26,35 +27,20 @@ class TextureAssetsPanel : public PanelContent
     void set_thumbnail_cache(TextureThumbnailCache& thumbnails);
 
   private:
-    enum class ViewMode
-    {
-        List,
-        Grid
-    };
 
     const omega::TextureSystem& m_textures;
     const omega::GpuTextureSystem& m_gpu_textures;
 
+    widgets::AssetBrowser m_browser;
+    std::vector<widgets::AssetBrowserItem> collect_assets() const;
+
     TextureThumbnailCache* m_thumbnails = nullptr;
 
-    ViewMode m_view_mode = ViewMode::Grid;
-
-    omega::TextureHandle m_selected_texture;
-
-    static constexpr int min_columns = 4;
-    static constexpr int max_columns = 16;
-
-    int m_grid_columns = 12;
-
     bool m_resident_only = false;
-
     int m_preview_layer = 0;
 
     void render_overview();
     void render_toolbar();
-
-    void render_list();
-    void render_grid();
 
     bool is_visible(omega::TextureHandle handle) const;
 };

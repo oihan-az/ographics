@@ -15,9 +15,12 @@
 #include <omega_editor/panels/performance_panel.hpp>
 #include <omega_editor/panels/render_features_panel.hpp>
 #include <omega_editor/panels/texture_assets_panel.hpp>
+#include <omega_editor/panels/material_assets_panel.hpp>
+#include <omega_editor/panels/material_inspection_panel.hpp>
 
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega_editor/render_feature_editor/render_feature_editor_registry.hpp>
+#include <omega_editor/material_editor/material_editor_registry.hpp>
 
 #include <omega_editor/camera/editor_camera_controller.hpp>
 #include <omega_editor/camera/editor_camera_controls.hpp>
@@ -63,6 +66,7 @@ class Editor
 
     ComponentEditorRegistry m_component_editors;
     RenderFeatureEditorRegistry m_render_feature_editors;
+    MaterialEditorRegistry m_material_editors;
 
     PanelSlot m_left_slot{PanelAnchor::Left, {{0.20f, 0.15f, 0.35f}, {}}};
     PanelSlot m_right_slot{PanelAnchor::Right, {{0.20f, 0.15f, 0.35f}, {}}};
@@ -84,6 +88,8 @@ class Editor
     PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(), m_engine.graphics().gpu_memory_monitor()};
     RenderFeaturesPanel m_render_features_content{m_render_feature_editors};
     TextureAssetsPanel m_texture_assets_content{m_engine.graphics().textures(), m_engine.graphics().gpu_textures()};
+    MaterialAssetsPanel m_material_assets_content{m_engine.graphics().materials(), m_engine.graphics().materials_usage(), m_material_editors};
+    MaterialInspectionPanel m_material_inspection_content{m_engine.graphics().materials(), m_material_editors, m_material_assets_content};
 
     void render_panels();
 

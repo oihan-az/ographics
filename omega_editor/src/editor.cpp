@@ -2,6 +2,7 @@
 
 #include <omega_editor/component_editor/register_component_editors.hpp>
 #include <omega_editor/render_feature_editor/register_render_feature_editors.hpp>
+#include <omega_editor/material_editor/register_material_editors.hpp>
 #include <omega_editor/ui/imgui_layer.hpp>
 
 #include <omega/core/math/angle.hpp>
@@ -47,13 +48,16 @@ void Editor::initialize()
 
     register_component_editors(m_component_editors);
     register_render_feature_editors(m_render_feature_editors, m_engine.components());
+    register_material_editors(m_material_editors);
 
     m_hierarchy_panel.set_content(m_hierarchy_content);
     m_properties_panel.add_content(m_inspection_content);
+    m_properties_panel.add_content(m_material_inspection_content);
     m_properties_panel.add_content(m_editor_camera_content);
     m_properties_panel.add_content(m_performance_content);
     m_properties_panel.add_content(m_render_features_content);
     m_assets_panel.add_content(m_texture_assets_content);
+    m_assets_panel.add_content(m_material_assets_content);
 }
 
 void Editor::render()

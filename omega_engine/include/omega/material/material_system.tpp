@@ -98,6 +98,14 @@ bool MaterialSystem::mark_dirty(MaterialHandle<T> handle)
     return true;
 }
 
+template <typename T, typename TFunction>
+void MaterialSystem::for_each(TFunction&& function) const
+{
+    const auto* pool = find_pool<T>();
+    if (pool)
+        pool->for_each(std::forward<TFunction>(function));
+}
+
 } // namespace omega
 
 #endif // OMEGA_MATERIAL_SYSTEM_TPP

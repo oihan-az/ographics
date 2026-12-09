@@ -1,0 +1,119 @@
+#include <omega_editor/panels/material_assets_panel.hpp>
+#include <omega_editor/material_editor/material_editor_registry.hpp>
+
+#include <omega_editor/widgets/inspector.hpp>
+
+#include <imgui.h>
+
+namespace omega_editor
+{
+
+MaterialAssetsPanel::MaterialAssetsPanel(const omega::MaterialSystem& materials,
+                                         const omega::MaterialUsageSystem& usage, const MaterialEditorRegistry& editors)
+    : m_materials(materials), m_usage(usage), m_editors(editors)
+{
+}
+
+const char* MaterialAssetsPanel::title() const
+{
+    return "Materials";
+}
+
+void MaterialAssetsPanel::render()
+{
+    ImGui::PushID(this);
+
+    m_browser.render_toolbar();
+
+    ImGui::SameLine();
+    ImGui::Checkbox("Active Only", &m_active_only);
+
+    std::vector<widgets::AssetBrowserItem> items;
+
+    size_t loaded_count = 0;
+    size_t active_count = 0;
+
+    for (const MaterialEditor& editor : m_editors.editors())
+    {
+        editor.enumerate(m_materials, m_usage,
+            [&](const MaterialAssetInfo& info)
+            {
+                ++loaded_count;
+
+                if (info.active)
+                    ++active_count;
+
+                const ImVec4 color = info.active ? widgets::status_valid_color
+                                                 : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+
+                widgets::AssetBrowserItem item{};
+
+                item.key = info.key;
+
+                item.name = "Material " + std::to_string(info.key.index);
+                item.subtitle = editor.name;
+                item.detail = std::to_string(info.root_references) + " root refs";
+
+                item.status_color = color;
+                item.preview_color = info.preview_color;
+
+                item.visible = !m_active_only || info.active;
+
+                item.cells = {{editor.name},
+                              {info.active ? "Active" : "Inactive", color},
+                              {std::to_string(info.root_references)}};
+
+                items.push_back(std::move(item));
+            });
+    }
+
+    ImGui::Spacing();
+
+    render_overview(loaded_count, active_count);
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    m_browser.render(items, {"Type", "State", "Root References"}, {},
+                     [this](const widgets::AssetBrowserKey& key) { m_editors.begin_drag(key); });
+
+    ImGui::PopID();
+}
+
+bool MaterialAssetsPanel::select(const widgets::AssetBrowserKey& key)
+{
+    const MaterialEditor* editor = m_editors.find(key);
+    if (!editor || !editor->has(key, m_materials))
+        return false;
+
+    m_active_only = false;
+
+    m_browser.select(key);
+
+    return true;
+}
+
+const std::optional<widgets::AssetBrowserKey>& MaterialAssetsPanel::selected() const
+{
+    return m_browser.selected();
+}
+
+void MaterialAssetsPanel::render_overview(size_t loaded, size_t active)
+{
+    if (widgets::begin_overview("MaterialOverview", 3))
+    {
+        widgets::overview_column(0, "Loaded Materials");
+        ImGui::Text("%zu", loaded);
+
+        widgets::overview_column(1, "Active");
+        ImGui::TextColored(ImVec4(0.40f, 0.85f, 0.50f, 1.0f), "%zu", active);
+
+        widgets::overview_column(2, "Inactive");
+        ImGui::Text("%zu", loaded - active);
+
+        ImGui::EndTable();
+    }
+}
+
+} // namespace omega_editor

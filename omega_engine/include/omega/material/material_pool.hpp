@@ -28,6 +28,8 @@ class MaterialPool final : public IMaterialPool
     bool has(MaterialHandle<T> handle) const;
     bool destroy(MaterialHandle<T> handle);
 
+    template <typename TFunction> void for_each(TFunction&& function) const;
+
   private:
     std::vector<MaterialSlot<T>> m_slots;
     std::vector<uint32_t> m_free_indices;

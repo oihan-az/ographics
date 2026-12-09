@@ -31,6 +31,8 @@ target_sources(
         "src/panels/editor_camera_panel.cpp"
         "src/panels/performance_panel.cpp"
         "src/panels/texture_assets_panel.cpp"
+        "src/panels/material_assets_panel.cpp"
+        "src/panels/material_inspection_panel.cpp"
         "src/icons/icons.cpp"
         "src/gizmos/transform_gizmo.cpp"
         "src/camera/editor_camera_controller.cpp"
@@ -55,8 +57,15 @@ target_sources(
         "src/render_feature_editor/editors/shadow_map_gen_editor.cpp"
         "src/render_feature_editor/editors/volumetric_fog_editor.cpp"
 
+        "src/material_editor/material_editor_registry.cpp"
+        "src/material_editor/register_material_editors.cpp"
+        "src/material_editor/editors/opaque_material_editor.cpp"
+        "src/material_editor/editors/pbr_opaque_material_editor.cpp"
+
         "src/assets/texture_thumbnail_cache.cpp"
         "src/assets/texture_preview_format.cpp"
+
+        "src/widgets/asset_browser.cpp"
  )
 
 find_package(imgui CONFIG REQUIRED)
