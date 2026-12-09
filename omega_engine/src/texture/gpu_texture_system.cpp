@@ -200,6 +200,14 @@ bool GpuTextureSystem::is_resident(TextureHandle handle) const
     return get_state(handle) == GpuTextureState::Resident;
 }
 
+bool GpuTextureSystem::is_manually_resident(TextureHandle handle) const
+{
+    if (!is_valid_slot(handle))
+        return false;
+
+    return m_texture_slots[handle.index].manually_resident;
+}
+
 bool GpuTextureSystem::is_uploading(TextureHandle handle) const
 {
     return get_state(handle) == GpuTextureState::Uploading;

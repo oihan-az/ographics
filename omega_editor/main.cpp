@@ -130,6 +130,7 @@ int main()
     engine.graphics().renderer().compile();
 
     editor.set_pipeline(pipeline);
+    editor.set_imgui_layer(imgui_layer);
 
     using Clock = std::chrono::steady_clock;
     auto previous_frame_time = Clock::now();

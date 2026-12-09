@@ -28,6 +28,8 @@ class TextureSystem
 
     uint32_t texture_count() const;
 
+    template <typename TFunction> void for_each(TFunction&& function) const;
+
   private:
     struct TextureSlot
     {
@@ -51,6 +53,21 @@ class TextureSystem
 
     EventSystem& m_events;
 };
+
+template <typename TFunction> 
+void TextureSystem::for_each(TFunction&& function) const
+{
+    for (uint32_t i = 0; i < m_texture_slots.size(); ++i)
+    {
+        const TextureSlot& slot = m_texture_slots[i];
+        if (!slot.occupied)
+            continue;
+
+        const TextureHandle handle{i, slot.generation};
+
+        function(handle, slot.data);
+    }
+}
 
 } // namespace omega
 

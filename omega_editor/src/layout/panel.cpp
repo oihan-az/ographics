@@ -11,9 +11,9 @@ void Panel::set_content(PanelContent& content)
     m_content = &content;
 }
 
-void Panel::render()
+void Panel::render(const PanelBounds& available)
 {
-    const bool visible = m_slot.begin(m_title.c_str());
+    const bool visible = m_slot.begin(m_title.c_str(), available);
 
     if (visible)
         render_content();

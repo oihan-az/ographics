@@ -62,44 +62,50 @@ namespace omega_editor
 
 PanelSlot::PanelSlot(PanelAnchor anchor, PanelSize size) : m_anchor(anchor), m_size(size) {}
 
-bool PanelSlot::begin(const char* title)
+bool PanelSlot::begin(const char* title, const PanelBounds& available)
 {
-    ImGuiViewport* viewport = ImGui::GetMainViewport();
+    m_available = available;
 
-    const ImVec2 viewport_pos = viewport->WorkPos;
-    const ImVec2 viewport_size = viewport->WorkSize;
+    const ImVec2 available_pos(available.x, available.y);
+    const ImVec2 available_size(available.width, available.height);
 
     const ImVec2 pivot = anchor_pivot(m_anchor);
 
+    const bool resize_width = uses_width(m_anchor);
+    const bool resize_height = uses_height(m_anchor);
+
     // Clamp the dimensions used by this anchor
-    if (uses_width(m_anchor))
-    {
+    if (resize_width)
         m_size.width.size = clamp_ratio(m_size.width.size, m_size.width);
-    }
 
-    if (uses_height(m_anchor))
-    {
+    if (resize_height)
         m_size.height.size = clamp_ratio(m_size.height.size, m_size.height);
-    }
 
-    // Side slots occupy the full height
-    // Top/bottom slots occupy the full width
-    const float width_ratio = uses_width(m_anchor) ? m_size.width.size : 1.0f;
-    const float height_ratio = uses_height(m_anchor) ? m_size.height.size : 1.0f;
-    const ImVec2 window_size(viewport_size.x * width_ratio, viewport_size.y * height_ratio);
+    // Fill the available region along non-resizable axes
+    const float width_ratio = resize_width ? m_size.width.size : 1.0f;
+    const float height_ratio = resize_height ? m_size.height.size : 1.0f;
 
-    // Pivot determines which edges remain anchored
-    const ImVec2 window_pos(viewport_pos.x + viewport_size.x * pivot.x, viewport_pos.y + viewport_size.y * pivot.y);
+    const ImVec2 window_size(available_size.x * width_ratio, available_size.y * height_ratio);
+
+    // Anchor relative to the available region
+    const ImVec2 window_pos(available_pos.x + available_size.x * pivot.x, available_pos.y + available_size.y * pivot.y);
 
     // Calculate resizing constraints
-    const float min_width = uses_width(m_anchor) ? viewport_size.x * std::clamp(m_size.width.min, 0.0f, 1.0f) : viewport_size.x;
-    const float max_width = uses_width(m_anchor) ? viewport_size.x * std::clamp(m_size.width.max, m_size.width.min, 1.0f) : viewport_size.x;
-    const float min_height = uses_height(m_anchor) ? viewport_size.y * std::clamp(m_size.height.min, 0.0f, 1.0f) : viewport_size.y;
-    const float max_height = uses_height(m_anchor) ? viewport_size.y * std::clamp(m_size.height.max, m_size.height.min, 1.0f)
-                                                   : viewport_size.y;
+    const float min_width_ratio = std::clamp(m_size.width.min, 0.0f, 1.0f);
+    const float max_width_ratio = std::clamp(m_size.width.max, min_width_ratio, 1.0f);
+
+    const float min_height_ratio = std::clamp(m_size.height.min, 0.0f, 1.0f);
+    const float max_height_ratio = std::clamp(m_size.height.max, min_height_ratio, 1.0f);
+
+    const float min_width = resize_width ? available_size.x * min_width_ratio : available_size.x;
+    const float max_width = resize_width ? available_size.x * max_width_ratio : available_size.x;
+
+    const float min_height = resize_height ? available_size.y * min_height_ratio : available_size.y;
+    const float max_height = resize_height ? available_size.y * max_height_ratio : available_size.y;
 
     ImGui::SetNextWindowPos(window_pos, ImGuiCond_Always, pivot);
     ImGui::SetNextWindowSize(window_size, ImGuiCond_Always);
+
     ImGui::SetNextWindowSizeConstraints(ImVec2(min_width, min_height), ImVec2(max_width, max_height));
 
     return ImGui::Begin(title, nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
@@ -107,25 +113,17 @@ bool PanelSlot::begin(const char* title)
 
 void PanelSlot::end()
 {
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-
     const ImVec2 window_size = ImGui::GetWindowSize();
-    const ImVec2 viewport_size = viewport->WorkSize;
 
-    // Remember user resizing
-    if (uses_width(m_anchor) && viewport_size.x > 0.0f)
-    {
-        m_size.width.size = clamp_ratio(window_size.x / viewport_size.x, m_size.width);
-    }
+    // Remember user resizing relative to the available region
+    if (uses_width(m_anchor) && m_available.width > 0.0f)
+        m_size.width.size = clamp_ratio(window_size.x / m_available.width, m_size.width);
 
-    if (uses_height(m_anchor) && viewport_size.y > 0.0f)
-    {
-        m_size.height.size = clamp_ratio(window_size.y / viewport_size.y, m_size.height);
-    }
+    if (uses_height(m_anchor) && m_available.height > 0.0f)
+        m_size.height.size = clamp_ratio(window_size.y / m_available.height, m_size.height);
 
     const ImVec2 position = ImGui::GetWindowPos();
-    const ImVec2 size = ImGui::GetWindowSize();
-    m_bounds = {position.x, position.y, size.x, size.y};
+    m_bounds = {position.x, position.y, window_size.x, window_size.y};
 
     ImGui::End();
 }

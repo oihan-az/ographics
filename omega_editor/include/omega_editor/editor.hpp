@@ -14,6 +14,7 @@
 #include <omega_editor/panels/inspection_panel.hpp>
 #include <omega_editor/panels/performance_panel.hpp>
 #include <omega_editor/panels/render_features_panel.hpp>
+#include <omega_editor/panels/texture_assets_panel.hpp>
 
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega_editor/render_feature_editor/render_feature_editor_registry.hpp>
@@ -26,13 +27,13 @@
 
 namespace orenderer
 {
-
 class RenderPipeline;
-
 } // namespace orenderer
 
 namespace omega_editor
 {
+
+class ImGuiLayer;
 
 class Editor
 {
@@ -43,6 +44,8 @@ class Editor
     void render();
 
     void set_pipeline(orenderer::RenderPipeline& pipeline);
+
+    void set_imgui_layer(ImGuiLayer& imgui);
 
     omega::Entity editor_camera() const;
     const CameraViewport& camera_viewport() const;
@@ -63,9 +66,11 @@ class Editor
 
     PanelSlot m_left_slot{PanelAnchor::Left, {{0.20f, 0.15f, 0.35f}, {}}};
     PanelSlot m_right_slot{PanelAnchor::Right, {{0.20f, 0.15f, 0.35f}, {}}};
+    PanelSlot m_bottom_slot{PanelAnchor::Bottom, {{}, {0.40f, 0.20f, 0.45f}}};
 
     Panel m_hierarchy_panel{m_left_slot, "Hierarchy"};
     TabbedPanel m_properties_panel{m_right_slot, "Properties"};
+    TabbedPanel m_assets_panel{m_bottom_slot, "Assets"};
 
     CameraViewport m_camera_viewport;
 
@@ -78,6 +83,9 @@ class Editor
     EditorCameraPanel m_editor_camera_content{m_engine, m_camera_entity, m_editor_camera_controls, m_component_editors};
     PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(), m_engine.graphics().gpu_memory_monitor()};
     RenderFeaturesPanel m_render_features_content{m_render_feature_editors};
+    TextureAssetsPanel m_texture_assets_content{m_engine.graphics().textures(), m_engine.graphics().gpu_textures()};
+
+    void render_panels();
 
     ViewportToolbar m_viewport_toolbar;
     void update_camera_viewport();

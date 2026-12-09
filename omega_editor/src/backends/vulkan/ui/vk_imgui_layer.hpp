@@ -10,7 +10,7 @@ namespace omega_editor
 
 struct ImGuiLayer::Impl
 {
-
+    VkSampler image_sampler = VK_NULL_HANDLE;
 };
 
 } // namespace omega_editor

@@ -30,6 +30,7 @@ target_sources(
         "src/panels/render_features_panel.cpp"
         "src/panels/editor_camera_panel.cpp"
         "src/panels/performance_panel.cpp"
+        "src/panels/texture_assets_panel.cpp"
         "src/icons/icons.cpp"
         "src/gizmos/transform_gizmo.cpp"
         "src/camera/editor_camera_controller.cpp"
@@ -53,6 +54,9 @@ target_sources(
         "src/render_feature_editor/register_render_feature_editors.cpp"
         "src/render_feature_editor/editors/shadow_map_gen_editor.cpp"
         "src/render_feature_editor/editors/volumetric_fog_editor.cpp"
+
+        "src/assets/texture_thumbnail_cache.cpp"
+        "src/assets/texture_preview_format.cpp"
  )
 
 find_package(imgui CONFIG REQUIRED)

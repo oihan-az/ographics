@@ -76,6 +76,7 @@ class GpuTextureSystem
 
     GpuTextureState get_state(TextureHandle handle) const;
     bool is_resident(TextureHandle handle) const;
+    bool is_manually_resident(TextureHandle handle) const;
     bool is_uploading(TextureHandle handle) const;
     bool is_pending(TextureHandle handle) const;
 

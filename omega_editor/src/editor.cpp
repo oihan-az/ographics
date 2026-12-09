@@ -2,6 +2,7 @@
 
 #include <omega_editor/component_editor/register_component_editors.hpp>
 #include <omega_editor/render_feature_editor/register_render_feature_editors.hpp>
+#include <omega_editor/ui/imgui_layer.hpp>
 
 #include <omega/core/math/angle.hpp>
 #include <omega/core/math/quaternion.hpp>
@@ -52,6 +53,7 @@ void Editor::initialize()
     m_properties_panel.add_content(m_editor_camera_content);
     m_properties_panel.add_content(m_performance_content);
     m_properties_panel.add_content(m_render_features_content);
+    m_assets_panel.add_content(m_texture_assets_content);
 }
 
 void Editor::render()
@@ -67,10 +69,7 @@ void Editor::render()
 
     // Editor panels
     if (!m_camera_viewport.fullscreen())
-    {
-        m_hierarchy_panel.render();
-        m_properties_panel.render();
-    }
+        render_panels();
 
     // Viewport toolbar
     const ViewportToolbarAction action = m_viewport_toolbar.render(m_camera_viewport, m_transform_gizmo);
@@ -105,6 +104,11 @@ void Editor::render()
 void Editor::set_pipeline(orenderer::RenderPipeline& pipeline)
 {
     m_render_features_content.set_pipeline(pipeline);
+}
+
+void Editor::set_imgui_layer(ImGuiLayer& imgui)
+{
+    m_texture_assets_content.set_thumbnail_cache(imgui.thumbnails());
 }
 
 omega::Entity Editor::editor_camera() const
@@ -195,6 +199,25 @@ void Editor::update_editor_camera()
     m_editor_camera_controller.update(ImGui::GetIO().DeltaTime, m_camera_viewport, m_editor_camera_controls, m_engine, m_camera_entity, m_selected_entity);
 }
 
+void Editor::render_panels()
+{
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+
+    const PanelBounds work_area{viewport->WorkPos.x, viewport->WorkPos.y, viewport->WorkSize.x, viewport->WorkSize.y};
+
+    // The bottom panel occupies the full width
+    m_assets_panel.render(work_area);
+    const PanelBounds& bottom = m_bottom_slot.bounds();
+
+    // Reserve the bottom panel's space
+    PanelBounds remaining = work_area;
+    remaining.height = std::clamp(bottom.y - work_area.y, 0.0f, work_area.height);
+
+    // Side panels occupy the remaining height
+    m_hierarchy_panel.render(remaining);
+    m_properties_panel.render(remaining);
+}
+
 void Editor::update_camera_viewport()
 {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -210,12 +233,19 @@ void Editor::update_camera_viewport()
 
         const PanelBounds& left = m_left_slot.bounds();
         const PanelBounds& right = m_right_slot.bounds();
+        const PanelBounds& bottom = m_bottom_slot.bounds();
 
         const float x_min = left.x + left.width + padding;
         const float x_max = right.x - padding;
 
+        const float y_min = origin.y;
+        const float y_max = bottom.y - padding;
+
         available.position.x = x_min;
+        available.position.y = y_min;
+
         available.size.x = std::max(0.0f, x_max - x_min);
+        available.size.y = std::max(0.0f, y_max - y_min);
     }
 
     m_camera_viewport.update(available);

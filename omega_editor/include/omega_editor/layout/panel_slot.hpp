@@ -42,7 +42,7 @@ class PanelSlot
   public:
     PanelSlot(PanelAnchor anchor, PanelSize size);
 
-    bool begin(const char* title);
+    bool begin(const char* title, const PanelBounds& available);
     void end();
 
     PanelAnchor anchor() const;
@@ -55,6 +55,8 @@ class PanelSlot
   private:
     PanelAnchor m_anchor;
     PanelSize m_size;
+
+    PanelBounds m_available;
     PanelBounds m_bounds;
 };
 

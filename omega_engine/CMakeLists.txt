@@ -42,7 +42,12 @@ target_sources(
         src/texture/texture_system.cpp
         src/texture/gpu_texture_system.cpp
 
+        src/material/material_system.cpp
+        src/material/material_usage_system.cpp
+
         src/graphics/graphics_system.cpp
+
+        src/renderable/register_renderables.cpp
 
         src/graphics/pipelines/raster_pipeline/raster_pipeline.cpp
         src/graphics/pipelines/raster_pipeline/features/pbr_opaque_feature.cpp
@@ -77,7 +82,7 @@ target_sources(
         "src/shadows/atlas/shadow_atlas_manager.cpp" 
         "src/shadows/atlas/shadow_view_range_table.cpp" 
         "src/shadows/atlas/shadow_change_journal.cpp"
- "src/material/material_system.cpp" "src/material/material_usage_system.cpp" "src/renderable/register_renderables.cpp")
+)
 
 if(BUILD_TESTING)
     add_subdirectory(tests)

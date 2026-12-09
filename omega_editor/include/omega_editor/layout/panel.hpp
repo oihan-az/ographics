@@ -18,7 +18,7 @@ class Panel
 
     void set_content(PanelContent& content);
 
-    void render();
+    void render(const PanelBounds& available);
 
   protected:
     virtual void render_content();

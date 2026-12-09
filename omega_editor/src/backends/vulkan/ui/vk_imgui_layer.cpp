@@ -1,6 +1,7 @@
 #include "vk_imgui_layer.hpp"
 
 #include <ogfx/backends/vulkan/vulkan_access.hpp>
+#include <ogfx/image_view.hpp>
 
 #include <oplatform/backends/glfw/glfw_access.hpp>
 
@@ -8,10 +9,13 @@
 #include <omega/graphics/graphics_system.hpp>
 
 #include <omega_editor/rendering/ui_feature.hpp>
+#include <omega_editor/assets/texture_thumbnail_cache.hpp>
 
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_vulkan.h>
+
+#include <stdexcept>
 
 namespace omega_editor
 {
@@ -35,8 +39,6 @@ void ImGuiLayer::initialize(omega::PlatformSystem& platform, omega::GraphicsSyst
     // Initialize GLFW backend
     ImGui_ImplGlfw_InitForVulkan(oplatform::glfw::GLFWAccess::window_handle(platform.window()), true);
 
-    // Create Vulkan descriptor pool
-
     // Initialize Vulkan backend
     ImGui_ImplVulkan_InitInfo init_info{};
 
@@ -50,8 +52,9 @@ void ImGuiLayer::initialize(omega::PlatformSystem& platform, omega::GraphicsSyst
     init_info.QueueFamily = ogfx::vulkan::VulkanAccess::queue_family_index(graphics_queue);
     init_info.Queue = ogfx::vulkan::VulkanAccess::queue(graphics_queue);
 
-    // TODO: Don't hardcode values
-    init_info.DescriptorPoolSize = 1000;
+    // Let the ImGui Vulkan backend manage its descriptor pool
+    constexpr uint32_t descriptor_pool_size = 1000;
+    init_info.DescriptorPoolSize = descriptor_pool_size;
     init_info.MinImageCount = 2;
     init_info.ImageCount = graphics.swapchain().image_count();
 
@@ -63,13 +66,34 @@ void ImGuiLayer::initialize(omega::PlatformSystem& platform, omega::GraphicsSyst
 
     ImGui_ImplVulkan_Init(&init_info);
 
+    m_graphics = &graphics;
+
+    // Create a shared sampler for registered ImGui images
+    VkSamplerCreateInfo sampler_info{};
+    sampler_info.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+    sampler_info.magFilter = VK_FILTER_LINEAR;
+    sampler_info.minFilter = VK_FILTER_LINEAR;
+    sampler_info.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    sampler_info.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    sampler_info.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    sampler_info.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    sampler_info.maxLod = VK_LOD_CLAMP_NONE;
+
+    if (vkCreateSampler(init_info.Device, &sampler_info, nullptr, &m_impl->image_sampler) != VK_SUCCESS)
+        throw std::runtime_error("Failed to create ImGui image sampler");
+
+    m_thumbnails = std::make_unique<TextureThumbnailCache>(graphics, *this);
+
     m_initialized = true;
 }
 
 void ImGuiLayer::begin_frame()
 {
+    m_thumbnails->begin_frame();
+
     ImGui_ImplVulkan_NewFrame();
     ImGui_ImplGlfw_NewFrame();
+
     ImGui::NewFrame();
 }
 
@@ -88,11 +112,51 @@ void ImGuiLayer::shutdown()
     if (!m_impl || !m_initialized)
         return;
 
+    m_graphics->wait();
+    m_thumbnails.reset();
+
     ImGui_ImplVulkan_Shutdown();
+
+    if (m_impl->image_sampler != VK_NULL_HANDLE)
+    {
+        vkDestroySampler(ogfx::vulkan::VulkanAccess::device(m_graphics->device()), m_impl->image_sampler, nullptr);
+        m_impl->image_sampler = VK_NULL_HANDLE;
+    }
+
     ImGui_ImplGlfw_Shutdown();
+
     ImGui::DestroyContext();
 
+    m_graphics = nullptr;
     m_initialized = false;
+}
+
+std::optional<ImTextureID> ImGuiLayer::register_image(const ogfx::ImageView& view)
+{
+    if (!m_initialized)
+        return std::nullopt;
+
+    const VkDescriptorSet descriptor = ImGui_ImplVulkan_AddTexture(m_impl->image_sampler, ogfx::vulkan::VulkanAccess::image_view(view), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+
+    if (descriptor == VK_NULL_HANDLE)
+        return std::nullopt;
+
+    return (ImTextureID)descriptor;
+}
+
+void ImGuiLayer::unregister_image(ImTextureID texture)
+{
+    ImGui_ImplVulkan_RemoveTexture((VkDescriptorSet)texture);
+}
+
+TextureThumbnailCache& ImGuiLayer::thumbnails()
+{
+    return *m_thumbnails;
+}
+
+void ImGuiLayer::prepare_render(ogfx::CommandBuffer& command_buffer)
+{
+    m_thumbnails->record_uploads(command_buffer, m_graphics->current_frame());
 }
 
 } // namespace omega_editor
