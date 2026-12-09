@@ -81,6 +81,8 @@ void MaterialInspectionPanel::render()
 
                               [&](omega::TextureHandle handle) { texture_navigation = handle; }};
 
+    ctx.material_thumbnail = [this](const widgets::AssetBrowserKey& key) { return m_assets.get_thumbnail(key, true); };
+
     editor->edit(*selected, m_materials, ctx);
 
     if (material_navigation)

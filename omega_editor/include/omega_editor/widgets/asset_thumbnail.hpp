@@ -76,6 +76,39 @@ inline void draw_asset_thumbnail(ImDrawList& draw, const ImVec2& min, const ImVe
     draw.PopClipRect();
 }
 
+inline void draw_asset_preview(ImDrawList& draw, const ImVec2& min, const ImVec2& max,
+                        const std::optional<ImTextureID>& texture, float aspect, const std::optional<ImVec4>& color)
+{
+    if (!color)
+    {
+        draw_asset_thumbnail(draw, min, max, texture, aspect);
+        return;
+    }
+
+    draw.AddRectFilled(min, max, ImGui::GetColorU32(ImGuiCol_FrameBg), 4.0f);
+
+    const ImVec2 center{(min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f};
+
+    const float radius = std::min(max.x - min.x, max.y - min.y) * 0.38f;
+
+    const ImU32 tint = ImGui::GetColorU32(*color);
+
+    if (texture)
+    {
+        const ImVec2 image_min(center.x - radius, center.y - radius);
+        const ImVec2 image_max(center.x + radius, center.y + radius);
+
+        draw.AddImageRounded(*texture, image_min, image_max, ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f), tint, radius,
+                             ImDrawFlags_RoundCornersAll);
+    }
+    else
+    {
+        draw.AddCircleFilled(center, radius, tint);
+    }
+
+    draw.AddCircle(center, radius, ImGui::GetColorU32(ImGuiCol_Border));
+}
+
 } // namespace omega_editor::widgets
 
 #endif // OMEGA_EDITOR_WIDGET_ASSET_THUMBNAIL_HPP

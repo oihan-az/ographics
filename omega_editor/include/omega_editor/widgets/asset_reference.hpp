@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace omega_editor::widgets
 {
@@ -21,6 +22,8 @@ struct AssetReferencePresentation
 
     std::optional<ImTextureID> preview;
     float preview_aspect = 1.0f;
+
+    std::optional<ImVec4> preview_color;
 };
 
 template <typename THandle, typename TAcceptDrop, typename TNavigate>
@@ -29,7 +32,10 @@ bool edit_asset_reference(const char* label, THandle& handle, const AssetReferen
 {
     ImGui::PushID(label);
 
-    ImGui::TextDisabled("%s", label);
+    const std::string_view visible_label = std::string_view(label).substr(0, std::string_view(label).find("##"));
+
+    if (!visible_label.empty())
+        ImGui::TextDisabled("%.*s", static_cast<int>(visible_label.size()), visible_label.data());
 
     constexpr float padding = 4.0f;
 
@@ -63,7 +69,7 @@ bool edit_asset_reference(const char* label, THandle& handle, const AssetReferen
         const ImVec2 preview_min(min.x + padding, min.y + padding);
         const ImVec2 preview_max(min.x + height - padding, max.y - padding);
 
-        draw_asset_thumbnail(draw, preview_min, preview_max, presentation.preview, presentation.preview_aspect);
+        draw_asset_preview(draw, preview_min, preview_max, presentation.preview, presentation.preview_aspect, presentation.preview_color);
 
         text_x = preview_max.x + 8.0f;
     }

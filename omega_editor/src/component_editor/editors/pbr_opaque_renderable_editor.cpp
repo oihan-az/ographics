@@ -1,6 +1,8 @@
 #include <omega_editor/component_editor/editors/pbr_opaque_renderable_editor.hpp>
 
+#include <omega_editor/component_editor/component_editor_context.hpp>
 #include <omega_editor/widgets/inspector.hpp>
+#include <omega_editor/widgets/material_reference.hpp>
 
 #include <imgui.h>
 
@@ -9,8 +11,7 @@ namespace
 
 using namespace omega_editor::widgets;
 
-template <typename T> 
-void draw_handle(const T& handle)
+template <typename T> void draw_handle(const T& handle)
 {
     if (!handle.is_valid())
     {
@@ -27,8 +28,10 @@ void draw_handle(const T& handle)
 namespace omega_editor
 {
 
-bool edit_pbr_opaque_renderable(omega::PbrOpaqueRenderable& renderable)
+bool edit_pbr_opaque_renderable(omega::PbrOpaqueRenderable& renderable, ComponentEditorContext& ctx)
 {
+    bool changed = false;
+
     if (ImGui::TreeNodeEx("Geometry", section_flags | ImGuiTreeNodeFlags_DefaultOpen))
     {
         if (begin_properties("GeometryProperties"))
@@ -46,21 +49,12 @@ bool edit_pbr_opaque_renderable(omega::PbrOpaqueRenderable& renderable)
 
     if (ImGui::TreeNodeEx("Material", section_flags | ImGuiTreeNodeFlags_DefaultOpen))
     {
-        if (begin_properties("MaterialProperties"))
-        {
-            property("Type");
-            ImGui::TextUnformatted("PBR Opaque");
-
-            property("Material");
-            draw_handle(renderable.material);
-
-            ImGui::EndTable();
-        }
+        changed |= edit_material_reference("##Material", renderable.material, ctx.materials);
 
         ImGui::TreePop();
     }
 
-    return false;
+    return changed;
 }
 
 } // namespace omega_editor

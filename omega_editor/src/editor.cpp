@@ -81,22 +81,50 @@ void Editor::initialize()
     m_assets_panel.add_content(m_texture_assets_content);
     m_assets_panel.add_content(m_material_assets_content);
 
-    m_material_inspection_content.set_texture_callbacks(
-        [this](omega::TextureHandle handle) 
-        { 
-            return m_texture_assets_content.get_thumbnail(handle); 
-        },
-
-        [this](omega::TextureHandle handle)
+    const auto texture_thumbnail = [this](omega::TextureHandle handle)
+    {
+        return m_texture_assets_content.get_thumbnail(handle);
+    };
+    
+    const auto select_texture = [this](omega::TextureHandle handle)
+    {
+        if (!m_texture_assets_content.select(handle))
+            return;
+    
+        m_assets_panel.select_content(m_texture_assets_content);
+        m_properties_panel.select_content(m_texture_inspection_content);
+    };
+    
+    const auto select_material = [this](const widgets::AssetBrowserKey& key)
+    {
+        if (!m_material_assets_content.select(key))
+            return;
+    
+        m_assets_panel.select_content(m_material_assets_content);
+        m_properties_panel.select_content(m_material_inspection_content);
+    };
+    
+    // Material inspector
+    m_material_inspection_content.set_texture_callbacks(texture_thumbnail, select_texture);
+    
+    // Component inspector
+    m_inspection_content.set_context(
+    {
+        .materials =
         {
-            if (!m_texture_assets_content.select(handle))
-                return;
-
-            m_assets_panel.select_content(m_texture_assets_content);
-
-            m_properties_panel.select_content(m_texture_inspection_content);
+            .materials = m_engine.graphics().materials(),
+            .editors = m_material_editors,
+            .select_material = select_material,
+    
+            .textures = m_engine.graphics().textures(),
+            .texture_thumbnail = texture_thumbnail,
+            .select_texture = select_texture,
+            .material_thumbnail = [this](const widgets::AssetBrowserKey& key)
+            {
+                return m_material_assets_content.get_thumbnail(key, true);
+            }
         }
-    );
+    });
 
     initialize_preview_renderer();
 }

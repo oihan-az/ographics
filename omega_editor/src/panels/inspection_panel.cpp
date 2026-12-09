@@ -502,11 +502,13 @@ void InspectionPanel::render()
                         ImGui::Spacing();
 
                         // Draw properties
-                        editor.draw(m_selected_entity, components);
+                        if (m_context)
+                            editor.draw(m_selected_entity, components, *m_context);
+                        else
+                            editor.draw(m_selected_entity, components);
 
                         // Draw relationships
-                        if (auto target =
-                                draw_component_relationships(editor, m_selected_entity, components, m_registry))
+                        if (auto target = draw_component_relationships(editor, m_selected_entity, components, m_registry))
                         {
                             m_navigation_target = *target;
                         }
@@ -642,6 +644,11 @@ void InspectionPanel::render()
         if (m_confirmation_open && !ImGui::IsPopupOpen("Confirm component change"))
             clear_pending_action();
     }
+}
+
+void InspectionPanel::set_context(ComponentEditorContext ctx)
+{
+    m_context.emplace(std::move(ctx));
 }
 
 void InspectionPanel::clear_pending_action()

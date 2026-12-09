@@ -6,7 +6,9 @@
 namespace omega_editor
 {
 
-bool edit_pbr_opaque_renderable(omega::PbrOpaqueRenderable& renderable);
+struct ComponentEditorContext;
+
+bool edit_pbr_opaque_renderable(omega::PbrOpaqueRenderable& renderable, ComponentEditorContext& ctx);
 
 } // namespace omega_editor
 

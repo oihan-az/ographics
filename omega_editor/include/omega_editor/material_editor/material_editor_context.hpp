@@ -31,6 +31,8 @@ struct MaterialEditorContext
     std::function<std::optional<ImTextureID>(omega::TextureHandle)> texture_thumbnail;
 
     std::function<void(omega::TextureHandle)> select_texture;
+
+    std::function<std::optional<ImTextureID>(const widgets::AssetBrowserKey&)> material_thumbnail;
 };
 
 } // namespace omega_editor

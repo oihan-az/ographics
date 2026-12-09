@@ -21,12 +21,30 @@ bool edit_material_reference(const char* label, omega::MaterialHandle<T>& handle
     AssetReferencePresentation presentation{};
 
     presentation.name = "None";
+    presentation.show_preview = true;
 
     if (ctx.materials.has(handle))
     {
         presentation.name = "Material " + std::to_string(handle.index);
+
         if (editor)
             presentation.detail = editor->name;
+
+        // Prefer a rendered material thumbnail
+        if (ctx.material_thumbnail)
+            presentation.preview = ctx.material_thumbnail(key);
+
+        // Fall back to the registered material preview
+        if (!presentation.preview && editor && editor->preview)
+        {
+            if (const auto preview = editor->preview(key, ctx.materials))
+            {
+                presentation.preview_color = preview->color;
+
+                if (preview->texture.is_valid() && ctx.texture_thumbnail)
+                    presentation.preview = ctx.texture_thumbnail(preview->texture);
+            }
+        }
     }
     else if (handle.is_valid())
     {
@@ -36,7 +54,10 @@ bool edit_material_reference(const char* label, omega::MaterialHandle<T>& handle
     return edit_asset_reference(
         label, handle, presentation,
 
-        [&ctx]() { return ctx.editors.accept_drop<T>(ctx.materials); },
+        [&ctx]()
+        {
+            return ctx.editors.accept_drop<T>(ctx.materials);
+        },
 
         [&ctx](omega::MaterialHandle<T> selected)
         {

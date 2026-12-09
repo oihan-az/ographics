@@ -48,6 +48,7 @@ struct MaterialEditor
     std::function<void(const omega::MaterialSystem&, const omega::MaterialUsageSystem&, const MaterialAssetVisitor&)> enumerate;
     std::function<bool(const widgets::AssetBrowserKey&, const omega::MaterialSystem&)> has;
     std::function<bool(const widgets::AssetBrowserKey&, omega::MaterialSystem&, MaterialEditorContext&)> edit;
+    std::function<std::optional<MaterialPreview>(const widgets::AssetBrowserKey&, const omega::MaterialSystem&)> preview;
 };
 
 } // namespace omega_editor

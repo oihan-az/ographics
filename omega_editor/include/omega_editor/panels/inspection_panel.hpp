@@ -4,6 +4,7 @@
 #include <omega/core/entity/entity.hpp>
 #include <omega_editor/layout/panel_content.hpp>
 #include <omega_editor/component_editor/component_editor.hpp>
+#include <omega_editor/component_editor/component_editor_context.hpp>
 
 #include <optional>
 #include <typeindex>
@@ -29,6 +30,8 @@ class InspectionPanel : public PanelContent
     const char* title() const override;
     void render() override;
 
+    void set_context(ComponentEditorContext ctx);
+
   private:
     omega::Engine& m_engine;
     omega::Entity& m_selected_entity;
@@ -45,6 +48,8 @@ class InspectionPanel : public PanelContent
     std::optional<std::type_index> m_pending_type;
     bool m_confirmation_open = false;
     std::optional<std::type_index> m_navigation_target;
+
+    std::optional<ComponentEditorContext> m_context;
 
     void clear_pending_action();
 };

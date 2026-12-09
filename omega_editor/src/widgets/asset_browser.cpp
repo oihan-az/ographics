@@ -32,37 +32,13 @@ void draw_preview(const AssetBrowserItem& item, const ImVec2& min, const ImVec2&
     if (provider)
         texture = provider(item.preview_texture.value_or(item.key));
 
-    // Regular image preview or rendered material thumbnail
-    if (!item.preview_color || (texture && !item.preview_texture))
-    {
-        draw_asset_thumbnail(draw, min, max, texture, item.preview_aspect);
+    auto color = item.preview_color;
 
-        return;
-    }
+    // Rendered thumbnails must not be tinted.
+    if (texture && !item.preview_texture)
+        color.reset();
 
-    // Circular material preview
-    draw.AddRectFilled(min, max, ImGui::GetColorU32(ImGuiCol_FrameBg), 4.0f);
-
-    const ImVec2 center{(min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f};
-
-    const float radius = std::min(max.x - min.x, max.y - min.y) * 0.38f;
-
-    const ImU32 tint = ImGui::GetColorU32(*item.preview_color);
-
-    if (texture)
-    {
-        const ImVec2 image_min(center.x - radius, center.y - radius);
-        const ImVec2 image_max(center.x + radius, center.y + radius);
-
-        draw.AddImageRounded(*texture, image_min, image_max, ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f), tint, radius,
-                             ImDrawFlags_RoundCornersAll);
-    }
-    else
-    {
-        draw.AddCircleFilled(center, radius, tint);
-    }
-
-    draw.AddCircle(center, radius, ImGui::GetColorU32(ImGuiCol_Border));
+    draw_asset_preview(draw, min, max, texture, item.preview_aspect, color);
 }
 
 void render_asset_tooltip(const AssetBrowserItem& item, std::initializer_list<const char*> columns)

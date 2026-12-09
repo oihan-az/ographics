@@ -17,17 +17,33 @@ class ComponentSystem;
 namespace omega_editor
 {
 
+struct ComponentEditorContext;
+
 struct ComponentEditor
 {
     std::type_index type{typeid(void)};
     std::string name;
 
     std::function<bool(omega::Entity, omega::ComponentSystem&)> has;
-    std::function<void(omega::Entity, omega::ComponentSystem&)> draw;
+
+    std::function<void(omega::Entity, omega::ComponentSystem&, ComponentEditorContext*)> draw_callback;
+
     std::function<void(omega::Entity, omega::ComponentSystem&)> create;
     std::function<void(omega::Entity, omega::ComponentSystem&)> remove;
 
     std::function<void(omega::ComponentSystem&)> prepare;
+
+    void draw(omega::Entity entity, omega::ComponentSystem& components) const
+    {
+        if (draw_callback)
+            draw_callback(entity, components, nullptr);
+    }
+
+    void draw(omega::Entity entity, omega::ComponentSystem& components, ComponentEditorContext& ctx) const
+    {
+        if (draw_callback)
+            draw_callback(entity, components, &ctx);
+    }
 };
 
 } // namespace omega_editor

@@ -13,12 +13,15 @@ class ComponentEditorRegistry
 {
   public:
     template <typename T> void register_component(std::string name, std::function<bool(T&)> draw);
+    template <typename T> void register_component(std::string name, std::function<bool(T&, ComponentEditorContext&)> draw);
 
     std::vector<ComponentEditor>& editors();
     const std::vector<ComponentEditor>& editors() const;
 
   private:
     std::vector<ComponentEditor> m_editors;
+
+    template <typename T> void register_component_impl(std::string name, std::function<bool(T&, ComponentEditorContext*)> draw);
 };
 
 } // namespace omega_editor

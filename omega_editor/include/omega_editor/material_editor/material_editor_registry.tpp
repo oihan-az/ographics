@@ -28,6 +28,19 @@ void MaterialEditorRegistry::register_material(
     editor.type = type;
     editor.name = std::move(name);
 
+    editor.preview = [preview](const widgets::AssetBrowserKey& key,
+                               const omega::MaterialSystem& materials) -> std::optional<MaterialPreview>
+    {
+        if (key.type != typeid(Handle) || !preview)
+            return std::nullopt;
+
+        const T* material = materials.get(Handle{key.index, key.generation});
+        if (!material)
+            return std::nullopt;
+
+        return preview(*material, materials);
+    };
+
     // Enumerate all materials of this type
     editor.enumerate = [preview = std::move(preview)](const omega::MaterialSystem& materials,
                                                       const omega::MaterialUsageSystem& usage,
