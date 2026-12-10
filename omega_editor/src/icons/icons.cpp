@@ -190,6 +190,35 @@ void draw_close(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
     path.stroke();
 }
 
+void draw_warning(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Rounded triangular outline
+    path.move(10.3f, 3.8f);
+
+    path.bezier(11.1f, 2.0f, 12.9f, 2.0f, 13.7f, 3.8f);
+
+    path.line(22.0f, 18.0f);
+
+    path.bezier(23.0f, 19.8f, 22.0f, 21.0f, 20.0f, 21.0f);
+
+    path.line(4.0f, 21.0f);
+
+    path.bezier(2.0f, 21.0f, 1.0f, 19.8f, 2.0f, 18.0f);
+
+    path.line(10.3f, 3.8f);
+    path.stroke();
+
+    // Exclamation mark
+    path.move(12.0f, 9.0f);
+    path.line(12.0f, 13.5f);
+    path.stroke();
+
+    // Exclamation mark dot
+    draw_list->AddCircleFilled(path.point(12.0f, 17.0f), 1.1f * path.scale, color, 12);
+}
+
 void draw_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     IconPath path(draw_list, position, size, color);

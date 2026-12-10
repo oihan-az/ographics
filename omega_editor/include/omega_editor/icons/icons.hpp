@@ -15,6 +15,7 @@ void draw_chevron(ImDrawList* draw, ImVec2 center, bool down, ImU32 color);
 // Utility icons
 void draw_disclosure(ImDrawList* draw_list, ImVec2 position, float size, bool opened, ImU32 color);
 void draw_close(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_warning(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 
 // Viewport icons
 void draw_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);

@@ -3,6 +3,7 @@
 #include <omega_editor/layout/panel_slot.hpp>
 #include <omega_editor/layout/property_section.hpp>
 #include <omega_editor/widgets/component_header.hpp>
+#include <omega_editor/icons/icons.hpp>
 
 #include <omega/engine/engine.hpp>
 
@@ -16,15 +17,107 @@ namespace
 
 using ComponentType = std::type_index;
 
-const char* component_name(ComponentType type, omega_editor::ComponentEditorRegistry& registry)
+omega_editor::ComponentEditor* find_component_editor(std::type_index type, omega_editor::ComponentEditorRegistry& registry)
 {
-    for (const auto& editor : registry.editors())
+    for (omega_editor::ComponentEditor& editor : registry.editors())
     {
         if (editor.type == type)
-            return editor.name.c_str();
+            return &editor;
     }
 
-    return type.name();
+    return nullptr;
+}
+
+struct ComponentPresentation
+{
+    const char* name;
+    omega_editor::icons::DrawIcon icon;
+};
+
+ComponentPresentation component_presentation(ComponentType type, omega_editor::ComponentEditorRegistry& registry)
+{
+    if (const auto* editor = find_component_editor(type, registry))
+    {
+        return {editor->name.c_str(), editor->icon ? editor->icon : omega_editor::icons::draw_default_component};
+    }
+
+    return {type.name(), omega_editor::icons::draw_default_component};
+}
+
+bool component_menu_item(const ComponentPresentation& component, float width, bool enabled)
+{
+    const ImGuiStyle& style = ImGui::GetStyle();
+
+    const float icon_size = ImGui::GetTextLineHeight() + 2.0f;
+    const float row_height = ImGui::GetFrameHeight() + 2.0f;
+
+    const float padding = style.FramePadding.x;
+    const float spacing = style.ItemInnerSpacing.x;
+
+    ImGui::BeginDisabled(!enabled);
+
+    const bool pressed =
+        ImGui::Selectable("##ComponentMenuItem", false, ImGuiSelectableFlags_None, ImVec2(width, row_height));
+
+    if (ImGui::IsItemVisible())
+    {
+        const ImVec2 min = ImGui::GetItemRectMin();
+        const ImVec2 max = ImGui::GetItemRectMax();
+
+        ImDrawList* draw_list = ImGui::GetWindowDrawList();
+
+        const float center_y = (min.y + max.y) * 0.5f;
+
+        const ImU32 icon_color = ImGui::GetColorU32(enabled ? ImGuiCol_TextDisabled : ImGuiCol_Text);
+
+        const ImU32 text_color = ImGui::GetColorU32(ImGuiCol_Text);
+
+        float x = min.x + padding;
+
+        draw_list->PushClipRect(min, max, true);
+
+        // Component icon
+        component.icon(draw_list, ImVec2(x, center_y - icon_size * 0.5f), icon_size, icon_color);
+
+        x += icon_size + spacing;
+
+        // Component name
+        draw_list->AddText(ImVec2(x, center_y - ImGui::GetTextLineHeight() * 0.5f), text_color, component.name);
+
+        // Missing dependency indicator
+        if (!enabled)
+        {
+            const ImVec2 warning_position(max.x - padding - icon_size, center_y - icon_size * 0.5f);
+            constexpr ImU32 warning_color = IM_COL32(216, 175, 104, 255);
+            omega_editor::icons::draw_warning(draw_list, warning_position, icon_size, warning_color);
+        }
+
+        draw_list->PopClipRect();
+    }
+
+    ImGui::EndDisabled();
+
+    return pressed;
+}
+
+void draw_component_label(const ComponentPresentation& component)
+{
+    const ImGuiStyle& style = ImGui::GetStyle();
+
+    const float icon_size = ImGui::GetTextLineHeight();
+
+    // Reserve layout space for the icon
+    ImGui::Dummy(ImVec2(icon_size, icon_size));
+
+    if (ImGui::IsItemVisible())
+    {
+        component.icon(ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), icon_size,
+                       ImGui::GetColorU32(ImGuiCol_TextDisabled));
+    }
+
+    ImGui::SameLine(0.0f, style.ItemInnerSpacing.x);
+
+    ImGui::TextUnformatted(component.name);
 }
 
 std::vector<ComponentType> affected_components(ComponentType type, omega::Entity entity,
@@ -83,7 +176,7 @@ void draw_unsatisfied_alternatives(ComponentType type, omega::Entity entity, ome
 
         for (ComponentType provider : node->dependencies)
         {
-            ImGui::BulletText("%s", component_name(provider, registry));
+            draw_component_label(component_presentation(provider, registry));
         }
     }
 }
@@ -113,7 +206,7 @@ std::optional<ComponentType> draw_component_relationships(const omega_editor::Co
         const ImVec4 dependency_color(0.40f, 0.65f, 0.95f, 1.0f);
         const ImVec4 dependant_color(0.75f, 0.55f, 0.95f, 1.0f);
 
-        // Draw a concrete component relationship.
+        // Draw a concrete component relationship
         const auto draw_row = [&](ComponentType type, const ImVec4& color, const char* indicator) -> bool
         {
             const auto* related = graph.find(type);
@@ -124,7 +217,11 @@ std::optional<ComponentType> draw_component_relationships(const omega_editor::Co
             if (!related->operations.has(entity))
                 return false;
 
+            const auto presentation = component_presentation(type, registry);
+
             ImGui::PushID(type.name());
+
+            const ImGuiStyle& style = ImGui::GetStyle();
 
             const float row_height = ImGui::GetFrameHeight() + 4.0f;
 
@@ -141,24 +238,44 @@ std::optional<ComponentType> draw_component_relationships(const omega_editor::Co
 
             ImGui::PopStyleColor(3);
 
-            const ImVec2 row_min = ImGui::GetItemRectMin();
-            const ImVec2 row_max = ImGui::GetItemRectMax();
+            if (ImGui::IsItemVisible())
+            {
+                const ImVec2 row_min = ImGui::GetItemRectMin();
+                const ImVec2 row_max = ImGui::GetItemRectMax();
 
-            ImDrawList* draw_list = ImGui::GetWindowDrawList();
+                ImDrawList* draw_list = ImGui::GetWindowDrawList();
 
-            const float text_y = row_min.y + (row_max.y - row_min.y - ImGui::GetTextLineHeight()) * 0.5f;
+                const float center_y = (row_min.y + row_max.y) * 0.5f;
 
-            constexpr float padding = 10.0f;
+                const float text_height = ImGui::GetTextLineHeight();
+                const float text_y = center_y - text_height * 0.5f;
 
-            const ImVec2 indicator_pos(row_min.x + padding, text_y);
+                const float icon_size = text_height + 2.0f;
+                const float padding = style.FramePadding.x;
+                const float spacing = style.ItemInnerSpacing.x;
 
-            draw_list->AddText(indicator_pos, ImGui::GetColorU32(color), indicator);
+                const float indicator_width = std::max(ImGui::CalcTextSize(">").x, ImGui::CalcTextSize("<").x);
 
-            const float indicator_width = ImGui::CalcTextSize(indicator).x;
+                float x = row_min.x + padding;
 
-            const ImVec2 name_pos(indicator_pos.x + indicator_width + 10.0f, text_y);
+                draw_list->PushClipRect(row_min, row_max, true);
 
-            draw_list->AddText(name_pos, ImGui::GetColorU32(ImGuiCol_Text), component_name(type, registry));
+                // Relationship indicator
+                draw_list->AddText(ImVec2(x, text_y), ImGui::GetColorU32(color), indicator);
+
+                x += indicator_width + spacing;
+
+                // Component icon
+                presentation.icon(draw_list, ImVec2(x, center_y - icon_size * 0.5f), icon_size,
+                                  ImGui::GetColorU32(ImGuiCol_TextDisabled));
+
+                x += icon_size + spacing;
+
+                // Component name
+                draw_list->AddText(ImVec2(x, text_y), ImGui::GetColorU32(ImGuiCol_Text), presentation.name);
+
+                draw_list->PopClipRect();
+            }
 
             ImGui::Spacing();
             ImGui::PopID();
@@ -270,17 +387,6 @@ std::optional<ComponentType> draw_component_relationships(const omega_editor::Co
     return navigation_target;
 }
 
-omega_editor::ComponentEditor* find_component_editor(std::type_index type, omega_editor::ComponentEditorRegistry& registry)
-{
-    for (omega_editor::ComponentEditor& editor : registry.editors())
-    {
-        if (editor.type == type)
-            return &editor;
-    }
-
-    return nullptr;
-}
-
 enum class ConfirmationResult
 {
     None,
@@ -327,7 +433,11 @@ ConfirmationResult draw_component_confirmation(const omega_editor::ComponentEdit
 
     ImGui::SameLine(0.0f, 5.0f);
 
-    ImGui::TextColored(accent, "%s", editor.name.c_str());
+    ImGui::PushStyleColor(ImGuiCol_Text, accent);
+
+    draw_component_label(component_presentation(editor.type, registry));
+
+    ImGui::PopStyleColor();
 
     ImGui::Spacing();
 
@@ -349,11 +459,13 @@ ConfirmationResult draw_component_confirmation(const omega_editor::ComponentEdit
         {
             ImGui::Spacing();
 
+            // Operation indicator
             ImGui::TextColored(accent, "%s", adding ? "+" : "-");
 
             ImGui::SameLine(0.0f, 10.0f);
 
-            ImGui::TextUnformatted(component_name(type, registry));
+            // Component icon and name
+            draw_component_label(component_presentation(type, registry));
         }
     }
 
@@ -520,8 +632,8 @@ void InspectionPanel::render()
 
             if (ImGui::BeginPopup("AddComponentPopup"))
             {
-                // Register all available component types before evaluating dependencies
-                // Alternative requirements must know their available providers
+                // Register all available component types before
+                // evaluating dependencies
                 for (ComponentEditor& editor : m_registry.editors())
                 {
                     if (editor.prepare)
@@ -530,9 +642,26 @@ void InspectionPanel::render()
 
                 const auto& graph = components.dependency_graph();
 
+                const ImGuiStyle& style = ImGui::GetStyle();
+
+                const float icon_size = ImGui::GetTextLineHeight() + 2.0f;
+
+                // Calculate a common width for all menu items
+                float max_name_width = 0.0f;
+
+                for (const ComponentEditor& editor : m_registry.editors())
+                {
+                    max_name_width = std::max(max_name_width, ImGui::CalcTextSize(editor.name.c_str()).x);
+                }
+
+                const float row_width =
+                    style.FramePadding.x * 2.0f + icon_size * 2.0f + style.ItemInnerSpacing.x * 2.0f + max_name_width;
+
+                // Draw available components
                 for (ComponentEditor& editor : m_registry.editors())
                 {
                     const auto* node = graph.find(editor.type);
+
                     if (!node || node->alternative)
                         continue;
 
@@ -540,11 +669,14 @@ void InspectionPanel::render()
                         continue;
 
                     const auto missing = graph.unsatisfied_alternatives(editor.type, m_selected_entity);
+
                     const bool can_add = missing.empty();
 
-                    ImGui::PushID(editor.name.c_str());
+                    const auto presentation = component_presentation(editor.type, m_registry);
 
-                    if (ImGui::MenuItem(editor.name.c_str(), nullptr, false, can_add))
+                    ImGui::PushID(editor.type.name());
+
+                    if (component_menu_item(presentation, row_width, can_add))
                     {
                         m_pending_action = ComponentAction::Add;
                         m_pending_type = editor.type;
