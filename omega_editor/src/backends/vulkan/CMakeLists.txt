@@ -3,7 +3,7 @@ target_sources(
     PRIVATE
         ui/vk_imgui_layer.cpp
         
- "../../ui/style.cpp")
+ "../../ui/style.cpp" "../../ui/fonts.cpp")
 
 find_package(Vulkan REQUIRED)
 

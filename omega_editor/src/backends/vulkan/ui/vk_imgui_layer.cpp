@@ -10,6 +10,7 @@
 
 #include <omega_editor/rendering/ui_feature.hpp>
 #include <omega_editor/ui/style.hpp>
+#include <omega_editor/ui/fonts.hpp>
 
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
@@ -38,6 +39,9 @@ void ImGuiLayer::initialize(omega::PlatformSystem& platform, omega::GraphicsSyst
 
     // Apply style
     Style::apply(ImGui::GetStyle());
+    const std::filesystem::path asset_dir = OMEGA_ASSET_DIR;
+    const std::filesystem::path fonts_path = asset_dir / "fonts";
+    Fonts::initialize(fonts_path);
 
     // Initialize GLFW backend
     ImGui_ImplGlfw_InitForVulkan(oplatform::glfw::GLFWAccess::window_handle(platform.window()), true);

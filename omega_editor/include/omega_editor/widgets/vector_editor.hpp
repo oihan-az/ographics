@@ -1,14 +1,13 @@
 #ifndef OMEGA_EDITOR_VECTOR_EDITOR_HPP
 #define OMEGA_EDITOR_VECTOR_EDITOR_HPP
 
-#include <omega_editor/ui/style.hpp>
-
 #include <imgui.h>
 
 #include <array>
 #include <cstddef>
 #include <optional>
 #include <algorithm>
+#include <cstring>
 
 namespace omega_editor::widgets
 {
@@ -33,42 +32,20 @@ namespace
 
 constexpr const char* axis_labels[] = {"X", "Y", "Z", "W"};
 
-const ImVec4 axis_colors[] = {Style::Colors::AxisX, Style::Colors::AxisY, Style::Colors::AxisZ, Style::Colors::AxisW};
-
-ImVec4 mix_colors(const ImVec4& a, const ImVec4& b, float t)
+inline bool draw_axis_label(const char* label, const ImVec2& size, const float* reset_value)
 {
-    return ImVec4(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t);
-}
-
-bool draw_axis_label(const char* label, const ImVec4& color, const ImVec2& size, const float* reset_value)
-{
-    const ImVec4 background = mix_colors(Style::Colors::Surface, color, 0.20f);
-
     // Interactive axis label
     if (reset_value)
     {
-        const ImVec4 hovered = mix_colors(Style::Colors::Surface, color, 0.35f);
-        const ImVec4 active = mix_colors(Style::Colors::Surface, color, 0.45f);
-
-        ImGui::PushStyleColor(ImGuiCol_Text, color);
-        ImGui::PushStyleColor(ImGuiCol_Button, background);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hovered);
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, active);
-
         const bool pressed = ImGui::Button(label, size);
 
-        ImGui::PopStyleColor(4);
-
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        {
             ImGui::SetTooltip("Reset %s to %.6g", label, *reset_value);
-        }
 
         return pressed;
     }
 
     // Non-interactive axis label
-    // Retains the same appearance without behaving as a button
     ImGui::Dummy(size);
 
     if (ImGui::IsItemVisible())
@@ -81,26 +58,29 @@ bool draw_axis_label(const char* label, const ImVec4& color, const ImVec2& size,
         const ImVec2 text_position(min.x + (size.x - text_size.x) * 0.5f, min.y + (size.y - text_size.y) * 0.5f);
 
         ImDrawList* draw_list = ImGui::GetWindowDrawList();
-        draw_list->AddRectFilled(min, max, ImGui::GetColorU32(background), ImGui::GetStyle().FrameRounding);
+
+        draw_list->AddRectFilled(min, max, ImGui::GetColorU32(ImGuiCol_Button), ImGui::GetStyle().FrameRounding);
+
         draw_list->PushClipRect(min, max, true);
-        draw_list->AddText(text_position, ImGui::GetColorU32(color), label);
+        draw_list->AddText(text_position, ImGui::GetColorU32(ImGuiCol_Text), label);
         draw_list->PopClipRect();
     }
 
     return false;
 }
 
-bool edit_vector_component(std::size_t index, float& value, float width, const VectorEditorOptions& options)
+inline bool edit_vector_component(std::size_t index, float& value, float width, const VectorEditorOptions& options)
 {
     const ImGuiStyle& style = ImGui::GetStyle();
 
     const char* axis_label = axis_labels[index];
-    const ImVec4& axis_color = axis_colors[index];
 
     const float frame_height = ImGui::GetFrameHeight();
     const float preferred_axis_width = std::max(frame_height, ImGui::CalcTextSize("W").x + style.FramePadding.x);
     const float axis_width = std::min(preferred_axis_width, std::max(1.0f, width * 0.4f));
+
     constexpr float inner_spacing = 1.0f;
+
     const float field_width = std::max(1.0f, width - axis_width - inner_spacing);
     const float* reset_value = options.reset_values ? &(*options.reset_values)[index] : nullptr;
 
@@ -110,7 +90,7 @@ bool edit_vector_component(std::size_t index, float& value, float width, const V
     ImGui::BeginGroup();
 
     // Axis label and optional reset button
-    if (draw_axis_label(axis_label, axis_color, ImVec2(axis_width, frame_height), reset_value))
+    if (draw_axis_label(axis_label, ImVec2(axis_width, frame_height), reset_value))
     {
         if (reset_value && value != *reset_value)
         {
@@ -124,7 +104,8 @@ bool edit_vector_component(std::size_t index, float& value, float width, const V
     // Numeric field
     ImGui::SetNextItemWidth(field_width);
 
-    changed |= ImGui::DragFloat("##value", &value, options.speed, options.min_value, options.max_value, options.format, options.flags);
+    changed |= ImGui::DragFloat("##value", &value, options.speed, options.min_value, options.max_value, options.format,
+                                options.flags);
 
     ImGui::EndGroup();
     ImGui::PopID();
@@ -134,7 +115,8 @@ bool edit_vector_component(std::size_t index, float& value, float width, const V
 
 } // namespace
 
-bool edit_vector(const char* label, float* const* components, std::size_t component_count, const VectorEditorOptions& options)
+inline bool edit_vector(const char* label, float* const* components, std::size_t component_count,
+                        const VectorEditorOptions& options)
 {
     const ImGuiStyle& style = ImGui::GetStyle();
 
@@ -146,19 +128,16 @@ bool edit_vector(const char* label, float* const* components, std::size_t compon
     // Property label
     // Support hidden labels and custom IDs using "##"
     const char* label_end = std::strstr(label, "##");
+
     if (*label != '\0' && label_end != label)
-    {
-        ImGui::PushStyleColor(ImGuiCol_Text, Style::Colors::TextSecondary);
-
         ImGui::TextUnformatted(label, label_end);
-
-        ImGui::PopStyleColor();
-    }
 
     // Component layout
     const float available_width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
     const float component_spacing = style.ItemSpacing.x;
-    const float preferred_axis_width = std::max(ImGui::GetFrameHeight(), ImGui::CalcTextSize("W").x + style.FramePadding.x);
+
+    const float preferred_axis_width =
+        std::max(ImGui::GetFrameHeight(), ImGui::CalcTextSize("W").x + style.FramePadding.x);
 
     const float min_field_width = ImGui::CalcTextSize("-0.000").x + style.FramePadding.x * 2.0f;
     const float min_component_width = preferred_axis_width + min_field_width + 1.0f;
@@ -166,10 +145,13 @@ bool edit_vector(const char* label, float* const* components, std::size_t compon
     const float required_width = min_component_width * static_cast<float>(component_count) +
                                  component_spacing * static_cast<float>(component_count - 1);
 
+    // Use either a single row or a single column
     const bool horizontal = available_width >= required_width;
 
-    const float component_width = horizontal ? (available_width - component_spacing * static_cast<float>(component_count - 1)) / static_cast<float>(component_count)
-                                             : available_width;
+    const float component_width =
+        horizontal ? (available_width - component_spacing * static_cast<float>(component_count - 1)) /
+                         static_cast<float>(component_count)
+                   : available_width;
 
     // Draw components
     for (std::size_t i = 0; i < component_count; ++i)
