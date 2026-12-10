@@ -6,14 +6,37 @@
 namespace omega_editor::icons
 {
 
+using DrawIcon = void (*)(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+
+// Window icons
 void draw_fullscreen(ImDrawList* draw, ImVec2 center, bool fullscreen, ImU32 color);
 void draw_chevron(ImDrawList* draw, ImVec2 center, bool down, ImU32 color);
+
+// Utility icons
+void draw_disclosure(ImDrawList* draw_list, ImVec2 position, float size, bool opened, ImU32 color);
+void draw_close(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+
+// Viewport icons
 void draw_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_translate(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_rotate(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_scale(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_snap(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 
+// Component icons
+void draw_default_component(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_transform(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_directional_light(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_spot_light(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_point_light(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_directional_shadow(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_spot_shadow(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_point_shadow(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_shadow_caster(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_perspective_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_orthographic_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_pbr_opaque_renderable(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_atmosphere(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 
 } // namespace omega_editor::icons
 

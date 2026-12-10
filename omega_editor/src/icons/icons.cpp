@@ -157,6 +157,39 @@ void draw_chevron(ImDrawList* draw, ImVec2 center, bool down, ImU32 color)
     path.stroke();
 }
 
+void draw_disclosure(ImDrawList* draw_list, ImVec2 position, float size, bool opened, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    if (opened)
+    {
+        path.move(6, 9);
+        path.line(12, 15);
+        path.line(18, 9);
+    }
+    else
+    {
+        path.move(9, 6);
+        path.line(15, 12);
+        path.line(9, 18);
+    }
+
+    path.stroke();
+}
+
+void draw_close(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    path.move(6, 6);
+    path.line(18, 18);
+    path.stroke();
+
+    path.move(18, 6);
+    path.line(6, 18);
+    path.stroke();
+}
+
 void draw_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     IconPath path(draw_list, position, size, color);
@@ -282,7 +315,6 @@ void draw_scale(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
     path.stroke();
 }
 
-
 void draw_snap(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     const float s = size / 24.0f;
@@ -309,6 +341,426 @@ void draw_snap(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 
     // Right metallic pole
     draw_list->AddRectFilled(point(15.0f, 3.0f), point(21.0f, 8.0f), pole_color, 0.8f * s);
+}
+
+void draw_default_component(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Component body
+    path.move(7, 5);
+    path.line(17, 5);
+    path.bezier(18.1f, 5, 19, 5.9f, 19, 7);
+
+    path.line(19, 17);
+    path.bezier(19, 18.1f, 18.1f, 19, 17, 19);
+
+    path.line(7, 19);
+    path.bezier(5.9f, 19, 5, 18.1f, 5, 17);
+
+    path.line(5, 7);
+    path.bezier(5, 5.9f, 5.9f, 5, 7, 5);
+    path.stroke();
+
+    // Top and bottom connectors
+    for (float x : {9.0f, 15.0f})
+    {
+        path.move(x, 2);
+        path.line(x, 5);
+        path.stroke();
+
+        path.move(x, 19);
+        path.line(x, 22);
+        path.stroke();
+    }
+
+    // Left and right connectors
+    for (float y : {9.0f, 15.0f})
+    {
+        path.move(2, y);
+        path.line(5, y);
+        path.stroke();
+
+        path.move(19, y);
+        path.line(22, y);
+        path.stroke();
+    }
+}
+
+void draw_transform(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Central object
+    draw_list->AddRect(path.point(8, 8), path.point(16, 16), color, path.scale, 0, path.thickness);
+
+    // Up
+    path.move(12, 8);
+    path.line(12, 2);
+    path.stroke();
+
+    path.move(9, 5);
+    path.line(12, 2);
+    path.line(15, 5);
+    path.stroke();
+
+    // Right
+    path.move(16, 12);
+    path.line(22, 12);
+    path.stroke();
+
+    path.move(19, 9);
+    path.line(22, 12);
+    path.line(19, 15);
+    path.stroke();
+
+    // Down
+    path.move(12, 16);
+    path.line(12, 22);
+    path.stroke();
+
+    path.move(9, 19);
+    path.line(12, 22);
+    path.line(15, 19);
+    path.stroke();
+
+    // Left
+    path.move(8, 12);
+    path.line(2, 12);
+    path.stroke();
+
+    path.move(5, 9);
+    path.line(2, 12);
+    path.line(5, 15);
+    path.stroke();
+}
+
+void draw_directional_light(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Sun body
+    draw_list->AddCircle(path.point(8, 8), 3.6f * path.scale, color, 24, path.thickness);
+
+    // Upper ray
+    path.move(8, 1.8f);
+    path.line(8, 2.4f);
+    path.stroke();
+
+    // Left ray
+    path.move(1.8f, 8);
+    path.line(2.4f, 8);
+    path.stroke();
+
+    // Upper-left ray
+    path.move(3.2f, 3.2f);
+    path.line(4, 4);
+    path.stroke();
+
+    // Upper-right ray
+    path.move(12, 4);
+    path.line(12.8f, 3.2f);
+    path.stroke();
+
+    // Lower-left ray
+    path.move(3.2f, 12.8f);
+    path.line(4, 12);
+    path.stroke();
+
+    // Light direction
+    path.move(12, 12);
+    path.line(21, 21);
+    path.stroke();
+
+    // Arrowhead
+    path.move(15, 21);
+    path.line(21, 21);
+    path.line(21, 15);
+    path.stroke();
+}
+
+void draw_spot_light(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Light source
+    draw_list->AddCircle(path.point(12, 4), 2.0f * path.scale, color, 16, path.thickness);
+
+    // Cone silhouette
+    path.move(10.5f, 6);
+    path.line(4, 19);
+
+    path.bezier(7, 22, 17, 22, 20, 19);
+
+    path.line(13.5f, 6);
+    path.stroke();
+
+    // Back of the elliptical cone base
+    path.move(4, 19);
+
+    path.bezier(7, 16, 17, 16, 20, 19);
+
+    path.stroke();
+}
+
+void draw_point_light(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Light source
+    draw_list->AddCircle(path.point(12, 12), 4.0f * path.scale, color, 24, path.thickness);
+
+    // Radial emission
+    constexpr int ray_count = 8;
+    constexpr float two_pi = 6.28318530718f;
+
+    for (int i = 0; i < ray_count; ++i)
+    {
+        const float angle = two_pi * static_cast<float>(i) / static_cast<float>(ray_count);
+
+        const float x = std::cos(angle);
+        const float y = std::sin(angle);
+
+        path.move(12.0f + x * 7.0f, 12.0f + y * 7.0f);
+
+        path.line(12.0f + x * 10.0f, 12.0f + y * 10.0f);
+
+        path.stroke();
+    }
+}
+
+namespace
+{
+
+void draw_shadow_icon(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color, DrawIcon light_icon)
+{
+    // Draw the corresponding light icon.
+    light_icon(draw_list, position, size * 0.68f, color);
+
+    IconPath path(draw_list, position, size, color);
+
+    // Shared shadow indicator.
+    const ImVec2 center = path.point(19, 19);
+    const float radius = 3.6f * path.scale;
+
+    constexpr float half_pi = 1.57079632679f;
+
+    // Filled half represents the shadowed region.
+    draw_list->PathClear();
+
+    draw_list->PathArcTo(center, radius, -half_pi, half_pi, 16);
+
+    draw_list->PathFillConvex(color);
+
+    // Outer boundary.
+    draw_list->AddCircle(center, radius, color, 24, 1.5f * path.scale);
+}
+
+} // namespace
+
+void draw_directional_shadow(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    draw_shadow_icon(draw_list, position, size, color, draw_directional_light);
+}
+
+void draw_spot_shadow(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    draw_shadow_icon(draw_list, position, size, color, draw_spot_light);
+}
+
+void draw_point_shadow(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    draw_shadow_icon(draw_list, position, size, color, draw_point_light);
+}
+
+void draw_shadow_caster(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    const ImU32 alpha = (color >> IM_COL32_A_SHIFT) & 0xFF;
+
+    const ImU32 shadow_color = (color & ~IM_COL32_A_MASK) | (static_cast<ImU32>(alpha * 0.40f) << IM_COL32_A_SHIFT);
+
+    // Projected shadow
+    // Draw first, so that the object appears in front of it.
+    draw_list->AddQuadFilled(path.point(7, 17), path.point(12, 14), path.point(22, 18), path.point(17, 21),
+                             shadow_color);
+
+    path.move(12, 14);
+    path.line(22, 18);
+    path.line(17, 21);
+    path.line(7, 17);
+    path.stroke();
+
+    // Cube top face
+    path.move(2, 5);
+    path.line(7, 2);
+    path.line(12, 5);
+    path.line(7, 8);
+    path.line(2, 5);
+    path.stroke();
+
+    // Left face
+    path.move(2, 5);
+    path.line(2, 14);
+    path.line(7, 17);
+    path.line(7, 8);
+    path.stroke();
+
+    // Right face
+    path.move(12, 5);
+    path.line(12, 14);
+    path.line(7, 17);
+    path.stroke();
+}
+
+void draw_perspective_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    const ImU32 alpha = (color >> IM_COL32_A_SHIFT) & 0xFF;
+
+    const ImU32 hidden_color = (color & ~IM_COL32_A_MASK) | (static_cast<ImU32>(alpha * 0.28f) << IM_COL32_A_SHIFT);
+
+    IconPath hidden(draw_list, position, size, hidden_color);
+
+    // Hidden edges
+    hidden.move(3, 16);
+    hidden.line(13, 14);
+    hidden.stroke();
+
+    hidden.move(13, 2);
+    hidden.line(13, 14);
+    hidden.line(21, 18);
+    hidden.stroke();
+
+    // Outer silhouette
+    path.move(3, 10);
+    path.line(13, 2);
+    path.line(21, 6);
+    path.line(21, 18);
+    path.line(7, 18);
+    path.stroke();
+
+    // Upper longitudinal edge
+    path.move(7, 12);
+    path.line(21, 6);
+    path.stroke();
+
+    // Near clipping plane
+    path.move(3, 10);
+    path.line(7, 12);
+    path.line(7, 18);
+    path.line(3, 16);
+    path.line(3, 10);
+    path.stroke();
+}
+
+void draw_orthographic_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    const ImU32 alpha = (color >> IM_COL32_A_SHIFT) & 0xFF;
+
+    const ImU32 hidden_color = (color & ~IM_COL32_A_MASK) | (static_cast<ImU32>(alpha * 0.28f) << IM_COL32_A_SHIFT);
+
+    IconPath hidden(draw_list, position, size, hidden_color);
+
+    // Hidden edges
+    hidden.move(3, 17);
+    hidden.line(15, 11);
+    hidden.stroke();
+
+    hidden.move(15, 3);
+    hidden.line(15, 11);
+    hidden.line(21, 14);
+    hidden.stroke();
+
+    // Outer silhouette
+    path.move(3, 9);
+    path.line(15, 3);
+    path.line(21, 6);
+    path.line(21, 14);
+    path.line(9, 20);
+    path.stroke();
+
+    // Upper longitudinal edge
+    path.move(9, 12);
+    path.line(21, 6);
+    path.stroke();
+
+    // Near clipping plane
+    path.move(3, 9);
+    path.line(9, 12);
+    path.line(9, 20);
+    path.line(3, 17);
+    path.line(3, 9);
+    path.stroke();
+}
+
+void draw_pbr_opaque_renderable(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Material sphere
+    draw_list->AddCircle(path.point(12, 12), 9.0f * path.scale, color, 32, path.thickness);
+
+    // Surface curvature
+    path.move(8, 5);
+    path.bezier(5, 9, 5, 15, 9, 19);
+    path.stroke();
+
+    // Specular highlight
+    path.move(14, 6);
+    path.line(14, 12);
+    path.stroke();
+
+    path.move(11, 9);
+    path.line(17, 9);
+    path.stroke();
+
+    // Secondary highlight
+    draw_list->AddCircleFilled(path.point(16.5f, 14), 0.9f * path.scale, color, 12);
+}
+
+void draw_atmosphere(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    const ImU32 alpha = (color >> IM_COL32_A_SHIFT) & 0xFF;
+
+    const ImU32 fill_color = (color & ~IM_COL32_A_MASK) | (static_cast<ImU32>(alpha * 0.12f) << IM_COL32_A_SHIFT);
+
+    // Subtle planetary surface fill
+    draw_list->PathClear();
+
+    draw_list->PathArcTo(path.point(12, 21), 10.0f * path.scale, 3.14159265359f, 6.28318530718f, 32);
+
+    draw_list->PathFillConvex(fill_color);
+
+    // Planetary horizon
+    path.move(2, 21);
+
+    path.bezier(2, 15.477f, 6.477f, 11, 12, 11);
+
+    path.bezier(17.523f, 11, 22, 15.477f, 22, 21);
+
+    path.line(2, 21);
+    path.stroke();
+
+    // Lower atmospheric layer
+    path.move(4, 13);
+
+    path.bezier(7, 5, 17, 5, 20, 13);
+
+    path.stroke();
+
+    // Upper atmospheric layer
+    path.move(2, 10);
+
+    path.bezier(6, 0, 18, 0, 22, 10);
+
+    path.stroke();
 }
 
 } // namespace omega_editor::icons

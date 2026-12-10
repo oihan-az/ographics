@@ -2,6 +2,7 @@
 #define OMEGA_EDITOR_COMPONENT_EDITOR_HPP
 
 #include <omega/core/entity/entity.hpp>
+#include <omega_editor/icons/icons.hpp>
 
 #include <typeindex>
 #include <string>
@@ -23,6 +24,7 @@ struct ComponentEditor
 {
     std::type_index type{typeid(void)};
     std::string name;
+    icons::DrawIcon icon = nullptr;
 
     std::function<bool(omega::Entity, omega::ComponentSystem&)> has;
 

@@ -3,6 +3,7 @@
 #include <omega_editor/layout/camera_viewport.hpp>
 #include <omega_editor/camera/editor_camera_controls.hpp>
 #include <omega_editor/layout/property_section.hpp>
+#include <omega_editor/widgets/component_header.hpp>
 
 #include <omega/core/math/angle.hpp>
 #include <omega/core/math/quaternion.hpp>
@@ -50,11 +51,13 @@ void EditorCameraPanel::render_components()
         if (!editor.has(m_camera_entity, components))
             continue;
 
-        ImGui::PushID(editor.name.c_str());
+        ImGui::PushID(editor.type.name());
 
         if (begin_property_section("CameraComponent"))
         {
-            if (ImGui::CollapsingHeader(editor.name.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
+            const auto header = widgets::component_header(editor.name.c_str(), editor.icon, false, false);
+
+            if (header.opened)
             {
                 ImGui::Spacing();
 

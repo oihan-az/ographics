@@ -14,6 +14,8 @@
 #include <omega_editor/component_editor/editors/transform_editor.hpp>
 #include <omega_editor/component_editor/editors/pbr_opaque_renderable_editor.hpp>
 
+#include <omega_editor/icons/icons.hpp>
+
 #include <omega/atmosphere/atmosphere.hpp>
 #include <omega/camera/camera.hpp>
 #include <omega/lighting/directional_light.hpp>
@@ -31,24 +33,24 @@ namespace omega_editor
 
 void register_component_editors(ComponentEditorRegistry& registry)
 {
-    registry.register_component<omega::Transform>("Transform", edit_transform);
+    registry.register_component<omega::Transform>("Transform", edit_transform, icons::draw_transform);
 
-    registry.register_component<omega::PerspectiveCamera>("Perspective Camera", edit_perspective_camera);
-    registry.register_component<omega::OrthogonalCamera>("Orthographic Camera", edit_orthogonal_camera);
+    registry.register_component<omega::PerspectiveCamera>("Perspective Camera", edit_perspective_camera, icons::draw_perspective_camera);
+    registry.register_component<omega::OrthogonalCamera>("Orthographic Camera", edit_orthogonal_camera, icons::draw_orthographic_camera);
 
-    registry.register_component<omega::DirectionalLight>("Directional Light", edit_directional_light);
-    registry.register_component<omega::PointLight>("Point Light", edit_point_light);
-    registry.register_component<omega::SpotLight>("Spot Light", edit_spot_light);
+    registry.register_component<omega::DirectionalLight>("Directional Light", edit_directional_light, icons::draw_directional_light);
+    registry.register_component<omega::PointLight>("Point Light", edit_point_light, icons::draw_point_light);
+    registry.register_component<omega::SpotLight>("Spot Light", edit_spot_light, icons::draw_spot_light);
 
-    registry.register_component<omega::Atmosphere>("Atmosphere", edit_atmosphere);
+    registry.register_component<omega::Atmosphere>("Atmosphere", edit_atmosphere, icons::draw_atmosphere);
 
-    registry.register_component<omega::DirectionalShadow>("Directional Shadow", edit_directional_shadow);
-    registry.register_component<omega::PointShadow>("Point Shadow", edit_point_shadow);
-    registry.register_component<omega::SpotShadow>("Spot Shadow", edit_spot_shadow);
+    registry.register_component<omega::DirectionalShadow>("Directional Shadow", edit_directional_shadow, icons::draw_directional_shadow);
+    registry.register_component<omega::PointShadow>("Point Shadow", edit_point_shadow, icons::draw_point_shadow);
+    registry.register_component<omega::SpotShadow>("Spot Shadow", edit_spot_shadow, icons::draw_spot_shadow);
 
-    registry.register_component<omega::PbrOpaqueRenderable>("PBR Opaque Renderable", edit_pbr_opaque_renderable);
+    registry.register_component<omega::PbrOpaqueRenderable>("PBR Opaque Renderable", edit_pbr_opaque_renderable, icons::draw_pbr_opaque_renderable);
 
-    registry.register_component<omega::ShadowCaster>("Shadow Caster", edit_shadow_caster);
+    registry.register_component<omega::ShadowCaster>("Shadow Caster", edit_shadow_caster, icons::draw_shadow_caster);
 }
 
 } // namespace omega_editor

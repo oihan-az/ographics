@@ -2,6 +2,7 @@
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega_editor/layout/panel_slot.hpp>
 #include <omega_editor/layout/property_section.hpp>
+#include <omega_editor/widgets/component_header.hpp>
 
 #include <omega/engine/engine.hpp>
 
@@ -457,7 +458,7 @@ void InspectionPanel::render()
                 if (!editor.has(m_selected_entity, components))
                     continue;
 
-                ImGui::PushID(editor.name.c_str());
+                ImGui::PushID(editor.type.name());
 
                 const bool navigate = navigation_target == editor.type;
 
@@ -468,44 +469,28 @@ void InspectionPanel::render()
 
                 if (begin_property_section("Component"))
                 {
-                    bool opened = false;
+                    const auto header = widgets::component_header(editor.name.c_str(), editor.icon, navigate);
 
-                    const float button_width = ImGui::GetFrameHeight();
-
-                    if (ImGui::BeginTable("ComponentHeader", 2))
+                    // Request component removal
+                    if (header.remove_requested)
                     {
-                        ImGui::TableSetupColumn("Header", ImGuiTableColumnFlags_WidthStretch);
-                        ImGui::TableSetupColumn("Remove", ImGuiTableColumnFlags_WidthFixed, button_width);
-
-                        ImGui::TableNextRow();
-                        ImGui::TableSetColumnIndex(0);
-
-                        // Expand the target component
-                        if (navigate)
-                            ImGui::SetNextItemOpen(true, ImGuiCond_Always);
-
-                        opened = ImGui::CollapsingHeader(editor.name.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
-
-                        ImGui::TableSetColumnIndex(1);
-
-                        if (ImGui::Button("X", ImVec2(button_width, button_width)))
-                        {
-                            m_pending_action = ComponentAction::Remove;
-                            m_pending_type = editor.type;
-                        }
-
-                        ImGui::EndTable();
+                        m_pending_action = ComponentAction::Remove;
+                        m_pending_type = editor.type;
                     }
 
-                    if (opened)
+                    if (header.opened)
                     {
                         ImGui::Spacing();
 
                         // Draw properties
                         if (m_context)
+                        {
                             editor.draw(m_selected_entity, components, *m_context);
+                        }
                         else
+                        {
                             editor.draw(m_selected_entity, components);
+                        }
 
                         // Draw relationships
                         if (auto target = draw_component_relationships(editor, m_selected_entity, components, m_registry))
@@ -516,7 +501,7 @@ void InspectionPanel::render()
                 }
                 else if (navigate)
                 {
-                    // Retry navigation once the target becomes visible.
+                    // Retry navigation once the target becomes visible
                     m_navigation_target = editor.type;
                 }
 

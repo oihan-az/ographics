@@ -11,30 +11,31 @@ namespace omega_editor
 {
 
 template <typename T>
-void ComponentEditorRegistry::register_component(std::string name, std::function<bool(T&)> draw)
+void ComponentEditorRegistry::register_component(std::string name, std::function<bool(T&)> draw, icons::DrawIcon icon)
 {
     register_component_impl<T>(
         std::move(name),
         [draw = std::move(draw)](T& component, ComponentEditorContext*)
         {
             return draw && draw(component);
-        });
+        },
+        icon);
 }
 
 template <typename T>
-void ComponentEditorRegistry::register_component(
-    std::string name, std::function<bool(T&, ComponentEditorContext&)> draw)
+void ComponentEditorRegistry::register_component(std::string name, std::function<bool(T&, ComponentEditorContext&)> draw, icons::DrawIcon icon)
 {
     register_component_impl<T>(
         std::move(name),
         [draw = std::move(draw)](T& component, ComponentEditorContext* ctx)
         {
             return ctx && draw && draw(component, *ctx);
-        });
+        },
+        icon);
 }
 
 template <typename T>
-void ComponentEditorRegistry::register_component_impl(std::string name, std::function<bool(T&, ComponentEditorContext*)> draw)
+void ComponentEditorRegistry::register_component_impl(std::string name, std::function<bool(T&, ComponentEditorContext*)> draw, icons::DrawIcon icon)
 {
     const std::type_index type = typeid(T);
 
@@ -52,6 +53,7 @@ void ComponentEditorRegistry::register_component_impl(std::string name, std::fun
 
     editor.type = type;
     editor.name = std::move(name);
+    editor.icon = icon ? icon : icons::draw_default_component;
 
     editor.has = [](omega::Entity entity, omega::ComponentSystem& components)
     {
