@@ -9,6 +9,7 @@
 #include <omega/graphics/graphics_system.hpp>
 
 #include <omega_editor/rendering/ui_feature.hpp>
+#include <omega_editor/ui/style.hpp>
 
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
@@ -34,6 +35,9 @@ void ImGuiLayer::initialize(omega::PlatformSystem& platform, omega::GraphicsSyst
     // Create ImGui context
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
+
+    // Apply style
+    Style::apply(ImGui::GetStyle());
 
     // Initialize GLFW backend
     ImGui_ImplGlfw_InitForVulkan(oplatform::glfw::GLFWAccess::window_handle(platform.window()), true);

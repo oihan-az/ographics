@@ -1,4 +1,5 @@
 #include <omega_editor/component_editor/editors/transform_editor.hpp>
+#include <omega_editor/widgets/vector_editor.hpp>
 
 #include <omega/core/math/angle.hpp>
 #include <omega/core/math/quaternion.hpp>
@@ -13,17 +14,40 @@ bool edit_transform(omega::Transform& transform)
 {
     bool changed = false;
 
-    changed |= ImGui::DragFloat3("Position", &transform.position.x, 0.1f);
+    // Position
+    widgets::VectorEditorOptions position_options{};
+
+    position_options.speed = 0.1f;
+    position_options.format = "%.3f";
+    position_options.reset_values = std::array<float, 4>{0.0f, 0.0f, 0.0f, 0.0f};
+
+    changed |= widgets::edit_vec3("Position", transform.position, position_options);
+
+    // Rotation
+    widgets::VectorEditorOptions rotation_options{};
+
+    rotation_options.speed = 0.1f;
+    rotation_options.format = "%.3f";
+    rotation_options.reset_values = std::array<float, 4>{0.0f, 0.0f, 0.0f, 0.0f};
 
     omega::Vector3 rotation = omega::degrees(omega::euler_angles(transform.rotation));
 
-    if (ImGui::DragFloat3("Rotation", &rotation.x, 0.1f))
+    if (widgets::edit_vec3("Rotation", rotation, rotation_options))
     {
         transform.rotation = glm::quat(omega::radians(rotation));
         changed = true;
     }
 
+    // Scale
+    widgets::VectorEditorOptions scale_options{};
+
+    scale_options.speed = 0.1f;
+    scale_options.format = "%.3f";
+    scale_options.reset_values = std::array<float, 4>{1.0f, 1.0f, 1.0f, 1.0f};
+
     static bool uniform_scale = true;
+
+    ImGui::PushID("Scale");
 
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Scale");
@@ -31,27 +55,30 @@ bool edit_transform(omega::Transform& transform)
 
     const float button_size = ImGui::GetFrameHeight();
 
-    if (ImGui::Button(uniform_scale ? "U" : "D", ImVec2(button_size, button_size)))
+    if (ImGui::Button(uniform_scale ? "U###Uniform" : "D###Uniform", ImVec2(button_size, button_size)))
     {
         uniform_scale = !uniform_scale;
 
         if (uniform_scale)
         {
-            transform.scale.z = transform.scale.y = transform.scale.x;
+            transform.scale = omega::Vector3(transform.scale.x);
             changed = true;
         }
     }
 
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Uniform Scale");
-
-    ImGui::SameLine();
+    {
+        ImGui::SetTooltip(uniform_scale ? "Disable uniform scaling" : "Enable uniform scaling");
+    }
 
     if (uniform_scale)
     {
         float scale = transform.scale.x;
 
-        if (ImGui::DragFloat("##Scale", &scale, 0.1f))
+        ImGui::SetNextItemWidth(-1.0f);
+
+        if (ImGui::DragFloat("##UniformScale", &scale, scale_options.speed, scale_options.min_value,
+                             scale_options.max_value, scale_options.format, scale_options.flags))
         {
             transform.scale = omega::Vector3(scale);
             changed = true;
@@ -59,8 +86,10 @@ bool edit_transform(omega::Transform& transform)
     }
     else
     {
-        changed |= ImGui::DragFloat3("##Scale", &transform.scale.x, 0.1f);
+        changed |= widgets::edit_vec3("##NonUniformScale", transform.scale, scale_options);
     }
+
+    ImGui::PopID();
 
     return changed;
 }
