@@ -1,6 +1,9 @@
 #include <omega/core/entity/entity_system.hpp>
 #include <omega/core/entity/entity_event.hpp>
 #include <omega/core/event/event_system.hpp>
+#include <omega/core/hierarchy/hierarchy_system.hpp>
+
+#include <unordered_set>
 
 namespace omega
 {
@@ -106,6 +109,44 @@ bool EntitySystem::destroy_entity(Entity entity)
     m_events.publish(EntityRemovedEvent{entity});
 
     return true;
+}
+
+bool EntitySystem::destroy_hierarchy(Entity entity, HierarchySystem& hierarchy)
+{
+    if (!is_valid(entity))
+        return false;
+
+    std::vector<Entity> pending;
+    std::vector<Entity> subtree;
+
+    std::unordered_set<Entity, EntityHash> visited;
+
+    pending.push_back(entity);
+
+    // Collect the entire subtree before requesting destruction
+    while (!pending.empty())
+    {
+        const Entity current = pending.back();
+        pending.pop_back();
+
+        if (!visited.insert(current).second)
+            continue;
+
+        subtree.push_back(current);
+
+        for (Entity child : hierarchy.get_children(current))
+            pending.push_back(child);
+    }
+
+    // Request destruction of descendants before their parents
+    for (auto it = subtree.rbegin(); it != subtree.rend(); ++it)
+    {
+        if (*it != entity)
+            destroy_entity(*it);
+    }
+
+    // Destroy the requested root last
+    return destroy_entity(entity);
 }
 
 bool EntitySystem::is_alive(Entity entity) const

@@ -11,6 +11,7 @@ namespace omega
 {
 
 class EventSystem;
+struct HierarchySystem;
 
 class EntitySystem
 {
@@ -21,6 +22,7 @@ class EntitySystem
 
     Entity create_entity();
     bool destroy_entity(Entity entity);
+    bool destroy_hierarchy(Entity entity, HierarchySystem& hierarchy);
 
     bool is_alive(Entity entity) const;
     bool is_valid(Entity entity) const;

@@ -88,6 +88,70 @@ bool matches_search(std::string_view name, std::string_view query)
     return it != name.end();
 }
 
+bool entity_menu_item(const char* label, omega_editor::icons::DrawIcon icon, float width,
+                      const char* shortcut = nullptr, bool enabled = true)
+{
+    const ImGuiStyle& style = ImGui::GetStyle();
+
+    const float icon_size = ImGui::GetTextLineHeight() + 2.0f;
+    const float row_height = ImGui::GetFrameHeight() + 2.0f;
+
+    const float padding = style.FramePadding.x;
+    const float spacing = style.ItemInnerSpacing.x;
+
+    ImGui::PushID(label);
+
+    ImGui::BeginDisabled(!enabled);
+
+    const bool pressed = ImGui::Selectable("##MenuItem", false, ImGuiSelectableFlags_None, ImVec2(width, row_height));
+
+    if (ImGui::IsItemVisible())
+    {
+        const ImVec2 min = ImGui::GetItemRectMin();
+        const ImVec2 max = ImGui::GetItemRectMax();
+
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+
+        const float center_y = (min.y + max.y) * 0.5f;
+
+        const float text_y = center_y - ImGui::GetTextLineHeight() * 0.5f;
+
+        const ImU32 text_color = ImGui::GetColorU32(ImGuiCol_Text);
+
+        const ImU32 secondary_color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+
+        float x = min.x + padding;
+
+        draw->PushClipRect(min, max, true);
+
+        // Action icon
+        if (icon)
+        {
+            icon(draw, ImVec2(x, center_y - icon_size * 0.5f), icon_size, secondary_color);
+        }
+
+        x += icon_size + spacing;
+
+        // Action label
+        draw->AddText(ImVec2(x, text_y), text_color, label);
+
+        // Keyboard shortcut
+        if (shortcut)
+        {
+            const float shortcut_width = ImGui::CalcTextSize(shortcut).x;
+
+            draw->AddText(ImVec2(max.x - padding - shortcut_width, text_y), secondary_color, shortcut);
+        }
+
+        draw->PopClipRect();
+    }
+
+    ImGui::EndDisabled();
+    ImGui::PopID();
+
+    return pressed;
+}
+
 } // namespace
 
 HierarchyPanel::HierarchyPanel(omega::Engine& engine, omega::Entity& selected_entity, omega::Entity& excluded_entity,
@@ -464,13 +528,40 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
         {
             m_selected_entity = entity;
 
-            if (ImGui::MenuItem("Rename", "F2"))
+            const ImGuiStyle& style = ImGui::GetStyle();
+
+            const float icon_size = ImGui::GetTextLineHeight() + 2.0f;
+
+            // Calculate a common width for all menu items
+            const float max_label_width =
+                std::max({ImGui::CalcTextSize("Rename").x, ImGui::CalcTextSize("Delete Entity").x,
+                          ImGui::CalcTextSize("Delete Hierarchy").x});
+
+            const float shortcut_width = ImGui::CalcTextSize("F2").x;
+
+            const float menu_width = style.FramePadding.x * 2.0f + icon_size + style.ItemInnerSpacing.x +
+                                     max_label_width + style.ItemSpacing.x * 3.0f + shortcut_width;
+
+            // Rename
+            if (entity_menu_item("Rename", icons::draw_rename, menu_width, "F2"))
+            {
                 m_rename_request = entity;
+            }
 
             ImGui::Separator();
 
-            if (ImGui::MenuItem("Delete"))
-                m_pending_delete = entity;
+            // Delete only the selected entity
+            if (entity_menu_item("Delete Entity", icons::draw_delete, menu_width))
+            {
+                m_pending_delete = PendingDelete{entity, DeleteMode::Entity};
+            }
+
+            // Delete the complete subtree
+            if (entity_menu_item("Delete Hierarchy", icons::draw_delete_hierarchy, menu_width, nullptr,
+                                 !children.empty()))
+            {
+                m_pending_delete = PendingDelete{entity, DeleteMode::Hierarchy};
+            }
 
             ImGui::EndPopup();
         }
@@ -568,6 +659,51 @@ void HierarchyPanel::render_empty_space(bool has_entities, bool show_root_hint)
     }
 }
 
+void HierarchyPanel::delete_entity(const PendingDelete& action)
+{
+    auto& entities = m_engine.entities();
+    auto& hierarchy = m_engine.hierarchy();
+
+    if (!entities.is_valid(action.entity))
+        return;
+
+    // Protect the exluded entity
+    if (action.entity == m_excluded_entity)
+        return;
+
+    bool destroyed = false;
+
+    switch (action.mode)
+    {
+    case DeleteMode::Entity:
+        destroyed = entities.destroy_entity(action.entity);
+        break;
+
+    case DeleteMode::Hierarchy:
+        // Do not destroy a hierarchy containing the excluded entity
+        if (is_in_subtree(hierarchy, action.entity, m_excluded_entity))
+        {
+            return;
+        }
+
+        destroyed = entities.destroy_hierarchy(action.entity, hierarchy);
+
+        break;
+    }
+
+    if (!destroyed)
+        return;
+
+    // Pending destruction already invalidates the entity
+    if (!entities.is_valid(m_selected_entity))
+    {
+        m_selected_entity = omega::Entity{};
+
+        m_rename.cancel();
+        m_rename_request.reset();
+    }
+}
+
 void HierarchyPanel::apply_pending_actions()
 {
     omega::HierarchySystem& hierarchy = m_engine.hierarchy();
@@ -601,21 +737,14 @@ void HierarchyPanel::apply_pending_actions()
         }
     }
 
-    // Delete entity
+    // Delete entities
     if (m_pending_delete)
     {
-        const omega::Entity entity = *m_pending_delete;
+        const PendingDelete action = *m_pending_delete;
 
         m_pending_delete.reset();
 
-        if (entity_exists(m_engine, entity))
-        {
-            m_engine.entities().destroy_entity(entity);
-
-            // Clear selection if it was invalidated by deletion
-            if (!entity_exists(m_engine, m_selected_entity))
-                m_selected_entity = omega::Entity{};
-        }
+        delete_entity(action);
     }
 }
 

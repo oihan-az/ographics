@@ -281,6 +281,98 @@ void draw_plus(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
     path.stroke();
 }
 
+void draw_rename(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Pencil silhouette
+    path.move(3.0f, 21.0f);
+    path.line(4.0f, 16.0f);
+    path.line(17.0f, 3.0f);
+    path.bezier(18.0f, 2.0f, 18.5f, 2.5f, 19.0f, 3.0f);
+    path.line(21.0f, 5.0f);
+    path.bezier(21.5f, 5.5f, 22.0f, 6.0f, 21.0f, 7.0f);
+    path.line(8.0f, 20.0f);
+    path.line(3.0f, 21.0f);
+    path.stroke();
+
+    // Pencil cap
+    path.move(14.5f, 5.5f);
+    path.line(18.5f, 9.5f);
+    path.stroke();
+
+    // Pencil tip
+    path.move(4.0f, 16.0f);
+    path.line(8.0f, 20.0f);
+    path.stroke();
+}
+
+void draw_delete(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Lid
+    path.move(3.0f, 6.0f);
+    path.line(21.0f, 6.0f);
+    path.stroke();
+
+    // Handle
+    path.move(8.0f, 6.0f);
+    path.line(8.0f, 3.0f);
+    path.line(16.0f, 3.0f);
+    path.line(16.0f, 6.0f);
+    path.stroke();
+
+    // Container
+    path.move(5.0f, 6.0f);
+    path.line(6.0f, 19.0f);
+    path.bezier(6.0f, 20.5f, 6.5f, 21.0f, 8.0f, 21.0f);
+    path.line(16.0f, 21.0f);
+    path.bezier(17.5f, 21.0f, 18.0f, 20.5f, 18.0f, 19.0f);
+    path.line(19.0f, 6.0f);
+    path.stroke();
+
+    // Vertical details
+    path.move(10.0f, 10.0f);
+    path.line(10.0f, 17.0f);
+    path.stroke();
+
+    path.move(14.0f, 10.0f);
+    path.line(14.0f, 17.0f);
+    path.stroke();
+}
+
+void draw_delete_hierarchy(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Hierarchy trunk
+    path.move(4.0f, 3.0f);
+    path.line(4.0f, 20.0f);
+    path.line(8.0f, 20.0f);
+    path.stroke();
+
+    // First branch
+    path.move(4.0f, 11.0f);
+    path.line(8.0f, 11.0f);
+    path.stroke();
+
+    // First child
+    draw_list->AddRect(path.point(8.0f, 8.0f), path.point(14.0f, 14.0f), color, path.scale, 0, path.thickness);
+
+    // Second child
+    draw_list->AddRect(path.point(8.0f, 17.0f), path.point(14.0f, 23.0f), color, path.scale, 0, path.thickness);
+
+    // Deletion cross
+    path.move(17.0f, 7.0f);
+    path.line(22.0f, 13.0f);
+    path.stroke();
+
+    path.move(22.0f, 7.0f);
+    path.line(17.0f, 13.0f);
+    path.stroke();
+}
+
 void draw_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     IconPath path(draw_list, position, size, color);

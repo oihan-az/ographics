@@ -591,27 +591,32 @@ void InspectionPanel::render()
                     ImDrawList* draw = ImGui::GetWindowDrawList();
 
                     const float text_height = ImGui::GetTextLineHeight();
-                    const float text_y = (min.y + max.y - text_height) * 0.5f;
 
-                    // Reserve space for the rename hint.
-                    const char* hint = "Rename";
+                    const float center_y = (min.y + max.y) * 0.5f;
 
-                    const ImVec2 hint_size = ImGui::CalcTextSize(hint);
+                    const float text_y = center_y - text_height * 0.5f;
 
-                    const float hint_x = max.x - style.FramePadding.x - hint_size.x;
+                    const float padding = style.FramePadding.x;
+                    const float spacing = style.ItemInnerSpacing.x;
 
-                    // Entity name
-                    draw->PushClipRect(min, ImVec2(std::max(min.x, hint_x - style.ItemInnerSpacing.x), max.y), true);
+                    // Rename icon layout
+                    const float icon_size = text_height;
 
-                    draw->AddText(ImVec2(min.x + style.FramePadding.x, text_y), ImGui::GetColorU32(ImGuiCol_Text),
-                                  name.c_str());
+                    const ImVec2 icon_position(max.x - padding - icon_size, center_y - icon_size * 0.5f);
+
+                    // Entity name — reserve space for the icon.
+                    draw->PushClipRect(min, ImVec2(std::max(min.x, icon_position.x - spacing), max.y), true);
+
+                    draw->AddText(ImVec2(min.x + padding, text_y), ImGui::GetColorU32(ImGuiCol_Text), name.c_str());
 
                     draw->PopClipRect();
 
-                    // Rename hint
+                    // Rename icon
                     draw->PushClipRect(min, max, true);
 
-                    draw->AddText(ImVec2(hint_x, text_y), ImGui::GetColorU32(ImGuiCol_TextDisabled), hint);
+                    icons::draw_rename(
+                        draw, icon_position, icon_size,
+                        ImGui::GetColorU32(ImGui::IsItemHovered() ? ImGuiCol_Text : ImGuiCol_TextDisabled));
 
                     draw->PopClipRect();
                 }

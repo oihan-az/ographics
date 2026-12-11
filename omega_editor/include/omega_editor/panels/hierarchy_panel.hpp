@@ -37,11 +37,23 @@ class HierarchyPanel : public PanelContent
         std::optional<omega::Entity> parent;
     };
 
+    enum class DeleteMode
+    {
+        Entity,
+        Hierarchy
+    };
+
+    struct PendingDelete
+    {
+        omega::Entity entity;
+        DeleteMode mode = DeleteMode::Entity;
+    };
+
     omega::Engine& m_engine;
     omega::Entity& m_selected_entity;
     omega::Entity& m_excluded_entity;
 
-    std::optional<omega::Entity> m_pending_delete;
+    std::optional<PendingDelete> m_pending_delete;
     std::optional<PendingReparent> m_pending_reparent;
 
     // Entity renaming
@@ -63,6 +75,7 @@ class HierarchyPanel : public PanelContent
     void render_empty_space(bool has_entities, bool show_root_hint = false);
     float m_tree_content_height = 0.0f;
 
+    void delete_entity(const PendingDelete& action);
     void apply_pending_actions();
 
     bool render_search();
