@@ -10,7 +10,8 @@
 namespace omega_editor
 {
 
-template <typename T> void RenderFeatureEditorRegistry::register_feature(std::string name, std::function<void(T&)> draw)
+template <typename T>
+void RenderFeatureEditorRegistry::register_feature(std::string name, std::function<void(T&)> draw, icons::DrawIcon icon)
 {
     static_assert(std::is_base_of_v<orenderer::IRenderFeature, T>);
 
@@ -18,6 +19,7 @@ template <typename T> void RenderFeatureEditorRegistry::register_feature(std::st
 
     editor.type = std::type_index(typeid(T));
     editor.name = std::move(name);
+    editor.icon = icon;
 
     editor.draw = [draw = std::move(draw)](orenderer::IRenderFeature& feature)
     {
@@ -25,7 +27,9 @@ template <typename T> void RenderFeatureEditorRegistry::register_feature(std::st
             draw(*typed_feature);
     };
 
-    auto it = std::find_if(m_editors.begin(), m_editors.end(), [&](const RenderFeatureEditor& current) { return current.type == editor.type; });
+    auto it = std::find_if(m_editors.begin(), m_editors.end(),
+                           [&](const RenderFeatureEditor& current) { return current.type == editor.type; });
+
     if (it != m_editors.end())
         *it = std::move(editor);
     else

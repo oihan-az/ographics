@@ -51,6 +51,10 @@ void draw_orthographic_camera(ImDrawList* draw_list, ImVec2 position, float size
 void draw_pbr_opaque_renderable(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_atmosphere(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 
+// Render features icons
+void draw_shadow_map_generation(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_volumetric_fog(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+
 } // namespace omega_editor::icons
 
 #endif // OMEGA_EDITOR_UI_ICONS_HPP

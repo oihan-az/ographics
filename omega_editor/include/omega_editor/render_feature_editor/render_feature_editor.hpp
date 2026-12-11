@@ -1,6 +1,8 @@
 #ifndef OMEGA_EDITOR_RENDER_FEATURE_EDITOR_HPP
 #define OMEGA_EDITOR_RENDER_FEATURE_EDITOR_HPP
 
+#include <omega_editor/icons/icons.hpp>
+
 #include <functional>
 #include <string>
 #include <typeindex>
@@ -19,6 +21,8 @@ struct RenderFeatureEditor
 {
     std::type_index type{typeid(void)};
     std::string name;
+
+    icons::DrawIcon icon = nullptr;
 
     std::function<void(orenderer::IRenderFeature&)> draw;
 };

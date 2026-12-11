@@ -12,11 +12,12 @@ namespace omega_editor
 class RenderFeatureEditorRegistry
 {
   public:
-    template <typename T> void register_feature(std::string name, std::function<void(T&)> draw);
+    template <typename T> void register_feature(std::string name, std::function<void(T&)> draw, icons::DrawIcon icon = nullptr);
 
     const RenderFeatureEditor* find(std::type_index type) const;
 
     std::vector<RenderFeatureEditor>& editors();
+
     const std::vector<RenderFeatureEditor>& editors() const;
 
   private:

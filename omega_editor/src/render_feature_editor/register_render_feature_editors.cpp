@@ -18,7 +18,8 @@ void register_render_feature_editors(RenderFeatureEditorRegistry& registry, omeg
         [&components](omega::ShadowMapGen& shadows)
         {
             edit_shadow_map_gen(shadows, components);
-        }
+        }, 
+        icons::draw_shadow_map_generation
     );
 
     registry.register_feature<omega::VolumetricFogFeature>
@@ -27,7 +28,8 @@ void register_render_feature_editors(RenderFeatureEditorRegistry& registry, omeg
         [](omega::VolumetricFogFeature& fog)
         {
             edit_volumetric_fog(fog);
-        }
+        }, 
+        icons::draw_volumetric_fog
     );
 }
 
