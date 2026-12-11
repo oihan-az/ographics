@@ -1,5 +1,8 @@
 #include <omega_editor/panels/performance_panel.hpp>
 
+#include <omega_editor/layout/property_section.hpp>
+#include <omega_editor/ui/fonts.hpp>
+#include <omega_editor/widgets/component_header.hpp>
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/plot.hpp>
 
@@ -13,6 +16,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -24,30 +29,135 @@ using namespace omega_editor::widgets;
 constexpr float frame_budget_ms = 1000.0f / 60.0f;
 constexpr float history_plot_height = 130.0f;
 
-constexpr ImGuiTableFlags profiler_table_flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp;
+constexpr ImGuiTableFlags profiler_table_flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
+                                                 ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_Resizable;
 constexpr ImGuiTreeNodeFlags profiler_node_flags = ImGuiTreeNodeFlags_SpanAvailWidth;
 
 // Common visualization helpers
 
-void render_time_cell(double time_ms, double reference_ms, bool executed = true)
+void performance_heading(const char* label)
 {
-    const float fraction = reference_ms > 0.0 ? static_cast<float>(std::clamp(time_ms / reference_ms, 0.0, 1.0)) : 0.0f;
+    ImGui::Spacing();
 
-    if (executed)
     {
-        ImGui::Text("%.3f", time_ms);
-    }
-    else
-    {
-        ImGui::TextDisabled("%.3f", time_ms);
+        const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::semibold());
+        ImGui::TextUnformatted(label);
     }
 
-    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImGui::GetStyleColorVec4(ImGuiCol_SliderGrabActive));
+    ImGui::Separator();
+    ImGui::Spacing();
+}
 
-    // Always render the bar, even when its value is zero.
-    ImGui::ProgressBar(fraction, ImVec2(-1.0f, 3.0f), "");
+void right_aligned_text(const char* text, ImGuiCol color = ImGuiCol_Text)
+{
+    const float available = ImGui::GetContentRegionAvail().x;
+    const float text_width = ImGui::CalcTextSize(text).x;
 
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, available - text_width));
+
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(color));
+    ImGui::TextUnformatted(text);
     ImGui::PopStyleColor();
+}
+
+void render_utilization_bar(double fraction, ImU32 color, float height = 6.0f)
+{
+    const float width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+
+    ImGui::Dummy(ImVec2(width, height));
+
+    if (!ImGui::IsItemVisible())
+        return;
+
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    const float rounding = height * 0.5f;
+
+    draw->AddRectFilled(min, max, ImGui::GetColorU32(ImGuiCol_FrameBg), rounding);
+
+    const float fill_width = width * static_cast<float>(std::clamp(fraction, 0.0, 1.0));
+
+    if (fill_width > 0.0f)
+    {
+        draw->AddRectFilled(min, ImVec2(min.x + fill_width, max.y), color, std::min(rounding, fill_width * 0.5f));
+    }
+}
+
+void render_metric_card(const char* id, const char* label, const char* value, const char* unit, const char* description,
+                        std::optional<double> fraction = std::nullopt)
+{
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float font_size = ImGui::GetFontSize();
+    const float height =
+        ImGui::GetTextLineHeightWithSpacing() * 3.0f + font_size * 0.65f + style.WindowPadding.y * 2.0f + 12.0f;
+
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, style.FrameRounding);
+
+    if (ImGui::BeginChild(id, ImVec2(0.0f, height), ImGuiChildFlags_Borders,
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
+    {
+        {
+            const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::medium());
+            ImGui::TextDisabled("%s", label);
+        }
+
+        ImGui::BeginGroup();
+
+        ImGui::PushFont(omega_editor::Fonts::semibold(), font_size * 1.45f);
+        ImGui::TextUnformatted(value);
+        ImGui::PopFont();
+
+        if (unit && *unit)
+        {
+            ImGui::SameLine(0.0f, style.ItemInnerSpacing.x);
+            ImGui::TextDisabled("%s", unit);
+        }
+
+        ImGui::EndGroup();
+
+        if (fraction)
+        {
+            const ImGuiCol color = *fraction > 1.0 ? ImGuiCol_PlotHistogram : ImGuiCol_SliderGrabActive;
+
+            ImGui::PushStyleColor(ImGuiCol_FrameBg, ImGui::GetStyleColorVec4(ImGuiCol_WindowBg));
+            render_utilization_bar(*fraction, ImGui::GetColorU32(color), 4.0f);
+            ImGui::PopStyleColor();
+
+            ImGui::SetItemTooltip("%.1f%% of the 60 FPS frame budget", *fraction * 100.0);
+        }
+        else
+        {
+            ImGui::Dummy(ImVec2(0.0f, 4.0f));
+        }
+
+        ImGui::TextDisabled("%s", description);
+        ImGui::SetItemTooltip("%s", description);
+    }
+
+    ImGui::EndChild();
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+}
+
+void render_time_cell(double time_ms, double reference_ms, bool executed = true, ImU32 bar_color = 0)
+{
+    const double fraction = reference_ms > 0.0 ? time_ms / reference_ms : 0.0;
+
+    char value[32]{};
+    std::snprintf(value, sizeof(value), "%.3f", time_ms);
+
+    ImGui::BeginGroup();
+
+    right_aligned_text(value, executed ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+
+    if (bar_color == 0)
+        bar_color = ImGui::GetColorU32(ImGuiCol_SliderGrabActive);
+
+    render_utilization_bar(executed ? fraction : 0.0, bar_color, 3.0f);
+
+    ImGui::EndGroup();
 
     if (!executed)
     {
@@ -55,12 +165,64 @@ void render_time_cell(double time_ms, double reference_ms, bool executed = true)
     }
     else if (reference_ms > 0.0)
     {
-        ImGui::SetItemTooltip("%.6f ms | %.3f%% of reference time", time_ms, time_ms / reference_ms * 100.0);
+        ImGui::SetItemTooltip("%.6f ms | %.3f%% of reference time", time_ms, fraction * 100.0);
     }
     else
     {
         ImGui::SetItemTooltip("%.6f ms", time_ms);
     }
+}
+
+void draw_dashed_line(ImDrawList& draw, ImVec2 from, ImVec2 to, ImU32 color, float dash_length = 5.0f,
+                      float gap_length = 4.0f, float thickness = 1.0f)
+{
+    const float dx = to.x - from.x;
+    const float dy = to.y - from.y;
+    const float length = std::sqrt(dx * dx + dy * dy);
+
+    if (length <= 0.0f || dash_length <= 0.0f || gap_length < 0.0f)
+        return;
+
+    const float nx = dx / length;
+    const float ny = dy / length;
+
+    for (float distance = 0.0f; distance < length; distance += dash_length + gap_length)
+    {
+        const float end = std::min(distance + dash_length, length);
+        draw.AddLine(ImVec2(from.x + nx * distance, from.y + ny * distance),
+                     ImVec2(from.x + nx * end, from.y + ny * end), color, thickness);
+    }
+}
+
+void fill_plot_segment(const PlotArea& plot, const ImVec2& previous, const ImVec2& current, ImU32 color)
+{
+    // Avoid antialiasing internal edges between adjacent fill segments.
+    const ImDrawListFlags flags = plot.draw->Flags;
+    plot.draw->Flags &= ~ImDrawListFlags_AntiAliasedFill;
+    plot.draw->AddQuadFilled(previous, current, ImVec2(current.x, plot.max.y), ImVec2(previous.x, plot.max.y), color);
+    plot.draw->Flags = flags;
+}
+
+void render_plot_legend(const char* label, ImU32 color, bool dashed = false)
+{
+    const float size = ImGui::GetTextLineHeight();
+    ImGui::Dummy(ImVec2(size, size));
+
+    if (ImGui::IsItemVisible())
+    {
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        const ImVec2 min = ImGui::GetItemRectMin();
+        const ImVec2 max = ImGui::GetItemRectMax();
+        const float y = (min.y + max.y) * 0.5f;
+
+        if (dashed)
+            draw_dashed_line(*draw, ImVec2(min.x, y), ImVec2(max.x, y), color, 4.0f, 3.0f);
+        else
+            draw->AddLine(ImVec2(min.x, y), ImVec2(max.x, y), color, 2.0f);
+    }
+
+    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+    ImGui::TextDisabled("%s", label);
 }
 
 void render_history_plot(const char* id, const float* values, std::size_t count)
@@ -77,36 +239,29 @@ void render_history_plot(const char* id, const float* values, std::size_t count)
         maximum = std::max(maximum, values[i]);
 
     const float graph_max = std::max(frame_budget_ms * 1.15f, maximum * 1.15f);
-
     const float x_max = float(std::max<std::size_t>(count - 1, 1));
-
     const PlotArea plot = begin_plot(id, history_plot_height);
 
     const ImU32 curve_color = ImGui::GetColorU32(ImGuiCol_SliderGrabActive);
-
-    const ImU32 budget_color = ImGui::GetColorU32(ImGuiCol_PlotHistogram, 0.65f);
+    const ImU32 fill_color = ImGui::GetColorU32(ImGuiCol_SliderGrabActive, 0.14f);
+    const ImU32 budget_color = ImGui::GetColorU32(ImGuiCol_PlotHistogram, 0.85f);
 
     const auto sample_point = [&](std::size_t index)
     { return plot.point(float(index) / x_max, std::clamp(values[index] / graph_max, 0.0f, 1.0f)); };
 
     plot.draw->PushClipRect(plot.min, plot.max, true);
 
-    // 60 FPS reference line.
-    const float budget_fraction = frame_budget_ms / graph_max;
-
-    plot.draw->AddLine(plot.point(0.0f, budget_fraction), plot.point(1.0f, budget_fraction), budget_color);
-
-    // Connect actual samples without interpolating the history.
     for (std::size_t i = 1; i < count; ++i)
-    {
-        plot.draw->AddLine(sample_point(i - 1), sample_point(i), curve_color, 1.5f);
-    }
+        fill_plot_segment(plot, sample_point(i - 1), sample_point(i), fill_color);
 
-    if (count == 1)
-    {
-        plot.draw->AddCircleFilled(sample_point(0), 3.0f, curve_color);
-    }
+    const float budget_fraction = frame_budget_ms / graph_max;
+    draw_dashed_line(*plot.draw, plot.point(0.0f, budget_fraction), plot.point(1.0f, budget_fraction), budget_color);
 
+    // Connect actual samples without smoothing or synthesizing measurements.
+    for (std::size_t i = 1; i < count; ++i)
+        plot.draw->AddLine(sample_point(i - 1), sample_point(i), curve_color, 1.8f);
+
+    plot.draw->AddCircleFilled(sample_point(count - 1), 2.5f, curve_color);
     plot.draw->PopClipRect();
 
     draw_plot_axes(plot, 0.0f, x_max, 0.0f, graph_max);
@@ -114,27 +269,26 @@ void render_history_plot(const char* id, const float* values, std::size_t count)
     if (plot.hovered)
     {
         const float fraction = std::clamp(plot.mouse_fraction(), 0.0f, 1.0f);
-
         const std::size_t index = std::min(static_cast<std::size_t>(std::lround(fraction * x_max)), count - 1);
-
         const float x = float(index) / x_max;
-        const float y = values[index] / graph_max;
+        const float y = std::clamp(values[index] / graph_max, 0.0f, 1.0f);
 
         draw_plot_cursor(plot, x, y);
 
         ImGui::BeginTooltip();
-
-        ImGui::Text("Sample: %zu / %zu", index + 1, count);
-        ImGui::Text("Age: %zu samples", count - index - 1);
+        {
+            const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::semibold());
+            ImGui::Text("%.3f ms", values[index]);
+        }
         ImGui::Separator();
-        ImGui::Text("Duration: %.3f ms", values[index]);
-
+        ImGui::TextDisabled("Sample %zu / %zu", index + 1, count);
+        ImGui::TextDisabled("Age: %zu samples", count - index - 1);
         ImGui::EndTooltip();
     }
 
+    render_plot_legend("Duration", curve_color);
+    render_plot_legend("60 FPS budget (16.67 ms)", budget_color, true);
     ImGui::TextDisabled("%zu samples | milliseconds", count);
-
-    ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram), "60 FPS reference: %.2f ms", frame_budget_ms);
 }
 
 // CPU profiling
@@ -145,44 +299,41 @@ void render_cpu_scope(omega::CpuScopeId id, const std::vector<omega::CpuMetric>&
                       double frame_ms)
 {
     const auto& scope = scopes[id];
-
     const bool has_children = !children[id].empty();
 
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
-
     ImGui::PushID(static_cast<int>(id));
 
     ImGuiTreeNodeFlags flags = profiler_node_flags;
 
     if (!has_children)
-    {
         flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
-    }
     else if (scope.parent == omega::invalid_cpu_scope)
-    {
         flags |= ImGuiTreeNodeFlags_DefaultOpen;
-    }
 
-    const bool opened =
-        ImGui::TreeNodeEx("##Scope", flags, "%.*s", static_cast<int>(scope.name.size()), scope.name.data());
+    bool opened = false;
+
+    {
+        const omega_editor::Fonts::ScopedFont font(has_children ? omega_editor::Fonts::medium()
+                                                                : omega_editor::Fonts::regular());
+        opened = ImGui::TreeNodeEx("##Scope", flags, "%.*s", static_cast<int>(scope.name.size()), scope.name.data());
+    }
 
     ImGui::SetItemTooltip("%.*s", static_cast<int>(scope.name.size()), scope.name.data());
 
     ImGui::TableSetColumnIndex(1);
-
     render_time_cell(scope.elapsed_ms, frame_ms);
 
     ImGui::TableSetColumnIndex(2);
-
-    ImGui::Text("%.3f", scope.self_ms);
+    char self_time[32]{};
+    std::snprintf(self_time, sizeof(self_time), "%.3f", scope.self_ms);
+    right_aligned_text(self_time, ImGuiCol_TextDisabled);
 
     if (opened && has_children)
     {
         for (const auto child : children[id])
-        {
             render_cpu_scope(child, scopes, children, frame_ms);
-        }
 
         ImGui::TreePop();
     }
@@ -192,18 +343,15 @@ void render_cpu_scope(omega::CpuScopeId id, const std::vector<omega::CpuMetric>&
 
 // GPU profiling
 
-void render_gpu_node(const orendergraph::RenderGraphNodeTiming& node, double accumulated_ms)
+void render_gpu_node(const orendergraph::RenderGraphNodeTiming& node, double accumulated_ms, ImU32 feature_color)
 {
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
-
     ImGui::PushID(static_cast<int>(node.node_index));
 
     const bool skipped = !node.executed;
     if (skipped)
-    {
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-    }
 
     ImGui::TreeNodeEx("##Node", profiler_node_flags | ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen,
                       "%s", node.name.c_str());
@@ -213,7 +361,8 @@ void render_gpu_node(const orendergraph::RenderGraphNodeTiming& node, double acc
 
     if (node.executed)
     {
-        ImGui::SetItemTooltip("%s\nBegin: %.3f ms\nEnd: %.3f ms\nDuration: %.3f ms", node.name.c_str(), node.begin_ms, node.end_ms, node.gpu_time_ms);
+        ImGui::SetItemTooltip("%s\nBegin: %.3f ms\nEnd: %.3f ms\nDuration: %.3f ms", node.name.c_str(), node.begin_ms,
+                              node.end_ms, node.gpu_time_ms);
     }
     else
     {
@@ -221,43 +370,40 @@ void render_gpu_node(const orendergraph::RenderGraphNodeTiming& node, double acc
     }
 
     ImGui::TableSetColumnIndex(1);
-
-    render_time_cell(node.gpu_time_ms, accumulated_ms, node.executed);
-
+    render_time_cell(node.gpu_time_ms, accumulated_ms, node.executed, feature_color);
     ImGui::PopID();
 }
 
 void render_gpu_group(const char* name, double time_ms, const std::vector<uint32_t>& indices,
-                      const std::vector<orendergraph::RenderGraphNodeTiming>& nodes, double accumulated_ms)
+                      const std::vector<orendergraph::RenderGraphNodeTiming>& nodes, double accumulated_ms,
+                      ImU32 feature_color)
 {
     ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(0);
 
     ImGuiTreeNodeFlags flags = profiler_node_flags;
-
     const bool has_children = !indices.empty();
 
     if (!has_children)
-    {
         flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
-    }
 
-    const bool opened = ImGui::TreeNodeEx("##Group", flags, "%s", name);
+    bool opened = false;
+    {
+        const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::medium());
+        opened = ImGui::TreeNodeEx("##Group", flags, "%s", name);
+    }
 
     ImGui::SetItemTooltip("%s\n%zu nodes\nAccumulated node time: %.3f ms", name, indices.size(), time_ms);
 
     ImGui::TableSetColumnIndex(1);
-
-    render_time_cell(time_ms, accumulated_ms);
+    render_time_cell(time_ms, accumulated_ms, true, feature_color);
 
     if (opened && has_children)
     {
         for (uint32_t index : indices)
         {
-            if (index >= nodes.size())
-                continue;
-
-            render_gpu_node(nodes[index], accumulated_ms);
+            if (index < nodes.size())
+                render_gpu_node(nodes[index], accumulated_ms, feature_color);
         }
 
         ImGui::TreePop();
@@ -272,7 +418,6 @@ constexpr float timeline_max_zoom = 32.0f;
 ImU32 timeline_feature_color(std::size_t feature_index)
 {
     const ImVec4 accent = ImGui::GetStyleColorVec4(ImGuiCol_SliderGrabActive);
-
     float hue = 0.0f;
     float saturation = 0.0f;
     float value = 0.0f;
@@ -280,16 +425,12 @@ ImU32 timeline_feature_color(std::size_t feature_index)
     ImGui::ColorConvertRGBtoHSV(accent.x, accent.y, accent.z, hue, saturation, value);
 
     constexpr float golden_ratio_conjugate = 0.61803398875f;
-
     hue = std::fmod(hue + float(feature_index) * golden_ratio_conjugate, 1.0f);
-
     saturation = std::clamp(saturation, 0.40f, 0.75f);
     value = std::clamp(value, 0.65f, 0.95f);
 
     ImVec4 color{};
-
     ImGui::ColorConvertHSVtoRGB(hue, saturation, value, color.x, color.y, color.z);
-
     color.w = 1.0f;
 
     return ImGui::GetColorU32(color);
@@ -298,19 +439,14 @@ ImU32 timeline_feature_color(std::size_t feature_index)
 std::vector<std::size_t> make_timeline_feature_indices(const orenderer::RenderPipelineTimings& timings)
 {
     const std::size_t unassigned = timings.features.size();
-
     std::vector<std::size_t> indices(timings.graph.nodes.size(), unassigned);
 
     for (std::size_t i = 0; i < timings.features.size(); ++i)
     {
-        const auto& feature = timings.features[i];
-
-        for (uint32_t node_index : feature.node_indices)
+        for (uint32_t node_index : timings.features[i].node_indices)
         {
             if (node_index < indices.size())
-            {
                 indices[node_index] = i;
-            }
         }
     }
 
@@ -323,7 +459,6 @@ std::string timeline_feature_name(const orenderer::RenderPipelineTimings& timing
         return "Other Graph Nodes";
 
     const auto& feature = timings.features[feature_index];
-
     if (!feature.name.empty())
         return feature.name;
 
@@ -333,10 +468,11 @@ std::string timeline_feature_name(const orenderer::RenderPipelineTimings& timing
 void render_timeline_node_tooltip(const orendergraph::RenderGraphNodeTiming& node, const std::string& feature_name)
 {
     ImGui::BeginTooltip();
-
-    ImGui::TextUnformatted(node.name.c_str());
+    {
+        const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::semibold());
+        ImGui::TextUnformatted(node.name.c_str());
+    }
     ImGui::TextDisabled("%s", feature_name.c_str());
-
     ImGui::Separator();
 
     if (!node.executed)
@@ -368,21 +504,13 @@ std::string format_memory(uint64_t bytes)
     char buffer[64]{};
 
     if (bytes >= bytes_per_gib)
-    {
         std::snprintf(buffer, sizeof(buffer), "%.2f GiB", double(bytes) / bytes_per_gib);
-    }
     else if (bytes >= bytes_per_mib)
-    {
         std::snprintf(buffer, sizeof(buffer), "%.2f MiB", double(bytes) / bytes_per_mib);
-    }
     else if (bytes >= bytes_per_kib)
-    {
         std::snprintf(buffer, sizeof(buffer), "%.2f KiB", double(bytes) / bytes_per_kib);
-    }
     else
-    {
         std::snprintf(buffer, sizeof(buffer), "%llu B", static_cast<unsigned long long>(bytes));
-    }
 
     return buffer;
 }
@@ -390,20 +518,22 @@ std::string format_memory(uint64_t bytes)
 void memory_text(uint64_t bytes)
 {
     ImGui::TextUnformatted(format_memory(bytes).c_str());
-
     ImGui::SetItemTooltip("%llu bytes", static_cast<unsigned long long>(bytes));
 }
 
-void render_memory_bar(uint64_t usage, uint64_t budget)
+void render_memory_bar(uint64_t usage, uint64_t budget, const char* limit_label = "budget")
 {
     if (budget == 0)
     {
-        ImGui::TextDisabled("Budget unavailable.");
+        {
+            const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::semibold());
+            ImGui::TextUnformatted(format_memory(usage).c_str());
+        }
+        ImGui::TextDisabled("%s unavailable.", limit_label);
         return;
     }
 
     const double fraction = double(usage) / double(budget);
-
     ImVec4 color = ImGui::GetStyleColorVec4(ImGuiCol_SliderGrabActive);
 
     if (fraction >= 0.95)
@@ -411,19 +541,33 @@ void render_memory_bar(uint64_t usage, uint64_t budget)
     else if (fraction >= 0.80)
         color = memory_warning_color;
 
-    char overlay[32]{};
+    {
+        const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::semibold());
+        ImGui::TextUnformatted(format_memory(usage).c_str());
+    }
 
-    std::snprintf(overlay, sizeof(overlay), "%.1f%%", fraction * 100.0);
+    const std::string limit_text = "/ " + format_memory(budget);
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float limit_width = ImGui::CalcTextSize(limit_text.c_str()).x;
+    const float remaining_width = ImGui::GetContentRegionAvail().x - ImGui::GetItemRectSize().x;
 
-    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, color);
+    if (remaining_width >= limit_width + style.ItemSpacing.x)
+        ImGui::SameLine();
 
-    ImGui::ProgressBar(float(std::clamp(fraction, 0.0, 1.0)), ImVec2(-1.0f, 0.0f), overlay);
+    ImGui::TextDisabled("%s", limit_text.c_str());
 
-    ImGui::PopStyleColor();
+    render_utilization_bar(fraction, ImGui::GetColorU32(color), 7.0f);
+    ImGui::SetItemTooltip("Usage: %s\n%s: %s", format_memory(usage).c_str(), limit_label,
+                          format_memory(budget).c_str());
 
-    ImGui::SetItemTooltip("Usage: %s\nBudget: %s", format_memory(usage).c_str(), format_memory(budget).c_str());
+    ImGui::TextColored(color, "%.1f%% of %s", fraction * 100.0, limit_label);
 
-    ImGui::TextDisabled("%s / %s", format_memory(usage).c_str(), format_memory(budget).c_str());
+    if (usage > budget)
+    {
+        ImGui::TextColored(memory_critical_color, "%s over %s", format_memory(usage - budget).c_str(), limit_label);
+    }
+
+    ImGui::Spacing();
 }
 
 template <typename THistory, typename TUsageAt, typename TBudgetAt>
@@ -441,9 +585,7 @@ void render_memory_history(const char* id, const THistory& history, TUsageAt usa
 
     for (const auto& sample : history)
     {
-        const auto usage = usage_at(sample);
-
-        if (usage)
+        if (const auto usage = usage_at(sample))
         {
             maximum = std::max(maximum, double(*usage));
             has_data = true;
@@ -451,9 +593,7 @@ void render_memory_history(const char* id, const THistory& history, TUsageAt usa
 
         if (show_budget)
         {
-            const auto budget = budget_at(sample);
-
-            if (budget)
+            if (const auto budget = budget_at(sample))
                 maximum = std::max(maximum, double(*budget));
         }
     }
@@ -465,14 +605,12 @@ void render_memory_history(const char* id, const THistory& history, TUsageAt usa
     }
 
     const double graph_max = std::max(bytes_per_mib, maximum * 1.1);
-
     const float x_max = float(std::max<std::size_t>(history.size() - 1, 1));
-
     const PlotArea plot = begin_plot(id, 140.0f);
 
     const ImU32 usage_color = ImGui::GetColorU32(ImGuiCol_SliderGrabActive);
-
     const ImU32 budget_color = ImGui::GetColorU32(memory_warning_color);
+    const ImU32 fill_color = ImGui::GetColorU32(ImGuiCol_SliderGrabActive, 0.14f);
 
     const auto point = [&](std::size_t index, uint64_t bytes)
     { return plot.point(float(index) / x_max, float(double(bytes) / graph_max)); };
@@ -482,18 +620,15 @@ void render_memory_history(const char* id, const THistory& history, TUsageAt usa
         for (std::size_t i = 0; i < history.size(); ++i)
         {
             const auto current = value_at(history[i]);
-
             if (!current)
                 continue;
 
             if (i > 0)
             {
                 const auto previous = value_at(history[i - 1]);
-
                 if (previous)
                 {
                     plot.draw->AddLine(point(i - 1, *previous), point(i, *current), color, 1.5f);
-
                     continue;
                 }
             }
@@ -504,10 +639,23 @@ void render_memory_history(const char* id, const THistory& history, TUsageAt usa
 
     plot.draw->PushClipRect(plot.min, plot.max, true);
 
+    // Only fill contiguous, available measurements.
+    for (std::size_t i = 1; i < history.size(); ++i)
+    {
+        const auto previous = usage_at(history[i - 1]);
+        const auto current = usage_at(history[i]);
+
+        if (previous && current)
+            fill_plot_segment(plot, point(i - 1, *previous), point(i, *current), fill_color);
+    }
+
     if (show_budget)
         draw_series(budget_at, budget_color);
 
     draw_series(usage_at, usage_color);
+
+    if (const auto latest = usage_at(history[history.size() - 1]))
+        plot.draw->AddCircleFilled(point(history.size() - 1, *latest), 2.5f, usage_color);
 
     plot.draw->PopClipRect();
 
@@ -516,26 +664,17 @@ void render_memory_history(const char* id, const THistory& history, TUsageAt usa
     if (plot.hovered)
     {
         const float fraction = std::clamp(plot.mouse_fraction(), 0.0f, 1.0f);
-
         const std::size_t index = std::min(static_cast<std::size_t>(std::lround(fraction * x_max)), history.size() - 1);
-
         const auto& sample = history[index];
-
         const auto usage = usage_at(sample);
 
         if (usage)
-        {
             draw_plot_cursor(plot, float(index) / x_max, float(double(*usage) / graph_max));
-        }
 
         ImGui::BeginTooltip();
-
-        ImGui::Text("Sample: %zu / %zu", index + 1, history.size());
-
-        ImGui::Separator();
-
         if (usage)
         {
+            const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::semibold());
             ImGui::Text("Usage: %s", format_memory(*usage).c_str());
         }
         else
@@ -545,27 +684,20 @@ void render_memory_history(const char* id, const THistory& history, TUsageAt usa
 
         if (show_budget)
         {
-            const auto budget = budget_at(sample);
-
-            if (budget)
-            {
+            if (const auto budget = budget_at(sample))
                 ImGui::Text("Budget: %s", format_memory(*budget).c_str());
-            }
         }
 
+        ImGui::Separator();
+        ImGui::TextDisabled("Sample %zu / %zu", index + 1, history.size());
         ImGui::EndTooltip();
     }
 
-    ImGui::TextDisabled("%zu samples | GiB", history.size());
-
-    ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_SliderGrabActive), "Usage");
-
+    render_plot_legend("Usage", usage_color);
     if (show_budget)
-    {
-        ImGui::SameLine();
+        render_plot_legend("Budget", budget_color);
 
-        ImGui::TextColored(memory_warning_color, "Budget");
-    }
+    ImGui::TextDisabled("%zu samples | GiB", history.size());
 }
 
 } // namespace
@@ -587,52 +719,44 @@ const char* PerformancePanel::title() const
 void PerformancePanel::render()
 {
     const auto* pipeline = m_renderer.active_pipeline();
-
     const auto* timings = pipeline && pipeline->timings() ? &*pipeline->timings() : nullptr;
 
     update_gpu_history(timings);
 
     ImGui::PushID(this);
-
     render_overview(timings);
-
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
 
     if (ImGui::BeginTabBar("##PerformanceTabs"))
     {
-        if (ImGui::BeginTabItem("Frame"))
+        const auto render_tab = [](const char* title, auto&& render_content)
         {
-            render_frame_metrics();
+            bool opened = false;
+            {
+                const Fonts::ScopedFont font(Fonts::medium());
+                opened = ImGui::BeginTabItem(title);
+            }
 
-            ImGui::Spacing();
+            if (opened)
+            {
+                ImGui::Spacing();
+                render_content();
+                ImGui::EndTabItem();
+            }
+        };
 
-            render_frame_history();
+        render_tab("Frame",
+                   [&]()
+                   {
+                       render_frame_history();
+                       render_frame_metrics();
+                   });
 
-            ImGui::EndTabItem();
-        }
-
-        if (ImGui::BeginTabItem("CPU"))
-        {
-            render_cpu_metrics();
-
-            ImGui::EndTabItem();
-        }
-
-        if (ImGui::BeginTabItem("GPU"))
-        {
-            render_gpu_metrics(timings);
-
-            ImGui::EndTabItem();
-        }
-
-        if (ImGui::BeginTabItem("Memory"))
-        {
-            render_memory_metrics();
-
-            ImGui::EndTabItem();
-        }
+        render_tab("CPU", [&]() { render_cpu_metrics(); });
+        render_tab("GPU", [&]() { render_gpu_metrics(timings); });
+        render_tab("Memory", [&]() { render_memory_metrics(); });
 
         ImGui::EndTabBar();
     }
@@ -644,28 +768,51 @@ void PerformancePanel::render_overview(const orenderer::RenderPipelineTimings* t
 {
     const auto& metrics = m_performance.metrics();
 
-    if (begin_overview("PerformanceOverview"))
+    char fps[32]{};
+    char frame_description[64]{};
+    std::snprintf(fps, sizeof(fps), "%.1f", metrics.frame.fps);
+    std::snprintf(frame_description, sizeof(frame_description), "%.2f ms frame", metrics.cpu.frame_ms);
+
+    char gpu_time[32]{};
+    char gpu_description[64]{};
+    std::optional<double> gpu_fraction;
+
+    if (timings)
     {
-        overview_column(0, "Frame Rate");
+        std::snprintf(gpu_time, sizeof(gpu_time), "%.2f", timings->gpu_time_ms);
+        std::snprintf(gpu_description, sizeof(gpu_description), "Frame %llu",
+                      static_cast<unsigned long long>(timings->frame_index));
+        gpu_fraction = timings->gpu_time_ms / frame_budget_ms;
+    }
+    else
+    {
+        std::snprintf(gpu_time, sizeof(gpu_time), "--");
+        std::snprintf(gpu_description, sizeof(gpu_description), "No timing data");
+    }
 
-        ImGui::Text("%.1f FPS", metrics.frame.fps);
+    const auto render_frame_card = [&]()
+    {
+        render_metric_card("FrameRateCard", "Frame Rate", fps, "FPS", frame_description,
+                           metrics.cpu.frame_ms / frame_budget_ms);
+    };
 
-        ImGui::TextDisabled("%.2f ms frame", metrics.cpu.frame_ms);
+    const auto render_gpu_card = [&]()
+    { render_metric_card("GpuPipelineCard", "GPU Pipeline", gpu_time, "ms", gpu_description, gpu_fraction); };
 
-        overview_column(1, "GPU Pipeline");
+    const bool narrow = ImGui::GetContentRegionAvail().x < ImGui::GetFontSize() * 22.0f;
 
-        if (timings)
-        {
-            ImGui::Text("%.2f ms", timings->gpu_time_ms);
-
-            ImGui::TextDisabled("Frame %llu", static_cast<unsigned long long>(timings->frame_index));
-        }
-        else
-        {
-            ImGui::TextDisabled("-- ms");
-            ImGui::TextDisabled("No timing data");
-        }
-
+    if (narrow)
+    {
+        render_frame_card();
+        render_gpu_card();
+    }
+    else if (ImGui::BeginTable("PerformanceOverview", 2,
+                               ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoSavedSettings))
+    {
+        ImGui::TableNextColumn();
+        render_frame_card();
+        ImGui::TableNextColumn();
+        render_gpu_card();
         ImGui::EndTable();
     }
 }
@@ -674,7 +821,7 @@ void PerformancePanel::render_frame_metrics()
 {
     const auto& metrics = m_performance.metrics();
 
-    ImGui::SeparatorText("Frame Statistics");
+    performance_heading("Frame Statistics");
 
     if (begin_properties("FrameStatistics"))
     {
@@ -696,39 +843,39 @@ void PerformancePanel::render_frame_metrics()
         ImGui::EndTable();
     }
 
-    ImGui::Spacing();
-
-    ImGui::SeparatorText("Frame Budget");
+    performance_heading("Frame Budget");
 
     const double frame_ms = metrics.cpu.frame_ms;
+    const double fraction = std::max(0.0, frame_ms / frame_budget_ms);
+    const ImU32 color = ImGui::GetColorU32(fraction > 1.0 ? ImGuiCol_PlotHistogram : ImGuiCol_SliderGrabActive);
 
-    const float fraction = static_cast<float>(std::max(0.0, frame_ms / frame_budget_ms));
+    {
+        const Fonts::ScopedFont font(Fonts::semibold());
+        ImGui::Text("%.2f ms", frame_ms);
+    }
 
-    char overlay[64]{};
+    ImGui::SameLine();
+    ImGui::TextDisabled("/ %.2f ms", frame_budget_ms);
 
-    std::snprintf(overlay, sizeof(overlay), "%.2f / %.2f ms", frame_ms, frame_budget_ms);
+    render_utilization_bar(fraction, color, 7.0f);
+    ImGui::SetItemTooltip("%.3f ms of %.3f ms", frame_ms, frame_budget_ms);
+    ImGui::TextDisabled("%.1f%% of 60 FPS budget", fraction * 100.0);
 
-    const ImGuiCol color = fraction > 1.0f ? ImGuiCol_PlotHistogram : ImGuiCol_SliderGrabActive;
-
-    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImGui::GetStyleColorVec4(color));
-
-    ImGui::ProgressBar(std::min(fraction, 1.0f), ImVec2(-1.0f, 0.0f), overlay);
-
-    ImGui::PopStyleColor();
-
-    ImGui::TextDisabled("%.1f%% of 60 FPS budget", fraction * 100.0f);
+    if (fraction > 1.0)
+    {
+        ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram), "%.2f ms over budget",
+                           frame_ms - frame_budget_ms);
+    }
 }
 
 void PerformancePanel::render_frame_history()
 {
-    ImGui::SeparatorText("Frame Time History");
+    performance_heading("Frame Time History");
 
     const std::size_t count = std::min(m_performance.frame_history_size(), m_frame_history.size());
 
     for (std::size_t i = 0; i < count; ++i)
-    {
         m_frame_history[i] = static_cast<float>(m_performance.frame_history_at(i));
-    }
 
     render_history_plot("##FrameHistory", m_frame_history.data(), count);
 }
@@ -738,7 +885,7 @@ void PerformancePanel::render_cpu_metrics()
     const auto& metrics = m_performance.metrics();
     const auto& scopes = metrics.cpu.scopes;
 
-    ImGui::SeparatorText("CPU Execution");
+    performance_heading("CPU Execution");
 
     if (begin_properties("CpuStatistics"))
     {
@@ -759,7 +906,6 @@ void PerformancePanel::render_cpu_metrics()
 
     // Construct the hierarchy once.
     CpuChildren children(scopes.size());
-
     std::vector<omega::CpuScopeId> roots;
 
     for (std::size_t i = 0; i < scopes.size(); ++i)
@@ -776,28 +922,32 @@ void PerformancePanel::render_cpu_metrics()
         children[parent].push_back(id);
     }
 
-    ImGui::Spacing();
-    ImGui::SeparatorText("Scope Hierarchy");
+    performance_heading("Scope Hierarchy");
 
-    const float time_width = ImGui::GetFontSize() * 6.0f;
+    // Leave space for the scope names when the panel is narrow.
+    const float time_width = std::min(ImGui::GetFontSize() * 6.0f, ImGui::GetContentRegionAvail().x * 0.25f);
+
+    const ImGuiStyle& style = ImGui::GetStyle();
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(style.CellPadding.x, 4.0f));
 
     if (ImGui::BeginTable("##CpuProfiler", 3, profiler_table_flags))
     {
         ImGui::TableSetupColumn("Scope", ImGuiTableColumnFlags_WidthStretch, 1.0f);
-
         ImGui::TableSetupColumn("Total (ms)", ImGuiTableColumnFlags_WidthFixed, time_width);
-
         ImGui::TableSetupColumn("Self (ms)", ImGuiTableColumnFlags_WidthFixed, time_width);
 
-        ImGui::TableHeadersRow();
+        {
+            const Fonts::ScopedFont font(Fonts::medium());
+            ImGui::TableHeadersRow();
+        }
 
         for (const auto root : roots)
-        {
             render_cpu_scope(root, scopes, children, metrics.cpu.frame_ms);
-        }
 
         ImGui::EndTable();
     }
+
+    ImGui::PopStyleVar();
 }
 
 void PerformancePanel::update_gpu_history(const orenderer::RenderPipelineTimings* timings)
@@ -808,7 +958,6 @@ void PerformancePanel::update_gpu_history(const orenderer::RenderPipelineTimings
         m_gpu_pipeline_index.reset();
         m_last_gpu_frame_index.reset();
         m_timeline_selected_node.reset();
-
         return;
     }
 
@@ -818,10 +967,8 @@ void PerformancePanel::update_gpu_history(const orenderer::RenderPipelineTimings
     if (!m_gpu_pipeline_index || *m_gpu_pipeline_index != pipeline_index)
     {
         m_gpu_pipeline_index = pipeline_index;
-
         m_gpu_history_size = 0;
         m_last_gpu_frame_index.reset();
-
         m_timeline_zoom = 1.0f;
         m_timeline_offset = 0.0f;
         m_timeline_selected_node.reset();
@@ -829,41 +976,34 @@ void PerformancePanel::update_gpu_history(const orenderer::RenderPipelineTimings
 
     // Only append newly observed completed frames.
     if (m_last_gpu_frame_index && timings->frame_index == *m_last_gpu_frame_index)
-    {
         return;
-    }
 
     m_last_gpu_frame_index = timings->frame_index;
-
     const float value = static_cast<float>(timings->gpu_time_ms);
 
     if (m_gpu_history_size < m_gpu_history.size())
     {
         m_gpu_history[m_gpu_history_size++] = value;
     }
-    else
+    else if (!m_gpu_history.empty())
     {
         std::move(m_gpu_history.begin() + 1, m_gpu_history.end(), m_gpu_history.begin());
-
         m_gpu_history.back() = value;
     }
 }
 
 void PerformancePanel::render_gpu_history()
 {
-    ImGui::SeparatorText("Pipeline Time History");
-
+    performance_heading("Pipeline Time History");
     render_history_plot("##GpuHistory", m_gpu_history.data(), m_gpu_history_size);
 }
 
 void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTimings& timings)
 {
     ImGui::PushID("GpuTimeline");
-
-    ImGui::SeparatorText("Execution Timeline");
+    performance_heading("Execution Timeline");
 
     const auto& nodes = timings.graph.nodes;
-
     const std::size_t executed_count = static_cast<std::size_t>(
         std::count_if(nodes.begin(), nodes.end(), [](const auto& node) { return node.executed; }));
 
@@ -891,9 +1031,7 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
     }
 
     // Timeline controls
-
     ImGui::Checkbox("Hide Skipped", &m_timeline_hide_skipped);
-
     ImGui::SameLine();
 
     if (ImGui::Button("Fit"))
@@ -905,28 +1043,24 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
     if (begin_properties("TimelineControls"))
     {
         property("Zoom");
-
+        ImGui::SetNextItemWidth(-1.0f);
         ImGui::SliderFloat("##TimelineZoom", &m_timeline_zoom, timeline_min_zoom, timeline_max_zoom, "%.1fx",
                            ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp);
-
         ImGui::EndTable();
     }
 
     // Keep a non-zero range even if the measured duration is zero.
-
     const double duration = std::max(timings.gpu_time_ms, 0.001);
-
     const double visible_duration = duration / double(m_timeline_zoom);
-
     const double max_offset = std::max(0.0, duration - visible_duration);
 
     if (begin_properties("TimelineOffset"))
     {
         property("Offset");
-
         float offset_ms = float(double(m_timeline_offset) * max_offset);
 
         ImGui::BeginDisabled(max_offset <= 0.0);
+        ImGui::SetNextItemWidth(-1.0f);
 
         if (ImGui::SliderFloat("##TimelineOffset", &offset_ms, 0.0f, float(max_offset), "%.3f ms",
                                ImGuiSliderFlags_AlwaysClamp))
@@ -939,15 +1073,11 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
     }
 
     m_timeline_offset = std::clamp(m_timeline_offset, 0.0f, 1.0f);
-
     const double visible_begin = double(m_timeline_offset) * max_offset;
-
     const double visible_end = visible_begin + visible_duration;
-
     const auto feature_indices = make_timeline_feature_indices(timings);
 
     // Determine the visible rows.
-
     std::vector<std::size_t> visible_nodes;
     visible_nodes.reserve(nodes.size());
 
@@ -969,7 +1099,6 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
     ImGui::Spacing();
 
     // Timeline dimensions
-
     const float width = ImGui::GetContentRegionAvail().x;
     const float font_size = ImGui::GetFontSize();
 
@@ -981,154 +1110,158 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
     }
 
     const float label_width = std::min(width * 0.42f, font_size * 18.0f);
-
-    const float header_height = ImGui::GetTextLineHeightWithSpacing() * 1.8f;
-
-    const float row_height = ImGui::GetFrameHeight() + 2.0f;
-
+    const float header_height = ImGui::GetFrameHeight() + 4.0f;
+    const float row_height = ImGui::GetFrameHeight() + 4.0f;
     const float height = header_height + row_height * float(visible_nodes.size());
-
     const ImVec2 origin = ImGui::GetCursorScreenPos();
-
     const ImVec2 end(origin.x + width, origin.y + height);
-
     const float timeline_left = origin.x + label_width;
     const float timeline_right = end.x - 6.0f;
     const float timeline_width = timeline_right - timeline_left;
-
     const float rows_top = origin.y + header_height;
 
     const auto time_to_x = [&](double time_ms)
     {
         const double fraction = (time_ms - visible_begin) / visible_duration;
-
         return timeline_left + float(fraction) * timeline_width;
     };
 
     // Register the complete timeline as an interactive widget.
-
     ImGui::InvisibleButton("##ExecutionTimeline", ImVec2(width, height));
 
     const bool hovered = ImGui::IsItemHovered();
-
     const bool clicked = ImGui::IsItemClicked(ImGuiMouseButton_Left);
-
     const ImVec2 mouse = ImGui::GetMousePos();
 
     ImDrawList* draw = ImGui::GetWindowDrawList();
-
     const ImU32 background = ImGui::GetColorU32(ImGuiCol_FrameBg);
-
     const ImU32 border_color = ImGui::GetColorU32(ImGuiCol_Border);
-
     const ImU32 grid_color = ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.25f);
-
     const ImU32 text_color = ImGui::GetColorU32(ImGuiCol_Text);
-
     const ImU32 disabled_color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    const float rounding = ImGui::GetStyle().FrameRounding;
 
-    draw->AddRectFilled(origin, end, background, 3.0f);
+    draw->PushClipRect(origin, end, true);
 
-    // Draw alternating row backgrounds.
+    draw->AddRectFilled(origin, end, background, rounding);
+    draw->AddRectFilled(origin, ImVec2(end.x, rows_top), ImGui::GetColorU32(ImGuiCol_TableHeaderBg), rounding,
+                        ImDrawFlags_RoundCornersTop);
 
-    for (std::size_t row = 0; row < visible_nodes.size(); ++row)
+    // Time axis. Skip labels that would overlap at narrow widths.
+    const int tick_count = std::clamp(static_cast<int>(timeline_width / (font_size * 5.0f)), 1, 10);
+    const float header_text_y = origin.y + (header_height - font_size) * 0.5f;
+    const double tick_interval = visible_duration / double(tick_count);
+    const int precision = std::clamp(static_cast<int>(std::ceil(-std::log10(std::max(tick_interval, 0.000001)))), 2, 6);
+
+    std::vector<float> tick_positions;
+    tick_positions.reserve(static_cast<std::size_t>(tick_count + 1));
+
     {
-        if (row % 2 == 0)
-            continue;
+        const Fonts::ScopedFont font(Fonts::medium());
 
-        const float y = rows_top + float(row) * row_height;
+        draw->PushClipRect(origin, ImVec2(timeline_left - 3.0f, rows_top), true);
+        draw->AddText(ImVec2(origin.x + 8.0f, header_text_y), disabled_color, "Graph Node");
+        draw->PopClipRect();
 
-        draw->AddRectFilled(ImVec2(origin.x, y), ImVec2(end.x, y + row_height),
-                            ImGui::GetColorU32(ImGuiCol_Header, 0.12f));
+        float previous_label_end = timeline_left - 6.0f;
+
+        for (int tick = 0; tick <= tick_count; ++tick)
+        {
+            const double fraction = double(tick) / double(tick_count);
+            const double time = visible_begin + visible_duration * fraction;
+            const float x = time_to_x(time);
+            tick_positions.push_back(x);
+
+            draw->AddLine(ImVec2(x, rows_top - 3.0f), ImVec2(x, rows_top), grid_color);
+
+            char label[32]{};
+            std::snprintf(label, sizeof(label), "%.*f", precision, time);
+            const ImVec2 label_size = ImGui::CalcTextSize(label);
+
+            if (label_size.x > timeline_width)
+                continue;
+
+            const float label_x = std::clamp(x - label_size.x * 0.5f, timeline_left, timeline_right - label_size.x);
+
+            if (label_x < previous_label_end + 6.0f)
+                continue;
+
+            draw->AddText(ImVec2(label_x, header_text_y), disabled_color, label);
+            previous_label_end = label_x + label_size.x;
+        }
     }
-
-    // Time axis
-
-    const int tick_count = std::clamp(static_cast<int>(timeline_width / (font_size * 4.5f)), 1, 10);
-
-    draw->AddText(ImVec2(origin.x + 5.0f, origin.y + 4.0f), disabled_color, "Node");
-
-    for (int tick = 0; tick <= tick_count; ++tick)
-    {
-        const double fraction = double(tick) / double(tick_count);
-
-        const double time = visible_begin + visible_duration * fraction;
-
-        const float x = time_to_x(time);
-
-        draw->AddLine(ImVec2(x, rows_top - 4.0f), ImVec2(x, end.y), grid_color);
-
-        char label[32]{};
-
-        std::snprintf(label, sizeof(label), "%.2f", time);
-
-        const ImVec2 label_size = ImGui::CalcTextSize(label);
-
-        const float label_x =
-            std::clamp(x - label_size.x * 0.5f, timeline_left, std::max(timeline_left, timeline_right - label_size.x));
-
-        draw->AddText(ImVec2(label_x, origin.y + 4.0f), disabled_color, label);
-    }
-
-    draw->AddLine(ImVec2(origin.x, rows_top), ImVec2(end.x, rows_top), border_color);
-
-    draw->AddLine(ImVec2(timeline_left, origin.y), ImVec2(timeline_left, end.y), border_color);
-
-    // Render node rows.
 
     std::optional<std::size_t> hovered_node;
 
+    // Render node rows.
     for (std::size_t row = 0; row < visible_nodes.size(); ++row)
     {
         const std::size_t index = visible_nodes[row];
-
         const auto& node = nodes[index];
-
         const std::size_t feature_index = feature_indices[index];
-
         const ImU32 feature_color = feature_index < timings.features.size()
                                         ? timeline_feature_color(timings.features[feature_index].feature_index)
-                                        : ImGui::GetColorU32(ImGuiCol_TextDisabled);
+                                        : disabled_color;
 
         const float y = rows_top + float(row) * row_height;
-
         const ImVec2 row_min(origin.x, y);
         const ImVec2 row_max(end.x, y + row_height);
-
         const bool row_hovered = hovered && ImGui::IsMouseHoveringRect(row_min, row_max);
 
         if (row_hovered)
         {
             hovered_node = index;
-
             if (clicked)
-            {
                 m_timeline_selected_node = node.node_index;
-            }
         }
 
         const bool selected = m_timeline_selected_node && *m_timeline_selected_node == node.node_index;
 
-        if (selected || row_hovered)
+        // Avoid drawing off-screen rows in long render graphs.
+        if (!ImGui::IsRectVisible(row_min, row_max))
+            continue;
+
+        if (row % 2 != 0)
         {
-            draw->AddRectFilled(row_min, row_max, ImGui::GetColorU32(ImGuiCol_HeaderHovered, selected ? 0.45f : 0.20f));
+            draw->AddRectFilled(row_min, row_max, ImGui::GetColorU32(ImGuiCol_TableRowBgAlt));
         }
 
-        // Node label and feature color marker.
+        if (selected)
+        {
+            draw->AddRectFilled(row_min, row_max, ImGui::GetColorU32(ImGuiCol_Header));
+            draw->AddRectFilled(ImVec2(row_min.x, row_min.y + 3.0f), ImVec2(row_min.x + 3.0f, row_max.y - 3.0f),
+                                ImGui::GetColorU32(ImGuiCol_CheckMark), 1.5f);
+        }
+        else if (row_hovered)
+        {
+            draw->AddRectFilled(row_min, row_max, ImGui::GetColorU32(ImGuiCol_HeaderHovered, 0.35f));
+        }
+
+        // Keep the grid visible above alternating and selected backgrounds.
+        for (float x : tick_positions)
+            draw->AddLine(ImVec2(x, row_min.y), ImVec2(x, row_max.y), grid_color);
 
         const float text_y = y + (row_height - font_size) * 0.5f;
 
+        // Node label and feature color marker.
         draw->PushClipRect(row_min, ImVec2(timeline_left - 3.0f, row_max.y), true);
 
-        draw->AddRectFilled(ImVec2(origin.x + 4.0f, y + 5.0f), ImVec2(origin.x + 7.0f, row_max.y - 5.0f),
-                            node.executed ? feature_color : disabled_color, 1.0f);
+        constexpr float marker_size = 6.0f;
+        const float marker_y = y + (row_height - marker_size) * 0.5f;
 
-        draw->AddText(ImVec2(origin.x + 12.0f, text_y), node.executed ? text_color : disabled_color, node.name.c_str());
+        draw->AddRectFilled(ImVec2(origin.x + 8.0f, marker_y),
+                            ImVec2(origin.x + 8.0f + marker_size, marker_y + marker_size),
+                            node.executed ? feature_color : disabled_color, 1.5f);
+
+        {
+            const Fonts::ScopedFont font(selected ? Fonts::medium() : Fonts::regular());
+            draw->AddText(ImVec2(origin.x + 20.0f, text_y), node.executed ? text_color : disabled_color,
+                          node.name.c_str());
+        }
 
         draw->PopClipRect();
 
         // Timestamp interval.
-
         draw->PushClipRect(ImVec2(timeline_left, row_min.y), ImVec2(timeline_right, row_max.y), true);
 
         if (!node.executed)
@@ -1138,66 +1271,58 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
         else if (node.end_ms >= node.begin_ms && node.end_ms >= visible_begin && node.begin_ms <= visible_end)
         {
             constexpr float min_bar_width = 3.0f;
-
             const float left = std::ceil(timeline_left);
             const float right = std::floor(timeline_right);
-
             const float available_width = right - left;
 
             if (available_width > 0.0f)
             {
                 const float minimum_width = std::min(min_bar_width, available_width);
-
                 const float raw_x0 = time_to_x(std::max(node.begin_ms, visible_begin));
-
                 const float raw_x1 = time_to_x(std::min(node.end_ms, visible_end));
 
                 float x0 = std::round(raw_x0);
                 float x1 = std::round(raw_x1);
-
                 const float bar_width = std::clamp(x1 - x0, minimum_width, available_width);
-
                 x0 = std::clamp(x0, left, right - bar_width);
-
                 x1 = x0 + bar_width;
 
                 const float bar_top = std::round(y + 4.0f);
                 const float bar_bottom = std::round(row_max.y - 4.0f);
+                const float bar_rounding = std::min(2.5f, bar_width * 0.5f);
 
-                draw->AddRectFilled(ImVec2(x0, bar_top), ImVec2(x1, bar_bottom), feature_color, 0.0f);
+                draw->AddRectFilled(ImVec2(x0, bar_top), ImVec2(x1, bar_bottom), feature_color, bar_rounding);
 
                 if (selected || row_hovered)
-                {
-                    draw->AddRect(ImVec2(x0, bar_top), ImVec2(x1, bar_bottom), text_color, 0.0f);
-                }
+                    draw->AddRect(ImVec2(x0, bar_top), ImVec2(x1, bar_bottom), text_color, bar_rounding);
             }
         }
 
         draw->PopClipRect();
     }
 
-    // Outline
-
-    draw->AddRect(origin, end, border_color, 3.0f);
+    // Outline and column separators.
+    draw->AddLine(ImVec2(origin.x, rows_top), ImVec2(end.x, rows_top), border_color);
+    draw->AddLine(ImVec2(timeline_left, origin.y), ImVec2(timeline_left, end.y), border_color);
+    draw->AddRect(origin, end, border_color, rounding);
 
     // Draw a cursor over the shared time axis.
-
     if (hovered && mouse.x >= timeline_left && mouse.x <= timeline_right)
     {
         draw->AddLine(ImVec2(mouse.x, rows_top), ImVec2(mouse.x, end.y), ImGui::GetColorU32(ImGuiCol_Text, 0.45f));
     }
 
+    draw->PopClipRect();
+
     if (hovered_node)
     {
         const std::size_t index = *hovered_node;
-
         render_timeline_node_tooltip(nodes[index], timeline_feature_name(timings, feature_indices[index]));
     }
 
     ImGui::TextDisabled("%.3f - %.3f ms | %zu visible nodes", visible_begin, visible_end, visible_nodes.size());
 
     // Selected node inspector
-
     if (m_timeline_selected_node)
     {
         const auto selected = std::find_if(nodes.begin(), nodes.end(), [this](const auto& node)
@@ -1206,38 +1331,31 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
         if (selected != nodes.end())
         {
             const std::size_t index = static_cast<std::size_t>(selected - nodes.begin());
+            performance_heading("Selected Node");
 
+            {
+                const Fonts::ScopedFont font(Fonts::semibold());
+                ImGui::TextWrapped("%s", selected->name.c_str());
+            }
+
+            ImGui::TextDisabled("%s", timeline_feature_name(timings, feature_indices[index]).c_str());
             ImGui::Spacing();
-            ImGui::SeparatorText("Selected Node");
 
             if (begin_properties("SelectedNodeProperties"))
             {
-                property("Name");
-                ImGui::TextWrapped("%s", selected->name.c_str());
-
-                property("Feature");
-                ImGui::TextWrapped("%s", timeline_feature_name(timings, feature_indices[index]).c_str());
-
                 property("Status");
-
                 if (selected->executed)
-                {
                     ImGui::TextColored(status_valid_color, "Executed");
-                }
                 else
-                {
                     ImGui::TextDisabled("Skipped");
-                }
 
                 property("Begin");
-
                 if (selected->executed)
                     ImGui::Text("%.3f ms", selected->begin_ms);
                 else
                     ImGui::TextDisabled("--");
 
                 property("End");
-
                 if (selected->executed)
                     ImGui::Text("%.3f ms", selected->end_ms);
                 else
@@ -1267,15 +1385,12 @@ void PerformancePanel::render_gpu_metrics(const orenderer::RenderPipelineTimings
     }
 
     const auto& nodes = timings->graph.nodes;
-
     double accumulated_ms = 0.0;
 
     for (const auto& node : nodes)
-    {
         accumulated_ms += node.gpu_time_ms;
-    }
 
-    ImGui::SeparatorText("Pipeline Statistics");
+    performance_heading("Pipeline Statistics");
 
     if (begin_properties("GpuStatistics"))
     {
@@ -1287,15 +1402,11 @@ void PerformancePanel::render_gpu_metrics(const orenderer::RenderPipelineTimings
 
         property("GPU Time");
         ImGui::Text("%.3f ms", timings->gpu_time_ms);
-
-        ImGui::SetItemTooltip("Elapsed GPU time measured between the "
-                              "render graph's beginning and ending timestamps.");
+        ImGui::SetItemTooltip("Elapsed GPU time measured between the render graph's beginning and ending timestamps.");
 
         property("Accumulated Node Time");
         ImGui::Text("%.3f ms", accumulated_ms);
-
-        ImGui::SetItemTooltip("Sum of all measured render graph node durations. "
-                              "GPU execution intervals may overlap.");
+        ImGui::SetItemTooltip("Sum of all measured render graph node durations. GPU execution intervals may overlap.");
 
         property("Render Features");
         ImGui::Text("%zu", timings->features.size());
@@ -1306,18 +1417,10 @@ void PerformancePanel::render_gpu_metrics(const orenderer::RenderPipelineTimings
         ImGui::EndTable();
     }
 
-    ImGui::Spacing();
-
     render_gpu_history();
-
-    ImGui::Spacing();
-
     render_gpu_timeline(*timings);
 
-    ImGui::Spacing();
-
-
-    ImGui::SeparatorText("Render Feature Hierarchy");
+    performance_heading("Render Feature Hierarchy");
 
     // Identify nodes that are not associated with a feature.
     std::vector<bool> assigned_nodes(nodes.size(), false);
@@ -1332,7 +1435,6 @@ void PerformancePanel::render_gpu_metrics(const orenderer::RenderPipelineTimings
     }
 
     std::vector<uint32_t> other_nodes;
-
     double other_nodes_ms = 0.0;
 
     for (std::size_t i = 0; i < nodes.size(); ++i)
@@ -1341,19 +1443,22 @@ void PerformancePanel::render_gpu_metrics(const orenderer::RenderPipelineTimings
             continue;
 
         other_nodes.push_back(static_cast<uint32_t>(i));
-
         other_nodes_ms += nodes[i].gpu_time_ms;
     }
 
-    const float time_width = ImGui::GetFontSize() * 7.0f;
+    const float time_width = std::min(ImGui::GetFontSize() * 7.0f, ImGui::GetContentRegionAvail().x * 0.38f);
+    const ImGuiStyle& style = ImGui::GetStyle();
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(style.CellPadding.x, 4.0f));
 
     if (ImGui::BeginTable("##GpuProfiler", 2, profiler_table_flags))
     {
         ImGui::TableSetupColumn("Feature / Node", ImGuiTableColumnFlags_WidthStretch, 1.0f);
-
         ImGui::TableSetupColumn("GPU (ms)", ImGuiTableColumnFlags_WidthFixed, time_width);
 
-        ImGui::TableHeadersRow();
+        {
+            const Fonts::ScopedFont font(Fonts::medium());
+            ImGui::TableHeadersRow();
+        }
 
         for (const auto& feature : timings->features)
         {
@@ -1362,7 +1467,8 @@ void PerformancePanel::render_gpu_metrics(const orenderer::RenderPipelineTimings
             const std::string name =
                 feature.name.empty() ? "Feature " + std::to_string(feature.feature_index + 1) : feature.name;
 
-            render_gpu_group(name.c_str(), feature.gpu_time_ms, feature.node_indices, nodes, accumulated_ms);
+            render_gpu_group(name.c_str(), feature.gpu_time_ms, feature.node_indices, nodes, accumulated_ms,
+                             timeline_feature_color(feature.feature_index));
 
             ImGui::PopID();
         }
@@ -1370,14 +1476,15 @@ void PerformancePanel::render_gpu_metrics(const orenderer::RenderPipelineTimings
         if (!other_nodes.empty())
         {
             ImGui::PushID("OtherGraphNodes");
-
-            render_gpu_group("Other Graph Nodes", other_nodes_ms, other_nodes, nodes, accumulated_ms);
-
+            render_gpu_group("Other Graph Nodes", other_nodes_ms, other_nodes, nodes, accumulated_ms,
+                             ImGui::GetColorU32(ImGuiCol_TextDisabled));
             ImGui::PopID();
         }
 
         ImGui::EndTable();
     }
+
+    ImGui::PopStyleVar();
 }
 
 void PerformancePanel::render_ram_metrics()
@@ -1385,7 +1492,7 @@ void PerformancePanel::render_ram_metrics()
     const auto& monitor = m_performance.memory_monitor();
     const auto& memory = monitor.metrics();
 
-    ImGui::SeparatorText("Process Memory");
+    performance_heading("Process Memory");
 
     if (memory.process_available)
     {
@@ -1410,26 +1517,17 @@ void PerformancePanel::render_ram_metrics()
         ImGui::TextDisabled("Process memory information unavailable.");
     }
 
-    ImGui::Spacing();
-    ImGui::SeparatorText("System Memory");
+    performance_heading("System Memory");
 
     if (memory.system_available)
     {
         const uint64_t used = memory.total_physical - std::min(memory.available_physical, memory.total_physical);
-
-        render_memory_bar(used, memory.total_physical);
+        render_memory_bar(used, memory.total_physical, "capacity");
 
         if (begin_properties("SystemMemory"))
         {
-            property("Total");
-            memory_text(memory.total_physical);
-
-            property("Used");
-            memory_text(used);
-
             property("Available");
             memory_text(memory.available_physical);
-
             ImGui::EndTable();
         }
     }
@@ -1438,8 +1536,7 @@ void PerformancePanel::render_ram_metrics()
         ImGui::TextDisabled("System memory information unavailable.");
     }
 
-    ImGui::Spacing();
-    ImGui::SeparatorText("Process RAM History");
+    performance_heading("Process RAM History");
 
     render_memory_history(
         "##RamHistory", monitor.history(), [](const auto& sample) { return sample.ram; },
@@ -1449,12 +1546,10 @@ void PerformancePanel::render_ram_metrics()
 void PerformancePanel::render_gpu_memory_metrics()
 {
     const auto& metrics = m_gpu_memory_monitor.metrics();
-
     const auto& local = metrics.device_local;
     const auto& non_local = metrics.non_device_local;
 
-    ImGui::SeparatorText("Device-local Memory");
-
+    performance_heading("Device-local Memory");
     render_memory_bar(local.usage, local.budget);
 
     if (begin_properties("DeviceLocalMemory"))
@@ -1462,34 +1557,18 @@ void PerformancePanel::render_gpu_memory_metrics()
         property("Capacity");
         memory_text(local.size);
 
-        property("Usage");
-        memory_text(local.usage);
-
-        property("Budget");
-        memory_text(local.budget);
-
         property("Remaining Budget");
-        memory_text(local.budget > local.usage ? local.budget - local.usage : 0);
-
-        property("Budget Utilization");
-
         if (local.budget > 0)
-        {
-            ImGui::Text("%.1f%%", 100.0 * double(local.usage) / double(local.budget));
-        }
+            memory_text(local.budget > local.usage ? local.budget - local.usage : 0);
         else
-        {
             ImGui::TextDisabled("Unavailable");
-        }
 
         ImGui::EndTable();
     }
 
     if (non_local.size > 0)
     {
-        ImGui::Spacing();
-        ImGui::SeparatorText("Non-device-local Memory");
-
+        performance_heading("Non-device-local Memory");
         render_memory_bar(non_local.usage, non_local.budget);
 
         if (begin_properties("NonDeviceLocalMemory"))
@@ -1497,32 +1576,34 @@ void PerformancePanel::render_gpu_memory_metrics()
             property("Capacity");
             memory_text(non_local.size);
 
-            property("Usage");
-            memory_text(non_local.usage);
-
-            property("Budget");
-            memory_text(non_local.budget);
+            property("Remaining Budget");
+            if (non_local.budget > 0)
+                memory_text(non_local.budget > non_local.usage ? non_local.budget - non_local.usage : 0);
+            else
+                ImGui::TextDisabled("Unavailable");
 
             ImGui::EndTable();
         }
     }
 
-    ImGui::Spacing();
-    ImGui::SeparatorText("Device-local Memory History");
+    performance_heading("Device-local Memory History");
 
     render_memory_history(
         "##GpuMemoryHistory", m_gpu_memory_monitor.history(), [](const auto& sample) { return sample.device_local; },
         [](const auto& sample) { return sample.device_local_budget; }, true);
 
-    ImGui::Spacing();
-    ImGui::SeparatorText("Memory Heaps");
+    performance_heading("Memory Heaps");
 
     for (const auto& heap : metrics.gpu.heaps)
     {
         ImGui::PushID(static_cast<int>(heap.index));
 
-        const bool opened = ImGui::TreeNodeEx("##MemoryHeap", section_flags, "Heap %u - %s", heap.index,
-                                              heap.device_local ? "Device Local" : "Non-device Local");
+        bool opened = false;
+        {
+            const Fonts::ScopedFont font(Fonts::medium());
+            opened = ImGui::TreeNodeEx("##MemoryHeap", section_flags, "Heap %u - %s", heap.index,
+                                       heap.device_local ? "Device Local" : "Non-device Local");
+        }
 
         if (opened)
         {
@@ -1533,14 +1614,11 @@ void PerformancePanel::render_gpu_memory_metrics()
                 property("Capacity");
                 memory_text(heap.size);
 
-                property("Usage");
-                memory_text(heap.usage);
-
-                property("Budget");
-                memory_text(heap.budget);
-
                 property("Remaining Budget");
-                memory_text(heap.budget > heap.usage ? heap.budget - heap.usage : 0);
+                if (heap.budget > 0)
+                    memory_text(heap.budget > heap.usage ? heap.budget - heap.usage : 0);
+                else
+                    ImGui::TextDisabled("Unavailable");
 
                 property("Device Local");
                 ImGui::TextUnformatted(heap.device_local ? "Yes" : "No");
@@ -1553,11 +1631,6 @@ void PerformancePanel::render_gpu_memory_metrics()
 
         ImGui::PopID();
     }
-
-    ImGui::Spacing();
-    ImGui::PushTextWrapPos();
-
-    ImGui::PopTextWrapPos();
 }
 
 void PerformancePanel::render_memory_metrics()
@@ -1571,8 +1644,10 @@ void PerformancePanel::render_memory_metrics()
 
         if (ram.process_available)
         {
-            memory_text(ram.working_set);
-
+            {
+                const Fonts::ScopedFont font(Fonts::semibold());
+                memory_text(ram.working_set);
+            }
             ImGui::TextDisabled("Peak: %s", format_memory(ram.peak_working_set).c_str());
         }
         else
@@ -1582,8 +1657,15 @@ void PerformancePanel::render_memory_metrics()
 
         overview_column(1, "Device Local");
 
-        memory_text(gpu.device_local.usage);
-        ImGui::TextDisabled("Budget: %s", format_memory(gpu.device_local.budget).c_str());
+        {
+            const Fonts::ScopedFont font(Fonts::semibold());
+            memory_text(gpu.device_local.usage);
+        }
+
+        if (gpu.device_local.budget > 0)
+            ImGui::TextDisabled("Budget: %s", format_memory(gpu.device_local.budget).c_str());
+        else
+            ImGui::TextDisabled("Budget unavailable");
 
         ImGui::EndTable();
     }
@@ -1592,21 +1674,38 @@ void PerformancePanel::render_memory_metrics()
     ImGui::Separator();
     ImGui::Spacing();
 
-    if (ImGui::TreeNodeEx("RAM", section_flags))
-    {
-        render_ram_metrics();
+    ImGui::PushID("RamSection");
 
-        ImGui::TreePop();
+    if (begin_property_section("MemorySection"))
+    {
+        const auto header = widgets::component_header("RAM", nullptr, false, false);
+
+        if (header.opened)
+        {
+            ImGui::Spacing();
+            render_ram_metrics();
+        }
     }
+
+    end_property_section();
+    ImGui::PopID();
 
     ImGui::Spacing();
+    ImGui::PushID("GpuMemorySection");
 
-    if (ImGui::TreeNodeEx("GPU Memory", section_flags))
+    if (begin_property_section("MemorySection"))
     {
-        render_gpu_memory_metrics();
+        const auto header = widgets::component_header("GPU Memory", nullptr, false, false);
 
-        ImGui::TreePop();
+        if (header.opened)
+        {
+            ImGui::Spacing();
+            render_gpu_memory_metrics();
+        }
     }
+
+    end_property_section();
+    ImGui::PopID();
 }
 
 } // namespace omega_editor
