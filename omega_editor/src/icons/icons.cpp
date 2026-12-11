@@ -268,6 +268,19 @@ void draw_warning(ImDrawList* draw_list, ImVec2 position, float size, ImU32 colo
     draw_list->AddCircleFilled(path.point(12.0f, 17.0f), 1.1f * path.scale, color, 12);
 }
 
+void draw_plus(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    path.move(12.0f, 5.0f);
+    path.line(12.0f, 19.0f);
+    path.stroke();
+
+    path.move(5.0f, 12.0f);
+    path.line(19.0f, 12.0f);
+    path.stroke();
+}
+
 void draw_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     IconPath path(draw_list, position, size, color);
@@ -419,6 +432,32 @@ void draw_snap(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 
     // Right metallic pole
     draw_list->AddRectFilled(point(15.0f, 3.0f), point(21.0f, 8.0f), pole_color, 0.8f * s);
+}
+
+void draw_entity(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Outer silhouette
+    path.move(12.0f, 2.5f);
+    path.line(21.0f, 7.5f);
+    path.line(21.0f, 16.5f);
+    path.line(12.0f, 21.5f);
+    path.line(3.0f, 16.5f);
+    path.line(3.0f, 7.5f);
+    path.line(12.0f, 2.5f);
+    path.stroke();
+
+    // Top face
+    path.move(3.0f, 7.5f);
+    path.line(12.0f, 12.5f);
+    path.line(21.0f, 7.5f);
+    path.stroke();
+
+    // Vertical edge
+    path.move(12.0f, 12.5f);
+    path.line(12.0f, 21.5f);
+    path.stroke();
 }
 
 void draw_default_component(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)

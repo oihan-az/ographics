@@ -19,6 +19,7 @@ void draw_chevron(ImDrawList* draw, ImVec2 center, bool down, ImU32 color);
 void draw_disclosure(ImDrawList* draw_list, ImVec2 position, float size, bool opened, ImU32 color);
 void draw_close(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_warning(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_plus(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 
 // Viewport icons
 void draw_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
@@ -26,6 +27,9 @@ void draw_translate(ImDrawList* draw_list, ImVec2 position, float size, ImU32 co
 void draw_rotate(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_scale(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_snap(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+
+// Entities
+void draw_entity(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 
 // Component icons
 void draw_default_component(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
