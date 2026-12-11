@@ -4,6 +4,7 @@
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 
 #include <omega/core/entity/entity_system.hpp>
+#include <omega/core/name/entity_name.hpp>
 #include <omega/core/hierarchy/hierarchy_system.hpp>
 #include <omega/core/component/component_system.hpp>
 #include <omega/engine/engine.hpp>
@@ -68,6 +69,25 @@ icons::DrawIcon resolve_entity_icon(omega::Entity entity, omega::ComponentSystem
     return icon;
 }
 
+char lowercase_ascii(char value)
+{
+    if (value >= 'A' && value <= 'Z')
+        return static_cast<char>(value + ('a' - 'A'));
+
+    return value;
+}
+
+bool matches_search(std::string_view name, std::string_view query)
+{
+    if (query.empty())
+        return true;
+
+    const auto it = std::search(name.begin(), name.end(), query.begin(), query.end(),
+                                [](char a, char b) { return lowercase_ascii(a) == lowercase_ascii(b); });
+
+    return it != name.end();
+}
+
 } // namespace
 
 HierarchyPanel::HierarchyPanel(omega::Engine& engine, omega::Entity& selected_entity, omega::Entity& excluded_entity,
@@ -124,13 +144,44 @@ void HierarchyPanel::render_toolbar()
 void HierarchyPanel::render()
 {
     omega::HierarchySystem& hierarchy = m_engine.hierarchy();
+    omega::ComponentSystem& components = m_engine.components();
 
     render_toolbar();
+
+    ImGui::Spacing();
+
+    // Search
+    if (render_search())
+    {
+        m_rename.cancel();
+        m_rename_request.reset();
+    }
 
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
 
+    rebuild_search_results(hierarchy);
+
+    // Cancel a rename when the selection changes
+    if (!m_rename.active(m_selected_entity) || !m_engine.entities().is_alive(m_selected_entity))
+    {
+        m_rename.cancel();
+    }
+
+    // Process pending rename request
+    if (const auto requested = std::exchange(m_rename_request, std::nullopt))
+    {
+        if (*requested == m_selected_entity && m_engine.entities().is_alive(*requested) &&
+            is_entity_visible(*requested))
+        {
+            m_rename.begin(*requested, components);
+        }
+    }
+
+    m_rename_rendered = false;
+
+    // Root drop target layout
     const ImGuiPayload* payload = ImGui::GetDragDropPayload();
 
     const bool dragging_entity = payload && payload->IsDataType("ENTITY");
@@ -139,8 +190,6 @@ void HierarchyPanel::render()
 
     const float footer_height = ImGui::GetFrameHeight() + 12.0f;
 
-    // Determine whether the tree has enough empty space
-    // without reserving any additional space for the footer
     const bool has_drop_space = available_height - m_tree_content_height >= footer_height;
 
     const bool show_footer = dragging_entity && !has_drop_space;
@@ -160,7 +209,7 @@ void HierarchyPanel::render()
 
         for (omega::Entity entity : m_engine.entities())
         {
-            if (entity == m_excluded_entity)
+            if (!is_entity_visible(entity))
                 continue;
 
             if (hierarchy.has_parent(entity))
@@ -171,12 +220,8 @@ void HierarchyPanel::render()
             render_entity(entity, hierarchy, 0);
         }
 
-        // Measure only the actual entity tree
-        // Include the child's top and bottom padding
         m_tree_content_height = ImGui::GetCursorPosY() - tree_start_y + tree_start_y * 2.0f;
 
-        // Show the root hint inside the tree only when
-        // we are not displaying the fixed footer
         render_empty_space(has_entities, dragging_entity && !show_footer);
 
         ImGui::PopStyleVar();
@@ -184,7 +229,10 @@ void HierarchyPanel::render()
 
     ImGui::EndChild();
 
-    // Only display the fixed footer when necessary
+    // Cancel renaming if the edited row is no longer visible
+    if (m_rename.active() && !m_rename_rendered)
+        m_rename.cancel();
+
     if (show_footer)
         render_empty_space(true, true);
 
@@ -193,13 +241,15 @@ void HierarchyPanel::render()
 
 void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem& hierarchy, int depth)
 {
-    if (entity == m_excluded_entity)
+    if (!is_entity_visible(entity))
         return;
 
     const auto& children = hierarchy.get_children(entity);
 
-    const bool has_children = std::any_of(children.begin(), children.end(),
-                                          [this](omega::Entity child) { return child != m_excluded_entity; });
+    const bool searching = !m_search_query.empty();
+
+    const bool has_children =
+        std::any_of(children.begin(), children.end(), [this](omega::Entity child) { return is_entity_visible(child); });
 
     ImGui::PushID(static_cast<int>(entity.index));
     ImGui::PushID(static_cast<int>(entity.generation));
@@ -209,7 +259,7 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
 
     const ImGuiID open_id = ImGui::GetID("##Opened");
 
-    bool opened = has_children && storage->GetBool(open_id, false);
+    bool opened = has_children && (searching || storage->GetBool(open_id, false));
 
     // Row layout
     const ImGuiStyle& style = ImGui::GetStyle();
@@ -233,40 +283,66 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
 
     const float content_x = row_min.x + padding + indentation;
 
+    const float name_x = content_x + (icon_size + spacing) * 2.0f;
+
     const ImVec2 disclosure_min(content_x, row_min.y);
 
     const ImVec2 disclosure_max(content_x + icon_size + spacing, row_max.y);
 
-    // Full-width interactive row
+    const bool renaming = m_rename.active(entity);
+
     const bool was_selected = m_selected_entity == entity;
 
-    const bool pressed =
-        ImGui::Selectable("##EntityRow", was_selected, ImGuiSelectableFlags_None, ImVec2(row_width, row_height));
-
-    if (pressed)
+    // Row interaction
+    if (renaming)
     {
-        const bool disclosure_clicked = has_children && ImGui::IsMouseReleased(ImGuiMouseButton_Left) &&
-                                        ImGui::IsMouseHoveringRect(disclosure_min, disclosure_max);
+        // Reserve the usual row space without creating
+        // a selectable behind the rename input.
+        ImGui::Dummy(ImVec2(row_width, row_height));
+    }
+    else
+    {
+        const bool pressed =
+            ImGui::Selectable("##EntityRow", was_selected, ImGuiSelectableFlags_None, ImVec2(row_width, row_height));
 
-        if (disclosure_clicked)
+        if (pressed)
         {
-            opened = !opened;
-            storage->SetBool(open_id, opened);
-        }
-        else
-        {
-            m_selected_entity = entity;
+            const bool disclosure_clicked = has_children && ImGui::IsMouseReleased(ImGuiMouseButton_Left) &&
+                                            ImGui::IsMouseHoveringRect(disclosure_min, disclosure_max);
+
+            if (disclosure_clicked)
+            {
+                // Search results remain expanded without
+                // modifying the stored expansion state.
+                if (!searching)
+                {
+                    opened = !opened;
+                    storage->SetBool(open_id, opened);
+                }
+            }
+            else
+            {
+                m_selected_entity = entity;
+            }
         }
     }
 
     const bool selected = m_selected_entity == entity;
 
+    const bool row_visible = ImGui::IsItemVisible();
+
     // Row presentation
-    if (ImGui::IsItemVisible())
+    if (row_visible)
     {
         ImDrawList* draw = ImGui::GetWindowDrawList();
 
         draw->PushClipRect(row_min, row_max, true);
+
+        // The rename row has no Selectable background.
+        if (renaming && selected)
+        {
+            draw->AddRectFilled(row_min, row_max, ImGui::GetColorU32(ImGuiCol_Header), style.FrameRounding);
+        }
 
         // Selection accent
         if (selected)
@@ -282,94 +358,128 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
         // Disclosure arrow
         if (has_children)
         {
-            icons::draw_disclosure(draw, ImVec2(x, center_y - icon_size * 0.5f), icon_size,
-                                   opened, ImGui::GetColorU32(ImGuiCol_TextDisabled));
+            icons::draw_disclosure(draw, ImVec2(x, center_y - icon_size * 0.5f), icon_size, opened,
+                                   ImGui::GetColorU32(ImGuiCol_TextDisabled));
         }
 
-        // Reserve disclosure space even for leaf entities
         x += icon_size + spacing;
 
-        // Entity icon
-        const ImU32 icon_color = ImGui::GetColorU32(selected ? ImGuiCol_Text : ImGuiCol_TextDisabled);
-
-        const icons::DrawIcon icon = resolve_entity_icon(entity, m_engine.components(), m_registry);
-        icon(draw, ImVec2(x, center_y - icon_size * 0.5f), icon_size, icon_color);
-
-        x += icon_size + spacing;
+        // Component-aware entity icon
+        resolve_entity_icon(entity, m_engine.components(), m_registry)(draw, ImVec2(x, center_y - icon_size * 0.5f), icon_size,
+                                    ImGui::GetColorU32(selected ? ImGuiCol_Text : ImGuiCol_TextDisabled));
 
         // Entity name
+        if (!renaming)
         {
             const Fonts::ScopedFont font(selected ? Fonts::semibold() : Fonts::medium());
 
-            char name[64];
-
-            std::snprintf(name, sizeof(name), "Entity %u", entity.index);
+            const std::string name = entity_display_name(entity, m_engine.components());
 
             const float text_height = ImGui::GetTextLineHeight();
 
-            draw->AddText(ImVec2(x, center_y - text_height * 0.5f), ImGui::GetColorU32(ImGuiCol_Text), name);
+            draw->AddText(ImVec2(name_x, center_y - text_height * 0.5f), ImGui::GetColorU32(ImGuiCol_Text),
+                          name.c_str());
         }
 
         draw->PopClipRect();
     }
 
-    // Drag source
-    if (ImGui::BeginDragDropSource())
+    if (renaming)
     {
-        ImGui::SetDragDropPayload("ENTITY", &entity, sizeof(omega::Entity));
-
+        // Inline rename input
+        if (row_visible && name_x < row_max.x - padding)
         {
-            const Fonts::ScopedFont font(Fonts::medium());
+            const ImVec2 next_position = ImGui::GetCursorScreenPos();
 
-            const float icon_size = ImGui::GetTextLineHeight();
+            const float input_height = ImGui::GetFrameHeight();
 
-            ImGui::Dummy(ImVec2(icon_size, icon_size));
+            const float input_width = std::max(1.0f, row_max.x - name_x - padding);
 
-            resolve_entity_icon(entity, m_engine.components(), m_registry)(
-                ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), icon_size, ImGui::GetColorU32(ImGuiCol_Text));
+            ImGui::SetCursorScreenPos(ImVec2(name_x, center_y - input_height * 0.5f));
 
-            ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+            m_rename_rendered = true;
 
-            ImGui::Text("Entity %u", entity.index);
+            m_rename.render(m_engine.components(), input_width);
+
+            // Continue layout below the original row
+            ImGui::SetCursorScreenPos(next_position);
+        }
+    }
+    else
+    {
+        // F2 — rename selected entity
+        if (selected && row_visible && !m_rename.active() && ImGui::IsWindowFocused() && !ImGui::IsAnyItemActive() &&
+            ImGui::IsKeyPressed(ImGuiKey_F2, false))
+        {
+            m_rename_request = entity;
         }
 
-        ImGui::EndDragDropSource();
-    }
-
-    // Drop target
-    if (ImGui::BeginDragDropTarget())
-    {
-        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY"))
+        // Drag source
+        if (ImGui::BeginDragDropSource())
         {
-            if (payload->DataSize == static_cast<int>(sizeof(omega::Entity)))
-            {
-                const auto* dragged_entity = static_cast<const omega::Entity*>(payload->Data);
+            ImGui::SetDragDropPayload("ENTITY", &entity, sizeof(omega::Entity));
 
-                if (*dragged_entity != entity)
+            {
+                const Fonts::ScopedFont font(Fonts::medium());
+
+                const float preview_icon_size = ImGui::GetTextLineHeight();
+
+                ImGui::Dummy(ImVec2(preview_icon_size, preview_icon_size));
+
+                resolve_entity_icon(entity, m_engine.components(),
+                                    m_registry)(ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), preview_icon_size,
+                                            ImGui::GetColorU32(ImGuiCol_Text));
+
+                ImGui::SameLine(0.0f, style.ItemInnerSpacing.x);
+
+                const std::string name = entity_display_name(entity, m_engine.components());
+
+                ImGui::TextUnformatted(name.c_str());
+            }
+
+            ImGui::EndDragDropSource();
+        }
+
+        // Drop target
+        if (ImGui::BeginDragDropTarget())
+        {
+            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY"))
+            {
+                if (payload->DataSize == static_cast<int>(sizeof(omega::Entity)))
                 {
-                    m_pending_reparent = PendingReparent{*dragged_entity, entity};
+                    const auto* dragged_entity = static_cast<const omega::Entity*>(payload->Data);
+
+                    if (*dragged_entity != entity)
+                    {
+                        m_pending_reparent = PendingReparent{*dragged_entity, entity};
+                    }
                 }
             }
+
+            ImGui::EndDragDropTarget();
         }
 
-        ImGui::EndDragDropTarget();
-    }
+        // Context menu
+        if (ImGui::BeginPopupContextItem("EntityContextMenu"))
+        {
+            m_selected_entity = entity;
 
-    // Context menu
-    if (ImGui::BeginPopupContextItem("EntityContextMenu"))
-    {
-        m_selected_entity = entity;
+            if (ImGui::MenuItem("Rename", "F2"))
+                m_rename_request = entity;
 
-        if (ImGui::MenuItem("Delete"))
-            m_pending_delete = entity;
+            ImGui::Separator();
 
-        ImGui::EndPopup();
+            if (ImGui::MenuItem("Delete"))
+                m_pending_delete = entity;
+
+            ImGui::EndPopup();
+        }
     }
 
     ImGui::PopID();
     ImGui::PopID();
 
-    // Render children at the next indentation level
+    // Render visible descendants
     if (opened)
     {
         for (omega::Entity child : children)
@@ -422,7 +532,7 @@ void HierarchyPanel::render_empty_space(bool has_entities, bool show_root_hint)
         }
         else if (!has_entities)
         {
-            message = "No entities to display";
+            message = m_search_query.empty() ? "No entities to display" : "No matching entities";
         }
 
         if (message)
@@ -507,6 +617,96 @@ void HierarchyPanel::apply_pending_actions()
                 m_selected_entity = omega::Entity{};
         }
     }
+}
+
+bool HierarchyPanel::render_search()
+{
+    const ImGuiStyle& style = ImGui::GetStyle();
+
+    const float button_size = ImGui::GetFrameHeight();
+
+    const float available_width = ImGui::GetContentRegionAvail().x;
+
+    const float input_width = std::max(1.0f, available_width - button_size - style.ItemSpacing.x);
+
+    ImGui::SetNextItemWidth(input_width);
+
+    bool changed = ImGui::InputTextWithHint("##EntitySearch", "Search entities...", &m_search_query);
+
+    ImGui::SameLine();
+
+    // Clear search button
+    ImGui::BeginDisabled(m_search_query.empty());
+
+    if (ImGui::Button("##ClearSearch", ImVec2(button_size, button_size)))
+    {
+        m_search_query.clear();
+
+        changed = true;
+    }
+
+    if (ImGui::IsItemVisible())
+    {
+        const ImVec2 min = ImGui::GetItemRectMin();
+        const ImVec2 max = ImGui::GetItemRectMax();
+
+        const float icon_size = ImGui::GetTextLineHeight();
+
+        const ImVec2 position((min.x + max.x - icon_size) * 0.5f, (min.y + max.y - icon_size) * 0.5f);
+
+        icons::draw_close(ImGui::GetWindowDrawList(), position, icon_size, ImGui::GetColorU32(ImGuiCol_Text));
+    }
+
+    ImGui::SetItemTooltip("Clear search");
+
+    ImGui::EndDisabled();
+
+    return changed;
+}
+
+bool HierarchyPanel::collect_search_matches(omega::Entity entity, omega::HierarchySystem& hierarchy)
+{
+    if (entity == m_excluded_entity)
+        return false;
+
+    const std::string name = entity_display_name(entity, m_engine.components());
+
+    bool visible = matches_search(name, m_search_query);
+
+    // Every descendant must be evaluated, even if the
+    // current entity already matches the search
+    for (omega::Entity child : hierarchy.get_children(entity))
+    {
+        if (collect_search_matches(child, hierarchy))
+            visible = true;
+    }
+
+    if (visible)
+        m_search_visible.insert(entity);
+
+    return visible;
+}
+
+void HierarchyPanel::rebuild_search_results(omega::HierarchySystem& hierarchy)
+{
+    m_search_visible.clear();
+
+    if (m_search_query.empty())
+        return;
+
+    for (omega::Entity entity : m_engine.entities())
+    {
+        if (!hierarchy.has_parent(entity))
+            collect_search_matches(entity, hierarchy);
+    }
+}
+
+bool HierarchyPanel::is_entity_visible(omega::Entity entity) const
+{
+    if (entity == m_excluded_entity)
+        return false;
+
+    return m_search_query.empty() || m_search_visible.contains(entity);
 }
 
 } // namespace omega_editor

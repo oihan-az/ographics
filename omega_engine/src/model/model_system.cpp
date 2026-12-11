@@ -1,6 +1,7 @@
 #include <omega/model/model_system.hpp>
 
 #include <omega/core/entity/entity_system.hpp>
+#include <omega/core/name/entity_name.hpp>
 #include <omega/core/hierarchy/hierarchy_system.hpp>
 #include <omega/core/component/component_system.hpp>
 #include <omega/graphics/graphics_system.hpp>
@@ -209,6 +210,8 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root)
     // Create node entities and their transforms
     for (uint32_t i = 0; i < imported_model->nodes.size(); ++i)
     {
+        const ImportedNode& node = imported_model->nodes[i];
+
         const Entity entity = m_entities.create_entity();
 
         if (!entity.is_valid())
@@ -219,6 +222,10 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root)
 
         node_entities[i] = entity;
         created_entities.push_back(entity);
+
+        // Preserve the imported node name
+        if (!node.name.empty())
+            set_entity_name(entity, m_components, node.name);
 
         if (!m_components.add<Transform>(entity, imported_model->nodes[i].local_transform))
         {
@@ -252,6 +259,17 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root)
                 }
 
                 created_entities.push_back(renderable_entity);
+
+                // Preserve the imported mesh name
+                std::string name = imported_mesh.name;
+                if (name.empty())
+                    name = "Mesh " + std::to_string(mesh_index);
+
+                // Distinguish primitives belonging to the same mesh
+                if (imported_mesh.primitives.size() > 1)
+                    name += " / Primitive " + std::to_string(primitive_index);
+
+                set_entity_name(renderable_entity, m_components, std::move(name));
 
                 if (!m_components.add<Transform>(renderable_entity, Transform{}))
                 {
@@ -312,6 +330,10 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root)
     }
 
     root = node_entities[root_index];
+
+    // Identify the model instance by its imported model name
+    if (!imported_model->name.empty())
+        set_entity_name(root, m_components, imported_model->name);
 
     return true;
 }

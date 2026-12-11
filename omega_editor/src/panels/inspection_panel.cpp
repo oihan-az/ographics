@@ -4,6 +4,9 @@
 #include <omega_editor/layout/property_section.hpp>
 #include <omega_editor/widgets/component_header.hpp>
 #include <omega_editor/icons/icons.hpp>
+#include <omega_editor/ui/fonts.hpp>
+
+#include <omega/core/name/entity_name.hpp>
 
 #include <omega/engine/engine.hpp>
 
@@ -549,6 +552,9 @@ void InspectionPanel::render()
 
         const bool valid_selection = m_selected_entity.is_valid() && m_engine.entities().is_alive(m_selected_entity);
 
+        if (!valid_selection || !m_rename.active(m_selected_entity))
+            m_rename.cancel();
+
         if (!valid_selection)
         {
             ImGui::TextDisabled("No entity selected");
@@ -558,8 +564,72 @@ void InspectionPanel::render()
         }
         else
         {
-            ImGui::Text("Entity %u", m_selected_entity.index);
+            ImGui::PushID(static_cast<int>(m_selected_entity.index));
+            ImGui::PushID(static_cast<int>(m_selected_entity.generation));
+
+            if (m_rename.active(m_selected_entity))
+            {
+                m_rename.render(components, -1.0f);
+            }
+            else
+            {
+                const Fonts::ScopedFont font(Fonts::semibold());
+
+                const std::string name = entity_display_name(m_selected_entity, components);
+
+                const float height = ImGui::GetFrameHeight();
+
+                const bool clicked = ImGui::Button("##EntityName", ImVec2(-1.0f, height));
+
+                if (ImGui::IsItemVisible())
+                {
+                    const ImGuiStyle& style = ImGui::GetStyle();
+
+                    const ImVec2 min = ImGui::GetItemRectMin();
+                    const ImVec2 max = ImGui::GetItemRectMax();
+
+                    ImDrawList* draw = ImGui::GetWindowDrawList();
+
+                    const float text_height = ImGui::GetTextLineHeight();
+                    const float text_y = (min.y + max.y - text_height) * 0.5f;
+
+                    // Reserve space for the rename hint.
+                    const char* hint = "Rename";
+
+                    const ImVec2 hint_size = ImGui::CalcTextSize(hint);
+
+                    const float hint_x = max.x - style.FramePadding.x - hint_size.x;
+
+                    // Entity name
+                    draw->PushClipRect(min, ImVec2(std::max(min.x, hint_x - style.ItemInnerSpacing.x), max.y), true);
+
+                    draw->AddText(ImVec2(min.x + style.FramePadding.x, text_y), ImGui::GetColorU32(ImGuiCol_Text),
+                                  name.c_str());
+
+                    draw->PopClipRect();
+
+                    // Rename hint
+                    draw->PushClipRect(min, max, true);
+
+                    draw->AddText(ImVec2(hint_x, text_y), ImGui::GetColorU32(ImGuiCol_TextDisabled), hint);
+
+                    draw->PopClipRect();
+                }
+
+                ImGui::SetItemTooltip("Rename entity");
+
+                if (clicked)
+                    m_rename.begin(m_selected_entity, components);
+            }
+
+            ImGui::PopID();
+            ImGui::PopID();
+
+            ImGui::TextDisabled("Entity %u | Generation %u", m_selected_entity.index, m_selected_entity.generation);
+
+            ImGui::Spacing();
             ImGui::Separator();
+            ImGui::Spacing();
 
             // Existing components
             const auto navigation_target = m_navigation_target;

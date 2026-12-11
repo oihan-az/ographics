@@ -5,6 +5,7 @@
 #include <omega_editor/layout/panel_content.hpp>
 #include <omega_editor/component_editor/component_editor.hpp>
 #include <omega_editor/component_editor/component_editor_context.hpp>
+#include <omega_editor/widgets/entity_rename.hpp>
 
 #include <optional>
 #include <typeindex>
@@ -50,6 +51,8 @@ class InspectionPanel : public PanelContent
     std::optional<std::type_index> m_navigation_target;
 
     std::optional<ComponentEditorContext> m_context;
+
+    widgets::EntityRename m_rename;
 
     void clear_pending_action();
 };
