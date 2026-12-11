@@ -240,7 +240,7 @@ void Editor::render()
     }
 
     // Main menu bar
-    if (ImGui::BeginMainMenuBar())
+    if (!m_camera_viewport.fullscreen() && ImGui::BeginMainMenuBar())
     {
         const float icon_size = ImGui::GetFrameHeight();
 
@@ -329,15 +329,15 @@ void Editor::render()
 
     // Editor workspace
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-
     PanelBounds work_area{viewport->WorkPos.x, viewport->WorkPos.y, viewport->WorkSize.x, viewport->WorkSize.y};
-
-    // Reserve the status bar's space
     const float status_height = std::clamp(m_status_bar.height(), 0.0f, std::max(0.0f, work_area.height));
-
     const PanelBounds status_bounds{work_area.x, work_area.y + work_area.height - status_height, work_area.width, status_height};
 
-    work_area.height -= status_height;
+    if (!m_camera_viewport.fullscreen())
+    {
+        // Reserve the status bar's space
+        work_area.height -= status_height;
+    }
 
     // Editor panels
     if (!m_camera_viewport.fullscreen())
@@ -373,7 +373,8 @@ void Editor::render()
         render_transform_gizmo();
 
     // Editor status bar
-    render_status_bar(status_bounds);
+    if (!m_camera_viewport.fullscreen())
+        render_status_bar(status_bounds);
 }
 
 void Editor::render_previews()
