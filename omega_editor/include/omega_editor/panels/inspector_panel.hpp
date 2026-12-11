@@ -12,11 +12,13 @@ namespace omega_editor
 class EntityInspector;
 class TextureInspector;
 class MaterialInspector;
+class EditorCameraInspector;
 
 class InspectorPanel : public PanelContent
 {
   public:
-    InspectorPanel(const EditorSelection& selection, EntityInspector& entity_inspector,
+    InspectorPanel(const EditorSelection& selection, const omega::Entity& camera_entity,
+                   EntityInspector& entity_inspector, EditorCameraInspector& camera_inspector,
                    TextureInspector& texture_inspector, MaterialInspector& material_inspector);
 
     const char* title() const override;
@@ -26,7 +28,10 @@ class InspectorPanel : public PanelContent
   private:
     const EditorSelection& m_selection;
 
+    const omega::Entity& m_camera_entity;
+
     EntityInspector& m_entity_inspector;
+    EditorCameraInspector& m_camera_inspector;
     TextureInspector& m_texture_inspector;
     MaterialInspector& m_material_inspector;
 

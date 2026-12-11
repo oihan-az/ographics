@@ -23,6 +23,8 @@ void draw_plus(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_rename(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_delete(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_delete_hierarchy(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_navigation(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_keyboard(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 
 // Viewport icons
 void draw_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);

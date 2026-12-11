@@ -3,6 +3,7 @@
 #include <omega_editor/inspectors/entity_inspector.hpp>
 #include <omega_editor/inspectors/material_inspector.hpp>
 #include <omega_editor/inspectors/texture_inspector.hpp>
+#include <omega_editor/inspectors/editor_camera_inspector.hpp>
 
 #include <omega_editor/ui/fonts.hpp>
 
@@ -13,9 +14,11 @@
 namespace omega_editor
 {
 
-InspectorPanel::InspectorPanel(const EditorSelection& selection, EntityInspector& entity_inspector,
+InspectorPanel::InspectorPanel(const EditorSelection& selection, const omega::Entity& camera_entity,
+                               EntityInspector& entity_inspector, EditorCameraInspector& camera_inspector,
                                TextureInspector& texture_inspector, MaterialInspector& material_inspector)
-    : m_selection(selection), m_entity_inspector(entity_inspector), m_texture_inspector(texture_inspector),
+    : m_selection(selection), m_camera_entity(camera_entity), m_entity_inspector(entity_inspector),
+      m_camera_inspector(camera_inspector), m_texture_inspector(texture_inspector),
       m_material_inspector(material_inspector)
 {
 }
@@ -27,25 +30,25 @@ const char* InspectorPanel::title() const
 
 void InspectorPanel::render()
 {
-    // Snapshot the selection because inspectors can
-    // navigate to another object during rendering
+    // Snapshot the selection because inspection can
+    // trigger navigation to another object.
     const Selection selection = m_selection.get();
 
     const auto* entity = std::get_if<omega::Entity>(&selection);
 
     const std::optional<omega::Entity> current_entity = entity ? std::optional<omega::Entity>{*entity} : std::nullopt;
 
-    // Entity inspector
+    // Reset temporary scene entity inspection state.
     ImGui::PushID("EntityInspector");
 
     if (current_entity != m_last_entity)
     {
         m_entity_inspector.reset();
-
         m_last_entity = current_entity;
     }
 
-    if (entity)
+    // Regular scene entity
+    if (entity && *entity != m_camera_entity)
     {
         m_entity_inspector.render(*entity);
 
@@ -55,7 +58,18 @@ void InspectorPanel::render()
 
     ImGui::PopID();
 
-    // Texture inspector
+    // Internal editor camera
+    if (entity && *entity == m_camera_entity)
+    {
+        ImGui::PushID("EditorCameraInspector");
+
+        m_camera_inspector.render(*entity);
+
+        ImGui::PopID();
+        return;
+    }
+
+    // Texture
     if (const auto* texture = std::get_if<omega::TextureHandle>(&selection))
     {
         ImGui::PushID("TextureInspector");
@@ -66,7 +80,7 @@ void InspectorPanel::render()
         return;
     }
 
-    // Material inspector
+    // Material
     if (const auto* material = std::get_if<MaterialSelection>(&selection))
     {
         ImGui::PushID("MaterialInspector");

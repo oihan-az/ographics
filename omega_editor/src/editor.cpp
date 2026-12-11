@@ -80,7 +80,6 @@ void Editor::initialize()
 
     // Properties
     m_properties_panel.add_content(m_inspector_content);
-    m_properties_panel.add_content(m_editor_camera_content);
     m_properties_panel.add_content(m_performance_content);
     m_properties_panel.add_content(m_render_features_content);
 
@@ -244,16 +243,85 @@ void Editor::render()
     if (ImGui::BeginMainMenuBar())
     {
         const float icon_size = ImGui::GetFrameHeight();
+
         ImGui::Dummy(ImVec2(icon_size, icon_size));
 
         icons::draw_omega(ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), icon_size);
 
         ImGui::SameLine();
 
-        // Menu items
         {
             const Fonts::ScopedFont font(Fonts::semibold());
-            ImGui::Text("Omega Engine");
+
+            ImGui::TextUnformatted("Omega Engine");
+        }
+
+        ImGui::SameLine();
+
+        ImGui::Separator();
+
+        const auto* selected_entity = std::get_if<omega::Entity>(&m_selection.get());
+
+        const bool camera_selected = selected_entity && *selected_entity == m_camera_entity;
+
+        // Editor camera shortcut
+        {
+            const Fonts::ScopedFont font(Fonts::medium());
+
+            const ImGuiStyle& style = ImGui::GetStyle();
+
+            const float height = ImGui::GetFrameHeight();
+            const float camera_icon_size = ImGui::GetTextLineHeight();
+
+            const char* label = "Editor Camera";
+
+            const float width = style.FramePadding.x * 2.0f + camera_icon_size + style.ItemInnerSpacing.x +
+                                ImGui::CalcTextSize(label).x;
+
+            ImGui::PushStyleColor(ImGuiCol_Button, camera_selected ? ImGui::GetStyleColorVec4(ImGuiCol_Header)
+                                                                   : ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+
+            const bool clicked = ImGui::Button("##InspectEditorCamera", ImVec2(width, height));
+
+            ImGui::PopStyleColor();
+
+            if (ImGui::IsItemVisible())
+            {
+                const ImVec2 min = ImGui::GetItemRectMin();
+                const ImVec2 max = ImGui::GetItemRectMax();
+
+                const float center_y = (min.y + max.y) * 0.5f;
+
+                ImDrawList* draw = ImGui::GetWindowDrawList();
+
+                const float x = min.x + style.FramePadding.x;
+
+                const ImU32 color = ImGui::GetColorU32(
+                    camera_selected || ImGui::IsItemHovered() ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+
+                icons::draw_camera(draw, ImVec2(x, center_y - camera_icon_size * 0.5f), camera_icon_size,
+                                               color);
+
+                draw->AddText(ImVec2(x + camera_icon_size + style.ItemInnerSpacing.x,
+                                     center_y - ImGui::GetTextLineHeight() * 0.5f),
+                              color, label);
+            }
+
+            ImGui::SetItemTooltip("Inspect editor camera");
+
+            if (clicked)
+            {
+                m_selection.set(m_camera_entity);
+
+                m_properties_panel.select_content(m_inspector_content);
+
+                // Restore the editor panels if necessary.
+                if (m_camera_viewport.fullscreen())
+                {
+                    m_camera_viewport.toggle_fullscreen();
+                    m_viewport_toolbar.show();
+                }
+            }
         }
 
         ImGui::EndMainMenuBar();
@@ -413,6 +481,7 @@ bool Editor::camera_changed() const
 void Editor::create_editor_camera() 
 {
     m_camera_entity = m_engine.entities().create_entity();
+    omega::set_entity_name(m_camera_entity, m_engine.components(), "Editor Camera");
 
     omega::Transform transform;
     transform.position = {0.0f, 2.0f, 0.0f};
@@ -527,8 +596,10 @@ void Editor::update_editor_camera()
 
     if (const auto* entity = std::get_if<omega::Entity>(&m_selection.get()))
     {
-        if (m_engine.entities().is_alive(*entity))
+        if (*entity != m_camera_entity && m_engine.entities().is_alive(*entity))
+        {
             selected_entity = *entity;
+        }
     }
 
     m_editor_camera_controller.update(ImGui::GetIO().DeltaTime, m_camera_viewport, m_editor_camera_controls, m_engine,
@@ -613,8 +684,10 @@ void Editor::render_transform_gizmo()
 
     if (const auto* entity = std::get_if<omega::Entity>(&m_selection.get()))
     {
-        if (m_engine.entities().is_alive(*entity))
+        if (*entity != m_camera_entity && m_engine.entities().is_alive(*entity))
+        {
             selected_entity = *entity;
+        }
     }
 
     m_transform_gizmo.render(m_camera_viewport, selected_entity, camera_data.view, camera_data.projection,
