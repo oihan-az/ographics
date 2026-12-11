@@ -25,6 +25,7 @@ struct ComponentEditor
     std::type_index type{typeid(void)};
     std::string name;
     icons::DrawIcon icon = nullptr;
+    int icon_priority = 0;
 
     std::function<bool(omega::Entity, omega::ComponentSystem&)> has;
 

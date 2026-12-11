@@ -11,7 +11,7 @@ namespace omega_editor
 {
 
 template <typename T>
-void ComponentEditorRegistry::register_component(std::string name, std::function<bool(T&)> draw, icons::DrawIcon icon)
+void ComponentEditorRegistry::register_component(std::string name, std::function<bool(T&)> draw, icons::DrawIcon icon, int icon_priority)
 {
     register_component_impl<T>(
         std::move(name),
@@ -19,11 +19,11 @@ void ComponentEditorRegistry::register_component(std::string name, std::function
         {
             return draw && draw(component);
         },
-        icon);
+        icon, icon_priority);
 }
 
 template <typename T>
-void ComponentEditorRegistry::register_component(std::string name, std::function<bool(T&, ComponentEditorContext&)> draw, icons::DrawIcon icon)
+void ComponentEditorRegistry::register_component(std::string name, std::function<bool(T&, ComponentEditorContext&)> draw, icons::DrawIcon icon, int icon_priority)
 {
     register_component_impl<T>(
         std::move(name),
@@ -31,11 +31,11 @@ void ComponentEditorRegistry::register_component(std::string name, std::function
         {
             return ctx && draw && draw(component, *ctx);
         },
-        icon);
+        icon, icon_priority);
 }
 
 template <typename T>
-void ComponentEditorRegistry::register_component_impl(std::string name, std::function<bool(T&, ComponentEditorContext*)> draw, icons::DrawIcon icon)
+void ComponentEditorRegistry::register_component_impl(std::string name, std::function<bool(T&, ComponentEditorContext*)> draw, icons::DrawIcon icon, int icon_priority)
 {
     const std::type_index type = typeid(T);
 
@@ -54,6 +54,7 @@ void ComponentEditorRegistry::register_component_impl(std::string name, std::fun
     editor.type = type;
     editor.name = std::move(name);
     editor.icon = icon ? icon : icons::draw_default_component;
+    editor.icon_priority = icon_priority;
 
     editor.has = [](omega::Entity entity, omega::ComponentSystem& components)
     {

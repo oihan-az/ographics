@@ -1,15 +1,20 @@
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/panels/hierarchy_panel.hpp>
 #include <omega_editor/ui/fonts.hpp>
+#include <omega_editor/component_editor/component_editor_registry.hpp>
 
 #include <omega/core/entity/entity_system.hpp>
 #include <omega/core/hierarchy/hierarchy_system.hpp>
+#include <omega/core/component/component_system.hpp>
 #include <omega/engine/engine.hpp>
 
 #include <imgui.h>
 
 #include <algorithm>
 #include <cstdio>
+
+namespace omega_editor
+{
 
 namespace
 {
@@ -39,13 +44,37 @@ bool is_in_subtree(omega::HierarchySystem& hierarchy, omega::Entity root, omega:
     return false;
 }
 
+icons::DrawIcon resolve_entity_icon(omega::Entity entity, omega::ComponentSystem& components, ComponentEditorRegistry& component_editors)
+{
+    icons::DrawIcon icon = icons::draw_entity;
+
+    int highest_priority = 0;
+
+    for (const ComponentEditor& editor : component_editors.editors())
+    {
+        if (!editor.icon)
+            continue;
+
+        if (editor.icon_priority <= highest_priority)
+            continue;
+
+        if (!editor.has(entity, components))
+            continue;
+
+        icon = editor.icon;
+        highest_priority = editor.icon_priority;
+    }
+
+    return icon;
+}
+
 } // namespace
 
-namespace omega_editor
-{
-
-HierarchyPanel::HierarchyPanel(omega::Engine& engine, omega::Entity& selected_entity, omega::Entity& excluded_entity)
-    : m_engine(engine), m_selected_entity(selected_entity), m_excluded_entity(excluded_entity)
+HierarchyPanel::HierarchyPanel(omega::Engine& engine, omega::Entity& selected_entity, omega::Entity& excluded_entity,
+                               ComponentEditorRegistry& registry)
+    : m_engine(engine),
+      m_selected_entity(selected_entity), m_excluded_entity(excluded_entity),
+      m_registry(registry)
 {
 }
 
@@ -263,7 +292,8 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
         // Entity icon
         const ImU32 icon_color = ImGui::GetColorU32(selected ? ImGuiCol_Text : ImGuiCol_TextDisabled);
 
-        icons::draw_entity(draw, ImVec2(x, center_y - icon_size * 0.5f), icon_size, icon_color);
+        const icons::DrawIcon icon = resolve_entity_icon(entity, m_engine.components(), m_registry);
+        icon(draw, ImVec2(x, center_y - icon_size * 0.5f), icon_size, icon_color);
 
         x += icon_size + spacing;
 
@@ -290,6 +320,15 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
 
         {
             const Fonts::ScopedFont font(Fonts::medium());
+
+            const float icon_size = ImGui::GetTextLineHeight();
+
+            ImGui::Dummy(ImVec2(icon_size, icon_size));
+
+            resolve_entity_icon(entity, m_engine.components(), m_registry)(
+                ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), icon_size, ImGui::GetColorU32(ImGuiCol_Text));
+
+            ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
 
             ImGui::Text("Entity %u", entity.index);
         }

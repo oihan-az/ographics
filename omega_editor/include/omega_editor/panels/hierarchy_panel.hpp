@@ -17,10 +17,13 @@ struct HierarchySystem;
 namespace omega_editor
 {
 
+class ComponentEditorRegistry;
+
 class HierarchyPanel : public PanelContent
 {
   public:
-    HierarchyPanel(omega::Engine& engine, omega::Entity& selected_entity, omega::Entity& excluded_entity);
+    HierarchyPanel(omega::Engine& engine, omega::Entity& selected_entity, omega::Entity& excluded_entity,
+                   ComponentEditorRegistry& registry);
 
     const char* title() const override;
     void render() override;
@@ -47,6 +50,8 @@ class HierarchyPanel : public PanelContent
     float m_tree_content_height = 0.0f;
 
     void apply_pending_actions();
+
+    ComponentEditorRegistry& m_registry;
 };
 
 } // namespace omega_editor

@@ -12,8 +12,8 @@ namespace omega_editor
 class ComponentEditorRegistry
 {
   public:
-    template <typename T> void register_component(std::string name, std::function<bool(T&)> draw, icons::DrawIcon icon = nullptr);
-    template <typename T> void register_component(std::string name, std::function<bool(T&, ComponentEditorContext&)> draw, icons::DrawIcon icon = nullptr);
+    template <typename T> void register_component(std::string name, std::function<bool(T&)> draw, icons::DrawIcon icon = nullptr, int icon_priority = 0);
+    template <typename T> void register_component(std::string name, std::function<bool(T&, ComponentEditorContext&)> draw, icons::DrawIcon icon = nullptr, int icon_priority = 0);
 
     std::vector<ComponentEditor>& editors();
     const std::vector<ComponentEditor>& editors() const;
@@ -21,7 +21,7 @@ class ComponentEditorRegistry
   private:
     std::vector<ComponentEditor> m_editors;
 
-    template <typename T> void register_component_impl(std::string name, std::function<bool(T&, ComponentEditorContext*)> draw, icons::DrawIcon icon);
+    template <typename T> void register_component_impl(std::string name, std::function<bool(T&, ComponentEditorContext*)> draw, icons::DrawIcon icon, int icon_priority);
 };
 
 } // namespace omega_editor
