@@ -29,15 +29,18 @@ ImFont* load_font(const std::filesystem::path& path, float size)
 
 } // namespace
 
-void Fonts::initialize(const std::filesystem::path& fonts_directory)
+namespace Fonts
+{
+
+void initialize(const std::filesystem::path& fonts_directory)
 {
     ImGuiIO& io = ImGui::GetIO();
 
-    regular_font = load_font(fonts_directory / "SourceSans3-Regular.ttf", default_size);
-    medium_font = load_font(fonts_directory / "SourceSans3-Medium.ttf", default_size);
-    semibold_font = load_font(fonts_directory / "SourceSans3-SemiBold.ttf", default_size);
+    regular_font = load_font(fonts_directory / "NotoSans-Regular.ttf", default_size);
+    medium_font = load_font(fonts_directory / "NotoSans-Medium.ttf", default_size);
+    semibold_font = load_font(fonts_directory / "NotoSans-SemiBold.ttf", default_size);
 
-    // Fallback if the font resources are unavailable.
+    // Fallback if the font resources are unavailable
     if (!regular_font)
         regular_font = io.Fonts->AddFontDefault();
 
@@ -58,19 +61,31 @@ void Fonts::initialize(const std::filesystem::path& fonts_directory)
 #endif
 }
 
-ImFont* Fonts::regular()
+ImFont* regular()
 {
     return regular_font;
 }
 
-ImFont* Fonts::medium()
+ImFont* medium()
 {
     return medium_font;
 }
 
-ImFont* Fonts::semibold()
+ImFont* semibold()
 {
     return semibold_font;
 }
+
+ScopedFont::ScopedFont(ImFont* font, float size)
+{
+    ImGui::PushFont(font, size);
+}
+
+ScopedFont::~ScopedFont()
+{
+    ImGui::PopFont();
+}
+
+} // namespace Fonts
 
 } // namespace omega_editor

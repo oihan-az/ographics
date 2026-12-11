@@ -19,7 +19,21 @@ ImFont* regular();
 ImFont* medium();
 ImFont* semibold();
 
-} // namespace EditorFonts
+class ScopedFont
+{
+  public:
+    explicit ScopedFont(ImFont* font, float size = 0.0f);
+
+    ~ScopedFont();
+
+    ScopedFont(const ScopedFont&) = delete;
+    ScopedFont& operator=(const ScopedFont&) = delete;
+
+    ScopedFont(ScopedFont&&) = delete;
+    ScopedFont& operator=(ScopedFont&&) = delete;
+};
+
+} // namespace Fonts
 
 } // namespace omega_editor
 

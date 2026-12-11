@@ -4,6 +4,7 @@
 #include <omega_editor/render_feature_editor/register_render_feature_editors.hpp>
 #include <omega_editor/material_editor/register_material_editors.hpp>
 #include <omega_editor/ui/imgui_layer.hpp>
+#include <omega_editor/ui/fonts.hpp>
 
 #include <omega/core/math/angle.hpp>
 #include <omega/core/math/quaternion.hpp>
@@ -182,6 +183,25 @@ void Editor::render()
     {
         m_camera_viewport.toggle_fullscreen();
         m_viewport_toolbar.show();
+    }
+
+    // Main menu bar
+    if (ImGui::BeginMainMenuBar())
+    {
+        const float icon_size = ImGui::GetFrameHeight();
+        ImGui::Dummy(ImVec2(icon_size, icon_size));
+
+        icons::draw_omega(ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), icon_size);
+
+        ImGui::SameLine();
+
+        // Menu items
+        {
+            const Fonts::ScopedFont font(Fonts::semibold());
+            ImGui::Text("Omega Engine");
+        }
+
+        ImGui::EndMainMenuBar();
     }
 
     // Editor panels

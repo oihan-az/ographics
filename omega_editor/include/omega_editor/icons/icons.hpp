@@ -8,6 +8,9 @@ namespace omega_editor::icons
 
 using DrawIcon = void (*)(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 
+// Omega icons
+void draw_omega(ImDrawList* draw_list, ImVec2 position, float size);
+
 // Window icons
 void draw_fullscreen(ImDrawList* draw, ImVec2 center, bool fullscreen, ImU32 color);
 void draw_chevron(ImDrawList* draw, ImVec2 center, bool down, ImU32 color);

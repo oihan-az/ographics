@@ -1,4 +1,5 @@
 #include <omega_editor/widgets/component_header.hpp>
+#include <omega_editor/ui/fonts.hpp>
 
 #include <imgui.h>
 
@@ -9,6 +10,8 @@ namespace omega_editor::widgets
 
 ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon, bool force_open, bool removable)
 {
+    const Fonts::ScopedFont font(Fonts::semibold());
+
     ImGui::PushID(label);
 
     ComponentHeaderResult result{};

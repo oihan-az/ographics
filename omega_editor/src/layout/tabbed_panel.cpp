@@ -1,5 +1,6 @@
 #include <omega_editor/layout/tabbed_panel.hpp>
 #include <omega_editor/layout/panel_content.hpp>
+#include <omega_editor/ui/fonts.hpp>
 
 #include <imgui.h>
 
@@ -26,16 +27,37 @@ void TabbedPanel::select_content(const PanelContent& content)
 
 void TabbedPanel::render_content()
 {
+    const Fonts::ScopedFont font(Fonts::medium());
+
     if (!ImGui::BeginTabBar("##PanelTabs"))
         return;
 
     const PanelContent* requested = std::exchange(m_requested_content, nullptr);
+
+    const PanelContent* selected = m_selected_content;
+    m_selected_content = nullptr;
+
     for (PanelContent* content : m_contents)
     {
         const ImGuiTabItemFlags flags = requested == content ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
-        if (ImGui::BeginTabItem(content->title(), nullptr, flags))
+
+        bool opened = false;
+
         {
-            content->render();
+            const Fonts::ScopedFont tab_font(selected == content ? Fonts::semibold() : Fonts::medium());
+
+            opened = ImGui::BeginTabItem(content->title(), nullptr, flags);
+        }
+
+        if (opened)
+        {
+            m_selected_content = content;
+
+            {
+                const Fonts::ScopedFont content_font(Fonts::regular());
+
+                content->render();
+            }
 
             ImGui::EndTabItem();
         }

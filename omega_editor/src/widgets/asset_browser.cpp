@@ -1,5 +1,6 @@
 #include <omega_editor/widgets/asset_browser.hpp>
 #include <omega_editor/widgets/asset_thumbnail.hpp>
+#include <omega_editor/ui/fonts.hpp>
 
 #include <algorithm>
 
@@ -45,7 +46,12 @@ void render_asset_tooltip(const AssetBrowserItem& item, std::initializer_list<co
 {
     ImGui::BeginTooltip();
 
-    ImGui::TextUnformatted(item.name.c_str());
+    {
+        const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::semibold());
+
+        ImGui::TextUnformatted(item.name.c_str());
+    }
+
     ImGui::Separator();
 
     ImGui::Text("Index: %u", item.key.index);
@@ -156,7 +162,12 @@ void AssetBrowser::render_list(const std::vector<AssetBrowserItem>& items, std::
     }
 
     ImGui::TableSetupScrollFreeze(0, 1);
-    ImGui::TableHeadersRow();
+
+    {
+        const Fonts::ScopedFont font(Fonts::medium());
+
+        ImGui::TableHeadersRow();
+    }
 
     constexpr float preview_size = 32.0f;
 
@@ -182,9 +193,13 @@ void AssetBrowser::render_list(const std::vector<AssetBrowserItem>& items, std::
 
             const bool selected = m_selected && *m_selected == item.key;
 
-            if (ImGui::Selectable(item.name.c_str(), selected, ImGuiSelectableFlags_None, ImVec2(0.0f, preview_size)))
             {
-                m_selected = item.key;
+                const Fonts::ScopedFont font(Fonts::medium());
+
+                if (ImGui::Selectable(item.name.c_str(), selected, ImGuiSelectableFlags_None, ImVec2(0.0f, preview_size)))
+                {
+                    m_selected = item.key;
+                }
             }
 
             if (drag_source)
@@ -288,7 +303,7 @@ void AssetBrowser::render_grid(const std::vector<AssetBrowserItem>& items, std::
 
             draw_preview(item, preview_min, preview_max, preview);
 
-            // Status indicator.
+            // Status indicator
             if (thumbnail_size >= 24.0f)
             {
                 const ImVec2 indicator(preview_max.x - 9.0f, preview_min.y + 9.0f);
@@ -298,17 +313,20 @@ void AssetBrowser::render_grid(const std::vector<AssetBrowserItem>& items, std::
                 draw->AddCircleFilled(indicator, 3.5f, ImGui::GetColorU32(item.status_color));
             }
 
-            // Metadata.
+            // Metadata
             ImVec2 text_pos(preview_min.x, preview_max.y + padding);
 
             draw->PushClipRect(min, max, true);
 
-            draw->AddText(text_pos, ImGui::GetColorU32(ImGuiCol_Text), item.name.c_str());
+            // Asset name
+            draw->AddText(Fonts::medium(), ImGui::GetFontSize(), text_pos, ImGui::GetColorU32(ImGuiCol_Text), item.name.c_str());
 
+            // Asset subtitle
             text_pos.y += text_height;
 
             draw->AddText(text_pos, ImGui::GetColorU32(ImGuiCol_TextDisabled), item.subtitle.c_str());
 
+            // Asset detail
             text_pos.y += text_height;
 
             draw->AddText(text_pos, ImGui::GetColorU32(item.status_color), item.detail.c_str());

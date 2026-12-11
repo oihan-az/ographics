@@ -2,6 +2,7 @@
 #define OMEGA_EDITOR_ASSET_REFERENCE_HPP
 
 #include <omega_editor/widgets/asset_thumbnail.hpp>
+#include <omega_editor/ui/fonts.hpp>
 
 #include <imgui.h>
 
@@ -80,12 +81,13 @@ bool edit_asset_reference(const char* label, THandle& handle, const AssetReferen
 
     const float text_y = min.y + (height - content_height) * 0.5f;
 
-    draw.AddText(ImVec2(text_x, text_y), ImGui::GetColorU32(ImGuiCol_Text), presentation.name.c_str());
+    // Asset name
+    draw.AddText(Fonts::medium(), ImGui::GetFontSize(), ImVec2(text_x, text_y), ImGui::GetColorU32(ImGuiCol_Text), presentation.name.c_str());
 
+    // Asset detail
     if (!presentation.detail.empty())
     {
-        draw.AddText(ImVec2(text_x, text_y + text_height), ImGui::GetColorU32(ImGuiCol_TextDisabled),
-                     presentation.detail.c_str());
+        draw.AddText(ImVec2(text_x, text_y + text_height), ImGui::GetColorU32(ImGuiCol_TextDisabled), presentation.detail.c_str());
     }
 
     draw.PopClipRect();

@@ -1,4 +1,5 @@
 #include <omega_editor/layout/panel_slot.hpp>
+#include <omega_editor/ui/fonts.hpp>
 
 #include <imgui.h>
 
@@ -108,7 +109,11 @@ bool PanelSlot::begin(const char* title, const PanelBounds& available)
 
     ImGui::SetNextWindowSizeConstraints(ImVec2(min_width, min_height), ImVec2(max_width, max_height));
 
-    return ImGui::Begin(title, nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
+    ImGui::PushFont(Fonts::semibold(), 0.0f);
+    const bool visible = ImGui::Begin(title, nullptr, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
+    ImGui::PushFont(Fonts::regular(), 0.0f);
+
+    return visible;
 }
 
 void PanelSlot::end()
@@ -125,7 +130,9 @@ void PanelSlot::end()
     const ImVec2 position = ImGui::GetWindowPos();
     m_bounds = {position.x, position.y, window_size.x, window_size.y};
 
+    ImGui::PopFont();
     ImGui::End();
+    ImGui::PopFont();
 }
 
 PanelAnchor PanelSlot::anchor() const

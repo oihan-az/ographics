@@ -24,6 +24,7 @@ class TabbedPanel : public Panel
   private:
     std::vector<PanelContent*> m_contents;
     const PanelContent* m_requested_content = nullptr;
+    const PanelContent* m_selected_content = nullptr;
 };
 
 } // namespace omega_editor

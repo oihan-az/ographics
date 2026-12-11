@@ -1,6 +1,8 @@
 #ifndef OMEGA_EDITOR_VECTOR_EDITOR_HPP
 #define OMEGA_EDITOR_VECTOR_EDITOR_HPP
 
+#include <omega_editor/ui/fonts.hpp>
+
 #include <imgui.h>
 
 #include <array>
@@ -32,12 +34,25 @@ namespace
 
 constexpr const char* axis_labels[] = {"X", "Y", "Z", "W"};
 
+inline float preferred_axis_width()
+{
+    const Fonts::ScopedFont font(Fonts::medium());
+
+    return std::max(ImGui::GetFrameHeight(), ImGui::CalcTextSize("W").x + ImGui::GetStyle().FramePadding.x);
+}
+
 inline bool draw_axis_label(const char* label, const ImVec2& size, const float* reset_value)
 {
     // Interactive axis label
     if (reset_value)
     {
-        const bool pressed = ImGui::Button(label, size);
+        bool pressed = false;
+
+        {
+            const Fonts::ScopedFont font(Fonts::medium());
+
+            pressed = ImGui::Button(label, size);
+        }
 
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
             ImGui::SetTooltip("Reset %s to %.6g", label, *reset_value);
@@ -76,8 +91,7 @@ inline bool edit_vector_component(std::size_t index, float& value, float width, 
     const char* axis_label = axis_labels[index];
 
     const float frame_height = ImGui::GetFrameHeight();
-    const float preferred_axis_width = std::max(frame_height, ImGui::CalcTextSize("W").x + style.FramePadding.x);
-    const float axis_width = std::min(preferred_axis_width, std::max(1.0f, width * 0.4f));
+    const float axis_width = std::min(preferred_axis_width(), std::max(1.0f, width * 0.4f));
 
     constexpr float inner_spacing = 1.0f;
 
@@ -136,11 +150,8 @@ inline bool edit_vector(const char* label, float* const* components, std::size_t
     const float available_width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
     const float component_spacing = style.ItemSpacing.x;
 
-    const float preferred_axis_width =
-        std::max(ImGui::GetFrameHeight(), ImGui::CalcTextSize("W").x + style.FramePadding.x);
-
     const float min_field_width = ImGui::CalcTextSize("-0.000").x + style.FramePadding.x * 2.0f;
-    const float min_component_width = preferred_axis_width + min_field_width + 1.0f;
+    const float min_component_width = preferred_axis_width() + min_field_width + 1.0f;
 
     const float required_width = min_component_width * static_cast<float>(component_count) +
                                  component_spacing * static_cast<float>(component_count - 1);
