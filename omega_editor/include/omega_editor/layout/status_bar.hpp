@@ -1,0 +1,35 @@
+#ifndef OMEGA_EDITOR_STATUS_BAR_HPP
+#define OMEGA_EDITOR_STATUS_BAR_HPP
+
+#include <omega_editor/layout/panel_slot.hpp>
+
+#include <imgui.h>
+
+#include <cstdint>
+#include <string>
+
+namespace omega_editor
+{
+
+struct StatusBarData
+{
+    uint32_t entity_count = 0;
+
+    std::string selected_entity;
+
+    ImVec2 viewport_size{0.0f, 0.0f};
+
+    float fps = 0.0f;
+};
+
+class StatusBar
+{
+  public:
+    float height() const;
+
+    void render(const PanelBounds& bounds, const StatusBarData& data) const;
+};
+
+} // namespace omega_editor
+
+#endif // OMEGA_EDITOR_STATUS_BAR_HPP

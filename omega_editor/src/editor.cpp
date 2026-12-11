@@ -9,6 +9,7 @@
 #include <omega/core/math/angle.hpp>
 #include <omega/core/math/quaternion.hpp>
 #include <omega/core/component/component_system.hpp>
+#include <omega/core/name/entity_name.hpp>
 
 #include <omega/engine/engine.hpp>
 #include <omega/transform/transform.hpp>
@@ -204,9 +205,21 @@ void Editor::render()
         ImGui::EndMainMenuBar();
     }
 
+    // Editor workspace
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+
+    PanelBounds work_area{viewport->WorkPos.x, viewport->WorkPos.y, viewport->WorkSize.x, viewport->WorkSize.y};
+
+    // Reserve the status bar's space
+    const float status_height = std::clamp(m_status_bar.height(), 0.0f, std::max(0.0f, work_area.height));
+
+    const PanelBounds status_bounds{work_area.x, work_area.y + work_area.height - status_height, work_area.width, status_height};
+
+    work_area.height -= status_height;
+
     // Editor panels
     if (!m_camera_viewport.fullscreen())
-        render_panels();
+        render_panels(work_area);
 
     // Viewport toolbar
     const ViewportToolbarAction action = m_viewport_toolbar.render(m_camera_viewport, m_transform_gizmo);
@@ -227,7 +240,7 @@ void Editor::render()
         break;
     }
 
-    update_camera_viewport();
+    update_camera_viewport(work_area);
 
     if (!m_camera_viewport.fullscreen())
         draw_viewport_outline(m_camera_viewport.rect());
@@ -236,6 +249,9 @@ void Editor::render()
 
     if (m_camera_viewport.camera().entity == m_camera_entity)
         render_transform_gizmo();
+
+    // Editor status bar
+    render_status_bar(status_bounds);
 }
 
 void Editor::render_previews()
@@ -406,36 +422,63 @@ bool Editor::validate_camera_selection()
     return true;
 }
 
+void Editor::render_status_bar(const PanelBounds& bounds)
+{
+    auto& entities = m_engine.entities();
+
+    StatusBarData data;
+
+    // Scene entity count
+    data.entity_count = entities.entity_count();
+
+    // Exclude the internal editor camera
+    if (entities.is_alive(m_camera_entity) && data.entity_count > 0)
+    {
+        --data.entity_count;
+    }
+
+    // Selected entity
+    if (entities.is_alive(m_selected_entity))
+    {
+        data.selected_entity = omega::entity_display_name(m_selected_entity, m_engine.components());
+    }
+
+    // Camera viewport dimensions
+    data.viewport_size = m_camera_viewport.rect().size;
+
+    // Frame rate
+    data.fps = ImGui::GetIO().Framerate;
+
+    m_status_bar.render(bounds, data);
+}
+
 void Editor::update_editor_camera()
 {
     m_editor_camera_controller.update(ImGui::GetIO().DeltaTime, m_camera_viewport, m_editor_camera_controls, m_engine, m_camera_entity, m_selected_entity);
 }
 
-void Editor::render_panels()
+void Editor::render_panels(const PanelBounds& work_area)
 {
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-
-    const PanelBounds work_area{viewport->WorkPos.x, viewport->WorkPos.y, viewport->WorkSize.x, viewport->WorkSize.y};
-
-    // The bottom panel occupies the full width
+    // The bottom panel occupies the full workspace width
     m_assets_panel.render(work_area);
+
     const PanelBounds& bottom = m_bottom_slot.bounds();
 
     // Reserve the bottom panel's space
     PanelBounds remaining = work_area;
+
     remaining.height = std::clamp(bottom.y - work_area.y, 0.0f, work_area.height);
 
-    // Side panels occupy the remaining height
+    // Side panels occupy the remaining height.
     m_hierarchy_panel.render(remaining);
     m_properties_panel.render(remaining);
 }
 
-void Editor::update_camera_viewport()
+void Editor::update_camera_viewport(const PanelBounds& work_area)
 {
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    const ImVec2 origin(work_area.x, work_area.y);
 
-    const ImVec2 origin = viewport->WorkPos;
-    const ImVec2 size = viewport->WorkSize;
+    const ImVec2 size(work_area.width, work_area.height);
 
     ViewportRect available{origin, size};
 

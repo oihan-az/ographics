@@ -8,6 +8,7 @@
 #include <omega_editor/layout/panel_slot.hpp>
 #include <omega_editor/layout/tabbed_panel.hpp>
 #include <omega_editor/layout/viewport_toolbar.hpp>
+#include <omega_editor/layout/status_bar.hpp>
 
 #include <omega_editor/panels/editor_camera_panel.hpp>
 #include <omega_editor/panels/hierarchy_panel.hpp>
@@ -117,6 +118,9 @@ class Editor
 
     CameraViewport m_camera_viewport;
 
+    StatusBar m_status_bar;
+    void render_status_bar(const PanelBounds& bounds);
+
     EditorCameraControls m_editor_camera_controls;
     EditorCameraController m_editor_camera_controller;
     void update_editor_camera();
@@ -131,10 +135,10 @@ class Editor
     MaterialInspectionPanel m_material_inspection_content{m_engine.graphics().materials(), m_engine.graphics().textures(), m_material_editors, m_material_assets_content};
     TextureInspectionPanel m_texture_inspection_content{m_engine.graphics().textures(), m_engine.graphics().gpu_textures(), m_texture_assets_content};
 
-    void render_panels();
+    void render_panels(const PanelBounds& work_area);
 
     ViewportToolbar m_viewport_toolbar;
-    void update_camera_viewport();
+    void update_camera_viewport(const PanelBounds& work_area);
 
     TransformGizmo m_transform_gizmo;
     void render_transform_gizmo();
