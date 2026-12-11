@@ -74,13 +74,11 @@ class AssetBrowser
   public:
     void render_toolbar();
 
-    void render(const std::vector<AssetBrowserItem>& items, std::initializer_list<const char*> columns,
-                const AssetPreviewProvider& preview = {}, const AssetDragSource& drag_source = {});
-
-    void select(const AssetBrowserKey& key);
-    const std::optional<AssetBrowserKey>& selected() const;
-
-    void clear_selection();
+    std::optional<AssetBrowserKey> render(const std::vector<AssetBrowserItem>& items,
+                                          std::initializer_list<const char*> columns,
+                                          std::optional<AssetBrowserKey> selection,
+                                          const AssetPreviewProvider& preview = {},
+                                          const AssetDragSource& drag_source = {});
 
   private:
     enum class ViewMode
@@ -96,13 +94,13 @@ class AssetBrowser
 
     int m_grid_columns = 12;
 
-    std::optional<AssetBrowserKey> m_selected;
-
     void render_list(const std::vector<AssetBrowserItem>& items, std::initializer_list<const char*> columns,
-                     const AssetPreviewProvider& preview, const AssetDragSource& drag_source);
+                     std::optional<AssetBrowserKey>& selection, const AssetPreviewProvider& preview,
+                     const AssetDragSource& drag_source);
 
     void render_grid(const std::vector<AssetBrowserItem>& items, std::initializer_list<const char*> columns,
-                     const AssetPreviewProvider& preview, const AssetDragSource& drag_source);
+                     std::optional<AssetBrowserKey>& selection, const AssetPreviewProvider& preview,
+                     const AssetDragSource& drag_source);
 };
 
 } // namespace omega_editor::widgets

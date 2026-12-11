@@ -1,6 +1,5 @@
-#include <omega_editor/panels/inspection_panel.hpp>
+#include <omega_editor/inspectors/entity_inspector.hpp>
 #include <omega_editor/component_editor/component_editor_registry.hpp>
-#include <omega_editor/layout/panel_slot.hpp>
 #include <omega_editor/layout/property_section.hpp>
 #include <omega_editor/widgets/component_header.hpp>
 #include <omega_editor/icons/icons.hpp>
@@ -535,24 +534,19 @@ ConfirmationResult draw_component_confirmation(const omega_editor::ComponentEdit
 namespace omega_editor
 {
 
-InspectionPanel::InspectionPanel(omega::Engine& engine, omega::Entity& selected_entity, ComponentEditorRegistry& registry)
-    : m_engine(engine), m_selected_entity(selected_entity), m_registry(registry)
+EntityInspector::EntityInspector(omega::Engine& engine, ComponentEditorRegistry& registry)
+    : m_engine(engine), m_registry(registry)
 {
 }
 
-const char* InspectionPanel::title() const
-{
-    return "Inspector";
-}
-
-void InspectionPanel::render()
+void EntityInspector::render(omega::Entity entity)
 {
     {
         omega::ComponentSystem& components = m_engine.components();
 
-        const bool valid_selection = m_selected_entity.is_valid() && m_engine.entities().is_alive(m_selected_entity);
+        const bool valid_selection = entity.is_valid() && m_engine.entities().is_alive(entity);
 
-        if (!valid_selection || !m_rename.active(m_selected_entity))
+        if (!valid_selection || !m_rename.active(entity))
             m_rename.cancel();
 
         if (!valid_selection)
@@ -564,10 +558,10 @@ void InspectionPanel::render()
         }
         else
         {
-            ImGui::PushID(static_cast<int>(m_selected_entity.index));
-            ImGui::PushID(static_cast<int>(m_selected_entity.generation));
+            ImGui::PushID(static_cast<int>(entity.index));
+            ImGui::PushID(static_cast<int>(entity.generation));
 
-            if (m_rename.active(m_selected_entity))
+            if (m_rename.active(entity))
             {
                 m_rename.render(components, -1.0f);
             }
@@ -575,7 +569,7 @@ void InspectionPanel::render()
             {
                 const Fonts::ScopedFont font(Fonts::semibold());
 
-                const std::string name = entity_display_name(m_selected_entity, components);
+                const std::string name = entity_display_name(entity, components);
 
                 const float height = ImGui::GetFrameHeight();
 
@@ -624,13 +618,13 @@ void InspectionPanel::render()
                 ImGui::SetItemTooltip("Rename entity");
 
                 if (clicked)
-                    m_rename.begin(m_selected_entity, components);
+                    m_rename.begin(entity, components);
             }
 
             ImGui::PopID();
             ImGui::PopID();
 
-            ImGui::TextDisabled("Entity %u | Generation %u", m_selected_entity.index, m_selected_entity.generation);
+            ImGui::TextDisabled("Entity %u | Generation %u", entity.index, entity.generation);
 
             ImGui::Spacing();
             ImGui::Separator();
@@ -642,7 +636,7 @@ void InspectionPanel::render()
 
             for (ComponentEditor& editor : m_registry.editors())
             {
-                if (!editor.has(m_selected_entity, components))
+                if (!editor.has(entity, components))
                     continue;
 
                 ImGui::PushID(editor.type.name());
@@ -672,15 +666,15 @@ void InspectionPanel::render()
                         // Draw properties
                         if (m_context)
                         {
-                            editor.draw(m_selected_entity, components, *m_context);
+                            editor.draw(entity, components, *m_context);
                         }
                         else
                         {
-                            editor.draw(m_selected_entity, components);
+                            editor.draw(entity, components);
                         }
 
                         // Draw relationships
-                        if (auto target = draw_component_relationships(editor, m_selected_entity, components, m_registry))
+                        if (auto target = draw_component_relationships(editor, entity, components, m_registry))
                         {
                             m_navigation_target = *target;
                         }
@@ -740,10 +734,10 @@ void InspectionPanel::render()
                     if (!node || node->alternative)
                         continue;
 
-                    if (node->operations.has(m_selected_entity))
+                    if (node->operations.has(entity))
                         continue;
 
-                    const auto missing = graph.unsatisfied_alternatives(editor.type, m_selected_entity);
+                    const auto missing = graph.unsatisfied_alternatives(editor.type, entity);
 
                     const bool can_add = missing.empty();
 
@@ -761,7 +755,7 @@ void InspectionPanel::render()
                     {
                         ImGui::BeginTooltip();
 
-                        draw_unsatisfied_alternatives(editor.type, m_selected_entity, components, m_registry);
+                        draw_unsatisfied_alternatives(editor.type, entity, components, m_registry);
 
                         ImGui::EndTooltip();
                     }
@@ -785,20 +779,20 @@ void InspectionPanel::render()
 
             const auto& graph = components.dependency_graph();
 
-            if (adding && !graph.unsatisfied_alternatives(editor->type, m_selected_entity).empty())
+            if (adding && !graph.unsatisfied_alternatives(editor->type, entity).empty())
             {
                 clear_pending_action();
             }
             else
             {
-                const auto affected = affected_components(editor->type, m_selected_entity, components, adding);
+                const auto affected = affected_components(editor->type, entity, components, adding);
 
                 if (affected.empty())
                 {
                     if (adding)
-                        editor->create(m_selected_entity, components);
+                        editor->create(entity, components);
                     else
-                        editor->remove(m_selected_entity, components);
+                        editor->remove(entity, components);
 
                     clear_pending_action();
                 }
@@ -817,13 +811,13 @@ void InspectionPanel::render()
             const bool adding = m_pending_action == ComponentAction::Add;
 
             const ConfirmationResult result =
-                draw_component_confirmation(*editor, m_selected_entity, components, m_registry, adding);
+                draw_component_confirmation(*editor, entity, components, m_registry, adding);
             if (result == ConfirmationResult::Confirmed)
             {
                 if (adding)
-                    editor->create(m_selected_entity, components);
+                    editor->create(entity, components);
                 else
-                    editor->remove(m_selected_entity, components);
+                    editor->remove(entity, components);
 
                 clear_pending_action();
             }
@@ -838,12 +832,40 @@ void InspectionPanel::render()
     }
 }
 
-void InspectionPanel::set_context(ComponentEditorContext ctx)
+void EntityInspector::set_context(ComponentEditorContext ctx)
 {
     m_context.emplace(std::move(ctx));
 }
 
-void InspectionPanel::clear_pending_action()
+void EntityInspector::reset()
+{
+    m_rename.cancel();
+    m_navigation_target.reset();
+
+    clear_pending_action();
+
+    if (ImGui::IsPopupOpen("Confirm component change"))
+    {
+        if (ImGui::BeginPopupModal("Confirm component change", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::CloseCurrentPopup();
+
+            ImGui::EndPopup();
+        }
+    }
+
+    if (ImGui::IsPopupOpen("AddComponentPopup"))
+    {
+        if (ImGui::BeginPopup("AddComponentPopup"))
+        {
+            ImGui::CloseCurrentPopup();
+
+            ImGui::EndPopup();
+        }
+    }
+}
+
+void EntityInspector::clear_pending_action()
 {
     m_pending_action = ComponentAction::None;
     m_pending_type.reset();

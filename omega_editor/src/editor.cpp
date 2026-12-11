@@ -18,6 +18,7 @@
 #include <omega_editor/rendering/preview_pipeline.hpp>
 #include <omega_editor/assets/texture_thumbnail_cache.hpp>
 #include <omega_editor/assets/material_thumbnail_cache.hpp>
+#include <omega_editor/material_editor/material_editor_context.hpp>
 
 #include <ogfx/command_pool.hpp>
 #include <ogfx/command_buffer.hpp>
@@ -26,6 +27,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <utility>
 
 namespace
 {
@@ -73,59 +75,78 @@ void Editor::initialize()
     register_render_feature_editors(m_render_feature_editors, m_engine.components());
     register_material_editors(m_material_editors);
 
+    // Hierarchy
     m_hierarchy_panel.set_content(m_hierarchy_content);
-    m_properties_panel.add_content(m_inspection_content);
-    m_properties_panel.add_content(m_texture_inspection_content);
-    m_properties_panel.add_content(m_material_inspection_content);
+
+    // Properties
+    m_properties_panel.add_content(m_inspector_content);
     m_properties_panel.add_content(m_editor_camera_content);
     m_properties_panel.add_content(m_performance_content);
     m_properties_panel.add_content(m_render_features_content);
+
+    // Assets
     m_assets_panel.add_content(m_texture_assets_content);
     m_assets_panel.add_content(m_material_assets_content);
 
-    const auto texture_thumbnail = [this](omega::TextureHandle handle)
-    {
-        return m_texture_assets_content.get_thumbnail(handle);
-    };
-    
-    const auto select_texture = [this](omega::TextureHandle handle)
-    {
-        if (!m_texture_assets_content.select(handle))
-            return;
-    
-        m_assets_panel.select_content(m_texture_assets_content);
-        m_properties_panel.select_content(m_texture_inspection_content);
-    };
-    
-    const auto select_material = [this](const widgets::AssetBrowserKey& key)
-    {
-        if (!m_material_assets_content.select(key))
-            return;
-    
-        m_assets_panel.select_content(m_material_assets_content);
-        m_properties_panel.select_content(m_material_inspection_content);
-    };
-    
-    // Material inspector
-    m_material_inspection_content.set_texture_callbacks(texture_thumbnail, select_texture);
-    
-    // Component inspector
-    m_inspection_content.set_context(
-    {
-        .materials =
+    // Thumbnail providers
+    const auto texture_thumbnail =
+        [this](omega::TextureHandle handle)
         {
-            .materials = m_engine.graphics().materials(),
-            .editors = m_material_editors,
-            .select_material = select_material,
-    
-            .textures = m_engine.graphics().textures(),
-            .texture_thumbnail = texture_thumbnail,
-            .select_texture = select_texture,
-            .material_thumbnail = [this](const widgets::AssetBrowserKey& key)
-            {
-                return m_material_assets_content.get_thumbnail(key, true);
-            }
-        }
+            return m_texture_assets_content.get_thumbnail(handle);
+        };
+
+    const auto material_thumbnail =
+        [this](const widgets::AssetBrowserKey& key)
+        {
+            return m_material_assets_content.get_thumbnail(key, true);
+        };
+
+    // Navigation
+    const auto select_texture =
+        [this](omega::TextureHandle handle)
+        {
+            if (!m_texture_assets_content.select(handle))
+                return;
+
+            m_assets_panel.select_content(
+                m_texture_assets_content);
+
+            m_properties_panel.select_content(
+                m_inspector_content);
+        };
+
+    const auto select_material =
+        [this](const widgets::AssetBrowserKey& key)
+        {
+            if (!m_material_assets_content.select(key))
+                return;
+
+            m_assets_panel.select_content(
+                m_material_assets_content);
+
+            m_properties_panel.select_content(
+                m_inspector_content);
+        };
+
+    // Shared material editor context
+    MaterialEditorContext material_context
+    {
+        .materials = m_engine.graphics().materials(),
+        .editors = m_material_editors,
+        .select_material = select_material,
+        .textures = m_engine.graphics().textures(),
+        .texture_thumbnail = texture_thumbnail,
+        .select_texture = select_texture,
+        .material_thumbnail = material_thumbnail
+    };
+
+    // Material inspector
+    m_material_inspector.set_context(material_context);
+
+    // Entity inspector
+    m_entity_inspector.set_context(
+    {
+        .materials = std::move(material_context)
     });
 
     initialize_preview_renderer();
@@ -173,9 +194,42 @@ void Editor::begin_preview_frame()
         m_material_thumbnails->begin_frame(frame_index);
 }
 
+void Editor::validate_selection()
+{
+    const Selection& selection = m_selection.get();
+
+    if (const auto* entity = std::get_if<omega::Entity>(&selection))
+    {
+        if (!m_engine.entities().is_valid(*entity))
+            m_selection.clear();
+
+        return;
+    }
+
+    if (const auto* texture = std::get_if<omega::TextureHandle>(&selection))
+    {
+        if (!m_engine.graphics().textures().get(*texture))
+            m_selection.clear();
+
+        return;
+    }
+
+    if (const auto* material = std::get_if<MaterialSelection>(&selection))
+    {
+        const MaterialEditor* editor = m_material_editors.find(material->key);
+
+        if (!editor || !editor->has(material->key, m_engine.graphics().materials()))
+        {
+            m_selection.clear();
+        }
+    }
+}
+
 void Editor::render()
 {
     begin_preview_frame();
+
+    validate_selection();
 
     m_camera_changed = validate_camera_selection();
 
@@ -323,6 +377,8 @@ void Editor::set_imgui_layer(ImGuiLayer& imgui)
     // Texture thumbnails
     m_texture_thumbnails = std::make_unique<TextureThumbnailCache>(graphics, imgui);
 
+    m_texture_inspector.set_thumbnail_cache(*m_texture_thumbnails);
+
     // Material thumbnails
     m_material_thumbnails = std::make_unique<MaterialThumbnailCache>(graphics, imgui);
 
@@ -437,10 +493,23 @@ void Editor::render_status_bar(const PanelBounds& bounds)
         --data.entity_count;
     }
 
-    // Selected entity
-    if (entities.is_alive(m_selected_entity))
+    // Selected object
+    const Selection& selection = m_selection.get();
+
+    if (const auto* entity = std::get_if<omega::Entity>(&selection))
     {
-        data.selected_entity = omega::entity_display_name(m_selected_entity, m_engine.components());
+        if (entities.is_alive(*entity))
+        {
+            data.selected_object = omega::entity_display_name(*entity, m_engine.components());
+        }
+    }
+    else if (const auto* texture = std::get_if<omega::TextureHandle>(&selection))
+    {
+        data.selected_object = "Texture " + std::to_string(texture->index);
+    }
+    else if (const auto* material = std::get_if<MaterialSelection>(&selection))
+    {
+        data.selected_object = "Material " + std::to_string(material->key.index);
     }
 
     // Camera viewport dimensions
@@ -454,12 +523,21 @@ void Editor::render_status_bar(const PanelBounds& bounds)
 
 void Editor::update_editor_camera()
 {
-    m_editor_camera_controller.update(ImGui::GetIO().DeltaTime, m_camera_viewport, m_editor_camera_controls, m_engine, m_camera_entity, m_selected_entity);
+    omega::Entity selected_entity;
+
+    if (const auto* entity = std::get_if<omega::Entity>(&m_selection.get()))
+    {
+        if (m_engine.entities().is_alive(*entity))
+            selected_entity = *entity;
+    }
+
+    m_editor_camera_controller.update(ImGui::GetIO().DeltaTime, m_camera_viewport, m_editor_camera_controls, m_engine,
+                                      m_camera_entity, selected_entity);
 }
 
 void Editor::render_panels(const PanelBounds& work_area)
 {
-    // The bottom panel occupies the full workspace width
+    // Assets
     m_assets_panel.render(work_area);
 
     const PanelBounds& bottom = m_bottom_slot.bounds();
@@ -469,9 +547,28 @@ void Editor::render_panels(const PanelBounds& work_area)
 
     remaining.height = std::clamp(bottom.y - work_area.y, 0.0f, work_area.height);
 
-    // Side panels occupy the remaining height.
+    // Hierarchy
     m_hierarchy_panel.render(remaining);
+
+    // Validate any selection changes
+    validate_selection();
+
+    const Selection selection = m_selection.get();
+
+    // Activate the inspector when selecting a different object
+    if (selection != m_last_selection)
+    {
+        if (!std::holds_alternative<std::monostate>(selection))
+        {
+            m_properties_panel.select_content(m_inspector_content);
+        }
+    }
+
+    // Properties
     m_properties_panel.render(remaining);
+
+    // Inspectors themselves can also change the selection.
+    m_last_selection = m_selection.get();
 }
 
 void Editor::update_camera_viewport(const PanelBounds& work_area)
@@ -506,12 +603,21 @@ void Editor::update_camera_viewport(const PanelBounds& work_area)
     m_camera_viewport.update(available);
 }
 
-void Editor::render_transform_gizmo() 
+void Editor::render_transform_gizmo()
 {
     const CameraSelection selection = m_camera_viewport.camera();
 
     const omega::CameraData& camera_data = m_engine.cameras().get_camera_data(selection.entity, selection.type);
-    m_transform_gizmo.render(m_camera_viewport, m_selected_entity, camera_data.view, camera_data.projection,
+
+    omega::Entity selected_entity;
+
+    if (const auto* entity = std::get_if<omega::Entity>(&m_selection.get()))
+    {
+        if (m_engine.entities().is_alive(*entity))
+            selected_entity = *entity;
+    }
+
+    m_transform_gizmo.render(m_camera_viewport, selected_entity, camera_data.view, camera_data.projection,
                              m_engine.components(), m_engine.transforms(), m_engine.hierarchy(),
                              m_editor_camera_controller.is_navigating());
 }

@@ -3,6 +3,7 @@
 
 #include <omega_editor/layout/panel_content.hpp>
 #include <omega_editor/widgets/asset_browser.hpp>
+#include <omega_editor/selection/selection.hpp>
 
 namespace omega
 {
@@ -23,14 +24,13 @@ class MaterialAssetsPanel : public PanelContent
 {
   public:
     MaterialAssetsPanel(const omega::MaterialSystem& materials, const omega::MaterialUsageSystem& usage,
-                        const MaterialEditorRegistry& editors);
+                        const MaterialEditorRegistry& editors, EditorSelection& selection);
 
     const char* title() const override;
 
     void render() override;
 
     bool select(const widgets::AssetBrowserKey& key);
-    const std::optional<widgets::AssetBrowserKey>& selected() const;
 
     void set_thumbnail_cache(MaterialThumbnailCache& cache);
     std::optional<ImTextureID> get_thumbnail(const widgets::AssetBrowserKey& key, bool priority = false);
@@ -40,6 +40,8 @@ class MaterialAssetsPanel : public PanelContent
   private:
     const omega::MaterialSystem& m_materials;
     const omega::MaterialUsageSystem& m_usage;
+
+    EditorSelection& m_selection;
 
     const MaterialEditorRegistry& m_editors;
 

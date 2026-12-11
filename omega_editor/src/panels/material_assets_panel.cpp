@@ -7,12 +7,15 @@
 
 #include <imgui.h>
 
+#include <variant>
+
 namespace omega_editor
 {
 
 MaterialAssetsPanel::MaterialAssetsPanel(const omega::MaterialSystem& materials,
-                                         const omega::MaterialUsageSystem& usage, const MaterialEditorRegistry& editors)
-    : m_materials(materials), m_usage(usage), m_editors(editors)
+                                         const omega::MaterialUsageSystem& usage, const MaterialEditorRegistry& editors,
+                                         EditorSelection& selection)
+    : m_materials(materials), m_usage(usage), m_editors(editors), m_selection(selection)
 {
 }
 
@@ -83,9 +86,22 @@ void MaterialAssetsPanel::render()
 
     ImGui::Spacing();
 
-    m_browser.render(items, {"Type", "State", "Root References"}, 
-                     [this](const widgets::AssetBrowserKey& key) { return get_thumbnail(key); },
-                     [this](const widgets::AssetBrowserKey& key) { m_editors.begin_drag(key); });
+    std::optional<widgets::AssetBrowserKey> selection;
+
+    if (const auto* material = std::get_if<MaterialSelection>(&m_selection.get()))
+    {
+        selection = material->key;
+    }
+
+    const auto result = m_browser.render(
+        items, {"Type", "State", "Root References"}, selection,
+
+        [this](const widgets::AssetBrowserKey& key) { return get_thumbnail(key); },
+
+        [this](const widgets::AssetBrowserKey& key) { m_editors.begin_drag(key); });
+
+    if (result && result != selection)
+        m_selection.set(MaterialSelection{*result});
 
     ImGui::PopID();
 }
@@ -93,19 +109,15 @@ void MaterialAssetsPanel::render()
 bool MaterialAssetsPanel::select(const widgets::AssetBrowserKey& key)
 {
     const MaterialEditor* editor = m_editors.find(key);
+
     if (!editor || !editor->has(key, m_materials))
         return false;
 
     m_active_only = false;
 
-    m_browser.select(key);
+    m_selection.set(MaterialSelection{key});
 
     return true;
-}
-
-const std::optional<widgets::AssetBrowserKey>& MaterialAssetsPanel::selected() const
-{
-    return m_browser.selected();
 }
 
 void MaterialAssetsPanel::set_thumbnail_cache(MaterialThumbnailCache& cache)

@@ -15,7 +15,7 @@ struct StatusBarData
 {
     uint32_t entity_count = 0;
 
-    std::string selected_entity;
+    std::string selected_object;
 
     ImVec2 viewport_size{0.0f, 0.0f};
 

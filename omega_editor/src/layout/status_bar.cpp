@@ -220,13 +220,13 @@ void StatusBar::render(const PanelBounds& bounds, const StatusBarData& data) con
 
         left += item_width(entities);
 
-        if (!data.selected_entity.empty() && left + group_spacing < left_max)
+        if (!data.selected_object.empty() && left + group_spacing < left_max)
         {
             draw_separator(draw, left + group_spacing * 0.5f, center_y);
 
             left += group_spacing;
 
-            draw_item(draw, {"Selected", data.selected_entity}, left, center_y);
+            draw_item(draw, {"Selected", data.selected_object}, left, center_y);
         }
 
         draw.PopClipRect();

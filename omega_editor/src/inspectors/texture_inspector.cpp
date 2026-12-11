@@ -1,37 +1,37 @@
-#include <omega_editor/panels/texture_assets_panel.hpp>
-#include <omega_editor/panels/texture_inspection_panel.hpp>
+#include <omega_editor/inspectors/texture_inspector.hpp>
 
 #include <omega_editor/widgets/asset_thumbnail.hpp>
 #include <omega_editor/widgets/inspector.hpp>
+#include <omega_editor/assets/texture_thumbnail_cache.hpp>
 
 #include <omega/texture/gpu_texture_system.hpp>
 #include <omega/texture/texture_system.hpp>
 
+#include <imgui.h>
+
 #include <algorithm>
+#include <optional>
 
 namespace omega_editor
 {
 
-TextureInspectionPanel::TextureInspectionPanel(const omega::TextureSystem& textures,
-                                               const omega::GpuTextureSystem& gpu_textures, TextureAssetsPanel& assets)
-    : m_textures(textures), m_gpu_textures(gpu_textures), m_assets(assets)
+TextureInspector::TextureInspector(const omega::TextureSystem& textures, const omega::GpuTextureSystem& gpu_textures)
+    : m_textures(textures), m_gpu_textures(gpu_textures)
 {
 }
 
-const char* TextureInspectionPanel::title() const
+void TextureInspector::set_thumbnail_cache(TextureThumbnailCache& cache)
 {
-    return "Texture Inspector";
+    m_thumbnails = &cache;
 }
 
-void TextureInspectionPanel::render()
+void TextureInspector::render(omega::TextureHandle handle)
 {
-    const omega::TextureHandle handle = m_assets.selected();
-
     const auto* texture = m_textures.get(handle);
 
     if (!texture)
     {
-        ImGui::TextDisabled("No texture selected.");
+        ImGui::TextDisabled("Texture no longer available.");
         return;
     }
 
@@ -71,8 +71,14 @@ void TextureInspectionPanel::render()
 
     if (ImGui::IsRectVisible(min, max))
     {
-        widgets::draw_asset_thumbnail(*ImGui::GetWindowDrawList(), min, max,
-                                      m_assets.get_thumbnail(handle, static_cast<uint32_t>(m_preview_layer)), aspect);
+        std::optional<ImTextureID> thumbnail;
+
+        if (m_thumbnails)
+        {
+            thumbnail = m_thumbnails->get_thumbnail(handle, static_cast<uint32_t>(m_preview_layer));
+        }
+
+        widgets::draw_asset_thumbnail(*ImGui::GetWindowDrawList(), min, max, thumbnail, aspect);
     }
 
     ImGui::Dummy(ImVec2(width, width));

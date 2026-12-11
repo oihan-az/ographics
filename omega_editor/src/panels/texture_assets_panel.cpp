@@ -66,8 +66,8 @@ namespace omega_editor
 {
 
 TextureAssetsPanel::TextureAssetsPanel(const omega::TextureSystem& textures,
-                                       const omega::GpuTextureSystem& gpu_textures)
-    : m_textures(textures), m_gpu_textures(gpu_textures)
+                                       const omega::GpuTextureSystem& gpu_textures, EditorSelection& selection)
+    : m_textures(textures), m_gpu_textures(gpu_textures), m_selection(selection)
 {
 }
 
@@ -80,40 +80,63 @@ void TextureAssetsPanel::render()
 {
     ImGui::PushID(this);
 
+    // Interpret the current editor selection
+    omega::TextureHandle selected;
+
+    if (const auto* texture = std::get_if<omega::TextureHandle>(&m_selection.get()))
+    {
+        selected = *texture;
+    }
+
+    if (selected != m_last_selected)
+    {
+        m_last_selected = selected;
+        m_preview_layer = 0;
+    }
+
     render_overview();
 
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();
 
-    render_toolbar();
+    render_toolbar(selected);
 
     ImGui::Spacing();
 
-    const auto previous_selection = m_browser.selected();
+    // Convert the selected texture to a browser key
+    std::optional<widgets::AssetBrowserKey> selection;
+
+    if (selected.is_valid())
+        selection = widgets::asset_browser_key(selected);
 
     const auto items = collect_assets();
 
-    m_browser.render(
-        items,
-        {"Dimensions", "Mips", "Layers", "GPU State", "References", "Pinned"},
-        [this, previous_selection](const widgets::AssetBrowserKey& key)
+    const auto result = m_browser.render(
+        items, {"Dimensions", "Mips", "Layers", "GPU State", "References", "Pinned"}, selection,
+
+        [this, selected](const widgets::AssetBrowserKey& key)
         {
             const omega::TextureHandle handle{key.index, key.generation};
 
-            const uint32_t layer = previous_selection && *previous_selection == key
-                                   ? static_cast<uint32_t>(m_preview_layer)
-                                   : 0u;
+            const uint32_t layer = handle == selected ? static_cast<uint32_t>(m_preview_layer) : 0u;
 
             return get_thumbnail(handle, layer);
         },
-        [](const widgets::AssetBrowserKey& key)
-        {
-            widgets::begin_texture_drag(omega::TextureHandle{key.index, key.generation});
-        });
 
-    if (previous_selection != m_browser.selected())
+        [](const widgets::AssetBrowserKey& key)
+        { widgets::begin_texture_drag(omega::TextureHandle{key.index, key.generation}); });
+
+    // Apply the browser interaction
+    if (result && result != selection)
+    {
+        const omega::TextureHandle handle{result->index, result->generation};
+
+        m_selection.set(handle);
+
+        m_last_selected = handle;
         m_preview_layer = 0;
+    }
 
     ImGui::PopID();
 }
@@ -170,21 +193,15 @@ void TextureAssetsPanel::render_overview()
     }
 }
 
-void TextureAssetsPanel::render_toolbar()
+void TextureAssetsPanel::render_toolbar(omega::TextureHandle selected)
 {
     m_browser.render_toolbar();
 
     ImGui::SameLine();
+
     ImGui::Checkbox("Resident Only", &m_resident_only);
 
-    const auto& selected = m_browser.selected();
-
-    if (!selected)
-        return;
-
-    const omega::TextureHandle handle{selected->index, selected->generation};
-
-    const auto* data = m_textures.get(handle);
+    const auto* data = m_textures.get(selected);
     if (!data || data->asset.array_layers <= 1)
         return;
 
@@ -195,6 +212,7 @@ void TextureAssetsPanel::render_toolbar()
     ImGui::SameLine();
 
     ImGui::SetNextItemWidth(140.0f);
+
     ImGui::SliderInt("Layer", &m_preview_layer, 0, max_layer);
 }
 
@@ -208,27 +226,11 @@ bool TextureAssetsPanel::select(omega::TextureHandle handle)
     if (!m_textures.get(handle))
         return false;
 
-    const auto key = widgets::asset_browser_key(handle);
-
-    if (m_browser.selected() != key)
-        m_preview_layer = 0;
-
     m_resident_only = false;
 
-    m_browser.select(key);
+    m_selection.set(handle);
 
     return true;
-}
-
-omega::TextureHandle TextureAssetsPanel::selected() const
-{
-    const auto& selection = m_browser.selected();
-    if (!selection || selection->type != typeid(omega::TextureHandle))
-        return {};
-
-    const omega::TextureHandle handle{selection->index, selection->generation};
-
-    return m_textures.get(handle) ? handle : omega::TextureHandle{};
 }
 
 std::optional<ImTextureID> TextureAssetsPanel::get_thumbnail(omega::TextureHandle handle, uint32_t array_layer)

@@ -3,6 +3,8 @@
 
 #include <omega/core/entity/entity.hpp>
 
+#include <omega_editor/selection/selection.hpp>
+
 #include <omega_editor/layout/camera_viewport.hpp>
 #include <omega_editor/layout/panel.hpp>
 #include <omega_editor/layout/panel_slot.hpp>
@@ -12,13 +14,16 @@
 
 #include <omega_editor/panels/editor_camera_panel.hpp>
 #include <omega_editor/panels/hierarchy_panel.hpp>
-#include <omega_editor/panels/inspection_panel.hpp>
 #include <omega_editor/panels/performance_panel.hpp>
 #include <omega_editor/panels/render_features_panel.hpp>
 #include <omega_editor/panels/texture_assets_panel.hpp>
 #include <omega_editor/panels/material_assets_panel.hpp>
-#include <omega_editor/panels/material_inspection_panel.hpp>
-#include <omega_editor/panels/texture_inspection_panel.hpp>
+
+#include <omega_editor/selection/selection.hpp>
+#include <omega_editor/inspectors/entity_inspector.hpp>
+#include <omega_editor/inspectors/texture_inspector.hpp>
+#include <omega_editor/inspectors/material_inspector.hpp>
+#include <omega_editor/panels/inspector_panel.hpp>
 
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega_editor/render_feature_editor/render_feature_editor_registry.hpp>
@@ -97,7 +102,9 @@ class Editor
 
     void begin_preview_frame();
 
-    omega::Entity m_selected_entity;
+    EditorSelection m_selection;
+    Selection m_last_selection;
+    void validate_selection();
 
     void create_editor_camera();
     omega::Entity m_camera_entity;
@@ -125,15 +132,16 @@ class Editor
     EditorCameraController m_editor_camera_controller;
     void update_editor_camera();
 
-    HierarchyPanel m_hierarchy_content{m_engine, m_selected_entity, m_camera_entity, m_component_editors};
-    InspectionPanel m_inspection_content{m_engine, m_selected_entity, m_component_editors};
+    HierarchyPanel m_hierarchy_content{m_engine, m_selection, m_camera_entity, m_component_editors};
+    EntityInspector m_entity_inspector{m_engine, m_component_editors};
+    TextureInspector m_texture_inspector{m_engine.graphics().textures(), m_engine.graphics().gpu_textures()};
+    MaterialInspector m_material_inspector{m_engine.graphics().materials()};
+    InspectorPanel m_inspector_content{m_selection, m_entity_inspector, m_texture_inspector, m_material_inspector};
     EditorCameraPanel m_editor_camera_content{m_engine, m_camera_entity, m_editor_camera_controls, m_component_editors};
     PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(), m_engine.graphics().gpu_memory_monitor()};
     RenderFeaturesPanel m_render_features_content{m_render_feature_editors};
-    TextureAssetsPanel m_texture_assets_content{m_engine.graphics().textures(), m_engine.graphics().gpu_textures()};
-    MaterialAssetsPanel m_material_assets_content{m_engine.graphics().materials(), m_engine.graphics().materials_usage(), m_material_editors};
-    MaterialInspectionPanel m_material_inspection_content{m_engine.graphics().materials(), m_engine.graphics().textures(), m_material_editors, m_material_assets_content};
-    TextureInspectionPanel m_texture_inspection_content{m_engine.graphics().textures(), m_engine.graphics().gpu_textures(), m_texture_assets_content};
+    TextureAssetsPanel m_texture_assets_content{m_engine.graphics().textures(), m_engine.graphics().gpu_textures(), m_selection};
+    MaterialAssetsPanel m_material_assets_content{m_engine.graphics().materials(), m_engine.graphics().materials_usage(), m_material_editors, m_selection};
 
     void render_panels(const PanelBounds& work_area);
 

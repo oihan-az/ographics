@@ -99,51 +99,33 @@ void AssetBrowser::render_toolbar()
     }
 }
 
-void AssetBrowser::select(const AssetBrowserKey& key)
+std::optional<AssetBrowserKey> AssetBrowser::render(const std::vector<AssetBrowserItem>& items,
+                                                    std::initializer_list<const char*> columns,
+                                                    std::optional<AssetBrowserKey> selection,
+                                                    const AssetPreviewProvider& preview,
+                                                    const AssetDragSource& drag_source)
 {
-    m_selected = key;
-}
-
-const std::optional<AssetBrowserKey>& AssetBrowser::selected() const
-{
-    return m_selected;
-}
-
-void AssetBrowser::clear_selection()
-{
-    m_selected.reset();
-}
-
-void AssetBrowser::render(const std::vector<AssetBrowserItem>& items, std::initializer_list<const char*> columns,
-                          const AssetPreviewProvider& preview, const AssetDragSource& drag_source)
-{
-    if (m_selected)
-    {
-        const bool exists = std::any_of(items.begin(), items.end(),
-                                        [this](const AssetBrowserItem& item) { return item.key == *m_selected; });
-
-        if (!exists)
-            m_selected.reset();
-    }
-
     ImGui::PushID(this);
 
     switch (m_view_mode)
     {
     case ViewMode::List:
-        render_list(items, columns, preview, drag_source);
+        render_list(items, columns, selection, preview, drag_source);
         break;
 
     case ViewMode::Grid:
-        render_grid(items, columns, preview, drag_source);
+        render_grid(items, columns, selection, preview, drag_source);
         break;
     }
 
     ImGui::PopID();
+
+    return selection;
 }
 
 void AssetBrowser::render_list(const std::vector<AssetBrowserItem>& items, std::initializer_list<const char*> columns,
-                               const AssetPreviewProvider& preview, const AssetDragSource& drag_source)
+                               std::optional<AssetBrowserKey>& selection, const AssetPreviewProvider& preview,
+                               const AssetDragSource& drag_source)
 {
     constexpr ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
                                       ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY |
@@ -191,14 +173,14 @@ void AssetBrowser::render_list(const std::vector<AssetBrowserItem>& items, std::
             ImGui::Dummy(ImVec2(preview_size, preview_size));
             ImGui::SameLine();
 
-            const bool selected = m_selected && *m_selected == item.key;
+            const bool selected = selection && *selection == item.key;
 
             {
                 const Fonts::ScopedFont font(Fonts::medium());
 
                 if (ImGui::Selectable(item.name.c_str(), selected, ImGuiSelectableFlags_None, ImVec2(0.0f, preview_size)))
                 {
-                    m_selected = item.key;
+                    selection = item.key;
                 }
             }
 
@@ -232,7 +214,8 @@ void AssetBrowser::render_list(const std::vector<AssetBrowserItem>& items, std::
 }
 
 void AssetBrowser::render_grid(const std::vector<AssetBrowserItem>& items, std::initializer_list<const char*> columns,
-                               const AssetPreviewProvider& preview, const AssetDragSource& drag_source)
+                               std::optional<AssetBrowserKey>& selection, const AssetPreviewProvider& preview,
+                               const AssetDragSource& drag_source)
 {
     if (!ImGui::BeginChild("AssetGrid", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None,
                            ImGuiWindowFlags_AlwaysVerticalScrollbar))
@@ -271,14 +254,15 @@ void AssetBrowser::render_grid(const std::vector<AssetBrowserItem>& items, std::
 
         if (ImGui::InvisibleButton("##AssetCard", ImVec2(card_width, card_height)))
         {
-            m_selected = item.key;
+            selection = item.key;
         }
 
         if (drag_source)
             drag_source(item.key);
 
         const bool hovered = ImGui::IsItemHovered();
-        const bool selected = m_selected && *m_selected == item.key;
+
+        const bool selected = selection && *selection == item.key;
 
         if (ImGui::IsItemVisible())
         {

@@ -1,8 +1,8 @@
-#ifndef OMEGA_EDITOR_PANEL_INSPECTION_HPP
-#define OMEGA_EDITOR_PANEL_INSPECTION_HPP
+#ifndef OMEGA_EDITOR_ENTITY_INSPECTOR_HPP
+#define OMEGA_EDITOR_ENTITY_INSPECTOR_HPP
 
 #include <omega/core/entity/entity.hpp>
-#include <omega_editor/layout/panel_content.hpp>
+
 #include <omega_editor/component_editor/component_editor.hpp>
 #include <omega_editor/component_editor/component_editor_context.hpp>
 #include <omega_editor/widgets/entity_rename.hpp>
@@ -21,21 +21,20 @@ namespace omega_editor
 {
 
 class ComponentEditorRegistry;
-class PanelSlot;
 
-class InspectionPanel : public PanelContent
+class EntityInspector
 {
   public:
-    InspectionPanel(omega::Engine& engine, omega::Entity& selected_entity, ComponentEditorRegistry& registry);
+    EntityInspector(omega::Engine& engine, ComponentEditorRegistry& registry);
 
-    const char* title() const override;
-    void render() override;
+    void render(omega::Entity entity);
 
     void set_context(ComponentEditorContext ctx);
 
+    void reset();
+
   private:
     omega::Engine& m_engine;
-    omega::Entity& m_selected_entity;
     ComponentEditorRegistry& m_registry;
 
     enum class ComponentAction
@@ -46,8 +45,11 @@ class InspectionPanel : public PanelContent
     };
 
     ComponentAction m_pending_action = ComponentAction::None;
+
     std::optional<std::type_index> m_pending_type;
+
     bool m_confirmation_open = false;
+
     std::optional<std::type_index> m_navigation_target;
 
     std::optional<ComponentEditorContext> m_context;
@@ -59,4 +61,4 @@ class InspectionPanel : public PanelContent
 
 } // namespace omega_editor
 
-#endif // OMEGA_EDITOR_PANEL_INSPECTION_HPP
+#endif // OMEGA_EDITOR_ENTITY_INSPECTOR_HPP

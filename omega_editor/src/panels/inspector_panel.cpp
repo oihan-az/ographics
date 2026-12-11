@@ -1,0 +1,99 @@
+#include <omega_editor/panels/inspector_panel.hpp>
+
+#include <omega_editor/inspectors/entity_inspector.hpp>
+#include <omega_editor/inspectors/material_inspector.hpp>
+#include <omega_editor/inspectors/texture_inspector.hpp>
+
+#include <omega_editor/ui/fonts.hpp>
+
+#include <imgui.h>
+
+#include <algorithm>
+
+namespace omega_editor
+{
+
+InspectorPanel::InspectorPanel(const EditorSelection& selection, EntityInspector& entity_inspector,
+                               TextureInspector& texture_inspector, MaterialInspector& material_inspector)
+    : m_selection(selection), m_entity_inspector(entity_inspector), m_texture_inspector(texture_inspector),
+      m_material_inspector(material_inspector)
+{
+}
+
+const char* InspectorPanel::title() const
+{
+    return "Inspector";
+}
+
+void InspectorPanel::render()
+{
+    // Snapshot the selection because inspectors can
+    // navigate to another object during rendering
+    const Selection selection = m_selection.get();
+
+    const auto* entity = std::get_if<omega::Entity>(&selection);
+
+    const std::optional<omega::Entity> current_entity = entity ? std::optional<omega::Entity>{*entity} : std::nullopt;
+
+    // Entity inspector
+    ImGui::PushID("EntityInspector");
+
+    if (current_entity != m_last_entity)
+    {
+        m_entity_inspector.reset();
+
+        m_last_entity = current_entity;
+    }
+
+    if (entity)
+    {
+        m_entity_inspector.render(*entity);
+
+        ImGui::PopID();
+        return;
+    }
+
+    ImGui::PopID();
+
+    // Texture inspector
+    if (const auto* texture = std::get_if<omega::TextureHandle>(&selection))
+    {
+        ImGui::PushID("TextureInspector");
+
+        m_texture_inspector.render(*texture);
+
+        ImGui::PopID();
+        return;
+    }
+
+    // Material inspector
+    if (const auto* material = std::get_if<MaterialSelection>(&selection))
+    {
+        ImGui::PushID("MaterialInspector");
+
+        m_material_inspector.render(material->key);
+
+        ImGui::PopID();
+        return;
+    }
+
+    render_empty_state();
+}
+
+void InspectorPanel::render_empty_state() const
+{
+    const Fonts::ScopedFont font(Fonts::medium());
+
+    const char* message = "No object selected";
+
+    const ImVec2 available = ImGui::GetContentRegionAvail();
+    const ImVec2 text_size = ImGui::CalcTextSize(message);
+    const ImVec2 cursor = ImGui::GetCursorPos();
+
+    ImGui::SetCursorPos(ImVec2(cursor.x + std::max(0.0f, (available.x - text_size.x) * 0.5f),
+                               cursor.y + std::max(0.0f, (available.y - text_size.y) * 0.5f)));
+
+    ImGui::TextDisabled("%s", message);
+}
+
+} // namespace omega_editor

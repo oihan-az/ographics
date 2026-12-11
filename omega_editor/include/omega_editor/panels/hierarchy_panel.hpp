@@ -4,6 +4,7 @@
 #include <omega/core/entity/entity.hpp>
 #include <omega_editor/layout/panel_content.hpp>
 #include <omega_editor/widgets/entity_rename.hpp>
+#include <omega_editor/selection/selection.hpp>
 
 #include <optional>
 #include <unordered_set>
@@ -24,7 +25,7 @@ class ComponentEditorRegistry;
 class HierarchyPanel : public PanelContent
 {
   public:
-    HierarchyPanel(omega::Engine& engine, omega::Entity& selected_entity, omega::Entity& excluded_entity,
+    HierarchyPanel(omega::Engine& engine, EditorSelection& selection, omega::Entity& excluded_entity,
                    ComponentEditorRegistry& registry);
 
     const char* title() const override;
@@ -50,8 +51,10 @@ class HierarchyPanel : public PanelContent
     };
 
     omega::Engine& m_engine;
-    omega::Entity& m_selected_entity;
+    EditorSelection& m_selection;
     omega::Entity& m_excluded_entity;
+
+    omega::Entity selected_entity() const;
 
     std::optional<PendingDelete> m_pending_delete;
     std::optional<PendingReparent> m_pending_reparent;

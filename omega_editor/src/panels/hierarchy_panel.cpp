@@ -12,24 +12,15 @@
 #include <imgui.h>
 
 #include <algorithm>
-#include <cstdio>
+#include <string_view>
+#include <utility>
+#include <variant>
 
 namespace omega_editor
 {
 
 namespace
 {
-
-bool entity_exists(omega::Engine& engine, omega::Entity entity)
-{
-    for (omega::Entity current : engine.entities())
-    {
-        if (current == entity)
-            return true;
-    }
-
-    return false;
-}
 
 bool is_in_subtree(omega::HierarchySystem& hierarchy, omega::Entity root, omega::Entity entity)
 {
@@ -154,12 +145,20 @@ bool entity_menu_item(const char* label, omega_editor::icons::DrawIcon icon, flo
 
 } // namespace
 
-HierarchyPanel::HierarchyPanel(omega::Engine& engine, omega::Entity& selected_entity, omega::Entity& excluded_entity,
+HierarchyPanel::HierarchyPanel(omega::Engine& engine, EditorSelection& selection, omega::Entity& excluded_entity,
                                ComponentEditorRegistry& registry)
-    : m_engine(engine),
-      m_selected_entity(selected_entity), m_excluded_entity(excluded_entity),
-      m_registry(registry)
+    : m_engine(engine), m_selection(selection), m_excluded_entity(excluded_entity), m_registry(registry)
 {
+}
+
+omega::Entity HierarchyPanel::selected_entity() const
+{
+    if (const auto* entity = std::get_if<omega::Entity>(&m_selection.get()))
+    {
+        return *entity;
+    }
+
+    return {};
 }
 
 const char* HierarchyPanel::title() const
@@ -208,7 +207,6 @@ void HierarchyPanel::render_toolbar()
 void HierarchyPanel::render()
 {
     omega::HierarchySystem& hierarchy = m_engine.hierarchy();
-    omega::ComponentSystem& components = m_engine.components();
 
     render_toolbar();
 
@@ -227,8 +225,10 @@ void HierarchyPanel::render()
 
     rebuild_search_results(hierarchy);
 
+    const omega::Entity selected = selected_entity();
+
     // Cancel a rename when the selection changes
-    if (!m_rename.active(m_selected_entity) || !m_engine.entities().is_alive(m_selected_entity))
+    if (!m_rename.active(selected) || !m_engine.entities().is_alive(selected))
     {
         m_rename.cancel();
     }
@@ -236,10 +236,9 @@ void HierarchyPanel::render()
     // Process pending rename request
     if (const auto requested = std::exchange(m_rename_request, std::nullopt))
     {
-        if (*requested == m_selected_entity && m_engine.entities().is_alive(*requested) &&
-            is_entity_visible(*requested))
+        if (*requested == selected && m_engine.entities().is_alive(*requested) && is_entity_visible(*requested))
         {
-            m_rename.begin(*requested, components);
+            m_rename.begin(*requested, m_engine.components());
         }
     }
 
@@ -338,24 +337,20 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
     const float indentation = depth * indent_step;
 
     const float row_width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
-
     const ImVec2 row_min = ImGui::GetCursorScreenPos();
-
     const ImVec2 row_max(row_min.x + row_width, row_min.y + row_height);
 
     const float center_y = (row_min.y + row_max.y) * 0.5f;
-
     const float content_x = row_min.x + padding + indentation;
 
     const float name_x = content_x + (icon_size + spacing) * 2.0f;
 
     const ImVec2 disclosure_min(content_x, row_min.y);
-
     const ImVec2 disclosure_max(content_x + icon_size + spacing, row_max.y);
 
     const bool renaming = m_rename.active(entity);
 
-    const bool was_selected = m_selected_entity == entity;
+    const bool was_selected = selected_entity() == entity;
 
     // Row interaction
     if (renaming)
@@ -386,12 +381,12 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
             }
             else
             {
-                m_selected_entity = entity;
+                m_selection.set(entity);
             }
         }
     }
 
-    const bool selected = m_selected_entity == entity;
+    const bool selected = selected_entity() == entity;
 
     const bool row_visible = ImGui::IsItemVisible();
 
@@ -526,7 +521,7 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
         // Context menu
         if (ImGui::BeginPopupContextItem("EntityContextMenu"))
         {
-            m_selected_entity = entity;
+            m_selection.set(entity);
 
             const ImGuiStyle& style = ImGui::GetStyle();
 
@@ -591,7 +586,10 @@ void HierarchyPanel::render_empty_space(bool has_entities, bool show_root_hint)
 
     // Deselect when clicking empty space
     if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
-        m_selected_entity = omega::Entity{};
+    {
+        if (std::holds_alternative<omega::Entity>(m_selection.get()))
+            m_selection.clear();
+    }
 
     const ImGuiPayload* active_payload = ImGui::GetDragDropPayload();
 
@@ -695,9 +693,10 @@ void HierarchyPanel::delete_entity(const PendingDelete& action)
         return;
 
     // Pending destruction already invalidates the entity
-    if (!entities.is_valid(m_selected_entity))
+    const omega::Entity selected = selected_entity();
+    if (selected.is_valid() && !entities.is_valid(selected))
     {
-        m_selected_entity = omega::Entity{};
+        m_selection.clear();
 
         m_rename.cancel();
         m_rename_request.reset();
@@ -706,7 +705,8 @@ void HierarchyPanel::delete_entity(const PendingDelete& action)
 
 void HierarchyPanel::apply_pending_actions()
 {
-    omega::HierarchySystem& hierarchy = m_engine.hierarchy();
+    auto& entities = m_engine.entities();
+    auto& hierarchy = m_engine.hierarchy();
 
     // Reparent entity
     if (m_pending_reparent)
@@ -715,14 +715,13 @@ void HierarchyPanel::apply_pending_actions()
 
         m_pending_reparent.reset();
 
-        if (entity_exists(m_engine, action.entity))
+        if (entities.is_alive(action.entity))
         {
             if (action.parent)
             {
                 const omega::Entity parent = *action.parent;
 
-                const bool valid_parent =
-                    entity_exists(m_engine, parent) && !is_in_subtree(hierarchy, action.entity, parent);
+                const bool valid_parent = entities.is_alive(parent) && !is_in_subtree(hierarchy, action.entity, parent);
 
                 if (valid_parent)
                 {
