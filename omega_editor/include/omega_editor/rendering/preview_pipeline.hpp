@@ -38,6 +38,10 @@ class PreviewPipeline : public orenderer::RenderPipeline
     void set_material(omega::MaterialHandle<omega::PbrOpaqueMaterial> material);
     void set_mesh(omega::MeshHandle mesh);
 
+    void set_material_preview(omega::MaterialHandle<omega::PbrOpaqueMaterial> material);
+    bool set_mesh_preview(omega::MeshHandle mesh);
+    bool supports_mesh_preview(omega::MeshHandle mesh) const;
+
     void set_copy_target(ogfx::Image* image);
 
     bool copy_recorded() const;
@@ -50,6 +54,16 @@ class PreviewPipeline : public orenderer::RenderPipeline
   private:
 
     omega::MeshHandle m_mesh;
+
+    omega::GraphicsSystem* m_graphics = nullptr;
+
+    omega::MeshHandle m_sphere_mesh;
+
+    omega::Matrix4 m_model{1.0f};
+
+    omega::MeshHandle m_framed_mesh;
+
+    omega::Matrix4 m_framed_mesh_model{1.0f};
 
     omega::RenderExtent m_extent{256, 256};
 

@@ -72,13 +72,11 @@ std::optional<MaterialThumbnailCache::Key> MaterialThumbnailCache::select_reques
     return std::nullopt;
 }
 
-void MaterialThumbnailCache::prepare_render(PreviewPipeline& pipeline)
+bool MaterialThumbnailCache::prepare_render(PreviewPipeline& pipeline)
 {
     pipeline.set_copy_target(nullptr);
 
     const auto& materials = m_graphics.materials();
-
-    m_cache.collect_unused([this](const Key& material) { return is_valid(material); });
 
     const auto material = select_request();
 
@@ -89,7 +87,7 @@ void MaterialThumbnailCache::prepare_render(PreviewPipeline& pipeline)
         m_request.reset();
         m_target.reset();
 
-        return;
+        return false;
     }
 
     const uint64_t revision = materials.revision();
@@ -103,6 +101,7 @@ void MaterialThumbnailCache::prepare_render(PreviewPipeline& pipeline)
         const omega::RenderExtent extent = pipeline.extent();
 
         ThumbnailImageDesc desc{};
+
         desc.width = extent.width;
         desc.height = extent.height;
         desc.format = ogfx::Format::RGBA16_FLOAT;
@@ -114,12 +113,14 @@ void MaterialThumbnailCache::prepare_render(PreviewPipeline& pipeline)
     {
         set_preview_material(pipeline, std::nullopt);
 
-        return;
+        return false;
     }
 
     set_preview_material(pipeline, material);
 
     pipeline.set_copy_target(m_target->image.get());
+
+    return true;
 }
 
 void MaterialThumbnailCache::finish_render(PreviewPipeline& pipeline, uint32_t frame_index)
@@ -130,18 +131,19 @@ void MaterialThumbnailCache::finish_render(PreviewPipeline& pipeline, uint32_t f
 
     pipeline.set_copy_target(nullptr);
 
-    if (!copied)
-        return;
+    if (copied)
+    {
+        assert(m_request);
+        assert(m_target);
+        assert(!m_pending[frame_index]);
 
-    assert(m_request);
-    assert(m_target);
-    assert(!m_pending[frame_index]);
+        m_pending[frame_index].emplace(PendingThumbnail{*m_request, std::move(m_target)});
 
-    // The preview submission now owns the image until its fence signals
-    m_pending[frame_index].emplace(PendingThumbnail{*m_request, std::move(m_target)});
+        m_request.reset();
+    }
 
-    m_request.reset();
-
+    // Always release the pipeline binding
+    // A mesh preview may use it next
     set_preview_material(pipeline, std::nullopt);
 }
 
@@ -190,11 +192,11 @@ void MaterialThumbnailCache::begin_frame(uint32_t frame_index)
 
     m_priority.reset();
 
-    // The engine has already waited for this frame slot
     m_cache.begin_frame(frame_index);
 
-    // The editor has also waited for the corresponding preview fence
     complete_thumbnail(frame_index);
+
+    m_cache.collect_unused([this](const Key& material) { return is_valid(material); });
 }
 
 void MaterialThumbnailCache::clear(PreviewPipeline& pipeline)

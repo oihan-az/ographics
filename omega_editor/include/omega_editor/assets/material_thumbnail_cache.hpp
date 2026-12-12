@@ -42,7 +42,7 @@ class MaterialThumbnailCache
 
     std::optional<ImTextureID> get_thumbnail(const Key& material, bool priority = false);
 
-    void prepare_render(PreviewPipeline& pipeline);
+    bool prepare_render(PreviewPipeline& pipeline);
     void finish_render(PreviewPipeline& pipeline, uint32_t frame_index);
 
     void clear(PreviewPipeline& pipeline);

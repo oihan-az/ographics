@@ -12,6 +12,7 @@
 
 #include <map>
 #include <utility>
+#include <variant>
 
 namespace omega
 {
@@ -132,9 +133,6 @@ ImportedMesh convert_mesh(const aiMesh& source)
     return result;
 }
 
-constexpr uint32_t invalid_texture_index = std::numeric_limits<uint32_t>::max();
-
-
 enum class MaterialTextureColorSpace
 {
     Linear,
@@ -151,28 +149,16 @@ class TextureImportRegistry
 
     uint32_t load(const aiMaterial& material, aiTextureType type, MaterialTextureColorSpace color_space)
     {
-        const auto path = get_texture_path(material, type);
-
-        if (path.empty())
+        const auto source = get_texture_source(material, type);
+        if (!source)
             return invalid_imported_index;
 
-        const TextureKey key{path, color_space};
-
+        const TextureKey key{*source, color_space};
         if (const auto it = m_indices.find(key); it != m_indices.end())
             return it->second;
 
-        // Embedded textures are not supported yet
-        aiString source_path;
-
-        if (material.GetTexture(type, 0, &source_path) != AI_SUCCESS)
-            return invalid_imported_index;
-
-        if (m_scene.GetEmbeddedTexture(source_path.C_Str()))
-            return invalid_imported_index;
-
         TextureAsset texture;
-
-        if (!TextureLoader::load(path, texture))
+        if (!load_texture(*source, texture))
             return invalid_imported_index;
 
         if (color_space == MaterialTextureColorSpace::SRGB)
@@ -200,36 +186,109 @@ class TextureImportRegistry
         return index;
     }
 
+    bool load_embedded_texture(const aiTexture& source, TextureAsset& texture) const
+    {
+        if (!source.pcData || source.mWidth == 0)
+            return false;
+
+        // Encoded image data
+        if (source.mHeight == 0)
+        {
+            const auto* data = reinterpret_cast<const std::byte*>(source.pcData);
+
+            return TextureLoader::load(std::span<const std::byte>{data, source.mWidth}, texture);
+        }
+
+        // Uncompressed BGRA8 texels
+        constexpr size_t bytes_per_pixel = 4;
+        const uint64_t pixel_count = static_cast<uint64_t>(source.mWidth) * source.mHeight;
+        if (pixel_count > std::numeric_limits<size_t>::max() / bytes_per_pixel)
+            return false;
+
+        TextureAsset result;
+
+        result.type = ogfx::ImageType::Image2D;
+        result.format = ogfx::Format::RGBA8_UNORM;
+        result.width = source.mWidth;
+        result.height = source.mHeight;
+        result.depth = 1;
+        result.mip_levels = std::bit_width(std::max(result.width, result.height));
+        result.array_layers = 1;
+
+        TextureSubresource subresource;
+        subresource.data.resize(static_cast<size_t>(pixel_count) * bytes_per_pixel);
+
+        auto* destination = reinterpret_cast<uint8_t*>(subresource.data.data());
+
+        for (size_t i = 0; i < pixel_count; ++i)
+        {
+            const aiTexel& texel = source.pcData[i];
+
+            destination[i * 4 + 0] = texel.r;
+            destination[i * 4 + 1] = texel.g;
+            destination[i * 4 + 2] = texel.b;
+            destination[i * 4 + 3] = texel.a;
+        }
+
+        result.subresources.push_back(std::move(subresource));
+
+        texture = std::move(result);
+        return true;
+    }
+
     uint32_t find(const aiMaterial& material, aiTextureType type, MaterialTextureColorSpace color_space) const
     {
-        const auto path = get_texture_path(material, type);
-
-        if (path.empty())
+        const auto source = get_texture_source(material, type);
+        if (!source)
             return invalid_imported_index;
 
-        const TextureKey key{path, color_space};
+        const TextureKey key{*source, color_space};
 
         const auto it = m_indices.find(key);
-
         return it != m_indices.end() ? it->second : invalid_imported_index;
     }
 
   private:
-    using TextureKey = std::pair<std::filesystem::path, MaterialTextureColorSpace>;
+    using TextureSource = std::variant<std::filesystem::path, uint32_t>;
+    using TextureKey = std::pair<TextureSource, MaterialTextureColorSpace>;
 
-    std::filesystem::path get_texture_path(const aiMaterial& material, aiTextureType type) const
+    std::optional<TextureSource> get_texture_source(const aiMaterial& material, aiTextureType type) const
     {
         aiString source;
-
         if (material.GetTexture(type, 0, &source) != AI_SUCCESS)
-            return {};
+            return std::nullopt;
 
+        // Resolve embedded textures before treating the source as a path
+        const auto [embedded, embedded_index] = m_scene.GetEmbeddedTextureAndIndex(source.C_Str());
+        if (embedded && embedded_index >= 0)
+            return TextureSource{static_cast<uint32_t>(embedded_index)};
+
+        // Invalid embedded texture reference
+        if (source.C_Str()[0] == '*')
+            return std::nullopt;
+
+        // External texture
         std::filesystem::path path(source.C_Str());
-
         if (path.is_relative())
             path = m_directory / path;
 
-        return path.lexically_normal();
+        return TextureSource{path.lexically_normal()};
+    }
+
+    bool load_texture(const TextureSource& source, TextureAsset& texture) const
+    {
+        if (const auto* path = std::get_if<std::filesystem::path>(&source))
+        {
+            return TextureLoader::load(*path, texture);
+        }
+
+        const uint32_t index = std::get<uint32_t>(source);
+        if (index >= m_scene.mNumTextures || !m_scene.mTextures || !m_scene.mTextures[index])
+        {
+            return false;
+        }
+
+        return load_embedded_texture(*m_scene.mTextures[index], texture);
     }
 
     const aiScene& m_scene;
@@ -273,6 +332,10 @@ ImportedPbrOpaqueMaterial convert_material(const aiMaterial& source, const Textu
     if (source.Get(AI_MATKEY_GLTF_ALPHAMODE, alpha_mode) == AI_SUCCESS)
         result.alpha_mask = std::string_view(alpha_mode.C_Str()) == "MASK";
 
+    float alpha_cutoff = 0.5f;
+    if (source.Get(AI_MATKEY_GLTF_ALPHACUTOFF, alpha_cutoff) == AI_SUCCESS)
+        result.alpha_cutoff = alpha_cutoff;
+
     float metallic = 1.0f;
     if (source.Get(AI_MATKEY_METALLIC_FACTOR, metallic) == AI_SUCCESS)
         result.metallic_factor = metallic;
@@ -309,6 +372,8 @@ ImportedModel ModelImporter::import(const std::filesystem::path& path)
     constexpr unsigned int flags = aiProcess_Triangulate | 
                                    aiProcess_GenSmoothNormals | 
                                    aiProcess_CalcTangentSpace |
+                                   aiProcess_JoinIdenticalVertices | 
+                                   aiProcess_FindInstances |
                                    aiProcess_ValidateDataStructure;
 
     const aiScene* scene = importer.ReadFile(path.string(), flags);

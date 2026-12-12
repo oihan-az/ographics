@@ -2,18 +2,176 @@
 
 #include <omega/material/materials/opaque_material_gpu_traits.hpp>
 #include <omega/core/math/angle.hpp>
+#include <omega/mesh/mesh_system.hpp>
+#include <omega/mesh/vertex.hpp>
 
 #include <ogfx/commands/transfer_commands.hpp>
 #include <ogfx/commands/barrier_commands.hpp>
 #include <ogfx/command_buffer.hpp>
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <limits>
+#include <optional>
+#include <type_traits>
+
 namespace omega_editor
 {
 
+namespace
+{
+
+std::optional<omega::Matrix4> make_mesh_preview_model(const omega::MeshSystem& meshes, omega::MeshHandle handle)
+{
+    static_assert(std::is_trivially_copyable_v<omega::Vertex>);
+
+    const auto* mesh = meshes.get(handle);
+
+    if (!mesh || mesh->vertex_count == 0)
+        return std::nullopt;
+
+    const auto* layout = meshes.vertex_layout(mesh->layout);
+    const auto* group = meshes.layout_group(mesh->layout);
+
+    if (!layout || !group)
+        return std::nullopt;
+
+    const auto* page = group->page(mesh->allocation.page_index);
+
+    if (!page)
+        return std::nullopt;
+
+    const auto& allocation = mesh->allocation.allocation;
+
+    // Standard interleaved vertex stream.
+    if (layout->desc.bindings.size() != 1 || allocation.vertex_offsets.size() != 1)
+    {
+        return std::nullopt;
+    }
+
+    const uint64_t stride = layout->desc.bindings[0].stride;
+
+    if (stride != sizeof(omega::Vertex))
+        return std::nullopt;
+
+    const uint64_t offset = uint64_t(allocation.vertex_offsets[0]) * stride;
+
+    const uint64_t size = uint64_t(mesh->vertex_count) * stride;
+
+    const auto& source = page->vertex_data(0);
+
+    if (offset > source.size() || size > source.size() - offset)
+    {
+        return std::nullopt;
+    }
+
+    const double inf = std::numeric_limits<double>::infinity();
+
+    std::array<double, 3> minimum{inf, inf, inf};
+
+    std::array<double, 3> maximum{-inf, -inf, -inf};
+
+    for (uint32_t i = 0; i < mesh->vertex_count; ++i)
+    {
+        omega::Vertex vertex{};
+
+        std::memcpy(&vertex, source.data() + offset + uint64_t(i) * stride, sizeof(vertex));
+
+        const std::array<double, 3> position{vertex.position.x, vertex.position.y, vertex.position.z};
+
+        for (std::size_t axis = 0; axis < 3; ++axis)
+        {
+            if (!std::isfinite(position[axis]))
+                return std::nullopt;
+
+            minimum[axis] = std::min(minimum[axis], position[axis]);
+
+            maximum[axis] = std::max(maximum[axis], position[axis]);
+        }
+    }
+
+    std::array<double, 3> center{};
+    std::array<double, 3> half_extent{};
+
+    for (std::size_t axis = 0; axis < 3; ++axis)
+    {
+        center[axis] = (minimum[axis] + maximum[axis]) * 0.5;
+
+        half_extent[axis] = (maximum[axis] - minimum[axis]) * 0.5;
+    }
+
+    // Radius of the sphere enclosing the bounding box.
+    const double radius = std::hypot(half_extent[0], half_extent[1], half_extent[2]);
+
+    if (!std::isfinite(radius) || radius <= 0.0)
+        return std::nullopt;
+
+    constexpr double target_radius = 0.95;
+
+    const double scale = target_radius / radius;
+
+    if (!std::isfinite(scale) || scale > std::numeric_limits<float>::max() || static_cast<float>(scale) <= 0.0f)
+    {
+        return std::nullopt;
+    }
+
+    omega::Matrix4 normalization{1.0f};
+
+    for (std::size_t axis = 0; axis < 3; ++axis)
+    {
+        const double translation = -center[axis] * scale;
+
+        if (!std::isfinite(translation) || std::abs(translation) > std::numeric_limits<float>::max())
+        {
+            return std::nullopt;
+        }
+
+        normalization[axis][axis] = static_cast<float>(scale);
+
+        normalization[3][axis] = static_cast<float>(translation);
+    }
+
+    // Three-quarter view.
+    const float yaw_angle = omega::radians(35.0f);
+    const float pitch_angle = omega::radians(20.0f);
+
+    const float cy = std::cos(yaw_angle);
+    const float sy = std::sin(yaw_angle);
+
+    const float cx = std::cos(pitch_angle);
+    const float sx = std::sin(pitch_angle);
+
+    omega::Matrix4 yaw{1.0f};
+
+    yaw[0][0] = cy;
+    yaw[0][2] = -sy;
+    yaw[2][0] = sy;
+    yaw[2][2] = cy;
+
+    omega::Matrix4 pitch{1.0f};
+
+    pitch[1][1] = cx;
+    pitch[1][2] = sx;
+    pitch[2][1] = -sx;
+    pitch[2][2] = cx;
+
+    return pitch * yaw * normalization;
+}
+
+} // namespace
+
 void PreviewPipeline::setup(PreviewPipelineDesc& desc)
 {
+    m_graphics = &desc.graphics;
+
     m_material_usage = &desc.material_usage;
-    m_mesh = desc.graphics.sphere_mesh();
+
+    m_sphere_mesh = desc.graphics.sphere_mesh();
+
+    m_mesh = m_sphere_mesh;
+    m_model = omega::Matrix4{1.0f};
 
     StaticLightDataFeatureDesc light_desc{};
 
@@ -114,7 +272,7 @@ void PreviewPipeline::setup(PreviewPipelineDesc& desc)
             if (!m_material_data_feature->is_ready(frame_index, material->opaque_material))
                 return;
 
-            items.push_back({m_mesh, m_material, omega::Matrix4{1.0f}});
+            items.push_back({m_mesh, m_material, m_model});
 
             m_has_render_item = true;
         },
@@ -147,6 +305,51 @@ void PreviewPipeline::set_material(omega::MaterialHandle<omega::PbrOpaqueMateria
         m_material_usage->release_root(m_material);
 
     m_material = material;
+}
+
+void PreviewPipeline::set_material_preview(omega::MaterialHandle<omega::PbrOpaqueMaterial> material)
+{
+    set_mesh(m_sphere_mesh);
+
+    set_material(material);
+}
+
+bool PreviewPipeline::supports_mesh_preview(omega::MeshHandle mesh) const
+{
+    if (!m_graphics || !mesh.is_valid())
+        return false;
+
+    const auto& meshes = m_graphics->meshes();
+
+    const auto* data = meshes.get(mesh);
+    const auto* sphere = meshes.get(m_sphere_mesh);
+    if (!data || !sphere || data->vertex_count == 0)
+        return false;
+
+    return data->layout.value == sphere->layout.value;
+}
+
+bool PreviewPipeline::set_mesh_preview(omega::MeshHandle mesh)
+{
+    if (!supports_mesh_preview(mesh))
+        return false;
+
+    if (m_framed_mesh != mesh)
+    {
+        const auto model = make_mesh_preview_model(m_graphics->meshes(), mesh);
+        if (!model)
+            return false;
+
+        m_framed_mesh = mesh;
+
+        m_framed_mesh_model = *model;
+    }
+
+    m_mesh = mesh;
+
+    m_model = m_framed_mesh_model;
+
+    return true;
 }
 
 void PreviewPipeline::setup_camera()
@@ -183,6 +386,8 @@ void PreviewPipeline::setup_camera()
 void PreviewPipeline::set_mesh(omega::MeshHandle mesh)
 {
     m_mesh = mesh;
+
+    m_model = omega::Matrix4{1.0f};
 }
 
 orendergraph::ResourceHandle<ogfx::Image> PreviewPipeline::out_image() const

@@ -31,6 +31,8 @@ class MeshSystem
     const MeshLayoutGroup* layout_group(VertexLayoutId layout) const;
     const VertexLayout* vertex_layout(VertexLayoutId layout) const;
 
+    template <typename TCallback> void for_each(TCallback&& callback) const;
+
   private:
     struct MeshSlot
     {
@@ -52,6 +54,18 @@ class MeshSystem
     // Events
     EventSystem& m_events;
 };
+
+template <typename TCallback>
+void MeshSystem::for_each(TCallback&& callback) const
+{
+    for (const MeshSlot& slot : m_mesh_slots)
+    {
+        if (!slot.occupied)
+            continue;
+
+        callback(slot.data.handle, slot.data);
+    }
+}
 
 } // namespace omega
 

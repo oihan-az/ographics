@@ -386,6 +386,10 @@ void GpuMeshSystem::process_pending_requests()
 
         slot.pending = false;
 
+        // Cancel residency requests for released CPU meshes
+        if (slot.requested_resident && m_mesh_system.get(handle) == nullptr)
+            slot.requested_resident = false;
+
         if (slot.requested_resident)
         {
             // Keep the request pending if upload fails

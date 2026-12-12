@@ -3,6 +3,7 @@
 
 #include <omega/core/entity/entity.hpp>
 #include <omega/texture/texture_handle.hpp>
+#include <omega/mesh/mesh_handle.hpp>
 
 #include <omega_editor/widgets/asset_browser.hpp>
 
@@ -19,7 +20,12 @@ struct MaterialSelection
     bool operator==(const MaterialSelection&) const = default;
 };
 
-using Selection = std::variant<std::monostate, omega::Entity, omega::TextureHandle, MaterialSelection>;
+using Selection = std::variant<
+    std::monostate,
+    omega::Entity,
+    omega::TextureHandle,
+    MaterialSelection,
+    omega::MeshHandle>;
 
 class EditorSelection
 {

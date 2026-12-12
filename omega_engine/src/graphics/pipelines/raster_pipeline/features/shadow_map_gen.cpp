@@ -1088,7 +1088,7 @@ void ShadowMapGen::add_node(orendergraph::RenderGraph& rg)
             desc.input_assembly.topology = ogfx::PrimitiveTopology::TriangleList;
             desc.input_assembly.primitive_restart_enable = false;
             desc.rasterization.polygon_mode = ogfx::PolygonMode::Fill;
-            desc.rasterization.cull_mode = ogfx::CullMode::Back;
+            desc.rasterization.cull_mode = ogfx::CullMode::None;
             desc.rasterization.front_face = ogfx::FrontFace::CounterClockwise;
             desc.multisampling.rasterization_samples = ogfx::SampleCount::Count1;
             desc.depth_stencil.depth_test_enable = true;
