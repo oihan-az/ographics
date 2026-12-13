@@ -11,7 +11,7 @@ struct AssetBudget
 {
     uint64_t cpu_bytes = 512ull * 1024 * 1024;
     uint64_t gpu_bytes = 512ull * 1024 * 1024;
-    uint64_t upload_bytes_per_update = 128ull * 1024 * 1024;
+    uint64_t upload_bytes_per_update = 64ull * 1024 * 1024;
     uint32_t max_cpu_jobs = 8;
 
     std::chrono::seconds cpu_idle{30};

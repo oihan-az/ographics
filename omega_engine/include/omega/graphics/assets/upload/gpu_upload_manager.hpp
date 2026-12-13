@@ -51,9 +51,24 @@ class GpuUploadManager
                      uint64_t staging_limit = 256ull  * 1024 * 1024);
     ~GpuUploadManager();
 
+    // Opens a new batch and its first recording
     Batch* begin();
+
+    // Starts another recording in the active batch
+    Batch* begin_item();
+
+    // Finalizes the current recording
+    void commit_item();
+
+    // Discards only the current recording
+    void discard_item();
+
+    // Submits every committed recording together
     GpuSubmissionTracker::Token submit();
+
+    // Discards the entire active batch
     void cancel();
+
     void drain();
     uint64_t committed_bytes() const;
 
@@ -63,14 +78,16 @@ class GpuUploadManager
         std::unique_ptr<ogfx::Buffer> buffer;
         std::byte* mapped = nullptr;
         uint64_t cursor = 0;
+        uint64_t committed_cursor = 0;
     };
 
     struct Slot
     {
         std::unique_ptr<ogfx::CommandPool> pool;
-        std::unique_ptr<ogfx::CommandBuffer> commands;
+        std::vector<std::unique_ptr<ogfx::CommandBuffer>> commands;
+        size_t recorded = 0;
         std::vector<Page> pages;
-        AssetUsageContext usage;
+        std::shared_ptr<AssetUsageContext> usage;
         GpuSubmissionTracker::Token token;
     };
 
@@ -85,6 +102,7 @@ class GpuUploadManager
     std::vector<Slot> m_slots;
     Slot* m_active = nullptr;
     std::unique_ptr<Batch> m_batch;
+    std::shared_ptr<AssetUsageContext> m_item_usage;
 };
 
 } // namespace omega

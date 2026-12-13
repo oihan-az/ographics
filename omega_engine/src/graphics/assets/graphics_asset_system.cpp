@@ -504,88 +504,194 @@ void GraphicsAssetSystem::schedule_cpu()
 
 void GraphicsAssetSystem::schedule_gpu()
 {
-    struct Candidate 
-    { 
-        Record* r; 
-        int priority; 
-        uint64_t bytes; 
+    struct Candidate
+    {
+        Record* r;
+        int priority;
+        uint64_t bytes;
         std::function<void(GpuUploadManager::Batch&)> stage;
-        std::function<void(GpuSubmissionTracker::Token)> submitted; 
-        std::function<void()> cancel; 
+        std::function<void(GpuSubmissionTracker::Token)> submitted;
+        std::function<void()> cancel;
     };
 
     std::vector<Candidate> candidates;
-    for_each_stream([&](auto& r)
+
+    for_each_stream(
+        [&](auto& r)
+        {
+            if (r.gpu_epoch != m_epoch || !r.cpu || r.gpu || r.uploading || r.info.gpu_job != AssetJobState::Queued)
+            {
+                return;
+            }
+
+            candidates.push_back({&r,
+                                  score(r.gpu_priority, r.first_gpu),
+                                  r.metadata.payload_bytes,
+                                  [this, &r](auto& batch)
+                                  {
+                                      const auto budget = available(m_budget.gpu_bytes, committed_gpu_bytes());
+                                      using R = std::remove_reference_t<decltype(r)>;
+                                      if constexpr (std::is_same_v<typename R::Payload, MeshAsset>)
+                                      {
+                                          r.uploading = m_mesh_backend.upload(*r.cpu, m_next_version++, batch, budget);
+                                      }
+                                      else
+                                      {
+                                          r.uploading =
+                                              m_texture_backend.upload(*r.cpu, m_next_version++, batch, budget);
+                                      }
+                                  },
+                                  [&r](auto token)
+                                  {
+                                      r.upload_token = std::move(token);
+
+                                      r.info.gpu_job = AssetJobState::Uploading;
+                                  },
+                                  [&r]() { r.uploading.reset(); }});
+        });
+
+    std::stable_sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) { return a.priority > b.priority; });
+
+    constexpr size_t max_assets_per_batch = 64;
+    uint64_t remaining = m_budget.upload_bytes_per_update;
+    std::vector<Candidate*> staged;
+    staged.reserve(max_assets_per_batch);
+
+    bool batch_open = false;
+
+    // Submit all successfully committed upload items
+    const auto flush = [&]()
     {
-        if (r.gpu_epoch != m_epoch || !r.cpu || r.gpu || r.uploading || r.info.gpu_job != AssetJobState::Queued) 
+        if (!batch_open)
             return;
 
-        candidates.push_back({&r,score(r.gpu_priority,r.first_gpu),r.metadata.payload_bytes,
-            [this,&r](auto& batch)
-            {
-                auto budget = available(m_budget.gpu_bytes,committed_gpu_bytes());
-                if constexpr (std::is_same_v<typename std::remove_reference_t<decltype(r)>::Payload, MeshAsset>)
-                    r.uploading = m_mesh_backend.upload(*r.cpu,m_next_version++,batch,budget);
-                else 
-                    r.uploading = m_texture_backend.upload(*r.cpu,m_next_version++,batch,budget);
-            },
-            [&r](auto token){r.upload_token=std::move(token);r.info.gpu_job=AssetJobState::Uploading;},
-            [&r]{r.uploading.reset();}});
-    });
+        if (staged.empty())
+        {
+            m_uploads.cancel();
+        }
+        else
+        {
+            const auto token = m_uploads.submit();
 
-    std::stable_sort(candidates.begin(),candidates.end(),[](const auto& a,const auto& b){return a.priority>b.priority;});
-    uint64_t remaining = m_budget.upload_bytes_per_update;
-    // A batch is atomic. If recording fails, reset it before releasing any
-    // allocation referenced by recorded commands. Previously selected jobs
-    // remain queued. Use one asset per batch to isolate allocation failures;
-    // all streams/subresources share staging pages within the batch.
-    for (auto& candidate : candidates)
+            // Every asset shares the same completion token
+            for (auto* candidate : staged)
+                candidate->submitted(token);
+        }
+
+        staged.clear();
+
+        batch_open = false;
+    };
+
+    // Discard one unsuccessful upload without affecting
+    // the other recorded uploads
+    const auto discard = [&](Candidate& candidate)
     {
-        if (!remaining) 
-            break;
+        m_uploads.discard_item();
 
-        const bool oversized = candidate.bytes > m_budget.upload_bytes_per_update;
-        if (candidate.bytes > remaining && (!oversized || remaining != m_budget.upload_bytes_per_update)) 
-            continue;
+        candidate.cancel();
 
-        auto* batch = m_uploads.begin(); 
-        if (!batch) 
-            break;
+        m_mesh_backend.trim();
+        m_texture_backend.trim();
+    };
 
-        try
+    try
+    {
+        size_t i = 0;
+
+        while (i < candidates.size() && remaining)
         {
-            candidate.stage(*batch);
-            auto token = m_uploads.submit();
-            candidate.submitted(std::move(token));
-            remaining = candidate.bytes >= remaining ? 0 : remaining - candidate.bytes;
+            auto& candidate = candidates[i];
+            const bool oversized = candidate.bytes > m_budget.upload_bytes_per_update;
+
+            // Allow one oversized upload when no upload
+            // budget has been consumed in this update
+            if (candidate.bytes > remaining && (!oversized || remaining != m_budget.upload_bytes_per_update))
+            {
+                ++i;
+
+                continue;
+            }
+
+            auto* item = batch_open ? m_uploads.begin_item() : m_uploads.begin();
+
+            // All upload contexts are in flight
+            if (!item)
+                break;
+
+            batch_open = true;
+
+            try
+            {
+                candidate.stage(*item);
+
+                m_uploads.commit_item();
+
+                staged.push_back(&candidate);
+
+                remaining = candidate.bytes >= remaining ? 0 : remaining - candidate.bytes;
+            }
+            catch (const StagingBudgetDeferred&)
+            {
+                discard(candidate);
+
+                const bool has_work = !staged.empty();
+
+                flush();
+
+                // No work was committed to this batch
+                // Wait for other submissions to complete
+                if (!has_work)
+                    break;
+
+                // Retry the same asset in a fresh batch
+                continue;
+            }
+            catch (const asset_detail::BudgetDeferred& e)
+            {
+                discard(candidate);
+
+                candidate.r->info.error = e.what();
+
+                m_gpu_admission_bytes = std::max(m_gpu_admission_bytes, candidate.bytes);
+
+                m_pressure_gpu = true;
+            }
+            catch (const std::exception& e)
+            {
+                discard(candidate);
+
+                candidate.r->info.gpu_job = AssetJobState::Failed;
+
+                candidate.r->info.error = e.what();
+            }
+
+            ++i;
+
+            if (staged.size() >= max_assets_per_batch)
+                flush();
         }
-        catch (const StagingBudgetDeferred& e)
-        {
-            m_uploads.cancel(); 
-            candidate.cancel(); 
-            candidate.r->info.error=e.what();
-            m_mesh_backend.trim(); 
-            m_texture_backend.trim();
-        }
-        catch (const asset_detail::BudgetDeferred& e)
-        {
-            m_uploads.cancel(); 
-            candidate.cancel(); 
-            candidate.r->info.error = e.what();
-            m_mesh_backend.trim(); 
-            m_texture_backend.trim();
-            m_gpu_admission_bytes = std::max(m_gpu_admission_bytes,candidate.bytes);
-            m_pressure_gpu = true;
-        }
-        catch (const std::exception& e)
-        {
-            m_uploads.cancel(); 
-            candidate.cancel();
-            candidate.r->info.gpu_job=AssetJobState::Failed; candidate.r->info.error=e.what();
-            m_mesh_backend.trim();m_texture_backend.trim();
-        }
+
+        // Submit the final partially filled batch
+        flush();
+    }
+    catch (...)
+    {
+        // A submission or batch-management failure must
+        // invalidate every unsubmitted representation
+        m_uploads.cancel();
+
+        for (auto* candidate : staged)
+            candidate->cancel();
+
+        m_mesh_backend.trim();
+
+        m_texture_backend.trim();
+
+        throw;
     }
 }
+
 void GraphicsAssetSystem::evict()
 {
     const auto now = AssetClock::now();
