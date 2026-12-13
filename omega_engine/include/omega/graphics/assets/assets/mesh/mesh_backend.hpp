@@ -3,6 +3,7 @@
 
 #include <omega/graphics/assets/assets/mesh/mesh_metadata.hpp>
 #include <omega/graphics/assets/assets/mesh/gpu_mesh_representation.hpp>
+#include <omega/graphics/assets/assets/mesh/mesh_upload_state.hpp>
 #include <omega/graphics/assets/upload/gpu_upload_manager.hpp>
 
 namespace omega::asset_detail
@@ -27,7 +28,8 @@ class MeshBackend
     MeshBackend(const ogfx::PhysicalDevice& physical, const ogfx::Device& device, uint64_t page_size = 16ull * 1024 * 1024)
         : m_physical(physical), m_device(device), m_page_size(page_size) {}
 
-    std::shared_ptr<GpuMeshRepresentation> upload(const MeshAsset&, uint64_t version, GpuUploadManager::Batch&, uint64_t additional_budget);
+    MeshUploadState begin_upload(const MeshAsset& asset, uint64_t version, uint64_t additional_budget);
+    UploadStep upload_chunk(const MeshAsset& asset, const MeshUploadState& state, UploadCursor cursor, GpuUploadManager::Batch& batch, uint64_t byte_budget);
     uint64_t committed_bytes() const;
     void trim();
 

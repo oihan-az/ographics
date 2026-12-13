@@ -68,38 +68,108 @@ std::shared_ptr<MeshBackend::Range> MeshBackend::allocate(uint64_t size, uint64_
 
     return range;
 }
-std::shared_ptr<GpuMeshRepresentation> MeshBackend::upload(const MeshAsset& asset, uint64_t version, GpuUploadManager::Batch& batch, uint64_t budget)
+MeshUploadState MeshBackend::begin_upload(const MeshAsset& asset, uint64_t version, uint64_t budget)
 {
     uint64_t bytes = aligned(asset.indices.size() * sizeof(uint32_t));
-    for (const auto& stream : asset.vertex_data) 
+    for (const auto& stream : asset.vertex_data)
         bytes += aligned(stream.size());
 
     auto range = allocate(bytes, budget);
+
     auto result = std::make_shared<GpuMeshRepresentation>();
     result->allocation = range;
     result->bytes = bytes;
     result->version = version;
 
-    // Protect before recording any commands that refer to this allocation
-    batch.usage.protect(result);
     auto& buffer = *range->page->buffer;
     uint64_t offset = range->offset;
+
+    result->draw.vertex_bindings.reserve(asset.vertex_data.size());
+
     for (size_t i = 0; i < asset.vertex_data.size(); ++i)
     {
-        const auto& stream = asset.vertex_data[i];
-        batch.copy_buffer(stream, buffer, offset, mesh_barrier);
         result->draw.vertex_bindings.push_back({&buffer, asset.vertex_input.bindings[i].binding, offset});
-        offset += aligned(stream.size());
+        offset += aligned(asset.vertex_data[i].size());
     }
 
     result->draw.vertex_count = asset.vertex_count;
     result->draw.index_count = static_cast<uint32_t>(asset.indices.size());
+
     if (!asset.indices.empty())
     {
-        batch.copy_buffer(std::as_bytes(std::span(asset.indices)), buffer, offset, mesh_barrier);
         result->draw.index_buffer = &buffer;
         result->draw.index_offset = offset;
     }
+
+    return {std::move(result), {}};
+}
+
+UploadStep MeshBackend::upload_chunk(const MeshAsset& asset, const MeshUploadState& state, UploadCursor cursor,
+                                     GpuUploadManager::Batch& batch, uint64_t byte_budget)
+{
+    UploadStep result{cursor, 0};
+
+    const auto& destination = state.destination;
+
+    batch.usage.protect(destination);
+
+    const auto range = std::static_pointer_cast<const Range>(destination->allocation);
+    auto& buffer = *range->page->buffer;
+
+    const size_t vertex_streams = asset.vertex_data.size();
+    const size_t region_count = vertex_streams + (!asset.indices.empty() ? 1 : 0);
+    while (result.next.region < region_count)
+    {
+        std::span<const std::byte> source;
+
+        uint64_t destination_offset = 0;
+
+        const auto region = result.next.region;
+        if (region < vertex_streams)
+        {
+            source = std::span<const std::byte>(asset.vertex_data[region]);
+
+            destination_offset = destination->draw.vertex_bindings[region].offset;
+        }
+        else
+        {
+            source = std::as_bytes(std::span(asset.indices));
+
+            destination_offset = destination->draw.index_offset;
+        }
+
+        const uint64_t offset = result.next.offset;
+
+        if (offset >= source.size())
+        {
+            ++result.next.region;
+
+            result.next.offset = 0;
+
+            continue;
+        }
+
+        const uint64_t remaining = byte_budget - result.bytes;
+
+        // Buffer copies require four-byte alignment
+        const uint64_t capacity = remaining & ~uint64_t(3);
+        if (!capacity)
+            break;
+
+        const uint64_t source_remaining = source.size() - offset;
+        const uint64_t count = std::min(source_remaining, capacity);
+        batch.copy_buffer(source.subspan(static_cast<size_t>(offset), static_cast<size_t>(count)), buffer, destination_offset + offset, mesh_barrier);
+
+        result.bytes += aligned(count);
+        result.next.offset += count;
+        if (result.next.offset == source.size())
+        {
+            ++result.next.region;
+            result.next.offset = 0;
+        }
+    }
+
+    result.next.finished = result.next.region == region_count;
 
     return result;
 }

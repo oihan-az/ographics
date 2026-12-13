@@ -336,13 +336,17 @@ void GraphicsAssetSystem::demand_gpu(R& r, AssetRequest request)
     r.gpu_epoch = m_epoch;
     r.last_gpu = now;
 
-    if (!r.gpu && !r.uploading)
+    if (!r.gpu)
     {
-        if (r.info.gpu_job == AssetJobState::Idle) 
+        if (r.info.gpu_job == AssetJobState::Idle)
+        {
             r.info.gpu_job = AssetJobState::Queued;
+        }
 
-        if (r.info.gpu_job != AssetJobState::Failed) 
+        if (!r.uploading && r.info.gpu_job != AssetJobState::Failed)
+        {
             demand_cpu(r, request);
+        }
     }
 }
 template <typename R> 
@@ -359,21 +363,22 @@ auto GraphicsAssetSystem::acquire_cpu_record(R* r, AssetRequest req) -> AssetCpu
     return {r->info.cpu_job == AssetJobState::Failed ? AssetAvailability::Failed : AssetAvailability::Pending, {}};
 }
 
-template <typename R> 
-void GraphicsAssetSystem::start_load(R& r)
+template <typename R>
+bool GraphicsAssetSystem::start_load(R& r)
 {
     using P = typename R::Payload;
     if (!r.source) 
     { 
         r.info.cpu_job = AssetJobState::Failed; 
         r.info.error = "Asset has no reload source"; 
-        return; 
+        return false; 
     }
 
     auto source = r.source;
     const auto id = r.info.id;
     const auto revision = r.info.revision;
-    auto future = std::make_shared<std::future<P>>(std::async(std::launch::async, [source = std::move(source)]{ return source(); }));
+    auto task = std::make_shared<std::packaged_task<P()>>([source = std::move(source)] { return source(); });
+    auto future = std::make_shared<std::future<P>>(task->get_future());
     CpuJob job;
     job.reserved = r.metadata.payload_bytes;
     job.collect = [this, future, id, revision]() mutable
@@ -430,16 +435,33 @@ void GraphicsAssetSystem::start_load(R& r)
     };
 
     m_cpu_jobs.push_back(std::move(job));
+
+    try
+    {
+        m_cpu_workers.enqueue([task] { (*task)(); });
+    }
+    catch (...)
+    {
+        m_cpu_jobs.pop_back();
+
+        throw;
+    }
+
     r.info.cpu_job = AssetJobState::Loading;
+
+    return true;
 }
 
 template <typename R> 
 void GraphicsAssetSystem::publish_upload(R& r)
 {
-    if (!r.uploading || !r.upload_token.complete()) 
+    if (!r.uploading || !r.uploading->cursor.finished || !r.upload_token.complete())
+    {
         return;
+    }
 
-    r.gpu = std::move(r.uploading);
+    r.gpu = std::move(r.uploading->destination);
+    r.uploading.reset();
     r.upload_token = {};
     r.info.gpu_job = AssetJobState::Idle;
     r.info.gpu_resident = true;

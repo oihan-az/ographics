@@ -40,6 +40,10 @@ struct BufferToImageCopyInfo
     uint32_t array_layer_count = 1;
 
     ImageAspect aspect = ImageAspect::Color;
+
+    int32_t image_offset_x = 0;
+    int32_t image_offset_y = 0;
+    int32_t image_offset_z = 0;
 };
 
 struct ImageToImageCopyInfo

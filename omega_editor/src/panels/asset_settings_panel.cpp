@@ -178,16 +178,9 @@ void AssetSettingsPanel::render_streaming()
 
         edit_memory_budget("##UploadBudget", budget.upload_bytes_per_update);
 
-        widgets::property("CPU loading jobs");
+        widgets::property("Upload chunk size (MiB)");
 
-        int jobs = static_cast<int>(std::clamp(budget.max_cpu_jobs, 1u, 32u));
-
-        ImGui::SetNextItemWidth(-1.0f);
-
-        if (ImGui::DragInt("##CpuJobs", &jobs, 1.0f, 1, 32, "%d", ImGuiSliderFlags_AlwaysClamp))
-        {
-            budget.max_cpu_jobs = static_cast<uint32_t>(jobs);
-        }
+        edit_memory_budget("##UploadChunkSize", budget.upload_chunk_bytes);
 
         ImGui::EndTable();
     }

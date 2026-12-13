@@ -82,7 +82,7 @@ target_sources(
         src/shadows/atlas/shadow_atlas_manager.cpp
         src/shadows/atlas/shadow_view_range_table.cpp
         src/shadows/atlas/shadow_change_journal.cpp
-)
+ "src/graphics/assets/loading/cpu_load_workers.cpp")
 
 find_package(Threads REQUIRED)
 find_package(assimp CONFIG REQUIRED)

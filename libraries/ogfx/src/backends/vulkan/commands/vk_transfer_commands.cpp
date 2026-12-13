@@ -66,24 +66,27 @@ void CommandBuffer::copy_buffer_to_image(const BufferToImageCopyInfo& info)
         info.array_layer_count == 0)
     {
         OGFX_LOG_ERROR("Cannot copy buffer to image: invalid copy info");
-        return;
+        throw std::invalid_argument("Cannot copy buffer to image: invalid copy info");
     }
 
     if (info.mip_level >= info.image->mip_levels() || info.base_array_layer >= info.image->array_layers() ||
         info.array_layer_count > info.image->array_layers() - info.base_array_layer)
     {
         OGFX_LOG_ERROR("Cannot copy buffer to image: mip level or array layer range is out of bounds");
-        return;
+        throw std::invalid_argument("Cannot copy buffer to image: mip level or array layer range is out of bounds");
     }
 
     const uint32_t mip_width = std::max(1u, info.image->width() >> info.mip_level);
     const uint32_t mip_height = std::max(1u, info.image->height() >> info.mip_level);
     const uint32_t mip_depth = std::max(1u, info.image->depth() >> info.mip_level);
 
-    if (info.width > mip_width || info.height > mip_height || info.depth > mip_depth)
+    const auto within_bounds = [](int32_t offset, uint32_t extent, uint32_t limit) { return offset >= 0 && static_cast<uint64_t>(offset) + extent <= limit; };
+    if (!within_bounds(info.image_offset_x, info.width, mip_width) ||
+        !within_bounds(info.image_offset_y, info.height, mip_height) ||
+        !within_bounds(info.image_offset_z, info.depth, mip_depth))
     {
-        OGFX_LOG_ERROR("Cannot copy buffer to image: copy extent exceeds mip dimensions");
-        return;
+        OGFX_LOG_ERROR("Buffer-to-image copy region exceeds mip dimensions");
+        throw std::invalid_argument("Buffer-to-image copy region exceeds mip dimensions");
     }
 
     VkBufferImageCopy copy_region{};
@@ -96,7 +99,7 @@ void CommandBuffer::copy_buffer_to_image(const BufferToImageCopyInfo& info)
     copy_region.imageSubresource.baseArrayLayer = info.base_array_layer;
     copy_region.imageSubresource.layerCount = info.array_layer_count;
 
-    copy_region.imageOffset = {0, 0, 0};
+    copy_region.imageOffset = {info.image_offset_x, info.image_offset_y, info.image_offset_z};
     copy_region.imageExtent = {info.width, info.height, info.depth};
 
     vkCmdCopyBufferToImage(m_impl->m_command_buffer, vulkan::VulkanAccess::buffer(*info.buffer), vulkan::VulkanAccess::image(*info.image),

@@ -8,6 +8,7 @@
 #include <omega/graphics/assets/assets/texture/texture_backend.hpp>
 #include <omega/graphics/assets/residency/asset_budget.hpp>
 #include <omega/graphics/assets/loading/asset_source.hpp>
+#include <omega/graphics/assets/loading/cpu_load_workers.hpp>
 #include <omega/graphics/assets/acquisition/asset_acquisition.hpp>
 #include <omega/graphics/assets/residency/budget_deferred.hpp>
 #include <omega/graphics/assets/assets/material/resolved_material.hpp>
@@ -23,6 +24,7 @@
 #include <future>
 #include <unordered_map>
 #include <unordered_set>
+#include <optional>
 
 namespace omega
 {
@@ -31,20 +33,25 @@ class GraphicsAssetSystem
 {
     using Record = asset_detail::Record;
 
-    template <typename P, typename M, typename G> 
+    template <typename P, typename M, typename G, typename U> 
     struct StreamRecord : Record
     {
         using Payload = P;
+
         M metadata;
+
         AssetSource<P> source;
+
         std::shared_ptr<const P> cpu;
         std::shared_ptr<G> gpu;
-        std::shared_ptr<G> uploading;
+
+        std::optional<U> uploading;
+
         GpuSubmissionTracker::Token upload_token;
     };
 
-    using MeshRecord = StreamRecord<MeshAsset, MeshMetadata, GpuMeshRepresentation>;
-    using TextureRecord = StreamRecord<TextureAsset, TextureMetadata, GpuTextureRepresentation>;
+    using MeshRecord = StreamRecord<MeshAsset, MeshMetadata, GpuMeshRepresentation, asset_detail::MeshUploadState>;
+    using TextureRecord = StreamRecord<TextureAsset, TextureMetadata, GpuTextureRepresentation, asset_detail::TextureUploadState>;
     template <typename T> struct MaterialRecord : Record { T value; };
     template <typename T> using MaterialPool = asset_detail::Pool<MaterialHandle<T>, MaterialRecord<T>>;
 
@@ -117,7 +124,7 @@ class GraphicsAssetSystem
     template <typename F> void for_each_stream(F&& f);
     template <typename F> void for_each_stream(F&& f) const;
     template <typename R, typename P> void install_cpu(R&, P&&);
-    template <typename R> void start_load(R&);
+    template <typename R> bool start_load(R&);
     template <typename R> void publish_upload(R&);
     template <typename R> void demand_cpu(R&, AssetRequest);
     template <typename R> void demand_gpu(R&, AssetRequest);
@@ -156,6 +163,7 @@ class GraphicsAssetSystem
     std::unordered_map<std::type_index, AssetId> m_default_materials;
     std::unordered_map<uint32_t, TextureHandle> m_fallbacks;
     std::vector<CpuJob> m_cpu_jobs;
+    asset_detail::CpuLoadWorkers m_cpu_workers;
     std::vector<CpuAllocation> m_cpu_allocations;
     uint64_t m_epoch = 1;
     uint64_t m_next_version = 1;

@@ -72,6 +72,8 @@ class GpuUploadManager
     void drain();
     uint64_t committed_bytes() const;
 
+    uint64_t page_size() const { return m_page_size; }
+
   private:
     struct Page
     {
