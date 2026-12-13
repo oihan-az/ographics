@@ -9,6 +9,9 @@
 
 #include <imgui.h>
 
+#include <algorithm>
+#include <cstdio>
+
 namespace omega_editor::widgets
 {
 
@@ -163,6 +166,126 @@ void inspect_identity(const omega::AssetInfo& info)
     }
 }
 
+void inspect_streaming(const omega::GraphicsAssetSystem& assets, const omega::AssetInfo& info)
+{
+    const auto streaming = assets.streaming_info(info.id);
+
+    if (!streaming)
+        return;
+
+    const auto& s = *streaming;
+
+    ImGui::SeparatorText("Streaming");
+
+    if (begin_properties("AssetStreamingSource"))
+    {
+        property("Source");
+
+        if (s.range_readable)
+            ImGui::TextUnformatted("Range-readable");
+        else if (info.reloadable)
+            ImGui::TextUnformatted("Full payload loader");
+        else
+            ImGui::TextUnformatted("Memory only");
+
+        property("Payload size");
+
+        memory_text(s.payload_bytes);
+
+        ImGui::EndTable();
+    }
+
+    ImGui::Spacing();
+
+    ImGui::TextUnformatted("GPU Upload Progress");
+
+    const float progress = std::clamp(s.progress(), 0.0f, 1.0f);
+
+    char overlay[64];
+
+    std::snprintf(overlay, sizeof(overlay), "%.1f%%", progress * 100.0f);
+
+    ImGui::ProgressBar(progress, ImVec2(-1.0f, 0.0f), overlay);
+
+    if (s.resident)
+    {
+        ImGui::TextDisabled("Upload complete");
+    }
+    else if (info.gpu_job == omega::AssetJobState::Failed)
+    {
+        ImGui::TextDisabled("Upload failed");
+    }
+    else if (s.remaining_bytes() == 0 && s.has_destination)
+    {
+        ImGui::TextDisabled("Awaiting GPU completion and publication");
+    }
+    else if (s.has_destination)
+    {
+        ImGui::TextDisabled("Transfer in progress");
+    }
+    else
+    {
+        ImGui::TextDisabled("No active transfer");
+    }
+
+    ImGui::Spacing();
+
+    if (begin_properties("AssetStreamingProgress"))
+    {
+        property("Submitted");
+
+        memory_text(s.submitted_bytes);
+
+        property("Remaining");
+
+        memory_text(s.remaining_bytes());
+
+        property("GPU destination");
+
+        memory_text(s.destination_bytes);
+
+        property("Submission");
+
+        if (s.submission_pending)
+            ImGui::TextUnformatted("In flight");
+        else
+            ImGui::TextUnformatted("None pending");
+
+        ImGui::EndTable();
+    }
+
+    if (s.range_readable && !s.resident && !info.cpu_resident)
+    {
+        ImGui::Spacing();
+
+        ImGui::TextUnformatted("CPU Read-ahead");
+
+        if (begin_properties("AssetStreamingReads"))
+        {
+            property("Reserved");
+
+            memory_text(s.read_ahead_bytes);
+
+            property("Ready for upload");
+
+            memory_text(s.ready_bytes);
+
+            property("Not ready");
+
+            memory_text(s.pending_read_bytes());
+
+            ImGui::EndTable();
+        }
+
+        const float ready_fraction =
+            s.read_ahead_bytes != 0
+                ? static_cast<float>(static_cast<double>(s.ready_bytes) / static_cast<double>(s.read_ahead_bytes))
+                : 0.0f;
+
+        ImGui::ProgressBar(std::clamp(ready_fraction, 0.0f, 1.0f), ImVec2(-1.0f, 0.0f), "Read-ahead readiness");
+    }
+}
+
 } // namespace
 
 void inspect_asset(omega::GraphicsAssetSystem& assets, omega::AssetId id, bool supports_gpu_residency)
@@ -187,6 +310,10 @@ void inspect_asset(omega::GraphicsAssetSystem& assets, omega::AssetId id, bool s
         ImGui::Spacing();
 
         inspect_residency(assets, *info);
+
+        ImGui::Spacing();
+
+        inspect_streaming(assets, *info);
     }
 
     if (!info->error.empty())

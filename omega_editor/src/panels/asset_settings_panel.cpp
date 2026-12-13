@@ -120,6 +120,8 @@ void AssetSettingsPanel::render_memory()
 
     render_memory_usage("GPU asset memory", stats.mesh_page_bytes + stats.texture_bytes, budget.gpu_bytes);
 
+    render_memory_usage("CPU streaming memory", stats.cpu_streaming_bytes, budget.cpu_streaming_bytes);
+
     if (widgets::begin_properties("AssetMemory"))
     {
         widgets::property("CPU payloads");
@@ -181,6 +183,10 @@ void AssetSettingsPanel::render_streaming()
         widgets::property("Upload chunk size (MiB)");
 
         edit_memory_budget("##UploadChunkSize", budget.upload_chunk_bytes);
+
+        widgets::property("CPU streaming budget (MiB)");
+
+        edit_memory_budget("##CpuStreamingBudget", budget.cpu_streaming_bytes);
 
         ImGui::EndTable();
     }

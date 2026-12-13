@@ -141,8 +141,6 @@ void GraphicsSystem::initialize()
     m_assets.update();
     m_assets.drain();
     m_assets.begin_frame();
-    if (!m_assets.inspect(m_sphere_mesh)->gpu_resident)
-        throw std::runtime_error("Failed to initialize preview sphere");
 }
 
 MeshHandle GraphicsSystem::sphere_mesh() const

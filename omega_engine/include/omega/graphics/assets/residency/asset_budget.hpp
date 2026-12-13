@@ -14,6 +14,7 @@ struct AssetBudget
 
     uint64_t upload_bytes_per_update = 64ull * 1024 * 1024;
     uint64_t upload_chunk_bytes = 4ull * 1024 * 1024;
+    uint64_t cpu_streaming_bytes = 64ull * 1024 * 1024;
 
     std::chrono::seconds cpu_idle{30};
     std::chrono::seconds gpu_idle{10};
@@ -27,6 +28,7 @@ struct AssetMemoryStats
     uint64_t mesh_page_bytes = 0;
     uint64_t texture_bytes = 0;
     uint64_t staging_bytes = 0;
+    uint64_t cpu_streaming_bytes = 0;
 };
 
 } // namespace omega

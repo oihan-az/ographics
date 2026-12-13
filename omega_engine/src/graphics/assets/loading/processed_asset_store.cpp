@@ -1,10 +1,12 @@
 #include <omega/graphics/assets/loading/processed_asset_store.hpp>
+#include <omega/graphics/assets/core/checked_size.hpp>
 
 #include <chrono>
 #include <fstream>
 #include <limits>
 #include <stdexcept>
 #include <type_traits>
+#include <cstdint>
 
 namespace omega
 {
@@ -13,6 +15,12 @@ namespace
 constexpr uint32_t version = 1;
 constexpr uint32_t mesh_magic = 0x4f4d4d53; // OMMS
 constexpr uint32_t texture_magic = 0x4f4d5458; // OMTX
+
+struct FileRange
+{
+    uint64_t offset = 0;
+    uint64_t size = 0;
+};
 
 class Writer
 {
@@ -32,12 +40,30 @@ class Writer
     }
 
     template <typename T> 
-    void blob(const std::vector<T>& v)
+    FileRange blob(const std::vector<T>& v)
     {
         static_assert(std::is_trivially_copyable_v<T>);
+
         scalar<uint64_t>(v.size());
-        if (!v.empty()) 
-            out.write(reinterpret_cast<const char*>(v.data()),static_cast<std::streamsize>(v.size()*sizeof(T)));
+
+        const auto position = static_cast<std::streamoff>(out.tellp());
+        if (position < 0)
+        {
+            throw std::runtime_error("Invalid processed asset position");
+        }
+
+        const uint64_t bytes = asset_detail::mul(v.size(), sizeof(T));
+        if (bytes > uint64_t(std::numeric_limits<std::streamsize>::max()))
+        {
+            throw std::runtime_error("Processed asset blob too large");
+        }
+
+        if (bytes)
+        {
+            out.write(reinterpret_cast<const char*>(v.data()), static_cast<std::streamsize>(bytes));
+        }
+
+        return {static_cast<uint64_t>(position), bytes};
     }
 
     void finish(){out.close();}
@@ -132,6 +158,7 @@ MeshAsset load_mesh(const std::filesystem::path& p)
 
     return m;
 }
+
 TextureAsset load_texture(const std::filesystem::path& p)
 {
     Reader r(p);
@@ -155,7 +182,42 @@ TextureAsset load_texture(const std::filesystem::path& p)
     
     return t;
 }
+
+template <typename File>
+std::shared_ptr<const AssetRangeSource> make_range_source(std::shared_ptr<File> file, std::vector<FileRange> ranges)
+{
+    std::vector<uint64_t> sizes;
+
+    sizes.reserve(ranges.size());
+
+    for (const auto& range : ranges)
+        sizes.push_back(range.size);
+
+    return std::make_shared<const AssetRangeSource>(
+        std::move(sizes),
+
+        [file = std::move(file), ranges = std::move(ranges)](size_t region, uint64_t offset,
+                                                             std::span<std::byte> destination)
+        {
+            const auto& range = ranges.at(region);
+
+            const uint64_t position = asset_detail::add(range.offset, offset);
+
+            if (position > uint64_t(std::numeric_limits<std::streamoff>::max()) ||
+                destination.size() > uint64_t(std::numeric_limits<std::streamsize>::max()))
+            {
+                throw std::runtime_error("Processed asset read exceeds stream limits");
+            }
+
+            std::ifstream in(file->path, std::ios::binary);
+            in.exceptions(std::ios::badbit | std::ios::failbit);
+            in.seekg(static_cast<std::streamoff>(position), std::ios::beg);
+            in.read(reinterpret_cast<char*>(destination.data()), static_cast<std::streamsize>(destination.size()));
+        });
 }
+
+} // namespace
+
 struct ProcessedAssetStore::Directory
 {
     std::filesystem::path path;
@@ -223,14 +285,23 @@ AssetSource<MeshAsset> ProcessedAssetStore::store(const MeshAsset& m)
         w.scalar(a.offset);
     }
 
-    for(const auto& stream:m.vertex_data)
-        w.blob(stream);
+    std::vector<FileRange> ranges;
 
-    w.blob(m.indices);
+    ranges.reserve(m.vertex_data.size() + (!m.indices.empty() ? 1 : 0));
+
+    for (const auto& stream : m.vertex_data)
+    {
+        ranges.push_back(w.blob(stream));
+    }
+
+    const auto indices = w.blob(m.indices);
+
+    if (!m.indices.empty())
+        ranges.push_back(indices);
 
     w.finish();
 
-    return [file=std::move(file)]{return load_mesh(file->path);};
+    return AssetSource<MeshAsset>{[file] { return load_mesh(file->path); }, make_range_source(file, std::move(ranges))};
 }
 
 AssetSource<TextureAsset> ProcessedAssetStore::store(const TextureAsset& t)
@@ -250,15 +321,20 @@ AssetSource<TextureAsset> ProcessedAssetStore::store(const TextureAsset& t)
     w.scalar(t.array_layers);
     w.scalar<uint32_t>(static_cast<uint32_t>(t.subresources.size()));
 
-    for(const auto& s:t.subresources)
+    std::vector<FileRange> ranges;
+
+    ranges.reserve(t.subresources.size());
+
+    for (const auto& s : t.subresources)
     {
         w.scalar(s.mip_level);
         w.scalar(s.array_layer);
-        w.blob(s.data);
+        ranges.push_back(w.blob(s.data));
     }
 
     w.finish();
-    
-    return [file=std::move(file)]{return load_texture(file->path);};
+
+    return AssetSource<TextureAsset>{[file] { return load_texture(file->path); }, make_range_source(file, std::move(ranges))};
 }
+
 } // namespace omega

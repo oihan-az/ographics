@@ -14,12 +14,6 @@ struct TextureUploadState
     std::shared_ptr<GpuTextureRepresentation> destination;
 
     UploadCursor cursor;
-
-    std::vector<size_t> subresource_order;
-
-    size_t base_subresource_count = 0;
-
-    bool generate_mipmaps = false;
 };
 
 } // namespace omega::asset_detail

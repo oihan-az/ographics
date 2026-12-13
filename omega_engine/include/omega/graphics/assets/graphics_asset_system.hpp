@@ -13,6 +13,10 @@
 #include <omega/graphics/assets/residency/budget_deferred.hpp>
 #include <omega/graphics/assets/assets/material/resolved_material.hpp>
 #include <omega/graphics/assets/acquisition/asset_consumer_usage.hpp>
+#include <omega/graphics/assets/loading/stream_read_chunk.hpp>
+#include <omega/graphics/assets/assets/mesh/mesh_payload_region.hpp>
+#include <omega/graphics/assets/assets/texture/texture_payload_region.hpp>
+#include <omega/graphics/assets/upload/asset_streaming_info.hpp>
 #include <omega/material/material_traits.hpp>
 #include <omega/material/material_handle.hpp>
 #include <omega/mesh/mesh_handle.hpp>
@@ -25,6 +29,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <optional>
+#include <deque>
 
 namespace omega
 {
@@ -48,6 +53,8 @@ class GraphicsAssetSystem
         std::optional<U> uploading;
 
         GpuSubmissionTracker::Token upload_token;
+
+        std::deque<std::shared_ptr<asset_detail::StreamReadChunk>> reads;
     };
 
     using MeshRecord = StreamRecord<MeshAsset, MeshMetadata, GpuMeshRepresentation, asset_detail::MeshUploadState>;
@@ -106,6 +113,13 @@ class GraphicsAssetSystem
         return consumer_usage(AssetId::from(handle), consumer);
     }
 
+    std::optional<AssetStreamingInfo> streaming_info(AssetId id) const;
+
+    template <typename H> std::optional<AssetStreamingInfo> streaming_info(H handle) const
+    {
+        return streaming_info(AssetId::from(handle));
+    }
+
     void begin_frame();
     void update();
     void drain();
@@ -148,9 +162,11 @@ class GraphicsAssetSystem
     uint64_t committed_gpu_bytes() const;
     uint64_t committed_cpu_bytes() const;
     uint64_t reserved_cpu_bytes() const;
-    static AssetAvailability availability(const Record&);
+    template <typename R> static AssetAvailability availability(const R&);
 
     template <typename T> T track_acquisition(AssetId id, AssetConsumer consumer, T result, bool cpu = false);
+
+    template <typename R> static AssetStreamingInfo describe_streaming(const R& record);
 
     GpuSubmissionTracker& m_tracker;
     AssetBudget m_budget;
@@ -176,6 +192,24 @@ class GraphicsAssetSystem
     using AssetUsageMap = std::unordered_map<AssetId, ConsumerUsageMap, AssetIdHash>;
     AssetUsageMap m_current_usage;
     AssetUsageMap m_previous_usage;
+
+    template <typename R> void ensure_upload(R& record);
+
+    template <typename R>
+    static asset_detail::UploadChunk plan_upload(const R& record, asset_detail::UploadCursor cursor, uint64_t limit);
+
+    template <typename R>
+    void record_upload(R& record, const asset_detail::UploadChunk& chunk, std::span<const std::byte> bytes, GpuUploadManager::Batch& batch);
+
+    template <typename R> bool queue_stream_read(R& record);
+
+    template <typename R> static void clear_stream_reads(R& record);
+
+    template <typename R> static void abort_upload(R& record);
+
+    void schedule_stream_reads();
+
+    std::shared_ptr<std::atomic<uint64_t>> m_streaming_reserved = std::make_shared<std::atomic<uint64_t>>(0);
 };
 } // namespace omega
 

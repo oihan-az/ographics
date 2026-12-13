@@ -32,7 +32,10 @@ GraphicsAssetSystem::GraphicsAssetSystem(const ogfx::PhysicalDevice& physical, o
 
 GraphicsAssetSystem::~GraphicsAssetSystem()
 {
+    for_each_stream([](auto& r) { clear_stream_reads(r); });
+
     m_cpu_workers.shutdown();
+
     m_cpu_jobs.clear();
 
     drain();
@@ -42,7 +45,10 @@ MeshHandle GraphicsAssetSystem::create(MeshAsset payload, AssetOptions options, 
 {
     auto r = std::make_unique<MeshRecord>();
     r->metadata = describe_mesh(payload);
-    r->info.options = std::move(options); r->info.reloadable = bool(source); r->source = std::move(source);
+    r->info.options = std::move(options); 
+    r->info.reloadable = bool(source); 
+    validate_asset_source(r->metadata, source);
+    r->source = std::move(source);
     install_cpu(*r, std::move(payload));
     return m_meshes.insert(std::move(r));
 }
@@ -51,7 +57,10 @@ TextureHandle GraphicsAssetSystem::create(TextureAsset payload, AssetOptions opt
 {
     auto r = std::make_unique<TextureRecord>();
     r->metadata = describe_texture(payload);
-    r->info.options = std::move(options); r->info.reloadable = bool(source); r->source = std::move(source);
+    r->info.options = std::move(options); 
+    r->info.reloadable = bool(source);
+    validate_asset_source(r->metadata, source);
+    r->source = std::move(source);
     install_cpu(*r, std::move(payload));
     return m_textures.insert(std::move(r));
 }
@@ -62,8 +71,11 @@ MeshHandle GraphicsAssetSystem::create(MeshMetadata metadata, AssetSource<MeshAs
         throw std::invalid_argument("Missing mesh metadata or source");
 
     auto r = std::make_unique<MeshRecord>();
-    r->metadata = std::move(metadata); r->source = std::move(source);
-    r->info.options = std::move(options); r->info.reloadable = true;
+    r->metadata = std::move(metadata); 
+    validate_asset_source(r->metadata, source);
+    r->source = std::move(source);
+    r->info.options = std::move(options); 
+    r->info.reloadable = true;
     return m_meshes.insert(std::move(r));
 }
 
@@ -73,8 +85,11 @@ TextureHandle GraphicsAssetSystem::create(TextureMetadata metadata, AssetSource<
         throw std::invalid_argument("Missing texture metadata or source");
 
     auto r = std::make_unique<TextureRecord>();
-    r->metadata = std::move(metadata); r->source = std::move(source);
-    r->info.options = std::move(options); r->info.reloadable = true;
+    r->metadata = std::move(metadata); 
+    validate_asset_source(r->metadata, source);
+    r->source = std::move(source);
+    r->info.options = std::move(options); 
+    r->info.reloadable = true;
     return m_textures.insert(std::move(r));
 }
 
@@ -190,6 +205,15 @@ bool GraphicsAssetSystem::destroy(AssetId id)
     if (!r || r->info.references || r->info.options.policy == ResidencyPolicy::Pinned) 
         return false;
 
+    if (id.type == typeid(MeshHandle))
+    {
+        clear_stream_reads(*static_cast<MeshRecord*>(r));
+    }
+    else if (id.type == typeid(TextureHandle))
+    {
+        clear_stream_reads(*static_cast<TextureRecord*>(r));
+    }
+
     auto deps = r->dependencies;
 
     if (!find_pool(id.type)->erase(id)) 
@@ -290,16 +314,6 @@ bool GraphicsAssetSystem::replace(TextureHandle h, TextureAsset p, AssetSource<T
     return replace_stream(h, m_textures, std::move(p), std::move(s)); 
 }
 
-AssetAvailability GraphicsAssetSystem::availability(const Record& r)
-{
-    if (r.info.gpu_resident) 
-        return AssetAvailability::Ready;
-
-    if (r.info.cpu_job == AssetJobState::Failed || r.info.gpu_job == AssetJobState::Failed) 
-        return AssetAvailability::Failed;
-
-    return AssetAvailability::Pending;
-}
 AssetAcquisition<GpuMeshDrawData> GraphicsAssetSystem::acquire(MeshHandle h, AssetUsageContext& ctx, AssetRequest req)
 {
     auto* r = m_meshes.get(h);
@@ -402,6 +416,25 @@ AssetConsumerUsage GraphicsAssetSystem::consumer_usage(AssetId id, AssetConsumer
     return consumer_it->second;
 }
 
+std::optional<AssetStreamingInfo> GraphicsAssetSystem::streaming_info(AssetId id) const
+{
+    const auto* r = find(id);
+    if (!r)
+        return std::nullopt;
+
+    if (id.type == typeid(MeshHandle))
+    {
+        return describe_streaming(*static_cast<const MeshRecord*>(r));
+    }
+
+    if (id.type == typeid(TextureHandle))
+    {
+        return describe_streaming(*static_cast<const TextureRecord*>(r));
+    }
+
+    return std::nullopt;
+}
+
 TextureHandle GraphicsAssetSystem::fallback_texture(MaterialTextureFallback desc)
 {
     if (desc.texture.is_valid()) 
@@ -447,9 +480,15 @@ uint64_t GraphicsAssetSystem::reserved_cpu_bytes() const
     
     return bytes;
 }
+
 AssetMemoryStats GraphicsAssetSystem::memory_stats() const
 {
-    return {committed_cpu_bytes(),reserved_cpu_bytes(),m_mesh_backend.committed_bytes(), m_texture_backend.committed_bytes(),m_uploads.committed_bytes()};
+    return {committed_cpu_bytes(),
+            reserved_cpu_bytes(),
+            m_mesh_backend.committed_bytes(),
+            m_texture_backend.committed_bytes(),
+            m_uploads.committed_bytes(),
+            m_streaming_reserved->load(std::memory_order_relaxed)};
 }
 
 void GraphicsAssetSystem::begin_frame()
@@ -534,12 +573,11 @@ void GraphicsAssetSystem::schedule_cpu()
 
 void GraphicsAssetSystem::schedule_gpu()
 {
-    using asset_detail::UploadCursor;
-    using asset_detail::UploadStep;
+    using namespace asset_detail;
 
     struct Candidate
     {
-        Record* r = nullptr;
+        Record* record = nullptr;
 
         int priority = 0;
 
@@ -547,13 +585,16 @@ void GraphicsAssetSystem::schedule_gpu()
 
         UploadCursor cursor;
 
+        size_t consumed_reads = 0;
+
+        bool streamed = false;
+
         bool pending = false;
         bool blocked = false;
 
-        std::function<UploadStep(UploadCursor, GpuUploadManager::Batch&, uint64_t)> stage;
-
-        std::function<void(UploadCursor, const GpuSubmissionTracker::Token&)> submitted;
-
+        std::function<UploadChunk(UploadCursor, size_t, uint64_t)> next;
+        std::function<void(const UploadChunk&, size_t, GpuUploadManager::Batch&)> stage;
+        std::function<void(UploadCursor, size_t, const GpuSubmissionTracker::Token&)> submitted;
         std::function<void()> abort;
     };
 
@@ -562,10 +603,8 @@ void GraphicsAssetSystem::schedule_gpu()
     for_each_stream(
         [&](auto& r)
         {
-            if (r.gpu_epoch != m_epoch || !r.cpu || r.gpu)
-            {
+            if (r.gpu_epoch != m_epoch || r.gpu)
                 return;
-            }
 
             if (r.info.gpu_job != AssetJobState::Queued && r.info.gpu_job != AssetJobState::Uploading)
             {
@@ -577,75 +616,125 @@ void GraphicsAssetSystem::schedule_gpu()
                 return;
             }
 
+            if (!r.cpu && r.reads.empty())
+                return;
+
             using R = std::remove_reference_t<decltype(r)>;
 
             Candidate candidate;
-            candidate.r = &r;
+            candidate.record = &r;
             candidate.priority = score(r.gpu_priority, r.first_gpu);
-
-            if constexpr (std::is_same_v<typename R::Payload, MeshAsset>)
-                candidate.allocation_bytes = r.metadata.payload_bytes;
-            else
-                candidate.allocation_bytes = r.metadata.estimated_gpu_bytes;
+            candidate.streamed = !r.cpu;
 
             if (r.uploading)
                 candidate.cursor = r.uploading->cursor;
 
-            candidate.stage = [this, &r](UploadCursor cursor, GpuUploadManager::Batch& batch,
-                                         uint64_t limit) -> UploadStep
+            if constexpr (std::is_same_v<typename R::Payload, MeshAsset>)
             {
-                if constexpr (std::is_same_v<typename R::Payload, MeshAsset>)
-                {
-                    if (!r.uploading)
-                    {
-                        const auto budget = available(m_budget.gpu_bytes, committed_gpu_bytes());
+                candidate.allocation_bytes = r.metadata.payload_bytes;
+            }
+            else
+            {
+                candidate.allocation_bytes = r.metadata.estimated_gpu_bytes;
+            }
 
-                        r.uploading.emplace(m_mesh_backend.begin_upload(*r.cpu, m_next_version++, budget));
+            candidate.next = [this, &r](UploadCursor cursor, size_t consumed, uint64_t limit) -> UploadChunk
+            {
+                // Complete CPU payload available
+                if (r.cpu)
+                    return plan_upload(r, cursor, limit);
+
+                // Range-readable source
+                if (consumed >= r.reads.size())
+                    return {};
+
+                const auto& read = r.reads[consumed];
+
+                if (!read->ready())
+                    return {};
+
+                if (read->error)
+                {
+                    try
+                    {
+                        std::rethrow_exception(read->error);
+                    }
+                    catch (const std::exception&)
+                    {
+                        throw;
+                    }
+                    catch (...)
+                    {
+                        throw std::runtime_error("Unknown streaming read failure");
+                    }
+                }
+
+                if (!(read->plan.begin == cursor))
+                {
+                    throw std::logic_error("Unexpected streaming cursor");
+                }
+
+                if (read->plan.transfer_bytes > limit)
+                    return {};
+
+                return read->plan;
+            };
+
+            candidate.stage = [this, &r](const UploadChunk& chunk, size_t consumed, GpuUploadManager::Batch& batch)
+            {
+                std::span<const std::byte> bytes;
+
+                if (r.cpu)
+                {
+                    const auto region = payload_region(*r.cpu, chunk.source_region);
+
+                    if (chunk.source_offset > region.size() || chunk.source_bytes > region.size() - chunk.source_offset)
+                    {
+                        throw std::logic_error("Invalid resident payload range");
                     }
 
-                    return m_mesh_backend.upload_chunk(*r.cpu, *r.uploading, cursor, batch, limit);
+                    bytes = region.subspan(static_cast<size_t>(chunk.source_offset),
+
+                                           static_cast<size_t>(chunk.source_bytes));
                 }
                 else
                 {
-                    if (!r.uploading)
-                    {
-                        const auto budget = available(m_budget.gpu_bytes, committed_gpu_bytes());
-
-                        r.uploading.emplace(m_texture_backend.begin_upload(*r.cpu, m_next_version++, budget));
-                    }
-
-                    return m_texture_backend.upload_chunk(*r.cpu, *r.uploading, cursor, batch, limit);
+                    bytes = r.reads.at(consumed)->data;
                 }
+
+                record_upload(r, chunk, bytes, batch);
             };
 
-            candidate.submitted = [&r](UploadCursor cursor, const GpuSubmissionTracker::Token& token)
+            candidate.submitted = [&r](UploadCursor cursor, size_t consumed, const GpuSubmissionTracker::Token& token)
             {
                 r.uploading->cursor = cursor;
                 r.upload_token = token;
                 r.info.gpu_job = AssetJobState::Uploading;
-                r.info.error.clear();
+
+                // Staging already owns a copy of the bytes.
+                // Temporary CPU data can go
+                while (consumed--)
+                    r.reads.pop_front();
+
+                if (r.info.cpu_job != AssetJobState::Failed)
+                    r.info.error.clear();
             };
 
-            candidate.abort = [&r]()
-            {
-                r.uploading.reset();
-                r.upload_token = {};
-            };
+            candidate.abort = [&r] { abort_upload(r); };
 
             candidates.push_back(std::move(candidate));
         });
 
-    std::stable_sort(candidates.begin(), candidates.end(),[](const auto& a, const auto& b) { return a.priority > b.priority; });
+    std::stable_sort(candidates.begin(), candidates.end(),
+
+                     [](const auto& a, const auto& b) { return a.priority > b.priority; });
 
     uint64_t remaining = m_budget.upload_bytes_per_update;
-    const uint64_t chunk_capacity = std::min(m_budget.upload_chunk_bytes, m_uploads.page_size());
-    if (!remaining || !chunk_capacity)
+    const uint64_t capacity = std::min(m_budget.upload_chunk_bytes, m_uploads.page_size());
+    if (!remaining || !capacity)
         return;
 
     std::vector<Candidate*> staged;
-
-    // Reserve bookkeeping before recording
-    // This is not a batch-size limit
     staged.reserve(candidates.size());
 
     bool batch_open = false;
@@ -665,8 +754,8 @@ void GraphicsAssetSystem::schedule_gpu()
 
             for (auto* candidate : staged)
             {
-                candidate->submitted(candidate->cursor, token);
-
+                candidate->submitted(candidate->cursor, candidate->consumed_reads, token);
+                candidate->consumed_reads = 0;
                 candidate->pending = false;
             }
         }
@@ -684,46 +773,45 @@ void GraphicsAssetSystem::schedule_gpu()
         {
             bool progressed = false;
 
-            // One chunk per candidate in each round
             for (auto& candidate : candidates)
             {
                 if (!remaining || stop)
                     break;
 
                 if (candidate.blocked || candidate.cursor.finished)
-                    continue;
-
-                const uint64_t limit = std::min(remaining, chunk_capacity);
-
-                auto* item = batch_open ? m_uploads.begin_item() : m_uploads.begin();
-
-                if (!item)
                 {
-                    stop = true;
-                    break;
+                    continue;
                 }
 
-                batch_open = true;
+                const uint64_t limit = std::min(remaining, capacity);
 
                 try
                 {
-                    const auto step = candidate.stage(candidate.cursor, *item, limit);
+                    const auto chunk = candidate.next(candidate.cursor, candidate.consumed_reads, limit);
 
-                    if (!step.bytes)
-                    {
-                        m_uploads.discard_item();
-
+                    if (!chunk)
                         continue;
+
+                    auto* item = batch_open ? m_uploads.begin_item() : m_uploads.begin();
+
+                    if (!item)
+                    {
+                        stop = true;
+
+                        break;
                     }
+
+                    batch_open = true;
+
+                    candidate.stage(chunk, candidate.consumed_reads, *item);
 
                     m_uploads.commit_item();
 
-                    // Tentative progress within this batch
-                    candidate.cursor = step.next;
+                    candidate.cursor = chunk.next;
 
-                    // An asset may have multiple chunks in
-                    // the same batch, but needs only one
-                    // submission bookkeeping entry
+                    if (candidate.streamed)
+                        ++candidate.consumed_reads;
+
                     if (!candidate.pending)
                     {
                         staged.push_back(&candidate);
@@ -731,7 +819,7 @@ void GraphicsAssetSystem::schedule_gpu()
                         candidate.pending = true;
                     }
 
-                    remaining -= step.bytes;
+                    remaining -= chunk.transfer_bytes;
 
                     progressed = true;
                 }
@@ -744,22 +832,16 @@ void GraphicsAssetSystem::schedule_gpu()
                     flush();
 
                     if (!had_work)
-                    {
-                        // Other submissions are occupying
-                        // the available staging memory
                         stop = true;
-                    }
                     else
-                    {
                         progressed = true;
-                    }
                 }
-                catch (const asset_detail::BudgetDeferred& e)
+                catch (const BudgetDeferred& e)
                 {
                     m_uploads.discard_item();
 
-                    candidate.r->info.error = e.what();
                     candidate.blocked = true;
+                    candidate.record->info.error = e.what();
 
                     m_gpu_admission_bytes = std::max(m_gpu_admission_bytes, candidate.allocation_bytes);
 
@@ -769,17 +851,12 @@ void GraphicsAssetSystem::schedule_gpu()
                 {
                     m_uploads.discard_item();
 
-                    // Preserve successfully recorded chunks
-                    // belonging to other assets
-                    //
-                    // The failed asset may also have earlier
-                    // committed chunks in this batch
                     flush();
 
                     candidate.abort();
                     candidate.blocked = true;
-                    candidate.r->info.gpu_job = AssetJobState::Failed;
-                    candidate.r->info.error = e.what();
+                    candidate.record->info.gpu_job = AssetJobState::Failed;
+                    candidate.record->info.error = e.what();
 
                     m_mesh_backend.trim();
 
@@ -797,9 +874,8 @@ void GraphicsAssetSystem::schedule_gpu()
     {
         m_uploads.cancel();
 
-        // Unsubmitted cursor changes only exist in the
-        // local candidate collection
-        // Record cursors still describe the last successful submission
+        // Unsubmitted cursor changes and consumed-read
+        // counts are local to the candidate collection
 
         m_mesh_backend.trim();
 
@@ -828,7 +904,7 @@ void GraphicsAssetSystem::evict()
 
         bool minimum = r.info.references && r.info.options.policy == ResidencyPolicy::KeepMinimum;
         const int tier = minimum ? 2 : r.info.references ? 1 : 0;
-        if (r.cpu && r.source && r.cpu_epoch != m_epoch && r.cpu.use_count() == 1 && !r.uploading)
+        if (r.cpu && r.source && r.cpu_epoch != m_epoch && r.cpu.use_count() == 1 && (!r.uploading || r.source.supports_ranges()))
         {
             cpu.push_back({tier, r.last_cpu, now - r.last_cpu >= m_budget.cpu_idle, [&r]
                            {
@@ -851,8 +927,7 @@ void GraphicsAssetSystem::evict()
         {
             gpu.push_back({tier, r.last_gpu, now - r.last_gpu >= (minimum ? m_budget.minimum_idle : m_budget.gpu_idle), [&r]
                            {
-                               r.uploading.reset();
-                               r.upload_token = {};
+                               abort_upload(r);
                                r.info.gpu_job = AssetJobState::Idle;
                            }});
         }
@@ -891,27 +966,140 @@ void GraphicsAssetSystem::evict()
 }
 void GraphicsAssetSystem::update()
 {
-    // Persistent pins require GPU residency. KeepMinimum is a retention
-    // preference after first use, not a prefetch of every scene reference.
-    for_each_stream([this](auto& r)
+    const uint64_t chunk_limit = std::min({m_budget.upload_chunk_bytes, m_budget.upload_bytes_per_update, m_uploads.page_size()});
+
+    for_each_stream(
+        [this, chunk_limit](auto& r)
         {
             if (r.info.options.policy == ResidencyPolicy::Pinned)
+            {
                 demand_gpu(r, {AssetPriority::Critical, false});
+            }
+
             if (r.cpu_epoch != m_epoch && r.info.cpu_job == AssetJobState::Queued)
+            {
                 r.info.cpu_job = AssetJobState::Idle;
+            }
+
             if (r.gpu_epoch != m_epoch && r.info.gpu_job == AssetJobState::Queued)
+            {
                 r.info.gpu_job = AssetJobState::Idle;
+            }
+
+            const bool invalid_chunk_size = std::any_of(r.reads.begin(), r.reads.end(), [chunk_limit](const auto& read) { return read->plan.transfer_bytes > chunk_limit; });
+            if (r.cpu || r.gpu_epoch != m_epoch || invalid_chunk_size)
+            {
+                clear_stream_reads(r);
+            }
         });
 
     evict();
-    schedule_cpu();
+
     schedule_gpu();
+
+    schedule_stream_reads();
+
+    schedule_cpu();
 }
 
 void GraphicsAssetSystem::drain()
 {
     m_uploads.drain(); m_tracker.drain();
 
+}
+
+void GraphicsAssetSystem::schedule_stream_reads()
+{
+    struct Candidate
+    {
+        int priority = 0;
+
+        bool blocked = false;
+
+        std::function<bool()> enqueue;
+    };
+
+    std::vector<Candidate> candidates;
+
+    for_each_stream(
+        [&](auto& r)
+        {
+            if (r.gpu_epoch != m_epoch || r.gpu || r.cpu || !r.source.supports_ranges())
+            {
+                return;
+            }
+
+            if (r.info.gpu_job != AssetJobState::Queued && r.info.gpu_job != AssetJobState::Uploading)
+            {
+                return;
+            }
+
+            candidates.push_back({score(r.gpu_priority, r.first_gpu),
+                                  false,
+                                  [this, &r]
+                                  {
+                                      try
+                                      {
+                                          return queue_stream_read(r);
+                                      }
+                                      catch (const asset_detail::BudgetDeferred& e)
+                                      {
+                                          r.info.error = e.what();
+
+                                          uint64_t bytes = 0;
+
+                                          using R = std::remove_reference_t<decltype(r)>;
+
+                                          if constexpr (std::is_same_v<typename R::Payload, MeshAsset>)
+                                          {
+                                              bytes = r.metadata.payload_bytes;
+                                          }
+                                          else
+                                          {
+                                              bytes = r.metadata.estimated_gpu_bytes;
+                                          }
+
+                                          m_gpu_admission_bytes = std::max(m_gpu_admission_bytes, bytes);
+
+                                          m_pressure_gpu = true;
+                                      }
+                                      catch (const std::exception& e)
+                                      {
+                                          abort_upload(r);
+
+                                          r.info.gpu_job = AssetJobState::Failed;
+
+                                          r.info.error = e.what();
+                                      }
+
+                                      return false;
+                                  }});
+        });
+
+    std::stable_sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) { return a.priority > b.priority; });
+
+    while (true)
+    {
+        bool progressed = false;
+
+        for (auto& candidate : candidates)
+        {
+            if (candidate.blocked)
+                continue;
+
+            if (candidate.enqueue())
+            {
+                progressed = true;
+            }
+            else
+            {
+                candidate.blocked = true;
+            }
+        }
+
+        if (!progressed)
+            break;
+    }
 }
 
 } // namespace omega

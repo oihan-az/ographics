@@ -105,6 +105,23 @@ std::vector<AssetId> GraphicsAssetSystem::dependencies(const T& value) const
     return result;
 }
 
+template <typename R> 
+AssetAvailability GraphicsAssetSystem::availability(const R& r)
+{
+    if (r.info.gpu_resident)
+        return AssetAvailability::Ready;
+
+    if (r.info.gpu_job == AssetJobState::Failed)
+        return AssetAvailability::Failed;
+
+    if (!r.cpu && !r.source.supports_ranges() && r.info.cpu_job == AssetJobState::Failed)
+    {
+        return AssetAvailability::Failed;
+    }
+
+    return AssetAvailability::Pending;
+}
+
 template <typename T> 
 T GraphicsAssetSystem::track_acquisition(AssetId id, AssetConsumer consumer, T result, bool cpu)
 {
@@ -113,6 +130,61 @@ T GraphicsAssetSystem::track_acquisition(AssetId id, AssetConsumer consumer, T r
         auto& usage = m_current_usage[id][consumer];
         auto& stats = cpu ? usage.cpu : usage.gpu;
         stats.record(result.availability);
+    }
+
+    return result;
+}
+
+template <typename R> 
+AssetStreamingInfo GraphicsAssetSystem::describe_streaming(const R& r)
+{
+    AssetStreamingInfo result;
+    result.payload_bytes = r.metadata.payload_bytes;
+    result.range_readable = r.source.supports_ranges();
+    result.resident = static_cast<bool>(r.gpu);
+
+    if (r.gpu)
+    {
+        result.submitted_bytes = result.payload_bytes;
+        result.destination_bytes = r.gpu->bytes;
+        result.has_destination = true;
+    }
+    else if (r.uploading)
+    {
+        const auto& cursor = r.uploading->cursor;
+
+        result.has_destination = true;
+        result.destination_bytes = r.uploading->destination->bytes;
+        result.submission_pending = !r.upload_token.complete();
+
+        // Every region preceding the cursor has
+        // already been submitted
+        for (size_t i = 0; i < cursor.region; ++i)
+        {
+            if constexpr (std::is_same_v<typename R::Payload, MeshAsset>)
+            {
+                result.submitted_bytes += r.metadata.region_size(i);
+            }
+            else
+            {
+                const auto region = r.metadata.upload_order.at(i);
+
+                result.submitted_bytes += r.metadata.region_size(region);
+            }
+        }
+
+        // Include progress within the current region
+        result.submitted_bytes += cursor.offset;
+    }
+
+    for (const auto& read : r.reads)
+    {
+        result.read_ahead_bytes += read->plan.source_bytes;
+
+        if (read->ready() && !read->error && !read->cancelled.load(std::memory_order_relaxed))
+        {
+            result.ready_bytes += read->plan.source_bytes;
+        }
     }
 
     return result;
@@ -336,14 +408,14 @@ void GraphicsAssetSystem::demand_gpu(R& r, AssetRequest request)
     r.gpu_epoch = m_epoch;
     r.last_gpu = now;
 
-    if (!r.gpu)
+if (!r.gpu)
     {
         if (r.info.gpu_job == AssetJobState::Idle)
         {
             r.info.gpu_job = AssetJobState::Queued;
         }
 
-        if (!r.uploading && r.info.gpu_job != AssetJobState::Failed)
+        if (!r.cpu && !r.source.supports_ranges() && r.info.gpu_job != AssetJobState::Failed)
         {
             demand_cpu(r, request);
         }
@@ -461,13 +533,15 @@ void GraphicsAssetSystem::publish_upload(R& r)
     }
 
     r.gpu = std::move(r.uploading->destination);
+    clear_stream_reads(r);
     r.uploading.reset();
     r.upload_token = {};
     r.info.gpu_job = AssetJobState::Idle;
     r.info.gpu_resident = true;
     r.info.gpu_bytes = r.gpu->bytes;
     r.info.representation_version = r.gpu->version;
-    r.info.error.clear();
+    if (r.info.cpu_job != AssetJobState::Failed)
+        r.info.error.clear();
 }
 
 template <typename R, typename H, typename P> 
@@ -488,19 +562,167 @@ bool GraphicsAssetSystem::replace_stream(H handle, asset_detail::Pool<H,R>& pool
     // Replacing a payload is explicit; existing recording contexts own their
     // old physical representations. Old async work is invalidated by revision.
     auto ptr = std::make_shared<const P>(std::move(payload));
+    validate_asset_source(meta, source);
     m_cpu_allocations.push_back({ptr, meta.payload_bytes});
     r->metadata = std::move(meta);
     r->source = std::move(source);
     r->cpu = std::move(ptr);
-    r->gpu.reset(); r->uploading.reset(); r->upload_token = {};
+    r->gpu.reset();
+
+    abort_upload(*r);
     ++r->info.revision;
-    r->info.cpu_resident = true; r->info.gpu_resident = false;
+    r->info.cpu_resident = true; 
+    r->info.gpu_resident = false;
     r->info.reloadable = bool(r->source);
-    r->info.cpu_bytes = r->metadata.payload_bytes; r->info.gpu_bytes = 0;
+    r->info.cpu_bytes = r->metadata.payload_bytes; 
+    r->info.gpu_bytes = 0;
     r->info.cpu_job = r->info.gpu_job = AssetJobState::Idle;
     r->info.error.clear();
     return true;
 }
+
+template <typename R> void GraphicsAssetSystem::ensure_upload(R& r)
+{
+    if (r.uploading)
+        return;
+
+    const uint64_t used = committed_gpu_bytes();
+
+    const uint64_t budget = used < m_budget.gpu_bytes ? m_budget.gpu_bytes - used : 0;
+
+    if constexpr (std::is_same_v<typename R::Payload, MeshAsset>)
+    {
+        r.uploading.emplace(m_mesh_backend.begin_upload(r.metadata, m_next_version++, budget));
+    }
+    else
+    {
+        r.uploading.emplace(m_texture_backend.begin_upload(r.metadata, m_next_version++, budget));
+    }
+}
+
+template <typename R>
+asset_detail::UploadChunk GraphicsAssetSystem::plan_upload(const R& r, asset_detail::UploadCursor cursor,
+                                                           uint64_t limit)
+{
+    if constexpr (std::is_same_v<typename R::Payload, MeshAsset>)
+    {
+        return asset_detail::MeshBackend::plan_chunk(r.metadata, cursor, limit);
+    }
+    else
+    {
+        return asset_detail::TextureBackend::plan_chunk(r.metadata, cursor, limit);
+    }
+}
+
+template <typename R>
+void GraphicsAssetSystem::record_upload(R& r, const asset_detail::UploadChunk& chunk, std::span<const std::byte> bytes,
+                                        GpuUploadManager::Batch& batch)
+{
+    ensure_upload(r);
+
+    if constexpr (std::is_same_v<typename R::Payload, MeshAsset>)
+    {
+        m_mesh_backend.record_chunk(*r.uploading, chunk, bytes, batch);
+    }
+    else
+    {
+        m_texture_backend.record_chunk(r.metadata, *r.uploading, chunk, bytes, batch);
+    }
+}
+
+template <typename R> void GraphicsAssetSystem::clear_stream_reads(R& r)
+{
+    for (const auto& chunk : r.reads)
+    {
+        chunk->cancelled.store(true, std::memory_order_relaxed);
+    }
+
+    r.reads.clear();
+}
+
+template <typename R> void GraphicsAssetSystem::abort_upload(R& r)
+{
+    clear_stream_reads(r);
+
+    r.uploading.reset();
+
+    r.upload_token = {};
+}
+
+template <typename R> bool GraphicsAssetSystem::queue_stream_read(R& r)
+{
+    using namespace asset_detail;
+
+    if (r.cpu || r.gpu || !r.source.supports_ranges())
+    {
+        return false;
+    }
+
+    const uint64_t used = m_streaming_reserved->load(std::memory_order_relaxed);
+    const uint64_t available = used < m_budget.cpu_streaming_bytes ? m_budget.cpu_streaming_bytes - used : 0;
+    const uint64_t limit =
+        std::min({available, m_budget.upload_chunk_bytes, m_budget.upload_bytes_per_update, m_uploads.page_size()});
+    if (!limit)
+        return false;
+
+    UploadCursor cursor;
+
+    // Read ahead beyond already queued chunks
+    if (!r.reads.empty())
+    {
+        cursor = r.reads.back()->plan.next;
+    }
+    else if (r.uploading)
+    {
+        cursor = r.uploading->cursor;
+    }
+
+    if (cursor.finished)
+        return false;
+
+    const auto plan = plan_upload(r, cursor, limit);
+    if (!plan)
+        return false;
+
+    ensure_upload(r);
+
+    auto source = r.source.ranges();
+    auto chunk = std::make_shared<StreamReadChunk>(plan, m_streaming_reserved);
+
+    r.reads.push_back(chunk);
+
+    try
+    {
+        m_cpu_workers.enqueue(
+            [source = std::move(source), chunk]
+            {
+                try
+                {
+                    if (!chunk->cancelled.load(std::memory_order_relaxed))
+                    {
+                        chunk->data.resize(static_cast<size_t>(chunk->plan.source_bytes));
+
+                        source->read(chunk->plan.source_region, chunk->plan.source_offset, chunk->data);
+                    }
+                }
+                catch (...)
+                {
+                    chunk->error = std::current_exception();
+                }
+
+                chunk->completed.store(true, std::memory_order_release);
+            });
+    }
+    catch (...)
+    {
+        r.reads.pop_back();
+
+        throw;
+    }
+
+    return true;
+}
+
 } // namespace omega
 
 #endif OMEGA_GRAPHICS_ASSET_SYSTEM_TPP

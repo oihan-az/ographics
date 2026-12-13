@@ -4,7 +4,12 @@
 #include <omega/graphics/assets/core/asset_info.hpp>
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega/graphics/assets/acquisition/asset_consumer_usage.hpp>
+#include <omega/graphics/assets/upload/asset_streaming_info.hpp>
+
 #include <imgui.h>
+
+#include <optional>
+#include <string>
 
 namespace omega_editor::widgets
 {
@@ -25,6 +30,7 @@ inline const char* gpu_asset_state(const omega::AssetInfo& info)
         return "Non-resident";
     }
 }
+
 inline ImVec4 gpu_asset_color(const omega::AssetInfo& info)
 {
     if (info.gpu_resident)
@@ -79,6 +85,42 @@ inline ImVec4 acquisition_color(const omega::AssetAcquisitionStats& stats)
         return status_valid_color;
 
     return ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram);
+}
+
+inline std::string gpu_asset_status(const omega::AssetInfo& info,
+                                    const std::optional<omega::AssetStreamingInfo>& streaming)
+{
+    if (!streaming)
+        return gpu_asset_state(info);
+
+    const auto& s = *streaming;
+
+    if (info.gpu_job == omega::AssetJobState::Failed)
+        return "Failed";
+
+    if (s.resident)
+        return "Resident";
+
+    if (s.has_destination)
+    {
+        if (s.remaining_bytes() == 0)
+            return "Finalizing";
+
+        if (s.submitted_bytes != 0)
+        {
+            return "Uploading (" + std::to_string(static_cast<int>(s.progress() * 100.0f)) + "%)";
+        }
+
+        if (s.ready_bytes != 0)
+            return "Ready to upload";
+
+        if (s.read_ahead_bytes != 0)
+            return "Reading";
+
+        return "Allocated";
+    }
+
+    return gpu_asset_state(info);
 }
 
 } // namespace omega_editor::widgets

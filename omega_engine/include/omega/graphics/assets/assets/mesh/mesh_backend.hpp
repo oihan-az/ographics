@@ -28,8 +28,9 @@ class MeshBackend
     MeshBackend(const ogfx::PhysicalDevice& physical, const ogfx::Device& device, uint64_t page_size = 16ull * 1024 * 1024)
         : m_physical(physical), m_device(device), m_page_size(page_size) {}
 
-    MeshUploadState begin_upload(const MeshAsset& asset, uint64_t version, uint64_t additional_budget);
-    UploadStep upload_chunk(const MeshAsset& asset, const MeshUploadState& state, UploadCursor cursor, GpuUploadManager::Batch& batch, uint64_t byte_budget);
+    MeshUploadState begin_upload(const MeshMetadata& metadata, uint64_t version, uint64_t additional_budget);
+    static UploadChunk plan_chunk(const MeshMetadata& metadata, UploadCursor cursor, uint64_t byte_budget);
+    void record_chunk(const MeshUploadState& state, const UploadChunk& chunk, std::span<const std::byte> bytes, GpuUploadManager::Batch& batch);
     uint64_t committed_bytes() const;
     void trim();
 

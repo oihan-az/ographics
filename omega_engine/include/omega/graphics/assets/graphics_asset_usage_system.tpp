@@ -84,6 +84,7 @@ void GraphicsAssetUsageSystem::register_component(Visitor visitor)
 
     m_trackers.emplace(typeid(T), std::move(tracker));
 }
+
 } // namespace omega
 
 #endif OMEGA_GRAPHICS_ASSET_USAGE_SYSTEM_TPP

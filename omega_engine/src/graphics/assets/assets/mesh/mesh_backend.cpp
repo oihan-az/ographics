@@ -1,5 +1,6 @@
 #include <omega/graphics/assets/assets/mesh/mesh_backend.hpp>
 #include <omega/graphics/assets/residency/budget_deferred.hpp>
+#include <omega/graphics/assets/core/checked_size.hpp>
 
 #include <algorithm>
 #include <stdexcept>
@@ -68,11 +69,15 @@ std::shared_ptr<MeshBackend::Range> MeshBackend::allocate(uint64_t size, uint64_
 
     return range;
 }
-MeshUploadState MeshBackend::begin_upload(const MeshAsset& asset, uint64_t version, uint64_t budget)
+
+MeshUploadState MeshBackend::begin_upload(const MeshMetadata& meta, uint64_t version, uint64_t budget)
 {
-    uint64_t bytes = aligned(asset.indices.size() * sizeof(uint32_t));
-    for (const auto& stream : asset.vertex_data)
-        bytes += aligned(stream.size());
+    uint64_t bytes = aligned(uint64_t(meta.index_count) * sizeof(uint32_t));
+
+    for (const auto stream_bytes : meta.vertex_stream_bytes)
+    {
+        bytes = add(bytes, aligned(stream_bytes));
+    }
 
     auto range = allocate(bytes, budget);
 
@@ -84,18 +89,19 @@ MeshUploadState MeshBackend::begin_upload(const MeshAsset& asset, uint64_t versi
     auto& buffer = *range->page->buffer;
     uint64_t offset = range->offset;
 
-    result->draw.vertex_bindings.reserve(asset.vertex_data.size());
+    result->draw.vertex_bindings.reserve(meta.vertex_stream_bytes.size());
 
-    for (size_t i = 0; i < asset.vertex_data.size(); ++i)
+    for (size_t i = 0; i < meta.vertex_stream_bytes.size(); ++i)
     {
-        result->draw.vertex_bindings.push_back({&buffer, asset.vertex_input.bindings[i].binding, offset});
-        offset += aligned(asset.vertex_data[i].size());
+        result->draw.vertex_bindings.push_back({&buffer, meta.vertex_input.bindings.at(i).binding, offset});
+
+        offset += aligned(meta.vertex_stream_bytes[i]);
     }
 
-    result->draw.vertex_count = asset.vertex_count;
-    result->draw.index_count = static_cast<uint32_t>(asset.indices.size());
+    result->draw.vertex_count = meta.vertex_count;
+    result->draw.index_count = meta.index_count;
 
-    if (!asset.indices.empty())
+    if (meta.index_count)
     {
         result->draw.index_buffer = &buffer;
         result->draw.index_offset = offset;
@@ -104,10 +110,62 @@ MeshUploadState MeshBackend::begin_upload(const MeshAsset& asset, uint64_t versi
     return {std::move(result), {}};
 }
 
-UploadStep MeshBackend::upload_chunk(const MeshAsset& asset, const MeshUploadState& state, UploadCursor cursor,
-                                     GpuUploadManager::Batch& batch, uint64_t byte_budget)
+UploadChunk MeshBackend::plan_chunk(const MeshMetadata& meta, UploadCursor cursor, uint64_t byte_budget)
 {
-    UploadStep result{cursor, 0};
+    if (cursor.finished)
+        return {};
+
+    const uint64_t capacity = byte_budget & ~uint64_t(3);
+    if (!capacity)
+        return {};
+
+    const auto begin = cursor;
+
+    while (cursor.region < meta.region_count() && cursor.offset == meta.region_size(cursor.region))
+    {
+        ++cursor.region;
+        cursor.offset = 0;
+    }
+
+    if (cursor.region == meta.region_count())
+        return {};
+
+    const uint64_t region_bytes = meta.region_size(cursor.region);
+
+    if (cursor.offset > region_bytes || cursor.offset % 4)
+    {
+        throw std::logic_error("Invalid mesh upload cursor");
+    }
+
+    const uint64_t count = std::min(capacity, region_bytes - cursor.offset);
+
+    UploadChunk chunk;
+    chunk.begin = begin;
+    chunk.source_region = cursor.region;
+    chunk.source_offset = cursor.offset;
+    chunk.source_bytes = count;
+    chunk.transfer_bytes = aligned(count);
+
+    cursor.offset += count;
+    while (cursor.region < meta.region_count() && cursor.offset == meta.region_size(cursor.region))
+    {
+        ++cursor.region;
+        cursor.offset = 0;
+    }
+
+    cursor.finished = cursor.region == meta.region_count();
+
+    chunk.next = cursor;
+
+    return chunk;
+}
+
+void MeshBackend::record_chunk(const MeshUploadState& state, const UploadChunk& chunk, std::span<const std::byte> bytes, GpuUploadManager::Batch& batch)
+{
+    if (bytes.size() != chunk.source_bytes)
+    {
+        throw std::invalid_argument("Incorrect mesh chunk size");
+    }
 
     const auto& destination = state.destination;
 
@@ -116,62 +174,23 @@ UploadStep MeshBackend::upload_chunk(const MeshAsset& asset, const MeshUploadSta
     const auto range = std::static_pointer_cast<const Range>(destination->allocation);
     auto& buffer = *range->page->buffer;
 
-    const size_t vertex_streams = asset.vertex_data.size();
-    const size_t region_count = vertex_streams + (!asset.indices.empty() ? 1 : 0);
-    while (result.next.region < region_count)
+    uint64_t offset = 0;
+
+    if (chunk.source_region < destination->draw.vertex_bindings.size())
     {
-        std::span<const std::byte> source;
-
-        uint64_t destination_offset = 0;
-
-        const auto region = result.next.region;
-        if (region < vertex_streams)
+        offset = destination->draw.vertex_bindings[chunk.source_region].offset;
+    }
+    else
+    {
+        if (!destination->draw.index_buffer)
         {
-            source = std::span<const std::byte>(asset.vertex_data[region]);
-
-            destination_offset = destination->draw.vertex_bindings[region].offset;
-        }
-        else
-        {
-            source = std::as_bytes(std::span(asset.indices));
-
-            destination_offset = destination->draw.index_offset;
+            throw std::logic_error("Missing mesh index allocation");
         }
 
-        const uint64_t offset = result.next.offset;
-
-        if (offset >= source.size())
-        {
-            ++result.next.region;
-
-            result.next.offset = 0;
-
-            continue;
-        }
-
-        const uint64_t remaining = byte_budget - result.bytes;
-
-        // Buffer copies require four-byte alignment
-        const uint64_t capacity = remaining & ~uint64_t(3);
-        if (!capacity)
-            break;
-
-        const uint64_t source_remaining = source.size() - offset;
-        const uint64_t count = std::min(source_remaining, capacity);
-        batch.copy_buffer(source.subspan(static_cast<size_t>(offset), static_cast<size_t>(count)), buffer, destination_offset + offset, mesh_barrier);
-
-        result.bytes += aligned(count);
-        result.next.offset += count;
-        if (result.next.offset == source.size())
-        {
-            ++result.next.region;
-            result.next.offset = 0;
-        }
+        offset = destination->draw.index_offset;
     }
 
-    result.next.finished = result.next.region == region_count;
-
-    return result;
+    batch.copy_buffer(bytes, buffer, offset + chunk.source_offset, mesh_barrier);
 }
 
 uint64_t MeshBackend::committed_bytes() const

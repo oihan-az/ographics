@@ -20,8 +20,11 @@ MeshMetadata describe_mesh(const MeshAsset& asset)
 
     MeshMetadata result{asset.vertex_input, asset.vertex_count, static_cast<uint32_t>(asset.indices.size()), 0, {}};
     result.payload_bytes = mul(asset.indices.size(), sizeof(uint32_t));
-    for (const auto& stream : asset.vertex_data) 
+    for (const auto& stream : asset.vertex_data)
+    {
+        result.vertex_stream_bytes.push_back(stream.size());
         result.payload_bytes = add(result.payload_bytes, stream.size());
+    }
 
     // Current standard vertex layout uses location zero for position. For
     // arbitrary layouts, bounds may be supplied by the importer instead.
@@ -85,6 +88,7 @@ bool same_metadata(const MeshMetadata& a, const MeshMetadata& b)
     return a.vertex_count == b.vertex_count && 
            a.index_count == b.index_count &&
            a.payload_bytes == b.payload_bytes && 
+           a.vertex_stream_bytes == b.vertex_stream_bytes &&
            same_layout(a.vertex_input, b.vertex_input);
 }
 

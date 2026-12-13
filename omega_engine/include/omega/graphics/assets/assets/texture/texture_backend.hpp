@@ -5,6 +5,9 @@
 #include <omega/graphics/assets/assets/texture/texture_upload_state.hpp>
 #include <omega/graphics/assets/upload/gpu_upload_manager.hpp>
 
+#include <span>
+#include <vector>
+
 namespace omega::asset_detail
 {
 
@@ -14,8 +17,9 @@ class TextureBackend
     TextureBackend(const ogfx::PhysicalDevice& physical, const ogfx::Device& device)
         : m_physical(physical), m_device(device) {}
 
-    TextureUploadState begin_upload(const TextureAsset& asset, uint64_t version, uint64_t additional_budget);
-    UploadStep upload_chunk(const TextureAsset& asset, const TextureUploadState& state, UploadCursor cursor, GpuUploadManager::Batch& batch, uint64_t byte_budget);
+    TextureUploadState begin_upload(const TextureMetadata& metadata, uint64_t version, uint64_t additional_budget);
+    static UploadChunk plan_chunk(const TextureMetadata& metadata, UploadCursor cursor, uint64_t byte_budget);
+    void record_chunk(const TextureMetadata& metadata, const TextureUploadState& state, const UploadChunk& chunk, std::span<const std::byte> bytes, GpuUploadManager::Batch& batch);
     uint64_t committed_bytes() const;
     void trim();
 

@@ -1,8 +1,10 @@
 #include <omega/graphics/assets/assets/texture/texture_metadata.hpp>
 #include <omega/graphics/assets/core/checked_size.hpp>
+
 #include <algorithm>
 #include <stdexcept>
 #include <vector>
+#include <numeric>
 
 namespace omega
 {
@@ -28,8 +30,10 @@ TextureMetadata describe_texture(const TextureAsset& asset)
     TextureMetadata result{asset.type, asset.format, asset.width, asset.height, asset.depth, asset.mip_levels, asset.array_layers};
     for (const auto& sub : asset.subresources)
     {
-        if (!sub.mip_level) 
+        if (!sub.mip_level)
             base[sub.array_layer] = true;
+
+        result.subresources.push_back({sub.mip_level, sub.array_layer, sub.data.size()});
 
         result.payload_bytes = add(result.payload_bytes, sub.data.size());
     }
@@ -46,6 +50,15 @@ TextureMetadata describe_texture(const TextureAsset& asset)
         result.estimated_gpu_bytes = add(result.estimated_gpu_bytes, mul(mul(pixels, asset.array_layers), format.bytes_per_pixel));
     }
 
+    result.upload_order.resize(result.subresources.size());
+
+    std::iota(result.upload_order.begin(), result.upload_order.end(), size_t(0));
+
+    const auto base_end = std::stable_partition(result.upload_order.begin(), result.upload_order.end(),
+                          [&result](size_t index) { return result.subresources[index].mip_level == 0; });
+
+    result.base_subresource_count = static_cast<size_t>(base_end - result.upload_order.begin());
+
     return result;
 }
 
@@ -58,7 +71,8 @@ bool same_metadata(const TextureMetadata& a, const TextureMetadata& b)
            a.depth == b.depth && 
            a.mip_levels == b.mip_levels && 
            a.array_layers == b.array_layers &&
-           a.payload_bytes == b.payload_bytes;
+           a.payload_bytes == b.payload_bytes && 
+           a.subresources == b.subresources;
 }
 
 TextureViewDesc full_texture_view(const TextureMetadata& meta)

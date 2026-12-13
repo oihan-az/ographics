@@ -174,6 +174,7 @@ std::vector<widgets::AssetBrowserItem> TextureAssetsPanel::collect_assets() cons
             const bool pinned = info.options.policy == omega::ResidencyPolicy::Pinned;
             const auto scene = m_assets.consumer_usage(handle, typeid(omega::DefaultAssetConsumer));
             const auto editor = m_assets.consumer_usage(handle, typeid(omega_editor::AssetConsumer));
+            const auto streaming = m_assets.streaming_info(handle);
 
             std::string dimensions = std::to_string(asset.width) + " x " + std::to_string(asset.height);
 
@@ -206,7 +207,7 @@ std::vector<widgets::AssetBrowserItem> TextureAssetsPanel::collect_assets() cons
 
                 {widgets::acquisition_state(scene.gpu), widgets::acquisition_color(scene.gpu)},
 
-                {widgets::gpu_asset_state(info), widgets::gpu_asset_color(info)},
+                {widgets::gpu_asset_status(info, streaming), widgets::gpu_asset_color(info)},
 
                 {widgets::cpu_asset_state(info)},
 
