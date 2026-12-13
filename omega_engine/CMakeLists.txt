@@ -28,24 +28,23 @@ target_sources(
         src/frustum/frustum.cpp
 
         src/mesh/mesh_asset.cpp
-        src/mesh/vertex_layout_registry.cpp
-        src/mesh/mesh_page_base.cpp
-        src/mesh/mesh_page.cpp  
-        src/mesh/mesh_layout_group.cpp
-        src/mesh/mesh_system.cpp
-        src/mesh/gpu_mesh_page.cpp
-        src/mesh/gpu_mesh_layout_group.cpp
-        src/mesh/gpu_mesh_system.cpp
         src/mesh/vertex.cpp
         src/mesh/mesh_primitives.cpp
 
         src/texture/texture_asset.cpp
-        src/texture/texture_system.cpp
-        src/texture/gpu_texture_system.cpp
 
-        src/material/material_system.cpp
-        src/material/material_usage.cpp
-        src/material/material_usage_system.cpp
+
+        src/graphics/assets/graphics_asset_system.cpp
+        src/graphics/assets/graphics_asset_usage_system.cpp
+        src/graphics/assets/lifetime/gpu_submission_tracker.cpp
+        src/graphics/assets/loading/processed_asset_store.cpp
+        src/graphics/assets/assets/material/material_binding_cache.cpp
+        src/graphics/assets/assets/mesh/mesh_backend.cpp
+        src/graphics/assets/assets/mesh/mesh_metadata.cpp
+        src/graphics/assets/assets/texture/gpu_texture_representation.cpp
+        src/graphics/assets/assets/texture/texture_backend.cpp
+        src/graphics/assets/assets/texture/texture_metadata.cpp
+        src/graphics/assets/upload/gpu_upload_manager.cpp
 
         src/graphics/graphics_system.cpp
 
@@ -66,7 +65,6 @@ target_sources(
         src/graphics/pipelines/raster_pipeline/features/light_data_feature.cpp
         src/graphics/pipelines/raster_pipeline/features/shadow_data_feature.cpp
         src/graphics/pipelines/raster_pipeline/features/volumetric_fog_feature.cpp
-        src/graphics/pipelines/raster_pipeline/features/material_data_feature.cpp
 
         src/graphics/resources/gpu_dynamic_buffer.cpp
 
@@ -78,18 +76,15 @@ target_sources(
 
         src/model/model_system.cpp
 
-        "src/shadows/shadow_cascades.cpp" 
-        "src/shadows/shadow_lod.cpp" 
-        "src/shadows/atlas/shadow_atlas_allocator.cpp" 
-        "src/shadows/atlas/shadow_atlas_manager.cpp" 
-        "src/shadows/atlas/shadow_view_range_table.cpp" 
-        "src/shadows/atlas/shadow_change_journal.cpp"
+        src/shadows/shadow_cascades.cpp
+        src/shadows/shadow_lod.cpp
+        src/shadows/atlas/shadow_atlas_allocator.cpp
+        src/shadows/atlas/shadow_atlas_manager.cpp
+        src/shadows/atlas/shadow_view_range_table.cpp
+        src/shadows/atlas/shadow_change_journal.cpp
 )
 
-if(BUILD_TESTING)
-    add_subdirectory(tests)
-endif()
-
+find_package(Threads REQUIRED)
 find_package(assimp CONFIG REQUIRED)
 find_package(Stb REQUIRED)
 
@@ -104,6 +99,7 @@ target_link_libraries(
 
     PRIVATE
         assimp::assimp
+        Threads::Threads
 )
 
 include(

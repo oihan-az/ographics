@@ -15,6 +15,9 @@ struct Buffer::Impl
     VkBuffer m_buffer = VK_NULL_HANDLE;
     VkDeviceMemory m_memory = VK_NULL_HANDLE;
 
+    void* m_mapped = nullptr;
+    uint64_t m_allocation_size = 0;
+
     VkMemoryPropertyFlags m_memory_property_flags = 0;
 };
 

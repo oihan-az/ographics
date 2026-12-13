@@ -1,0 +1,176 @@
+#ifndef OMEGA_GRAPHICS_ASSET_SYSTEM_HPP
+#define OMEGA_GRAPHICS_ASSET_SYSTEM_HPP
+
+#include <omega/graphics/assets/core/asset_pool.hpp>
+#include <omega/graphics/assets/assets/mesh/mesh_metadata.hpp>
+#include <omega/graphics/assets/assets/mesh/mesh_backend.hpp>
+#include <omega/graphics/assets/assets/texture/texture_metadata.hpp>
+#include <omega/graphics/assets/assets/texture/texture_backend.hpp>
+#include <omega/graphics/assets/residency/asset_budget.hpp>
+#include <omega/graphics/assets/loading/asset_source.hpp>
+#include <omega/graphics/assets/acquisition/asset_acquisition.hpp>
+#include <omega/graphics/assets/residency/budget_deferred.hpp>
+#include <omega/graphics/assets/assets/material/resolved_material.hpp>
+#include <omega/graphics/assets/acquisition/asset_consumer_usage.hpp>
+#include <omega/material/material_traits.hpp>
+#include <omega/material/material_handle.hpp>
+#include <omega/mesh/mesh_handle.hpp>
+#include <omega/mesh/mesh_asset.hpp>
+#include <omega/texture/texture_handle.hpp>
+#include <omega/texture/texture_asset.hpp>
+
+#include <functional>
+#include <future>
+#include <unordered_map>
+#include <unordered_set>
+
+namespace omega
+{
+
+class GraphicsAssetSystem
+{
+    using Record = asset_detail::Record;
+
+    template <typename P, typename M, typename G> 
+    struct StreamRecord : Record
+    {
+        using Payload = P;
+        M metadata;
+        AssetSource<P> source;
+        std::shared_ptr<const P> cpu;
+        std::shared_ptr<G> gpu;
+        std::shared_ptr<G> uploading;
+        GpuSubmissionTracker::Token upload_token;
+    };
+
+    using MeshRecord = StreamRecord<MeshAsset, MeshMetadata, GpuMeshRepresentation>;
+    using TextureRecord = StreamRecord<TextureAsset, TextureMetadata, GpuTextureRepresentation>;
+    template <typename T> struct MaterialRecord : Record { T value; };
+    template <typename T> using MaterialPool = asset_detail::Pool<MaterialHandle<T>, MaterialRecord<T>>;
+
+  public:
+    GraphicsAssetSystem(const ogfx::PhysicalDevice&, ogfx::Device&, GpuSubmissionTracker&, AssetBudget = {});
+    ~GraphicsAssetSystem();
+    GraphicsAssetSystem(const GraphicsAssetSystem&) = delete;
+    GraphicsAssetSystem& operator=(const GraphicsAssetSystem&) = delete;
+
+    MeshHandle create(MeshAsset payload, AssetOptions = {}, AssetSource<MeshAsset> = {});
+    TextureHandle create(TextureAsset payload, AssetOptions = {}, AssetSource<TextureAsset> = {});
+    MeshHandle create(MeshMetadata metadata, AssetSource<MeshAsset> source, AssetOptions = {});
+    TextureHandle create(TextureMetadata metadata, AssetSource<TextureAsset> source, AssetOptions = {});
+    template <typename T> MaterialHandle<T> create(T material, AssetOptions = {});
+
+    bool destroy(AssetId id);
+    bool retain(AssetId id, AssetReferenceKind kind = AssetReferenceKind::External);
+    bool release(AssetId id, AssetReferenceKind kind = AssetReferenceKind::External);
+    bool set_policy(AssetId, ResidencyPolicy);
+    bool retry(AssetId);
+    template <typename H> bool destroy(H h) { return destroy(AssetId::from(h)); }
+    template <typename H> bool retain(H h, AssetReferenceKind kind = AssetReferenceKind::External) { return retain(AssetId::from(h)); }
+    template <typename H> bool release(H h, AssetReferenceKind kind = AssetReferenceKind::External) { return release(AssetId::from(h)); }
+    template <typename H> bool set_policy(H h, ResidencyPolicy p) { return set_policy(AssetId::from(h), p); }
+    const AssetInfo* inspect(AssetId id) const;
+	uint64_t dependency_revision(AssetId id) const;
+    template <typename H> const AssetInfo* inspect(H h) const { return inspect(AssetId::from(h)); }
+    const MeshMetadata* metadata(MeshHandle) const;
+    const TextureMetadata* metadata(TextureHandle) const;
+    template <typename T> const T* get(MaterialHandle<T>) const;
+    template <typename T> bool replace(MaterialHandle<T>, T value);
+    bool replace(MeshHandle, MeshAsset, AssetSource<MeshAsset> = {});
+    bool replace(TextureHandle, TextureAsset, AssetSource<TextureAsset> = {});
+
+    template <typename F> void for_each_mesh(F&& f) const;
+    template <typename F> void for_each_texture(F&& f) const;
+    template <typename T, typename F> void for_each_material(F&& f) const;
+
+    AssetAcquisition<GpuMeshDrawData> acquire(MeshHandle, AssetUsageContext&, AssetRequest = {});
+    AssetAcquisition<GpuTextureView> acquire(TextureHandle, AssetUsageContext&, AssetRequest = {}, std::optional<TextureViewDesc> = {});
+    template <typename T> ResolvedMaterial acquire(MaterialHandle<T>, AssetUsageContext&, AssetRequest = {});
+    AssetCpuAcquisition<MeshAsset> acquire_cpu(MeshHandle, AssetRequest = {}, AssetConsumer = typeid(void));
+    AssetCpuAcquisition<TextureAsset> acquire_cpu(TextureHandle, AssetRequest = {}, AssetConsumer = typeid(void));
+    void request(MeshHandle, AssetRequest = {});
+    void request(TextureHandle, AssetRequest = {});
+    template <typename T> void register_material_type();
+    template <typename T> void set_default_material(MaterialHandle<T>);
+
+    AssetConsumerUsage consumer_usage(AssetId id, AssetConsumer consumer) const;
+    template <typename H> AssetConsumerUsage consumer_usage(H handle, AssetConsumer consumer) const
+    {
+        return consumer_usage(AssetId::from(handle), consumer);
+    }
+
+    void begin_frame();
+    void update();
+    void drain();
+    AssetMemoryStats memory_stats() const;
+    AssetBudget& budget() { return m_budget; }
+    const AssetBudget& budget() const { return m_budget; }
+    GpuUploadManager& uploads() { return m_uploads; }
+
+  private:
+    struct CpuJob
+    {
+        uint64_t reserved = 0;
+        std::function<bool()> collect;
+    };
+    struct CpuAllocation { std::weak_ptr<const void> payload; uint64_t bytes; };
+    template <typename F> void for_each_stream(F&& f);
+    template <typename F> void for_each_stream(F&& f) const;
+    template <typename R, typename P> void install_cpu(R&, P&&);
+    template <typename R> void start_load(R&);
+    template <typename R> void publish_upload(R&);
+    template <typename R> void demand_cpu(R&, AssetRequest);
+    template <typename R> void demand_gpu(R&, AssetRequest);
+    template <typename R> AssetCpuAcquisition<typename R::Payload> acquire_cpu_record(R*, AssetRequest);
+    template <typename R, typename H, typename P> bool replace_stream(H, asset_detail::Pool<H, R>&, P, AssetSource<P>);
+    template <typename T> MaterialPool<T>& material_pool();
+    template <typename T> const MaterialPool<T>* find_material_pool() const;
+    template <typename T> std::vector<AssetId> dependencies(const T&) const;
+    bool change_dependencies(Record&, std::vector<AssetId>);
+    bool depends_on(AssetId from, AssetId target, std::unordered_set<AssetId, AssetIdHash>& visited) const;
+    Record* find(AssetId);
+    const Record* find(AssetId) const;
+    asset_detail::IPool* find_pool(std::type_index);
+    const asset_detail::IPool* find_pool(std::type_index) const;
+    TextureHandle fallback_texture(MaterialTextureFallback);
+    template <typename T> ResolvedMaterial resolve_material(MaterialHandle<T>, AssetUsageContext&, AssetRequest, bool allow_default);
+    template <typename T> ResolvedMaterial resolve_material_impl(MaterialHandle<T>, AssetUsageContext&, AssetRequest, bool allow_default);
+    void schedule_cpu();
+    void schedule_gpu();
+    void evict();
+    uint64_t committed_gpu_bytes() const;
+    uint64_t committed_cpu_bytes() const;
+    uint64_t reserved_cpu_bytes() const;
+    static AssetAvailability availability(const Record&);
+
+    template <typename T> T track_acquisition(AssetId id, AssetConsumer consumer, T result, bool cpu = false);
+
+    GpuSubmissionTracker& m_tracker;
+    AssetBudget m_budget;
+    GpuUploadManager m_uploads;
+    asset_detail::MeshBackend m_mesh_backend;
+    asset_detail::TextureBackend m_texture_backend;
+    asset_detail::Pool<MeshHandle, MeshRecord> m_meshes;
+    asset_detail::Pool<TextureHandle, TextureRecord> m_textures;
+    std::unordered_map<std::type_index, std::unique_ptr<asset_detail::IPool>> m_materials;
+    std::unordered_map<std::type_index, AssetId> m_default_materials;
+    std::unordered_map<uint32_t, TextureHandle> m_fallbacks;
+    std::vector<CpuJob> m_cpu_jobs;
+    std::vector<CpuAllocation> m_cpu_allocations;
+    uint64_t m_epoch = 1;
+    uint64_t m_next_version = 1;
+    uint64_t m_cpu_admission_bytes = 0;
+    uint64_t m_gpu_admission_bytes = 0;
+    bool m_pressure_cpu = false;
+    bool m_pressure_gpu = false;
+
+    using ConsumerUsageMap = std::unordered_map<AssetConsumer, AssetConsumerUsage>;
+    using AssetUsageMap = std::unordered_map<AssetId, ConsumerUsageMap, AssetIdHash>;
+    AssetUsageMap m_current_usage;
+    AssetUsageMap m_previous_usage;
+};
+} // namespace omega
+
+#include <omega/graphics/assets/graphics_asset_system.tpp>
+
+#endif OMEGA_GRAPHICS_ASSET_SYSTEM_HPP

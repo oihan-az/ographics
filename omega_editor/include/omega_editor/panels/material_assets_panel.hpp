@@ -4,12 +4,12 @@
 #include <omega_editor/layout/panel_content.hpp>
 #include <omega_editor/widgets/asset_browser.hpp>
 #include <omega_editor/selection/selection.hpp>
+#include <omega_editor/widgets/asset_filter.hpp>
 
 namespace omega
 {
 
-class MaterialSystem;
-class MaterialUsageSystem;
+class GraphicsAssetSystem;
 
 } // namespace omega
 
@@ -17,13 +17,13 @@ namespace omega_editor
 {
 
 class MaterialEditorRegistry;
-class MaterialThumbnailCache;
+class RenderedThumbnailCache;
 class TextureThumbnailCache;
 
 class MaterialAssetsPanel : public PanelContent
 {
   public:
-    MaterialAssetsPanel(const omega::MaterialSystem& materials, const omega::MaterialUsageSystem& usage,
+    MaterialAssetsPanel(const omega::GraphicsAssetSystem& materials, 
                         const MaterialEditorRegistry& editors, EditorSelection& selection);
 
     const char* title() const override;
@@ -32,14 +32,14 @@ class MaterialAssetsPanel : public PanelContent
 
     bool select(const widgets::AssetBrowserKey& key);
 
-    void set_thumbnail_cache(MaterialThumbnailCache& cache);
+    void set_thumbnail_cache(RenderedThumbnailCache& cache);
     std::optional<ImTextureID> get_thumbnail(const widgets::AssetBrowserKey& key, bool priority = false);
 
     void set_texture_thumbnail_cache(TextureThumbnailCache& cache);
 
   private:
-    const omega::MaterialSystem& m_materials;
-    const omega::MaterialUsageSystem& m_usage;
+    const omega::GraphicsAssetSystem& m_materials;
+    
 
     EditorSelection& m_selection;
 
@@ -47,10 +47,10 @@ class MaterialAssetsPanel : public PanelContent
 
     widgets::AssetBrowser m_browser;
 
-    MaterialThumbnailCache* m_thumbnail_cache = nullptr;
+    RenderedThumbnailCache* m_thumbnail_cache = nullptr;
     TextureThumbnailCache* m_texture_thumbnail_cache = nullptr;
 
-    bool m_active_only = false;
+    widgets::AssetFilter m_filter = widgets::AssetFilter::All;
 
     void render_overview(size_t loaded, size_t active);
 };

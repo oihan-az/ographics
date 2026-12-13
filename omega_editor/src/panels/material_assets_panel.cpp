@@ -1,9 +1,13 @@
 #include <omega_editor/panels/material_assets_panel.hpp>
 #include <omega_editor/material_editor/material_editor_registry.hpp>
 
-#include <omega_editor/assets/material_thumbnail_cache.hpp>
+#include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 #include <omega_editor/assets/texture_thumbnail_cache.hpp>
 #include <omega_editor/widgets/inspector.hpp>
+
+#include <omega/rendering/asset_consumer.hpp>
+#include <omega_editor/rendering/asset_consumer.hpp>
+#include <omega_editor/widgets/asset_status.hpp>
 
 #include <imgui.h>
 
@@ -12,10 +16,10 @@
 namespace omega_editor
 {
 
-MaterialAssetsPanel::MaterialAssetsPanel(const omega::MaterialSystem& materials,
-                                         const omega::MaterialUsageSystem& usage, const MaterialEditorRegistry& editors,
+MaterialAssetsPanel::MaterialAssetsPanel(const omega::GraphicsAssetSystem& materials,
+                                          const MaterialEditorRegistry& editors,
                                          EditorSelection& selection)
-    : m_materials(materials), m_usage(usage), m_editors(editors), m_selection(selection)
+    : m_materials(materials), m_editors(editors), m_selection(selection)
 {
 }
 
@@ -30,31 +34,41 @@ void MaterialAssetsPanel::render()
 
     std::vector<widgets::AssetBrowserItem> items;
 
-    size_t loaded_count = 0;
-    size_t active_count = 0;
+    size_t registered_count = 0;
+    size_t referenced_count = 0;
 
     for (const MaterialEditor& editor : m_editors.editors())
     {
-        editor.enumerate(m_materials, m_usage,
+        editor.enumerate(m_materials,
             [&](const MaterialAssetInfo& info)
             {
-                ++loaded_count;
+                const omega::AssetId id{info.key.type, info.key.index, info.key.generation};
 
-                if (info.active)
-                    ++active_count;
+                const auto* asset_info = m_materials.inspect(id);
+                if (!asset_info)
+                    return;
 
-                const ImVec4 color = info.active ? widgets::status_valid_color
+                const auto scene = m_materials.consumer_usage(id, typeid(omega::DefaultAssetConsumer));
+                const auto editor_usage = m_materials.consumer_usage(id, typeid(omega_editor::AssetConsumer));
+
+                ++registered_count;
+
+                if (info.referenced)
+                    ++referenced_count;
+
+                const ImVec4 color = info.referenced ? widgets::status_valid_color
                                                  : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
 
                 widgets::AssetBrowserItem item{};
 
                 item.key = info.key;
 
-                item.name = "Material " + std::to_string(info.key.index);
                 item.subtitle = editor.name;
-                item.detail = std::to_string(info.root_references) + " root refs";
+                item.detail = std::to_string(info.references) + " refs";
 
-                item.status_color = color;
+                item.name = asset_info->options.name.empty() ? "Material " + std::to_string(info.key.index) : asset_info->options.name;
+
+                item.status_color = widgets::acquisition_color(scene.gpu);
                 if (info.preview)
                 {
                     item.preview_color = info.preview->color;
@@ -63,17 +77,24 @@ void MaterialAssetsPanel::render()
                         item.preview_texture = widgets::asset_browser_key(info.preview->texture);
                 }
 
-                item.visible = !m_active_only || info.active;
+                item.visible = widgets::matches_asset_filter(m_filter, *asset_info, scene);
 
-                item.cells = {{editor.name},
-                              {info.active ? "Active" : "Inactive", color},
-                              {std::to_string(info.root_references)}};
+                item.cells = 
+                {
+                    {editor.name},
+
+                    {widgets::acquisition_state(scene.gpu), widgets::acquisition_color(scene.gpu)},
+
+                    {editor_usage.was_requested() ? "Yes" : "No"},
+
+                    {std::to_string(asset_info->references)}
+                };
 
                 items.push_back(std::move(item));
             });
     }
 
-    render_overview(loaded_count, active_count);
+    render_overview(registered_count, referenced_count);
 
     ImGui::Spacing();
     ImGui::Separator();
@@ -82,7 +103,7 @@ void MaterialAssetsPanel::render()
     m_browser.render_toolbar();
 
     ImGui::SameLine();
-    ImGui::Checkbox("Active Only", &m_active_only);
+    widgets::edit_asset_filter(m_filter, false);
 
     ImGui::Spacing();
 
@@ -94,7 +115,7 @@ void MaterialAssetsPanel::render()
     }
 
     const auto result = m_browser.render(
-        items, {"Type", "State", "Root References"}, selection,
+        items, {"Type", "Scene", "Preview", "References"}, selection,
 
         [this](const widgets::AssetBrowserKey& key) { return get_thumbnail(key); },
 
@@ -113,14 +134,14 @@ bool MaterialAssetsPanel::select(const widgets::AssetBrowserKey& key)
     if (!editor || !editor->has(key, m_materials))
         return false;
 
-    m_active_only = false;
+    m_filter = widgets::AssetFilter::All;
 
     m_selection.set(MaterialSelection{key});
 
     return true;
 }
 
-void MaterialAssetsPanel::set_thumbnail_cache(MaterialThumbnailCache& cache)
+void MaterialAssetsPanel::set_thumbnail_cache(RenderedThumbnailCache& cache)
 {
     m_thumbnail_cache = &cache;
 }
@@ -153,13 +174,13 @@ void MaterialAssetsPanel::render_overview(size_t loaded, size_t active)
 {
     if (widgets::begin_overview("MaterialOverview", 3))
     {
-        widgets::overview_column(0, "Loaded Materials");
+        widgets::overview_column(0, "Registered Materials");
         ImGui::Text("%zu", loaded);
 
-        widgets::overview_column(1, "Active");
+        widgets::overview_column(1, "Referenced");
         ImGui::TextColored(ImVec4(0.40f, 0.85f, 0.50f, 1.0f), "%zu", active);
 
-        widgets::overview_column(2, "Inactive");
+        widgets::overview_column(2, "Unreferenced");
         ImGui::Text("%zu", loaded - active);
 
         ImGui::EndTable();

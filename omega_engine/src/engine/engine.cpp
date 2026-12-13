@@ -73,41 +73,32 @@ void Engine::render()
 bool Engine::start_frame()
 {
     m_performance.begin_frame();
-
-    bool ready = true;
-
+    bool ready = false;
     {
         ScopedCpuTimer timer(m_performance, "Engine Start Frame");
-
         {
             ScopedCpuTimer timer(m_performance, "Poll Events");
             m_platform.window().poll_events();
         }
-
+        const uint32_t width = m_platform.window().width();
+        const uint32_t height = m_platform.window().height();
+        if (width == 0 || height == 0)
         {
-            ScopedCpuTimer timer(m_performance, "Graphics Start Frame");
-            m_graphics.start_frame();
+            m_graphics.maintain_assets();
         }
-
-        if (m_graphics.needs_swapchain_recreation())
+        else
         {
-            const uint32_t width = m_platform.window().width();
-            const uint32_t height = m_platform.window().height();
-
-            if (width != 0 && height != 0)
+            if (m_graphics.needs_swapchain_recreation())
             {
                 ScopedCpuTimer timer(m_performance, "Swapchain Recreation");
-
                 m_graphics.recreate_swapchain(width, height);
             }
-
-            ready = false;
+            // Suboptimal acquisition is usable, and must be submitted.
+            // Out-of-date acquisition is retried on the next iteration.
+            ready = m_graphics.start_frame();
         }
     }
-
-    if (!ready)
-        m_performance.cancel_frame();
-
+    if (!ready) m_performance.cancel_frame();
     return ready;
 }
 

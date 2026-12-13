@@ -16,10 +16,11 @@
 #include <omega/camera/camera.hpp>
 
 #include <omega_editor/rendering/preview_pipeline.hpp>
-#include <omega_editor/assets/mesh_thumbnail_cache.hpp>
 #include <omega_editor/assets/texture_thumbnail_cache.hpp>
-#include <omega_editor/assets/material_thumbnail_cache.hpp>
+#include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 #include <omega_editor/material_editor/material_editor_context.hpp>
+
+#include <omega_editor/rendering/asset_consumer.hpp>
 
 #include <ogfx/command_pool.hpp>
 #include <ogfx/command_buffer.hpp>
@@ -61,14 +62,9 @@ Editor::~Editor()
 {
     m_engine.graphics().wait();
 
-    if (m_mesh_thumbnails && m_preview_pipeline)
-        m_mesh_thumbnails->clear(*m_preview_pipeline);
-
-    if (m_material_thumbnails && m_preview_pipeline)
-        m_material_thumbnails->clear(*m_preview_pipeline);
-
-    m_mesh_thumbnails.reset();
-    m_material_thumbnails.reset();
+    if (m_rendered_thumbnails && m_preview_pipeline)
+        m_rendered_thumbnails->clear(*m_preview_pipeline);
+    m_rendered_thumbnails.reset();
     m_texture_thumbnails.reset();
 }
 
@@ -86,6 +82,7 @@ void Editor::initialize()
     // Properties
     m_properties_panel.add_content(m_inspector_content);
     m_properties_panel.add_content(m_performance_content);
+    m_properties_panel.add_content(m_asset_settings_content);
     m_properties_panel.add_content(m_render_features_content);
 
     // Assets
@@ -94,6 +91,14 @@ void Editor::initialize()
     m_assets_panel.add_content(m_material_assets_content);
 
     // Thumbnail providers
+    const auto mesh_thumbnail =
+        [this](omega::MeshHandle handle)
+        {
+            return m_mesh_assets_content.get_thumbnail(
+                handle,
+                true);
+        };
+
     const auto texture_thumbnail =
         [this](omega::TextureHandle handle)
         {
@@ -107,17 +112,24 @@ void Editor::initialize()
         };
 
     // Navigation
+    const auto select_mesh =
+        [this](omega::MeshHandle handle)
+        {
+            if (!m_mesh_assets_content.select(handle))
+                return;
+
+            m_assets_panel.select_content(m_mesh_assets_content);
+            m_properties_panel.select_content(m_inspector_content);
+        };
+
     const auto select_texture =
         [this](omega::TextureHandle handle)
         {
             if (!m_texture_assets_content.select(handle))
                 return;
 
-            m_assets_panel.select_content(
-                m_texture_assets_content);
-
-            m_properties_panel.select_content(
-                m_inspector_content);
+            m_assets_panel.select_content(m_texture_assets_content);
+            m_properties_panel.select_content(m_inspector_content);
         };
 
     const auto select_material =
@@ -136,10 +148,9 @@ void Editor::initialize()
     // Shared material editor context
     MaterialEditorContext material_context
     {
-        .materials = m_engine.graphics().materials(),
+        .assets = m_engine.graphics().assets(),
         .editors = m_material_editors,
         .select_material = select_material,
-        .textures = m_engine.graphics().textures(),
         .texture_thumbnail = texture_thumbnail,
         .select_texture = select_texture,
         .material_thumbnail = material_thumbnail
@@ -151,7 +162,14 @@ void Editor::initialize()
     // Entity inspector
     m_entity_inspector.set_context(
     {
-        .materials = std::move(material_context)
+        .materials = std::move(material_context),
+    
+        .meshes =
+        {
+            .assets = m_engine.graphics().assets(),
+            .mesh_thumbnail = mesh_thumbnail,
+            .select_mesh = select_mesh
+        }
     });
 
     initialize_preview_renderer();
@@ -173,28 +191,26 @@ void Editor::initialize_preview_renderer()
 
         frame.command_pool = std::make_unique<ogfx::CommandPool>(device, device.queue(ogfx::QueueType::Graphics), pool_desc);
         frame.command_buffer = std::make_unique<ogfx::CommandBuffer>(*frame.command_pool);
-        frame.upload_command_buffer = std::make_unique<ogfx::CommandBuffer>(*frame.command_pool);
-        frame.in_flight = std::make_unique<ogfx::Fence>(device, true);
     }
 
     // Preview pipeline
     m_preview_pipeline = &m_preview_renderer.create_pipeline<PreviewPipeline>();
     m_preview_renderer.set_active_pipeline(0);
 
-    PreviewPipelineDesc desc{m_engine.graphics(), m_preview_material_usage};
+    PreviewPipelineDesc desc{m_engine.graphics()};
     m_preview_renderer.setup<PreviewPipeline>(desc);
     m_preview_renderer.compile();
 }
 
 void Editor::initialize_mesh_preview_material()
 {
-    auto& materials = m_engine.graphics().materials();
+    auto& materials = m_engine.graphics().assets();
 
     omega::OpaqueMaterial opaque{};
 
     opaque.base_color_factor = {0.65f, 0.65f, 0.65f, 1.0f};
 
-    m_mesh_preview_opaque = materials.create(opaque);
+    m_mesh_preview_opaque = materials.create(opaque, {"Mesh preview opaque", omega::ResidencyPolicy::Pinned});
 
     omega::PbrOpaqueMaterial material{};
 
@@ -204,7 +220,7 @@ void Editor::initialize_mesh_preview_material()
 
     material.roughness_factor = 0.65f;
 
-    m_mesh_preview_material = materials.create(material);
+    m_mesh_preview_material = materials.create(material, {"Mesh preview material", omega::ResidencyPolicy::Pinned});
 }
 
 void Editor::begin_preview_frame()
@@ -212,16 +228,10 @@ void Editor::begin_preview_frame()
     const uint32_t frame_index = m_engine.graphics().current_frame();
     PreviewFrame& frame = m_preview_frames.at(frame_index);
 
-    frame.in_flight->wait();
+    m_engine.graphics().submissions().wait(frame.in_flight);
 
-    if (m_mesh_thumbnails)
-        m_mesh_thumbnails->begin_frame(m_engine.graphics().current_frame());
-
-    if (m_texture_thumbnails)
-        m_texture_thumbnails->begin_frame(frame_index);
-
-    if (m_material_thumbnails)
-        m_material_thumbnails->begin_frame(frame_index);
+    if (m_texture_thumbnails) m_texture_thumbnails->begin_frame(frame_index);
+    if (m_rendered_thumbnails) m_rendered_thumbnails->begin_frame(frame_index);
 }
 
 void Editor::validate_selection()
@@ -236,9 +246,15 @@ void Editor::validate_selection()
         return;
     }
 
+    if (const auto* mesh = std::get_if<omega::MeshHandle>(&selection))
+    {
+        if (!m_engine.graphics().assets().inspect(*mesh)) m_selection.clear();
+        return;
+    }
+
     if (const auto* texture = std::get_if<omega::TextureHandle>(&selection))
     {
-        if (!m_engine.graphics().textures().get(*texture))
+        if (!m_engine.graphics().assets().inspect(*texture))
             m_selection.clear();
 
         return;
@@ -248,7 +264,7 @@ void Editor::validate_selection()
     {
         const MaterialEditor* editor = m_material_editors.find(material->key);
 
-        if (!editor || !editor->has(material->key, m_engine.graphics().materials()))
+        if (!editor || !editor->has(material->key, m_engine.graphics().assets()))
         {
             m_selection.clear();
         }
@@ -410,139 +426,38 @@ void Editor::render()
 
 void Editor::render_previews()
 {
-    if (!m_preview_pipeline || !m_texture_thumbnails || !m_material_thumbnails)
+    if (!m_preview_pipeline || !m_rendered_thumbnails || !m_texture_thumbnails)
+        return;
+
+    if (!m_asset_settings_content.generate_thumbnails())
         return;
 
     omega::ScopedCpuTimer timer(m_engine.performance(), "Editor Previews");
-
     auto& graphics = m_engine.graphics();
-
     const uint32_t frame_slot = graphics.current_frame();
+    auto& frame = m_preview_frames.at(frame_slot);
 
-    PreviewFrame& frame = m_preview_frames.at(frame_slot);
+    // Request CPU payloads before the shared asset scheduler runs.
+    m_texture_thumbnails->request_payloads();
+    omega::AssetUsageContext usage{typeid(AssetConsumer)};
+    if (!m_rendered_thumbnails->prepare_render(*m_preview_pipeline, usage)) return;
 
-    // Texture thumbnails
-    {
-        omega::ScopedCpuTimer timer(m_engine.performance(), "Texture Thumbnails");
-
-        frame.upload_command_buffer->reset();
-        frame.upload_command_buffer->begin();
-
-        m_texture_thumbnails->record_uploads(*frame.upload_command_buffer, frame_slot);
-
-        frame.upload_command_buffer->end();
-    }
-
-    bool material_prepared = false;
-    bool mesh_prepared = false;
-
-    // Preview thumbnails
-    {
-        omega::ScopedCpuTimer timer(m_engine.performance(), "Rendered Thumbnails");
-
-        const auto prepare_material = [&]()
-        {
-            if (!m_material_thumbnails)
-                return false;
-
-            material_prepared = m_material_thumbnails->prepare_render(*m_preview_pipeline);
-
-            return material_prepared;
-        };
-
-        const auto prepare_mesh = [&]()
-        {
-            if (!m_mesh_thumbnails)
-                return false;
-
-            mesh_prepared = m_mesh_thumbnails->prepare_render(*m_preview_pipeline);
-
-            return mesh_prepared;
-        };
-
-        // Only one cache may successfully prepare a job
-        if (m_prefer_mesh_preview)
-        {
-            if (!prepare_mesh())
-                prepare_material();
-        }
-        else
-        {
-            if (!prepare_material())
-                prepare_mesh();
-        }
-
-        // Prevent any leftover target from being used when neither
-        // cache has prepared a job.
-        if (!material_prepared && !mesh_prepared)
-        {
-            m_preview_pipeline->set_copy_target(nullptr);
-
-            m_preview_pipeline->set_material({});
-        }
-
-        m_preview_material_usage.update(m_engine.graphics().materials());
-
-        m_preview_renderer.execute(*frame.command_buffer, frame_slot, m_preview_frame_index);
-    }
-
-    // Submit previews
-    {
-        omega::ScopedCpuTimer timer(m_engine.performance(), "Preview Submission");
-
-        ogfx::SubmitDesc submit_desc{};
-
-        submit_desc.command_buffers.push_back(frame.upload_command_buffer.get());
-        submit_desc.command_buffers.push_back(frame.command_buffer.get());
-
-        submit_desc.fence = frame.in_flight.get();
-
-        frame.in_flight->reset();
-
-        graphics.device().queue(ogfx::QueueType::Graphics).submit(submit_desc);
-    }
-
-    const bool copied = m_preview_pipeline->copy_recorded();
-
-    if (material_prepared)
-    {
-        m_material_thumbnails->finish_render(*m_preview_pipeline, frame_slot);
-    }
-    else if (mesh_prepared)
-    {
-        m_mesh_thumbnails->finish_render(*m_preview_pipeline, frame_slot);
-    }
-
-    // Update preview scheduling.
-    if (material_prepared || mesh_prepared)
-    {
-        // Reset the retry count if we switched preview types.
-        if (m_prefer_mesh_preview != mesh_prepared)
-            m_preview_attempts = 0;
-
-        const uint32_t max_attempts = m_engine.graphics().max_frames_in_flight() + 1;
-
-        ++m_preview_attempts;
-
-        if (copied || m_preview_attempts >= max_attempts)
-        {
-            // Give the other cache the next opportunity.
-            m_prefer_mesh_preview = material_prepared;
-
-            m_preview_attempts = 0;
-        }
-        else
-        {
-            // Allow this preview type to continue preparing.
-            m_prefer_mesh_preview = mesh_prepared;
-        }
-    }
-    else
-    {
-        m_preview_attempts = 0;
-    }
-
+    m_preview_renderer.execute(*frame.command_buffer, frame_slot, m_preview_frame_index);
+    ogfx::SubmitDesc submit{};
+    submit.command_buffers.push_back(frame.command_buffer.get());
+    frame.in_flight = graphics.submissions().submit(
+        graphics.device().queue(ogfx::QueueType::Graphics), std::move(submit), std::move(usage));
+    m_rendered_thumbnails->finish_render(*m_preview_pipeline, frame_slot);
     ++m_preview_frame_index;
+}
+
+void Editor::update_texture_thumbnails()
+{
+    if (!m_asset_settings_content.generate_thumbnails())
+        return;
+
+    if (m_texture_thumbnails)
+        m_texture_thumbnails->update();
 }
 
 void Editor::set_pipeline(orenderer::RenderPipeline& pipeline)
@@ -553,30 +468,29 @@ void Editor::set_pipeline(orenderer::RenderPipeline& pipeline)
 void Editor::set_imgui_layer(ImGuiLayer& imgui)
 {
     auto& graphics = m_engine.graphics();
-
     m_texture_thumbnails = std::make_unique<TextureThumbnailCache>(graphics, imgui);
+    m_rendered_thumbnails = std::make_unique<RenderedThumbnailCache>(graphics, imgui);
 
-    m_material_thumbnails = std::make_unique<MaterialThumbnailCache>(graphics, imgui);
+    m_rendered_thumbnails->register_type(typeid(omega::MeshHandle),
+        [this](PreviewPipeline& pipeline, const widgets::AssetBrowserKey& key)
+        {
+            if (!pipeline.set_mesh_preview({key.index, key.generation})) return false;
+            pipeline.set_material(m_mesh_preview_material);
+            return true;
+        });
+    m_rendered_thumbnails->register_type(typeid(omega::MaterialHandle<omega::PbrOpaqueMaterial>),
+        [](PreviewPipeline& pipeline, const widgets::AssetBrowserKey& key)
+        {
+            pipeline.set_material_preview({key.index, key.generation});
+            return true;
+        });
 
-    m_mesh_thumbnails = std::make_unique<MeshThumbnailCache>(graphics, imgui, m_mesh_preview_material);
-
-    m_material_thumbnails->register_material<omega::PbrOpaqueMaterial>(
-        [](PreviewPipeline& pipeline, omega::MaterialHandle<omega::PbrOpaqueMaterial> material)
-        { pipeline.set_material_preview(material); });
-
-    // Asset browsers
     m_texture_assets_content.set_thumbnail_cache(*m_texture_thumbnails);
-
     m_material_assets_content.set_texture_thumbnail_cache(*m_texture_thumbnails);
-
-    m_material_assets_content.set_thumbnail_cache(*m_material_thumbnails);
-
-    m_mesh_assets_content.set_thumbnail_cache(*m_mesh_thumbnails);
-
-    // Inspectors
+    m_material_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
+    m_mesh_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
     m_texture_inspector.set_thumbnail_cache(*m_texture_thumbnails);
-
-    m_mesh_inspector.set_thumbnail_cache(*m_mesh_thumbnails);
+    m_mesh_inspector.set_thumbnail_cache(*m_rendered_thumbnails);
 }
 
 omega::Entity Editor::editor_camera() const
@@ -687,6 +601,10 @@ void Editor::render_status_bar(const PanelBounds& bounds)
         {
             data.selected_object = omega::entity_display_name(*entity, m_engine.components());
         }
+    }
+    else if (const auto* mesh = std::get_if<omega::MeshHandle>(&selection))
+    {
+        data.selected_object = "Mesh " + std::to_string(mesh->index);
     }
     else if (const auto* texture = std::get_if<omega::TextureHandle>(&selection))
     {

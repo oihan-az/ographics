@@ -8,13 +8,13 @@
 namespace omega
 {
 
-class MaterialSystem;
+class GraphicsAssetSystem;
 
 struct OpaqueRenderable : public Renderable
 {
     virtual ~OpaqueRenderable() = default;
 
-    virtual MaterialHandle<OpaqueMaterial> opaque_material(const MaterialSystem& materials) const = 0;
+    virtual MaterialHandle<OpaqueMaterial> opaque_material(const GraphicsAssetSystem& materials) const = 0;
 };
 
 } // namespace omega

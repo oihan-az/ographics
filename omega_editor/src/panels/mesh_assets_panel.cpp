@@ -1,11 +1,14 @@
+#include <omega/graphics/assets/graphics_asset_system.hpp>
 #include <omega_editor/panels/mesh_assets_panel.hpp>
+#include <omega_editor/widgets/mesh_drag_drop.hpp>
 
-#include <omega_editor/assets/mesh_thumbnail_cache.hpp>
+#include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/widgets/inspector.hpp>
 
-#include <omega/mesh/gpu_mesh_system.hpp>
-#include <omega/mesh/mesh_system.hpp>
+#include <omega/rendering/asset_consumer.hpp>
+#include <omega_editor/rendering/asset_consumer.hpp>
+#include <omega_editor/widgets/asset_status.hpp>
 
 #include <imgui.h>
 
@@ -15,9 +18,9 @@
 namespace omega_editor
 {
 
-MeshAssetsPanel::MeshAssetsPanel(const omega::MeshSystem& meshes, const omega::GpuMeshSystem& gpu_meshes,
+MeshAssetsPanel::MeshAssetsPanel(const omega::GraphicsAssetSystem& assets,
                                  EditorSelection& selection)
-    : m_meshes(meshes), m_gpu_meshes(gpu_meshes), m_selection(selection)
+    : m_assets(assets), m_selection(selection)
 {
 }
 
@@ -26,7 +29,7 @@ const char* MeshAssetsPanel::title() const
     return "Meshes";
 }
 
-void MeshAssetsPanel::set_thumbnail_cache(MeshThumbnailCache& cache)
+void MeshAssetsPanel::set_thumbnail_cache(RenderedThumbnailCache& cache)
 {
     m_thumbnails = &cache;
 }
@@ -36,15 +39,15 @@ std::optional<ImTextureID> MeshAssetsPanel::get_thumbnail(omega::MeshHandle hand
     if (!m_thumbnails)
         return std::nullopt;
 
-    return m_thumbnails->get_thumbnail(handle, priority);
+    return m_thumbnails->get_thumbnail(widgets::asset_browser_key(handle), priority);
 }
 
 bool MeshAssetsPanel::select(omega::MeshHandle handle)
 {
-    if (!m_meshes.get(handle))
+    if (!m_assets.metadata(handle))
         return false;
 
-    m_resident_only = false;
+m_filter = widgets::AssetFilter::All;
 
     m_selection.set(handle);
 
@@ -69,25 +72,35 @@ void MeshAssetsPanel::render()
 
     if (const auto* mesh = std::get_if<omega::MeshHandle>(&m_selection.get()))
     {
-        if (m_meshes.get(*mesh))
+        if (m_assets.metadata(*mesh))
         {
             selection = widgets::asset_browser_key(*mesh);
         }
     }
 
-    const auto result = m_browser.render(items, {"Vertices", "Indices", "Layout", "GPU State"}, selection,
-                                         [this](const widgets::AssetBrowserKey& key)
-                                         {
-                                             const omega::MeshHandle mesh{key.index, key.generation};
+    const auto result = m_browser.render(
+        items, {"Vertices", "Indices", "Scene", "GPU", "CPU", "Preview", "References"}, selection,
 
-                                             return get_thumbnail(mesh);
-                                         });
+        [this](const widgets::AssetBrowserKey& key)
+        {
+            const omega::MeshHandle mesh{key.index, key.generation};
+
+            return get_thumbnail(mesh);
+        },
+
+        [](const widgets::AssetBrowserKey& key)
+        {
+            const omega::MeshHandle mesh{key.index, key.generation};
+
+            widgets::begin_mesh_drag(mesh);
+        }
+    );
 
     if (result && result != selection)
     {
         const omega::MeshHandle mesh{result->index, result->generation};
 
-        if (m_meshes.get(mesh))
+        if (m_assets.metadata(mesh))
             m_selection.set(mesh);
     }
 
@@ -96,28 +109,15 @@ void MeshAssetsPanel::render()
 
 void MeshAssetsPanel::render_overview()
 {
+    size_t count = 0, resident = 0;
+    m_assets.for_each_mesh([&](auto, const omega::AssetInfo& info, const auto&)
+    { ++count; if (info.gpu_resident) ++resident; });
     if (widgets::begin_overview("MeshOverview"))
     {
-        widgets::overview_column(0, "Mesh Assets");
-
-        {
-            const Fonts::ScopedFont font(Fonts::semibold());
-
-            ImGui::Text("%u", m_meshes.mesh_count());
-        }
-
-        ImGui::TextDisabled("%u vertex layouts", m_meshes.layout_group_count());
-
+        widgets::overview_column(0, "Registered Meshes");
+        ImGui::Text("%zu", count);
         widgets::overview_column(1, "GPU Resident");
-
-        {
-            const Fonts::ScopedFont font(Fonts::semibold());
-
-            ImGui::Text("%u", m_gpu_meshes.resident_mesh_count());
-        }
-
-        ImGui::TextDisabled("%u GPU layout groups", m_gpu_meshes.layout_group_count());
-
+        ImGui::Text("%zu", resident);
         ImGui::EndTable();
     }
 }
@@ -128,59 +128,52 @@ void MeshAssetsPanel::render_toolbar()
 
     ImGui::SameLine();
 
-    ImGui::Checkbox("Resident Only", &m_resident_only);
+    widgets::edit_asset_filter(m_filter);
 }
 
 std::vector<widgets::AssetBrowserItem> MeshAssetsPanel::collect_assets() const
 {
     std::vector<widgets::AssetBrowserItem> items;
 
-    items.reserve(m_meshes.mesh_count());
-
-    m_meshes.for_each(
-        [&](omega::MeshHandle handle, const omega::MeshData& mesh)
+    m_assets.for_each_mesh(
+        [&](omega::MeshHandle handle, const omega::AssetInfo& info, const omega::MeshMetadata& mesh)
         {
-            const bool resident = m_gpu_meshes.is_resident(handle);
-
-            const bool pending = m_gpu_meshes.is_pending(handle);
-
-            const char* state = "Non-resident";
-
-            ImVec4 status_color = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
-
-            if (pending)
-            {
-                state = "Pending";
-
-                status_color = ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram);
-            }
-            else if (resident)
-            {
-                state = "Resident";
-
-                status_color = widgets::status_valid_color;
-            }
+            const bool resident = info.gpu_resident;
+            const auto scene = m_assets.consumer_usage(handle, typeid(omega::DefaultAssetConsumer));
+            const auto editor = m_assets.consumer_usage(handle, typeid(omega_editor::AssetConsumer));
 
             widgets::AssetBrowserItem item{};
 
             item.key = widgets::asset_browser_key(handle);
 
-            item.name = "Mesh " + std::to_string(handle.index);
+            item.name = info.options.name.empty() ? "Mesh " + std::to_string(handle.index) : info.options.name;
 
             item.subtitle = std::to_string(mesh.vertex_count) + " vertices";
 
-            item.detail = std::to_string(mesh.index_count) + " indices | Layout " + std::to_string(mesh.layout.value);
-
-            item.status_color = status_color;
+            item.detail = std::to_string(mesh.index_count) + " indices | " + std::to_string(info.references) + " refs";
 
             item.preview_aspect = 1.0f;
 
-            item.visible = !m_resident_only || resident;
+            item.status_color = widgets::acquisition_color(scene.gpu);
 
-            item.cells = {{std::to_string(mesh.vertex_count), std::nullopt},
-                          {std::to_string(mesh.index_count), std::nullopt},
-                          {std::to_string(mesh.layout.value), std::nullopt},
-                          {state, status_color}};
+            item.visible = widgets::matches_asset_filter(m_filter, info, scene);
+
+            item.cells = 
+            {
+                {std::to_string(mesh.vertex_count)},
+
+                {std::to_string(mesh.index_count)},
+
+                {widgets::acquisition_state(scene.gpu), widgets::acquisition_color(scene.gpu)},
+
+                {widgets::gpu_asset_state(info), widgets::gpu_asset_color(info)},
+
+                {widgets::cpu_asset_state(info)},
+
+                {editor.was_requested() ? "Yes" : "No"},
+
+                {std::to_string(info.references)}
+            };
 
             items.push_back(std::move(item));
         });

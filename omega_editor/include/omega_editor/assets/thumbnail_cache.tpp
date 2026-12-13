@@ -78,7 +78,6 @@ template <typename Key, typename Hash>
 void ThumbnailCache<Key, Hash>::mark_unsupported(const Key& key)
 {
     const auto it = m_entries.find(key);
-
     if (it != m_entries.end())
         it->second.unsupported = true;
 }

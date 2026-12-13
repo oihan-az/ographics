@@ -6,6 +6,7 @@
 #include <omega_editor/layout/panel_content.hpp>
 #include <omega_editor/selection/selection.hpp>
 #include <omega_editor/widgets/asset_browser.hpp>
+#include <omega_editor/widgets/asset_filter.hpp>
 
 #include <imgui.h>
 
@@ -15,27 +16,26 @@
 namespace omega
 {
 
-class MeshSystem;
-class GpuMeshSystem;
+class GraphicsAssetSystem;
 
 } // namespace omega
 
 namespace omega_editor
 {
 
-class MeshThumbnailCache;
+class RenderedThumbnailCache;
 
 class MeshAssetsPanel : public PanelContent
 {
   public:
-    MeshAssetsPanel(const omega::MeshSystem& meshes, const omega::GpuMeshSystem& gpu_meshes,
+    MeshAssetsPanel(const omega::GraphicsAssetSystem& assets,
                     EditorSelection& selection);
 
     const char* title() const override;
 
     void render() override;
 
-    void set_thumbnail_cache(MeshThumbnailCache& cache);
+    void set_thumbnail_cache(RenderedThumbnailCache& cache);
 
     bool select(omega::MeshHandle handle);
 
@@ -47,16 +47,15 @@ class MeshAssetsPanel : public PanelContent
 
     std::vector<widgets::AssetBrowserItem> collect_assets() const;
 
-    const omega::MeshSystem& m_meshes;
-    const omega::GpuMeshSystem& m_gpu_meshes;
+    const omega::GraphicsAssetSystem& m_assets;
 
     EditorSelection& m_selection;
 
-    MeshThumbnailCache* m_thumbnails = nullptr;
+    RenderedThumbnailCache* m_thumbnails = nullptr;
 
     widgets::AssetBrowser m_browser;
 
-    bool m_resident_only = false;
+    widgets::AssetFilter m_filter = widgets::AssetFilter::All;
 };
 
 } // namespace omega_editor

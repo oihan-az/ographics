@@ -1,73 +1,27 @@
+#include <array>
+#include <omega/graphics/assets/graphics_asset_system.hpp>
 #include <omega_editor/panels/texture_assets_panel.hpp>
 
 #include <omega_editor/assets/texture_thumbnail_cache.hpp>
 #include <omega_editor/widgets/asset_thumbnail.hpp>
 #include <omega_editor/widgets/texture_drag_drop.hpp>
 
-#include <omega/texture/gpu_texture_system.hpp>
-#include <omega/texture/texture_system.hpp>
+#include <omega/rendering/asset_consumer.hpp>
+#include <omega_editor/rendering/asset_consumer.hpp>
+#include <omega_editor/widgets/asset_status.hpp>
+
 
 #include <imgui.h>
 
 #include <algorithm>
 #include <cstdio>
-
-namespace
-{
-
-const char* texture_state_name(omega::GpuTextureState state)
-{
-    switch (state)
-    {
-    case omega::GpuTextureState::NotResident:
-        return "Not Resident";
-
-    case omega::GpuTextureState::UploadPending:
-        return "Pending";
-
-    case omega::GpuTextureState::Uploading:
-        return "Uploading";
-
-    case omega::GpuTextureState::Resident:
-        return "Resident";
-    }
-
-    return "Unknown";
-}
-
-ImVec4 texture_state_color(omega::GpuTextureState state)
-{
-    switch (state)
-    {
-    case omega::GpuTextureState::NotResident:
-        return ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
-
-    case omega::GpuTextureState::UploadPending:
-        return ImVec4(0.95f, 0.75f, 0.35f, 1.0f);
-
-    case omega::GpuTextureState::Uploading:
-        return ImVec4(0.40f, 0.65f, 0.95f, 1.0f);
-
-    case omega::GpuTextureState::Resident:
-        return ImVec4(0.40f, 0.85f, 0.50f, 1.0f);
-    }
-
-    return ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
-}
-
-void render_texture_state(omega::GpuTextureState state)
-{
-    ImGui::TextColored(texture_state_color(state), "%s", texture_state_name(state));
-}
-
-} // namespace
+#include <utility>
 
 namespace omega_editor
 {
 
-TextureAssetsPanel::TextureAssetsPanel(const omega::TextureSystem& textures,
-                                       const omega::GpuTextureSystem& gpu_textures, EditorSelection& selection)
-    : m_textures(textures), m_gpu_textures(gpu_textures), m_selection(selection)
+TextureAssetsPanel::TextureAssetsPanel(const omega::GraphicsAssetSystem& assets, EditorSelection& selection)
+    : m_assets(assets), m_selection(selection)
 {
 }
 
@@ -113,7 +67,7 @@ void TextureAssetsPanel::render()
     const auto items = collect_assets();
 
     const auto result = m_browser.render(
-        items, {"Dimensions", "Mips", "Layers", "GPU State", "References", "Pinned"}, selection,
+        items, {"Dimensions", "Mips", "Scene", "GPU", "CPU", "Preview", "References"}, selection,
 
         [this, selected](const widgets::AssetBrowserKey& key)
         {
@@ -143,52 +97,20 @@ void TextureAssetsPanel::render()
 
 void TextureAssetsPanel::render_overview()
 {
-    uint32_t resident_count = 0;
-    uint32_t pending_count = 0;
-    uint32_t not_resident_count = 0;
-
-    m_textures.for_each(
-        [&](omega::TextureHandle handle, const omega::TextureData&)
-        {
-            switch (m_gpu_textures.get_state(handle))
-            {
-            case omega::GpuTextureState::Resident:
-                ++resident_count;
-                break;
-
-            case omega::GpuTextureState::UploadPending:
-            case omega::GpuTextureState::Uploading:
-                ++pending_count;
-                break;
-
-            case omega::GpuTextureState::NotResident:
-                ++not_resident_count;
-                break;
-            }
-        });
-
+    size_t count = 0, resident = 0, pending = 0;
+    m_assets.for_each_texture([&](auto, const omega::AssetInfo& info, const auto&)
+    {
+        ++count;
+        if (info.gpu_resident) ++resident;
+        else if (info.gpu_job == omega::AssetJobState::Queued || info.gpu_job == omega::AssetJobState::Uploading) ++pending;
+    });
     if (ImGui::BeginTable("TextureOverview", 4, ImGuiTableFlags_SizingStretchSame))
     {
-        ImGui::TableNextColumn();
-
-        ImGui::TextDisabled("Loaded Textures");
-        ImGui::Text("%u", m_textures.texture_count());
-
-        ImGui::TableNextColumn();
-
-        ImGui::TextDisabled("Resident");
-        ImGui::TextColored(ImVec4(0.40f, 0.85f, 0.50f, 1.0f), "%u", resident_count);
-
-        ImGui::TableNextColumn();
-
-        ImGui::TextDisabled("Pending");
-        ImGui::Text("%u", pending_count);
-
-        ImGui::TableNextColumn();
-
-        ImGui::TextDisabled("Not Resident");
-        ImGui::Text("%u", not_resident_count);
-
+        for (auto [label, value] : std::array<std::pair<const char*, size_t>, 4>{{{"Registered", count}, {"Resident", resident},
+                                   {"Pending", pending}, {"Other", count-resident-pending}}})
+        {
+            ImGui::TableNextColumn(); ImGui::TextDisabled("%s", label); ImGui::Text("%zu", value);
+        }
         ImGui::EndTable();
     }
 }
@@ -199,13 +121,13 @@ void TextureAssetsPanel::render_toolbar(omega::TextureHandle selected)
 
     ImGui::SameLine();
 
-    ImGui::Checkbox("Resident Only", &m_resident_only);
+    widgets::edit_asset_filter(m_filter);
 
-    const auto* data = m_textures.get(selected);
-    if (!data || data->asset.array_layers <= 1)
+    const auto* data = m_assets.metadata(selected);
+    if (!data || data->array_layers <= 1)
         return;
 
-    const int max_layer = static_cast<int>(data->asset.array_layers - 1);
+    const int max_layer = static_cast<int>(data->array_layers - 1);
 
     m_preview_layer = std::clamp(m_preview_layer, 0, max_layer);
 
@@ -223,10 +145,10 @@ void TextureAssetsPanel::set_thumbnail_cache(TextureThumbnailCache& thumbnails)
 
 bool TextureAssetsPanel::select(omega::TextureHandle handle)
 {
-    if (!m_textures.get(handle))
+    if (!m_assets.metadata(handle))
         return false;
 
-    m_resident_only = false;
+m_filter = widgets::AssetFilter::All;
 
     m_selection.set(handle);
 
@@ -245,16 +167,13 @@ std::vector<widgets::AssetBrowserItem> TextureAssetsPanel::collect_assets() cons
 {
     std::vector<widgets::AssetBrowserItem> items;
 
-    items.reserve(m_textures.texture_count());
-
-    m_textures.for_each(
-        [&](omega::TextureHandle handle, const omega::TextureData& data)
+    m_assets.for_each_texture(
+        [&](omega::TextureHandle handle, const omega::AssetInfo& info, const omega::TextureMetadata& asset)
         {
-            const auto& asset = data.asset;
-            const auto state = m_gpu_textures.get_state(handle);
-            const auto references = m_gpu_textures.reference_count(handle);
-
-            const bool pinned = m_gpu_textures.is_manually_resident(handle);
+            const auto references = info.references;
+            const bool pinned = info.options.policy == omega::ResidencyPolicy::Pinned;
+            const auto scene = m_assets.consumer_usage(handle, typeid(omega::DefaultAssetConsumer));
+            const auto editor = m_assets.consumer_usage(handle, typeid(omega_editor::AssetConsumer));
 
             std::string dimensions = std::to_string(asset.width) + " x " + std::to_string(asset.height);
 
@@ -265,7 +184,7 @@ std::vector<widgets::AssetBrowserItem> TextureAssetsPanel::collect_assets() cons
 
             item.key = widgets::asset_browser_key(handle);
 
-            item.name = "Texture " + std::to_string(handle.index);
+            item.name = info.options.name.empty() ? "Texture " + std::to_string(handle.index) : info.options.name;
             item.subtitle = dimensions;
 
             item.detail = std::to_string(references) + " refs";
@@ -273,28 +192,33 @@ std::vector<widgets::AssetBrowserItem> TextureAssetsPanel::collect_assets() cons
             if (pinned)
                 item.detail += " | Pinned";
 
-            item.status_color = texture_state_color(state);
-
             item.preview_aspect = static_cast<float>(asset.width) / static_cast<float>(std::max(1u, asset.height));
 
-            item.visible = is_visible(handle);
+            item.status_color = widgets::acquisition_color(scene.gpu);
 
-            item.cells = {{dimensions},
-                          {std::to_string(asset.mip_levels)},
-                          {std::to_string(asset.array_layers)},
-                          {texture_state_name(state), texture_state_color(state)},
-                          {std::to_string(references)},
-                          {pinned ? "Yes" : "No"}};
+            item.visible = widgets::matches_asset_filter(m_filter, info, scene);
+
+            item.cells = 
+            {
+                {dimensions},
+
+                {std::to_string(asset.mip_levels)},
+
+                {widgets::acquisition_state(scene.gpu), widgets::acquisition_color(scene.gpu)},
+
+                {widgets::gpu_asset_state(info), widgets::gpu_asset_color(info)},
+
+                {widgets::cpu_asset_state(info)},
+
+                {editor.was_requested() ? "Yes" : "No"},
+
+                {std::to_string(info.references)}
+            };
 
             items.push_back(std::move(item));
         });
 
     return items;
-}
-
-bool TextureAssetsPanel::is_visible(omega::TextureHandle handle) const
-{
-    return !m_resident_only || m_gpu_textures.is_resident(handle);
 }
 
 } // namespace omega_editor

@@ -13,7 +13,7 @@ namespace omega
 
 template <typename T> struct GpuMaterialTraits
 {
-    using TextureArray = decltype(MaterialTraits<T>::textures(std::declval<const T&>()));
+    using TextureArray = decltype(MaterialTraits<T>::texture_slots(std::declval<const T&>()));
 
     static constexpr uint32_t texture_count = static_cast<uint32_t>(std::tuple_size_v<TextureArray>);
 

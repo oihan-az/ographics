@@ -19,6 +19,7 @@ struct RenderPipelineTimings;
 namespace omega
 {
 class GpuMemoryMonitor;
+class GraphicsAssetSystem;
 } // namespace omega
 
 namespace omega_editor
@@ -28,7 +29,8 @@ class PerformancePanel : public PanelContent
 {
   public:
     PerformancePanel(const omega::PerformanceSystem& performance, 
-                     const orenderer::Renderer& renderer, const omega::GpuMemoryMonitor& gpu_memory_monitor);
+                     const orenderer::Renderer& renderer, const omega::GpuMemoryMonitor& gpu_memory_monitor,
+                     const omega::GraphicsAssetSystem& assets);
 
     const char* title() const override;
     void render() override;
@@ -50,10 +52,12 @@ class PerformancePanel : public PanelContent
     void render_memory_metrics();
     void render_ram_metrics();
     void render_gpu_memory_metrics();
+    void render_asset_memory_metrics();
 
     const omega::PerformanceSystem& m_performance;
     const orenderer::Renderer& m_renderer;
     const omega::GpuMemoryMonitor& m_gpu_memory_monitor;
+    const omega::GraphicsAssetSystem& m_assets;
 
     static constexpr std::size_t history_capacity = omega::PerformanceSystem::history_capacity;
 

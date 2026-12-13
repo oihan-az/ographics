@@ -10,12 +10,8 @@
 
 #include <orenderer/renderer.hpp>
 
-#include <omega/mesh/mesh_system.hpp>
-#include <omega/mesh/gpu_mesh_system.hpp>
-#include <omega/texture/texture_system.hpp>
-#include <omega/texture/gpu_texture_system.hpp>
-#include <omega/material/material_system.hpp>
-#include <omega/material/material_usage_system.hpp>
+#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega/graphics/assets/graphics_asset_usage_system.hpp>
 
 #include <omega/core/performance/performance_system.hpp>
 #include <omega/graphics/performance/gpu_memory_monitor.hpp>
@@ -45,7 +41,8 @@ class GraphicsSystem
                    PerformanceSystem& performance);
     ~GraphicsSystem();
 
-    void start_frame();
+    bool start_frame();
+    void maintain_assets();
     void end_frame();
 
     void initialize();
@@ -64,24 +61,17 @@ class GraphicsSystem
 
     orenderer::Renderer& renderer();
 
-    MeshSystem& meshes();
-    GpuMeshSystem& gpu_meshes();
+    GraphicsAssetSystem& assets() { return m_assets; }
+    const GraphicsAssetSystem& assets() const { return m_assets; }
+    GpuSubmissionTracker& submissions() { return m_submissions; }
+    GraphicsAssetUsageSystem& asset_usage() { return m_asset_usage; }
 
     ogfx::Instance& instance();
     ogfx::PhysicalDevice& physical_device();
     ogfx::Device& device();
     ogfx::ResourceAllocator& resource_allocator();
 
-    TextureSystem& textures();
-    GpuTextureSystem& gpu_textures();
-
-    TextureHandle missing_texture() const;
-    TextureViewHandle missing_texture_view() const;
-
     MeshHandle sphere_mesh() const;
-
-    MaterialSystem& materials();
-    MaterialUsageSystem& materials_usage();
 
     ogfx::CommandBuffer& current_command_buffer();
 
@@ -92,12 +82,9 @@ class GraphicsSystem
     {
         std::unique_ptr<ogfx::CommandPool> command_pool;
         std::unique_ptr<ogfx::CommandBuffer> command_buffer;
-        std::unique_ptr<ogfx::CommandBuffer> upload_command_buffer;
 
         std::unique_ptr<ogfx::Semaphore> image_available;
-        std::unique_ptr<ogfx::Fence> in_flight;
-
-        TextureUploadBatch upload_batch{};
+        GpuSubmissionTracker::Token in_flight;
     };
 
     const uint32_t m_max_frames_in_flight = 0;
@@ -118,29 +105,13 @@ class GraphicsSystem
     std::vector<Frame> m_frames;
     std::vector<std::unique_ptr<ogfx::Semaphore>> m_render_finished;
 
-    TextureSystem m_textures;
-    GpuTextureSystem m_gpu_textures;
-
-    TextureHandle m_missing_texture;
-    TextureViewHandle m_missing_texture_view;
-
+    GpuSubmissionTracker m_submissions;
+    GraphicsAssetSystem m_assets;
+    GraphicsAssetUsageSystem m_asset_usage;
+    orenderer::Renderer m_renderer;
     MeshHandle m_sphere_mesh;
 
-    MaterialSystem m_materials;
-    MaterialUsageSystem m_materials_usage;
-
-    orenderer::Renderer m_renderer;
-
-    MeshSystem m_meshes;
-    GpuMeshSystem m_gpu_meshes;
-
     void wait_frame();
-    void complete_uploads();
-
-    static TextureAsset create_missing_texture_asset();
-
-    void initialize_default_meshes();
-    void initialize_default_textures();
 
     PerformanceSystem& m_performance;
 

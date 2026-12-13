@@ -1,11 +1,11 @@
+#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_editor/widgets/asset_status.hpp>
 #include <omega_editor/inspectors/texture_inspector.hpp>
 
 #include <omega_editor/widgets/asset_thumbnail.hpp>
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/assets/texture_thumbnail_cache.hpp>
-
-#include <omega/texture/gpu_texture_system.hpp>
-#include <omega/texture/texture_system.hpp>
+#include <omega_editor/widgets/asset_inspection.hpp>
 
 #include <imgui.h>
 
@@ -15,8 +15,8 @@
 namespace omega_editor
 {
 
-TextureInspector::TextureInspector(const omega::TextureSystem& textures, const omega::GpuTextureSystem& gpu_textures)
-    : m_textures(textures), m_gpu_textures(gpu_textures)
+TextureInspector::TextureInspector(omega::GraphicsAssetSystem& assets)
+    : m_assets(assets)
 {
 }
 
@@ -27,7 +27,7 @@ void TextureInspector::set_thumbnail_cache(TextureThumbnailCache& cache)
 
 void TextureInspector::render(omega::TextureHandle handle)
 {
-    const auto* texture = m_textures.get(handle);
+    const auto* texture = m_assets.metadata(handle);
 
     if (!texture)
     {
@@ -41,7 +41,8 @@ void TextureInspector::render(omega::TextureHandle handle)
         m_preview_layer = 0;
     }
 
-    const auto& asset = texture->asset;
+    const auto& asset = *texture;
+    const auto& info = *m_assets.inspect(handle);
 
     ImGui::PushID(this);
 
@@ -119,21 +120,7 @@ void TextureInspector::render(omega::TextureHandle handle)
         ImGui::EndTable();
     }
 
-    ImGui::SeparatorText("GPU Resources");
-
-    if (widgets::begin_properties("TextureGpuProperties"))
-    {
-        widgets::property("Resident");
-        ImGui::TextUnformatted(m_gpu_textures.is_resident(handle) ? "Yes" : "No");
-
-        widgets::property("References");
-        ImGui::Text("%u", m_gpu_textures.reference_count(handle));
-
-        widgets::property("Pinned");
-        ImGui::TextUnformatted(m_gpu_textures.is_manually_resident(handle) ? "Yes" : "No");
-
-        ImGui::EndTable();
-    }
+    widgets::inspect_asset(m_assets, omega::AssetId::from(handle));
 
     ImGui::PopID();
 }

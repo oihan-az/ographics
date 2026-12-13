@@ -72,12 +72,17 @@ void Buffer::destroy()
     OGFX_LOG("Vulkan buffer destroyed");
 }
 
+uint64_t Buffer::allocation_size() const
+{
+    return m_impl ? m_impl->m_allocation_size : 0;
+}
+
 void Buffer::allocate_memory()
 {
     if (!m_impl || m_impl->m_buffer == VK_NULL_HANDLE)
     {
         OGFX_LOG("Cannot allocate memory: buffer is not initialized");
-        return;
+        throw std::runtime_error("Failed to allocate memory for buffer.");
     }
 
     free_memory();
@@ -110,7 +115,7 @@ void Buffer::allocate_memory()
     if (memory_type_index == physical_memory_properties.memoryTypeCount)
     {
         OGFX_LOG("Failed to find compatible Vulkan memory type. Requested: " + to_string_bitmask(m_desc.memory_properties));
-        return;
+        throw std::runtime_error("Failed to allocate memory for buffer.");
     }
 
     VkMemoryAllocateInfo allocation_info{};
@@ -131,10 +136,12 @@ void Buffer::allocate_memory()
     {
         m_impl->m_memory = VK_NULL_HANDLE;
         OGFX_LOG("Failed to allocate buffer memory.");
-        return;
+        throw std::runtime_error("Failed to allocate memory for buffer.");
     }
 
     m_impl->m_memory_property_flags = physical_memory_properties.memoryTypes[memory_type_index].propertyFlags;
+
+    m_impl->m_allocation_size = memory_requirements.size;
 
     OGFX_LOG("Buffer memory allocated:");
     OGFX_LOG("  Size: " + std::to_string(static_cast<uint64_t>(memory_requirements.size)));
@@ -147,7 +154,13 @@ void Buffer::free_memory()
         return;
     }
 
+    if (m_impl->m_mapped)
+    {
+        vkUnmapMemory(m_impl->m_device, m_impl->m_memory);
+        m_impl->m_mapped = nullptr;
+    }
     vkFreeMemory(m_impl->m_device, m_impl->m_memory, nullptr);
+    m_impl->m_allocation_size = 0;
 
     m_impl->m_memory = VK_NULL_HANDLE;
     m_impl->m_memory_property_flags = 0;
@@ -160,16 +173,26 @@ void Buffer::bind_memory()
     if (!m_impl || m_impl->m_buffer == VK_NULL_HANDLE || m_impl->m_memory == VK_NULL_HANDLE)
     {
         OGFX_LOG("Cannot bind Vulkan buffer memory: buffer or allocation is missing");
-        return;
+        throw std::runtime_error("Failed to bind memory for buffer.");
     }
 
     if (vkBindBufferMemory(m_impl->m_device, m_impl->m_buffer, m_impl->m_memory, 0) != VK_SUCCESS)
     {
         OGFX_LOG("Failed to bind Vulkan buffer memory");
-        return;
+        throw std::runtime_error("Failed to bind memory for buffer.");
     }
 
     OGFX_LOG("Vulkan buffer memory bound");
+}
+
+void* Buffer::map_coherent()
+{
+    constexpr auto required = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    if (!m_impl || !m_impl->m_memory || (m_impl->m_memory_property_flags & required) != required)
+        throw std::runtime_error("Buffer is not host-visible and coherent.");
+    if (!m_impl->m_mapped && vkMapMemory(m_impl->m_device, m_impl->m_memory, 0, VK_WHOLE_SIZE, 0, &m_impl->m_mapped) != VK_SUCCESS)
+        throw std::runtime_error("Failed to map coherent buffer.");
+    return m_impl->m_mapped;
 }
 
 void Buffer::write(const BufferWriteInfo& info)
@@ -200,6 +223,12 @@ void Buffer::write(const BufferWriteInfo& info)
     if ((m_impl->m_memory_property_flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) == 0)
     {
         OGFX_LOG_ERROR("Cannot write buffer: allocated memory is not host-visible");
+        return;
+    }
+
+    if (m_impl->m_mapped)
+    {
+        std::memcpy(static_cast<uint8_t*>(m_impl->m_mapped) + info.offset, info.data, static_cast<size_t>(info.size));
         return;
     }
 

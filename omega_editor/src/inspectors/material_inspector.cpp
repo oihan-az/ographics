@@ -1,6 +1,8 @@
+#include <omega/graphics/assets/graphics_asset_system.hpp>
 #include <omega_editor/inspectors/material_inspector.hpp>
 
 #include <omega_editor/material_editor/material_editor_registry.hpp>
+#include <omega_editor/widgets/asset_inspection.hpp>
 
 #include <imgui.h>
 
@@ -15,7 +17,7 @@ void MaterialInspector::set_context(MaterialEditorContext context)
     m_context.emplace(std::move(context));
 }
 
-MaterialInspector::MaterialInspector(omega::MaterialSystem& materials) : m_materials(materials) {}
+MaterialInspector::MaterialInspector(omega::GraphicsAssetSystem& materials) : m_materials(materials) {}
 
 void MaterialInspector::render(widgets::AssetBrowserKey selected)
 {
@@ -77,6 +79,10 @@ void MaterialInspector::render(widgets::AssetBrowserKey selected)
     ctx.select_texture = [&](omega::TextureHandle handle) { texture_navigation = handle; };
 
     editor->edit(selected, m_materials, ctx);
+
+    ImGui::Spacing();
+
+    widgets::inspect_asset(m_materials, omega::AssetId{selected.type, selected.index, selected.generation}, false);
 
     ImGui::PopID();
     ImGui::PopID();

@@ -1,3 +1,4 @@
+#include <stdexcept>
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
 #include <ogfx/backends/vulkan/vulkan_access.hpp>
@@ -343,8 +344,7 @@ void CommandBuffer::generate_mipmaps(const GenerateMipmapsInfo& info)
         (format_properties.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT) == 0 ||
         (format_properties.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT) == 0)
     {
-        OGFX_LOG_ERROR("Cannot generate mipmaps: image format does not support linear blitting");
-        return;
+        throw std::runtime_error("Image format does not support linear mipmap blitting");
     }
 
     uint32_t mip_width = image.width();

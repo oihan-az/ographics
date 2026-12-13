@@ -25,6 +25,7 @@ class Fence
     Fence(Fence&&) noexcept;
     Fence& operator=(Fence&&) noexcept;
 
+    [[nodiscard]] bool is_signaled() const;
     void wait();
     void reset();
 

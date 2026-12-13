@@ -71,10 +71,17 @@ target_sources(
         "src/material_editor/editors/opaque_material_editor.cpp"
         "src/material_editor/editors/pbr_opaque_material_editor.cpp"
 
+        "src/ui/style.cpp"
+        "src/ui/fonts.cpp"
+        "src/widgets/component_header.cpp"
+        "src/layout/status_bar.cpp"
+        "src/panels/mesh_assets_panel.cpp"
+        "src/inspectors/mesh_inspector.cpp"
+        "src/assets/rendered_thumbnail_cache.cpp"
+
         "src/assets/thumbnail_image.cpp"
         "src/assets/texture_thumbnail_cache.cpp"
         "src/assets/texture_preview_format.cpp"
-        "src/assets/material_thumbnail_cache.cpp"
 
         "src/widgets/asset_browser.cpp"
  )

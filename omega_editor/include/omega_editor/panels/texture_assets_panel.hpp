@@ -6,12 +6,12 @@
 #include <omega_editor/layout/panel_content.hpp>
 #include <omega_editor/selection/selection.hpp>
 #include <omega_editor/widgets/asset_browser.hpp>
+#include <omega_editor/widgets/asset_filter.hpp>
 
 namespace omega
 {
 
-class TextureSystem;
-class GpuTextureSystem;
+class GraphicsAssetSystem;
 
 } // namespace omega
 
@@ -23,7 +23,7 @@ class TextureThumbnailCache;
 class TextureAssetsPanel : public PanelContent
 {
   public:
-    TextureAssetsPanel(const omega::TextureSystem& textures, const omega::GpuTextureSystem& gpu_textures,
+    TextureAssetsPanel(const omega::GraphicsAssetSystem& assets,
                        EditorSelection& selection);
 
     const char* title() const override;
@@ -37,8 +37,7 @@ class TextureAssetsPanel : public PanelContent
     std::optional<ImTextureID> get_thumbnail(omega::TextureHandle handle, uint32_t array_layer = 0);
 
   private:
-    const omega::TextureSystem& m_textures;
-    const omega::GpuTextureSystem& m_gpu_textures;
+    const omega::GraphicsAssetSystem& m_assets;
 
     EditorSelection& m_selection;
 
@@ -48,15 +47,13 @@ class TextureAssetsPanel : public PanelContent
 
     TextureThumbnailCache* m_thumbnails = nullptr;
 
-    bool m_resident_only = false;
+    widgets::AssetFilter m_filter = widgets::AssetFilter::All;
 
     omega::TextureHandle m_last_selected;
     int m_preview_layer = 0;
 
     void render_overview();
     void render_toolbar(omega::TextureHandle selected);
-
-    bool is_visible(omega::TextureHandle handle) const;
 };
 
 } // namespace omega_editor

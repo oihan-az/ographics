@@ -11,7 +11,7 @@ namespace omega_editor::widgets
 
 inline bool edit_texture_reference(const char* label, omega::TextureHandle& handle, MaterialEditorContext& ctx)
 {
-    const auto* texture = ctx.textures.get(handle);
+    const auto* texture = ctx.assets.metadata(handle);
 
     AssetReferencePresentation presentation{};
 
@@ -20,7 +20,7 @@ inline bool edit_texture_reference(const char* label, omega::TextureHandle& hand
 
     if (texture)
     {
-        const auto& asset = texture->asset;
+        const auto& asset = *texture;
 
         presentation.name = "Texture " + std::to_string(handle.index);
         presentation.detail = std::to_string(asset.width) + " x " + std::to_string(asset.height);
@@ -37,11 +37,11 @@ inline bool edit_texture_reference(const char* label, omega::TextureHandle& hand
     return edit_asset_reference(
         label, handle, presentation,
 
-        [&ctx]() { return accept_texture_drop(ctx.textures); },
+        [&ctx]() { return accept_texture_drop(ctx.assets); },
 
         [&ctx](omega::TextureHandle selected)
         {
-            if (ctx.textures.get(selected) && ctx.select_texture)
+            if (ctx.assets.inspect(selected) && ctx.select_texture)
                 ctx.select_texture(selected);
         },
 

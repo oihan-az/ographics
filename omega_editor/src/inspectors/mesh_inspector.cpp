@@ -1,12 +1,14 @@
+#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_editor/widgets/asset_status.hpp>
 #include <omega_editor/inspectors/mesh_inspector.hpp>
 
-#include <omega_editor/assets/mesh_thumbnail_cache.hpp>
+#include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/widgets/asset_reference.hpp>
+#include <omega_editor/widgets/asset_thumbnail.hpp>
+#include <omega_editor/widgets/asset_browser.hpp>
 #include <omega_editor/widgets/inspector.hpp>
-
-#include <omega/mesh/gpu_mesh_system.hpp>
-#include <omega/mesh/mesh_system.hpp>
+#include <omega_editor/widgets/asset_inspection.hpp>
 
 #include <imgui.h>
 
@@ -43,19 +45,19 @@ void memory_text(uint64_t bytes)
 namespace omega_editor
 {
 
-MeshInspector::MeshInspector(const omega::MeshSystem& meshes, const omega::GpuMeshSystem& gpu_meshes)
-    : m_meshes(meshes), m_gpu_meshes(gpu_meshes)
+MeshInspector::MeshInspector(omega::GraphicsAssetSystem& assets)
+    : m_assets(assets)
 {
 }
 
-void MeshInspector::set_thumbnail_cache(MeshThumbnailCache& cache)
+void MeshInspector::set_thumbnail_cache(RenderedThumbnailCache& cache)
 {
     m_thumbnails = &cache;
 }
 
 void MeshInspector::render(omega::MeshHandle handle)
 {
-    const auto* mesh = m_meshes.get(handle);
+    const auto* mesh = m_assets.metadata(handle);
 
     if (!mesh)
     {
@@ -67,11 +69,7 @@ void MeshInspector::render(omega::MeshHandle handle)
     ImGui::PushID(static_cast<int>(handle.index));
     ImGui::PushID(static_cast<int>(handle.generation));
 
-    const auto* layout = m_meshes.vertex_layout(mesh->layout);
-
-    const bool resident = m_gpu_meshes.is_resident(handle);
-
-    const bool pending = m_gpu_meshes.is_pending(handle);
+    const auto& info = *m_assets.inspect(handle);
 
     // Asset identity
     {
@@ -92,7 +90,7 @@ void MeshInspector::render(omega::MeshHandle handle)
 
         if (m_thumbnails)
         {
-            thumbnail = m_thumbnails->get_thumbnail(handle, true);
+            thumbnail = m_thumbnails->get_thumbnail(widgets::asset_browser_key(handle), true);
         }
 
         const float available = ImGui::GetContentRegionAvail().x;
@@ -127,111 +125,17 @@ void MeshInspector::render(omega::MeshHandle handle)
 
         widgets::property("Indexed");
 
-        ImGui::TextUnformatted(mesh->is_indexed() ? "Yes" : "No");
+        ImGui::TextUnformatted(mesh->index_count != 0 ? "Yes" : "No");
 
-        widgets::property("Vertex Layout");
-
-        ImGui::Text("%u", mesh->layout.value);
-
-        if (layout)
-        {
-            widgets::property("Vertex Streams");
-
-            ImGui::Text("%zu", layout->desc.bindings.size());
-        }
+        widgets::property("Vertex Streams");
+        ImGui::Text("%zu", mesh->vertex_input.bindings.size());
 
         ImGui::EndTable();
     }
 
     ImGui::Spacing();
 
-    // Storage
-    ImGui::SeparatorText("Storage");
-
-    if (widgets::begin_properties("MeshStorage"))
-    {
-        if (layout)
-        {
-            uint64_t vertex_bytes = 0;
-
-            for (const auto& binding : layout->desc.bindings)
-            {
-                vertex_bytes += uint64_t(binding.stride) * mesh->vertex_count;
-            }
-
-            widgets::property("Vertex Data");
-
-            memory_text(vertex_bytes);
-
-            widgets::property("Index Data");
-
-            memory_text(uint64_t(mesh->index_count) * sizeof(uint32_t));
-
-            widgets::property("Total Geometry");
-
-            memory_text(vertex_bytes + uint64_t(mesh->index_count) * sizeof(uint32_t));
-        }
-
-        widgets::property("CPU Page");
-
-        ImGui::Text("%u", mesh->allocation.page_index);
-
-        ImGui::EndTable();
-    }
-
-    ImGui::Spacing();
-
-    // GPU residency
-    ImGui::SeparatorText("GPU Residency");
-
-    if (widgets::begin_properties("MeshGpuResidency"))
-    {
-        widgets::property("State");
-
-        if (pending)
-        {
-            ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram), "Pending");
-        }
-        else if (resident)
-        {
-            ImGui::TextColored(widgets::status_valid_color, "Resident");
-        }
-        else
-        {
-            ImGui::TextDisabled("Non-resident");
-        }
-
-        if (const auto* gpu_mesh = m_gpu_meshes.get(handle))
-        {
-            widgets::property("GPU Layout");
-
-            ImGui::Text("%u", gpu_mesh->layout.value);
-
-            widgets::property("GPU Page");
-
-            ImGui::Text("%u", gpu_mesh->allocation.page_index);
-        }
-
-        ImGui::EndTable();
-    }
-
-    ImGui::Spacing();
-
-    // Resource identity
-    ImGui::SeparatorText("Resource");
-
-    if (widgets::begin_properties("MeshResource"))
-    {
-        widgets::property("Index");
-
-        ImGui::Text("%u", handle.index);
-
-        widgets::property("Generation");
-
-        ImGui::Text("%u", handle.generation);
-
-        ImGui::EndTable();
-    }
+    widgets::inspect_asset(m_assets, omega::AssetId::from(handle));
 
     ImGui::PopID();
     ImGui::PopID();

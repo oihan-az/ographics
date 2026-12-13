@@ -59,8 +59,8 @@ class Engine
     TransformSystem m_transforms;
     CameraSystem m_cameras;
     PlatformSystem m_platform;
-    GraphicsSystem m_graphics;
     PerformanceSystem m_performance;
+    GraphicsSystem m_graphics;
 };
 
 } // namespace omega

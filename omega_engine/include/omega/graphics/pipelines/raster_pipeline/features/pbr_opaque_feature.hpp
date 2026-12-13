@@ -11,7 +11,10 @@
 #include <omega/graphics/render_view_pose.hpp>
 #include <omega/graphics/render_item.hpp>
 
+#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega/graphics/assets/assets/material/material_binding_cache.hpp>
 #include <functional>
+#include <memory>
 #include <vector>
 
 namespace ogfx
@@ -32,11 +35,9 @@ template <typename TContext> class RenderGraphNode;
 namespace omega
 {
 
-class GpuMeshSystem;
-class MaterialSystem;
+class GraphicsSystem;
 class ILightDataProvider;
 class IShadowDataProvider;
-class IMaterialDataProvider;
 
 struct PbrOpaqueRenderFeatureDesc
 {
@@ -49,10 +50,7 @@ struct PbrOpaqueRenderFeatureDesc
 
     const ILightDataProvider& lights;
     const IShadowDataProvider& shadows;
-    const IMaterialDataProvider& materials;
-
-    GpuMeshSystem& gpu_meshes;
-    const MaterialSystem& material_system;
+    GraphicsSystem& graphics;
 
     std::function<uint32_t()> frame_index;
     std::function<RenderExtent()> extent;
@@ -71,6 +69,9 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
     void build(orenderer::RenderFeatureContext& ctx) override;
     void on_swapchain_recreated(orenderer::RenderFeatureContext& ctx) override;
 
+    void prepare(AssetUsageContext&, AssetRequest request = {});
+    bool has_prepared_draws() const { return !m_prepared.empty(); }
+
     void set_view_provider(std::function<RenderView()> view, std::function<RenderViewPose()> pose);
 
     orendergraph::RenderGraphNode<orendergraph::RasterContext>* node() const { return m_pbr_node; }
@@ -86,7 +87,20 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
     RenderExtent m_extent;
     RenderExtent resolve_extent() const;
 
+    struct PreparedDraw
+    {
+        GpuMeshDrawData mesh;
+        Matrix4 model;
+        OpaqueMaterial opaque;
+        PbrOpaqueMaterial material;
+        const ogfx::ResourceSet* opaque_set = nullptr;
+        const ogfx::ResourceSet* pbr_set = nullptr;
+    };
     std::vector<RenderItem<PbrOpaqueMaterial>> m_render_items;
+    std::vector<PreparedDraw> m_prepared;
+    std::unique_ptr<MaterialBindingCache> m_bindings;
+    orendergraph::ResourceHandle<ogfx::Sampler> m_material_sampler;
+    ogfx::Sampler* m_material_sampler_ptr = nullptr;
 
     orendergraph::RenderGraphNode<orendergraph::RasterContext>* m_pbr_node = nullptr;
     orendergraph::ResourceHandle<ogfx::Image> m_out_image;

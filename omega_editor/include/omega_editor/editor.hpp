@@ -18,6 +18,7 @@
 #include <omega_editor/panels/mesh_assets_panel.hpp>
 #include <omega_editor/panels/texture_assets_panel.hpp>
 #include <omega_editor/panels/material_assets_panel.hpp>
+#include <omega_editor/panels/asset_settings_panel.hpp>
 
 #include <omega_editor/inspectors/entity_inspector.hpp>
 #include <omega_editor/inspectors/mesh_inspector.hpp>
@@ -35,7 +36,6 @@
 #include <omega_editor/gizmos/transform_gizmo.hpp>
 
 #include <omega/engine/engine.hpp>
-#include <omega/material/material_usage.hpp>
 #include <omega/material/materials/opaque_material.hpp>
 #include <omega/material/materials/pbr_opaque_material.hpp>
 
@@ -58,9 +58,8 @@ namespace omega_editor
 
 class ImGuiLayer;
 class PreviewPipeline;
-class MaterialThumbnailCache;
+class RenderedThumbnailCache;
 class TextureThumbnailCache;
-class MeshThumbnailCache;
 
 class Editor
 {
@@ -72,6 +71,7 @@ class Editor
     void render();
 
     void render_previews();
+    void update_texture_thumbnails();
 
     void set_pipeline(orenderer::RenderPipeline& pipeline);
 
@@ -89,11 +89,9 @@ class Editor
     {
         std::unique_ptr<ogfx::CommandPool> command_pool;
         std::unique_ptr<ogfx::CommandBuffer> command_buffer;
-        std::unique_ptr<ogfx::CommandBuffer> upload_command_buffer;
-        std::unique_ptr<ogfx::Fence> in_flight;
+        omega::GpuSubmissionTracker::Token in_flight;
     };
 
-    omega::MaterialUsage m_preview_material_usage;
     orenderer::Renderer m_preview_renderer;
     PreviewPipeline* m_preview_pipeline = nullptr;
     std::vector<PreviewFrame> m_preview_frames;
@@ -101,16 +99,13 @@ class Editor
 
     void initialize_preview_renderer();
 
-    std::unique_ptr<MeshThumbnailCache> m_mesh_thumbnails;
     std::unique_ptr<TextureThumbnailCache> m_texture_thumbnails;
-    std::unique_ptr<MaterialThumbnailCache> m_material_thumbnails;
+    std::unique_ptr<RenderedThumbnailCache> m_rendered_thumbnails;
 
     omega::MaterialHandle<omega::OpaqueMaterial> m_mesh_preview_opaque;
     omega::MaterialHandle<omega::PbrOpaqueMaterial> m_mesh_preview_material;
     void initialize_mesh_preview_material();
 
-    bool m_prefer_mesh_preview = false;
-    uint32_t m_preview_attempts = 0;
 
     void begin_preview_frame();
 
@@ -146,16 +141,17 @@ class Editor
 
     HierarchyPanel m_hierarchy_content{m_engine, m_selection, m_camera_entity, m_component_editors};
     EntityInspector m_entity_inspector{m_engine, m_component_editors};
-    MeshInspector m_mesh_inspector{m_engine.graphics().meshes(), m_engine.graphics().gpu_meshes()};
-    TextureInspector m_texture_inspector{m_engine.graphics().textures(), m_engine.graphics().gpu_textures()};
-    MaterialInspector m_material_inspector{m_engine.graphics().materials()};
+    MeshInspector m_mesh_inspector{m_engine.graphics().assets()};
+    TextureInspector m_texture_inspector{m_engine.graphics().assets()};
+    MaterialInspector m_material_inspector{m_engine.graphics().assets()};
     EditorCameraInspector m_camera_inspector{m_engine, m_editor_camera_controls, m_component_editors};
     InspectorPanel m_inspector_content{m_selection, m_camera_entity, m_entity_inspector, m_camera_inspector, m_mesh_inspector, m_texture_inspector, m_material_inspector};
-    PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(), m_engine.graphics().gpu_memory_monitor()};
+    PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(), m_engine.graphics().gpu_memory_monitor(), m_engine.graphics().assets()};
     RenderFeaturesPanel m_render_features_content{m_render_feature_editors};
-    MeshAssetsPanel m_mesh_assets_content{m_engine.graphics().meshes(), m_engine.graphics().gpu_meshes(), m_selection};
-    TextureAssetsPanel m_texture_assets_content{m_engine.graphics().textures(), m_engine.graphics().gpu_textures(), m_selection};
-    MaterialAssetsPanel m_material_assets_content{m_engine.graphics().materials(), m_engine.graphics().materials_usage(), m_material_editors, m_selection};
+    MeshAssetsPanel m_mesh_assets_content{m_engine.graphics().assets(), m_selection};
+    TextureAssetsPanel m_texture_assets_content{m_engine.graphics().assets(), m_selection};
+    MaterialAssetsPanel m_material_assets_content{m_engine.graphics().assets(), m_material_editors, m_selection};
+    AssetSettingsPanel m_asset_settings_content{m_engine.graphics().assets()};
 
     void render_panels(const PanelBounds& work_area);
 

@@ -4,7 +4,7 @@
 #include <omega/core/component/component_traits.hpp>
 #include <omega/renderable/material_renderable.hpp>
 #include <omega/renderable/opaque_renderable.hpp>
-#include <omega/material/material_system.hpp>
+#include <omega/graphics/assets/graphics_asset_system.hpp>
 #include <omega/transform/transform.hpp>
 
 namespace omega
@@ -13,7 +13,7 @@ namespace omega
 template <typename T>
 struct OpaqueMaterialRenderable : public MaterialRenderable<T, OpaqueRenderable>
 {
-    MaterialHandle<OpaqueMaterial> opaque_material(const MaterialSystem& materials) const override
+    MaterialHandle<OpaqueMaterial> opaque_material(const GraphicsAssetSystem& materials) const override
     {
         const T* material = materials.get(this->material);
         if (!material)

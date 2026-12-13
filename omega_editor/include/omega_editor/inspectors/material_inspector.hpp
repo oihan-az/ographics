@@ -8,7 +8,7 @@
 
 namespace omega
 {
-class MaterialSystem;
+class GraphicsAssetSystem;
 }
 
 namespace omega_editor
@@ -17,14 +17,14 @@ namespace omega_editor
 class MaterialInspector
 {
   public:
-    MaterialInspector(omega::MaterialSystem& materials);
+    MaterialInspector(omega::GraphicsAssetSystem& materials);
 
     void render(widgets::AssetBrowserKey selected);
 
     void set_context(MaterialEditorContext context);
 
   private:
-    omega::MaterialSystem& m_materials;
+    omega::GraphicsAssetSystem& m_materials;
     std::optional<MaterialEditorContext> m_context;
 };
 

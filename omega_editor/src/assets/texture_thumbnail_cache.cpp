@@ -1,9 +1,9 @@
 #include <omega_editor/assets/texture_thumbnail_cache.hpp>
 #include <omega_editor/assets/texture_preview_format.hpp>
 #include <omega_editor/ui/imgui_layer.hpp>
+#include <omega_editor/rendering/asset_consumer.hpp>
 
 #include <omega/graphics/graphics_system.hpp>
-#include <omega/texture/texture_system.hpp>
 
 #include <ogfx/buffer.hpp>
 #include <ogfx/command_buffer.hpp>
@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <cassert>
 #include <cstring>
+#include <span>
+#include <utility>
 
 namespace omega_editor
 {
@@ -20,10 +22,7 @@ namespace omega_editor
 TextureThumbnailCache::TextureThumbnailCache(omega::GraphicsSystem& graphics, ImGuiLayer& imgui)
     : m_graphics(graphics), m_imgui(imgui), m_cache(graphics.max_frames_in_flight(), max_thumbnails, max_unused_frames)
 {
-    m_frames.resize(graphics.max_frames_in_flight());
-
-    for (FrameResources& frame : m_frames)
-        frame.staging_buffers.reserve(max_uploads_per_frame);
+    m_pending.reserve(max_uploads_per_frame);
 }
 
 TextureThumbnailCache::~TextureThumbnailCache()
@@ -33,22 +32,34 @@ TextureThumbnailCache::~TextureThumbnailCache()
 
 void TextureThumbnailCache::begin_frame(uint32_t frame_index)
 {
-    assert(frame_index < m_frames.size());
-
-    // The engine has already waited for this frame slot
-    m_frames[frame_index].staging_buffers.clear();
-
     m_cache.begin_frame(frame_index);
+
+    m_graphics.submissions().poll();
+    std::erase_if(m_pending, [this](PendingThumbnail& pending)
+    {
+        if (!pending.submission.complete()) return false;
+        const auto* info = m_graphics.assets().inspect(pending.key.texture);
+        if (info && info->revision == pending.revision)
+            m_cache.publish(pending.key, pending.image, false, pending.revision);
+        return true;
+    });
+
+    auto& assets = m_graphics.assets();
+    m_cache.collect_unused(
+        [&](const ThumbnailKey& key)
+        {
+            const auto* metadata = assets.metadata(key.texture);
+            return metadata && key.array_layer < metadata->array_layers;
+        });
 }
 
 std::optional<ImTextureID> TextureThumbnailCache::get_thumbnail(omega::TextureHandle texture, uint32_t array_layer)
 {
-    const auto* data = m_graphics.textures().get(texture);
-
-    if (!data || array_layer >= data->asset.array_layers)
+    const auto* data = m_graphics.assets().metadata(texture);
+    if (!data || array_layer >= data->array_layers)
         return std::nullopt;
 
-    return m_cache.get_thumbnail({texture, array_layer});
+    return m_cache.get_thumbnail({texture, array_layer}, m_graphics.assets().inspect(texture)->revision);
 }
 
 bool TextureThumbnailCache::generate_thumbnail(const omega::TextureAsset& asset, uint32_t array_layer, ThumbnailData& thumbnail) const
@@ -132,132 +143,111 @@ bool TextureThumbnailCache::generate_thumbnail(const omega::TextureAsset& asset,
     return true;
 }
 
-bool TextureThumbnailCache::upload_thumbnail(ogfx::CommandBuffer& cmd, uint32_t frame_index,
-                                             const ThumbnailData& thumbnail, const ThumbnailKey& key)
+bool TextureThumbnailCache::upload_thumbnail(const ThumbnailData& thumbnail, const ThumbnailKey& key,
+                                             uint64_t revision)
 {
-    // Create thumbnail image
-    ThumbnailImageDesc image_desc{};
-    image_desc.width = thumbnail.width;
-    image_desc.height = thumbnail.height;
-    image_desc.format = ogfx::Format::RGBA8_UNORM;
+    auto& uploads = m_graphics.assets().uploads();
+    auto* batch = uploads.begin();
+    if (!batch) return false;
 
-    auto image = create_thumbnail_image(m_graphics, m_imgui, image_desc);
+    try
+    {
+        auto image = create_thumbnail_image(m_graphics, m_imgui,
+            {thumbnail.width, thumbnail.height, ogfx::Format::RGBA8_UNORM});
+        if (!image) { uploads.cancel(); return false; }
+        auto source = batch->stage(std::as_bytes(std::span(thumbnail.pixels)), 4);
+        ogfx::ImageTransitionInfo transition{};
+        transition.image = image->image.get();
+        transition.aspect = ogfx::ImageAspect::Color;
+        transition.old_state = ogfx::ImageState::Undefined;
+        transition.new_state = ogfx::ImageState::TransferDst;
+        transition.mip_level_count = 1;
+        transition.array_layer_count = 1;
+        batch->commands.transition_image(transition);
 
-    if (!image)
+        ogfx::BufferToImageCopyInfo copy{};
+        copy.buffer = source.buffer;
+        copy.buffer_offset = source.offset;
+        copy.image = image->image.get();
+        copy.aspect = ogfx::ImageAspect::Color;
+        copy.width = thumbnail.width;
+        copy.height = thumbnail.height;
+        copy.depth = 1;
+        copy.array_layer_count = 1;
+        batch->commands.copy_buffer_to_image(copy);
+
+        transition.old_state = ogfx::ImageState::TransferDst;
+        transition.new_state = ogfx::ImageState::ShaderRead;
+        batch->commands.transition_image(transition);
+
+        // Establish ownership before submitting. No allocating operation
+        // may follow successful submission before recording its token.
+        m_pending.push_back({key, revision, std::move(image), {}});
+        try { m_pending.back().submission = uploads.submit(); }
+        catch (...) { uploads.cancel(); m_pending.pop_back(); throw; }
+        return true;
+    }
+    catch (const omega::StagingBudgetDeferred&)
+    {
+        uploads.cancel();
         return false;
-
-    // Create staging buffer
-    ogfx::BufferDesc staging_desc{};
-    staging_desc.size = thumbnail.pixels.size();
-    staging_desc.usage = ogfx::BufferUsage::TransferSrc;
-    staging_desc.memory_properties = ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent;
-
-    auto staging = std::make_unique<ogfx::Buffer>(m_graphics.physical_device(), m_graphics.device(), staging_desc);
-
-    staging->allocate_memory();
-    staging->bind_memory();
-
-    ogfx::BufferWriteInfo write_info{};
-    write_info.data = thumbnail.pixels.data();
-    write_info.size = thumbnail.pixels.size();
-
-    staging->write(write_info);
-
-    ogfx::Image* destination = image->image.get();
-
-    // Transfer ownership before recording GPU commands
-    // The upload itself counts as an in-flight use
-    if (!m_cache.publish(key, image, true))
-        return false;
-
-    FrameResources& frame = m_frames[frame_index];
-
-    frame.staging_buffers.push_back(std::move(staging));
-
-    // Undefined to TransferDst
-    ogfx::ImageTransitionInfo transition{};
-    transition.image = destination;
-    transition.aspect = ogfx::ImageAspect::Color;
-    transition.old_state = ogfx::ImageState::Undefined;
-    transition.new_state = ogfx::ImageState::TransferDst;
-    transition.base_mip_level = 0;
-    transition.mip_level_count = 1;
-    transition.base_array_layer = 0;
-    transition.array_layer_count = 1;
-
-    cmd.transition_image(transition);
-
-    // Upload pixels
-    ogfx::BufferToImageCopyInfo copy_info{};
-    copy_info.buffer = frame.staging_buffers.back().get();
-    copy_info.buffer_offset = 0;
-    copy_info.image = destination;
-    copy_info.aspect = ogfx::ImageAspect::Color;
-    copy_info.width = thumbnail.width;
-    copy_info.height = thumbnail.height;
-    copy_info.depth = 1;
-    copy_info.mip_level = 0;
-    copy_info.base_array_layer = 0;
-    copy_info.array_layer_count = 1;
-
-    cmd.copy_buffer_to_image(copy_info);
-
-    // TransferDst to ShaderRead
-    transition.old_state = ogfx::ImageState::TransferDst;
-    transition.new_state = ogfx::ImageState::ShaderRead;
-
-    cmd.transition_image(transition);
-
-    return true;
+    }
+    catch (...)
+    {
+        uploads.cancel();
+        throw;
+    }
 }
 
-void TextureThumbnailCache::record_uploads(ogfx::CommandBuffer& cmd, uint32_t frame_index)
+void TextureThumbnailCache::request_payloads()
 {
-    assert(frame_index < m_frames.size());
-
-    m_cache.collect_unused(
-        [this](const ThumbnailKey& key)
-        {
-            const auto* data = m_graphics.textures().get(key.texture);
-
-            return data && key.array_layer < data->asset.array_layers;
-        });
-
-    const auto requests = m_cache.pending_requests();
-
-    uint32_t uploads = 0;
-
-    for (const ThumbnailKey& key : requests)
+    // Only outstanding thumbnail jobs require CPU pixels
+    auto& assets = m_graphics.assets();
+    for (const auto& key : m_cache.pending_requests())
     {
-        if (uploads >= max_uploads_per_frame)
-            break;
+        if (std::any_of(m_pending.begin(), m_pending.end(), [&](const auto& p) { return p.key == key; })) continue;
+        assets.acquire_cpu(key.texture, {omega::AssetPriority::Background, false}, typeid(AssetConsumer));
+    }
+}
 
-        const auto* data = m_graphics.textures().get(key.texture);
+void TextureThumbnailCache::update()
+{
+    auto& assets = m_graphics.assets();
 
-        if (!data)
+    uint32_t count = 0;
+    for (const ThumbnailKey& key : m_cache.pending_requests())
+    {
+        if (count >= max_uploads_per_frame || m_pending.size() >= max_uploads_per_frame) break;
+        if (std::any_of(m_pending.begin(), m_pending.end(), [&](const auto& pending) { return pending.key == key; })) 
+            continue;
+
+        const auto* info = assets.inspect(key.texture);
+        if (!info) 
+            continue;
+
+        const uint64_t revision = info->revision;
+        auto payload = assets.acquire_cpu(key.texture, {omega::AssetPriority::Background, false}, typeid(AssetConsumer));
+        if (!payload) 
             continue;
 
         ThumbnailData thumbnail;
-
-        if (!generate_thumbnail(data->asset, key.array_layer, thumbnail))
+        if (!generate_thumbnail(*payload.payload, key.array_layer, thumbnail))
         {
             m_cache.mark_unsupported(key);
             continue;
         }
 
-        if (!m_cache.make_room(key))
-            break;
-
-        if (upload_thumbnail(cmd, frame_index, thumbnail, key))
-            ++uploads;
+        if (!upload_thumbnail(thumbnail, key, revision)) break;
+        ++count;
     }
 }
 
 void TextureThumbnailCache::clear()
 {
+    for (const auto& pending : m_pending)
+        m_graphics.submissions().wait(pending.submission);
+    m_pending.clear();
     m_cache.clear();
-
-    m_frames.clear();
 }
 
 } // namespace omega_editor

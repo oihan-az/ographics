@@ -3,44 +3,26 @@
 #include <omega_editor/component_editor/component_editor_context.hpp>
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/material_reference.hpp>
+#include <omega_editor/widgets/mesh_reference.hpp>
+
+#include <omega/mesh/vertex.hpp>
 
 #include <imgui.h>
-
-namespace
-{
-
-using namespace omega_editor::widgets;
-
-template <typename T> void draw_handle(const T& handle)
-{
-    if (!handle.is_valid())
-    {
-        ImGui::TextDisabled("None");
-        return;
-    }
-
-    ImGui::Text("%u", handle.index);
-    ImGui::SetItemTooltip("Index: %u\nGeneration: %u", handle.index, handle.generation);
-}
-
-} // namespace
 
 namespace omega_editor
 {
 
 bool edit_pbr_opaque_renderable(omega::PbrOpaqueRenderable& renderable, ComponentEditorContext& ctx)
 {
+    using namespace widgets;
+
     bool changed = false;
 
     if (ImGui::TreeNodeEx("Geometry", section_flags | ImGuiTreeNodeFlags_DefaultOpen))
     {
-        if (begin_properties("GeometryProperties"))
-        {
-            property("Mesh");
-            draw_handle(renderable.mesh);
+        const auto layout = omega::standard_vertex_layout();
 
-            ImGui::EndTable();
-        }
+        changed |= edit_mesh_reference("##Mesh", renderable.mesh, ctx.meshes, &layout);
 
         ImGui::TreePop();
     }

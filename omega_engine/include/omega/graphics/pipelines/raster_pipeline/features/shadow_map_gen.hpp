@@ -28,8 +28,10 @@
 #include <omega/camera/camera_type.hpp>
 #include <omega/transform/transform.hpp>
 
-#include <omega/mesh/gpu_mesh_system.hpp>
 
+#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega/graphics/assets/assets/material/material_binding_cache.hpp>
+#include <memory>
 #include <cstdint>
 #include <deque>
 #include <optional>
@@ -58,7 +60,6 @@ class EventSystem;
 class TransformSystem;
 class CameraSystem;
 class GraphicsSystem;
-class MaterialDataFeature;
 
 enum class ShadowMapType : uint8_t
 {
@@ -71,8 +72,6 @@ struct ShadowMapGenDesc
 {
     Entity camera;
     CameraType camera_type = CameraType::Perspective;
-
-    MaterialDataFeature& materials;
 
     ComponentSystem& components;
     EventSystem& events;
@@ -90,6 +89,7 @@ class ShadowMapGen : public orenderer::IRenderFeature
     ShadowMapGen(const ShadowMapGenDesc& desc);
 
     void build(orenderer::RenderFeatureContext& ctx) override;
+    void prepare(AssetUsageContext& usage);
 
     void set_camera(Entity camera, CameraType camera_type)
     {
@@ -273,7 +273,9 @@ class ShadowMapGen : public orenderer::IRenderFeature
         uint32_t flags = 0;
     };
     std::vector<ShadowCasterDraw> m_shadow_casters;
-    void collect_shadow_casters();
+    void collect_shadow_casters(AssetUsageContext& usage);
+    std::unique_ptr<MaterialBindingCache> m_bindings;
+    ogfx::Sampler* m_material_sampler = nullptr;
 };
 
 } // namespace omega

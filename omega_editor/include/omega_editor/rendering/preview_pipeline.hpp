@@ -1,11 +1,10 @@
 #ifndef OMEGA_EDITOR_PREVIEW_PIPELINE_HPP
 #define OMEGA_EDITOR_PREVIEW_PIPELINE_HPP
 
-#include <orenderer/render_pipeline.hpp>
+#include <omega/graphics/assets/rendering/asset_prepared_pipeline.hpp>
 
 #include <omega_editor/rendering/static_light_data_feature.hpp>
 #include <omega_editor/rendering/empty_shadow_data_feature.hpp>
-#include <omega/graphics/pipelines/raster_pipeline/features/material_data_feature.hpp>
 #include <omega_editor/rendering/constant_cubemap_feature.hpp>
 #include <omega/graphics/pipelines/raster_pipeline/features/brdf_lut_gen.hpp>
 #include <omega/graphics/pipelines/raster_pipeline/features/pbr_opaque_feature.hpp>
@@ -25,14 +24,15 @@ namespace omega_editor
 struct PreviewPipelineDesc
 {
     omega::GraphicsSystem& graphics;
-    omega::MaterialUsage& material_usage;
 };
 
-class PreviewPipeline : public orenderer::RenderPipeline
+class PreviewPipeline : public omega::AssetPreparedPipeline
 {
   public:
-    using RenderPipeline::RenderPipeline;
+    using omega::AssetPreparedPipeline::AssetPreparedPipeline;
 
+    void prepare(omega::AssetUsageContext&) override;
+    bool prepare_preview(omega::AssetUsageContext&, omega::AssetPriority);
     void setup(PreviewPipelineDesc& desc);
 
     void set_material(omega::MaterialHandle<omega::PbrOpaqueMaterial> material);
@@ -61,10 +61,6 @@ class PreviewPipeline : public orenderer::RenderPipeline
 
     omega::Matrix4 m_model{1.0f};
 
-    omega::MeshHandle m_framed_mesh;
-
-    omega::Matrix4 m_framed_mesh_model{1.0f};
-
     omega::RenderExtent m_extent{256, 256};
 
     omega::RenderView m_view;
@@ -88,9 +84,6 @@ class PreviewPipeline : public orenderer::RenderPipeline
     omega::BrdfLutGen* m_brdf_lut_gen = nullptr;
     omega::PbrOpaqueRenderFeature* m_pbr_opaque_feature = nullptr;
 
-    using PreviewMaterialDataFeature = omega::TypedMaterialDataFeature<omega::OpaqueMaterial, omega::PbrOpaqueMaterial>;
-    PreviewMaterialDataFeature* m_material_data_feature = nullptr;
-    omega::MaterialUsage* m_material_usage = nullptr;
     omega::MaterialHandle<omega::PbrOpaqueMaterial> m_material;
 };
 

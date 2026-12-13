@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_UI_PIPELINE_HPP
 #define OMEGA_EDITOR_UI_PIPELINE_HPP
 
-#include <orenderer/render_pipeline.hpp>
+#include <omega/graphics/assets/rendering/asset_prepared_pipeline.hpp>
 
 #include <omega/core/entity/entity.hpp>
 #include <omega/camera/camera_type.hpp>
@@ -54,11 +54,12 @@ struct UIPipelineDesc
     omega::GraphicsSystem& graphics;
 };
 
-class UIPipeline : public orenderer::RenderPipeline
+class UIPipeline : public omega::AssetPreparedPipeline
 {
   public:
-    using orenderer::RenderPipeline::RenderPipeline;
+    using omega::AssetPreparedPipeline::AssetPreparedPipeline;
 
+    void prepare(omega::AssetUsageContext&) override;
     void setup(UIPipelineDesc& desc);
 
     void set_viewport(const omega::RenderRegion& region);

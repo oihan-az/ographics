@@ -4,9 +4,9 @@
 namespace omega
 {
 
-class MaterialUsageSystem;
+class GraphicsAssetUsageSystem;
 
-void register_renderables(MaterialUsageSystem& materials_usage);
+void register_renderables(GraphicsAssetUsageSystem& materials_usage);
 
 } // namespace omega
 

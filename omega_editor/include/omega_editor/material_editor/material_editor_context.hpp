@@ -9,8 +9,7 @@
 namespace omega
 {
 
-class MaterialSystem;
-class TextureSystem;
+class GraphicsAssetSystem;
 
 } // namespace omega
 
@@ -21,12 +20,10 @@ class MaterialEditorRegistry;
 
 struct MaterialEditorContext
 {
-    const omega::MaterialSystem& materials;
+    const omega::GraphicsAssetSystem& assets;
     const MaterialEditorRegistry& editors;
 
     std::function<void(const widgets::AssetBrowserKey&)> select_material;
-
-    const omega::TextureSystem& textures;
 
     std::function<std::optional<ImTextureID>(omega::TextureHandle)> texture_thumbnail;
 

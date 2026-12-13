@@ -1,3 +1,4 @@
+#include <omega/graphics/assets/graphics_asset_system.hpp>
 #include <omega_editor/panels/performance_panel.hpp>
 
 #include <omega_editor/layout/property_section.hpp>
@@ -706,8 +707,8 @@ namespace omega_editor
 {
 
 PerformancePanel::PerformancePanel(const omega::PerformanceSystem& performance, const orenderer::Renderer& renderer,
-                                   const omega::GpuMemoryMonitor& gpu_memory_monitor)
-    : m_performance(performance), m_renderer(renderer), m_gpu_memory_monitor(gpu_memory_monitor)
+                                   const omega::GpuMemoryMonitor& gpu_memory_monitor, const omega::GraphicsAssetSystem& assets)
+    : m_performance(performance), m_renderer(renderer), m_gpu_memory_monitor(gpu_memory_monitor), m_assets(assets)
 {
 }
 
@@ -1633,6 +1634,23 @@ void PerformancePanel::render_gpu_memory_metrics()
     }
 }
 
+void PerformancePanel::render_asset_memory_metrics()
+{
+    const auto stats = m_assets.memory_stats();
+    const auto& budget = m_assets.budget();
+    if (widgets::begin_properties("AssetMemory"))
+    {
+        widgets::property("CPU Payloads"); memory_text(stats.cpu_payload_bytes);
+        widgets::property("CPU Loading Reserved"); memory_text(stats.cpu_loading_reserved_bytes);
+        widgets::property("CPU Budget"); memory_text(budget.cpu_bytes);
+        widgets::property("GPU Mesh Pages"); memory_text(stats.mesh_page_bytes);
+        widgets::property("GPU Textures"); memory_text(stats.texture_bytes);
+        widgets::property("GPU Asset Budget"); memory_text(budget.gpu_bytes);
+        widgets::property("Staging Allocations"); memory_text(stats.staging_bytes);
+        ImGui::EndTable();
+    }
+}
+
 void PerformancePanel::render_memory_metrics()
 {
     const auto& ram = m_performance.memory_monitor().metrics();
@@ -1704,6 +1722,16 @@ void PerformancePanel::render_memory_metrics()
         }
     }
 
+    end_property_section();
+    ImGui::PopID();
+
+    ImGui::Spacing();
+    ImGui::PushID("AssetMemorySection");
+    if (begin_property_section("MemorySection"))
+    {
+        if (widgets::component_header("Graphics Assets", nullptr, false, false).opened)
+            render_asset_memory_metrics();
+    }
     end_property_section();
     ImGui::PopID();
 }

@@ -1,8 +1,8 @@
+#include <omega/graphics/graphics_system.hpp>
 #include <omega_editor/rendering/preview_pipeline.hpp>
 
 #include <omega/material/materials/opaque_material_gpu_traits.hpp>
 #include <omega/core/math/angle.hpp>
-#include <omega/mesh/mesh_system.hpp>
 #include <omega/mesh/vertex.hpp>
 
 #include <ogfx/commands/transfer_commands.hpp>
@@ -23,74 +23,11 @@ namespace omega_editor
 namespace
 {
 
-std::optional<omega::Matrix4> make_mesh_preview_model(const omega::MeshSystem& meshes, omega::MeshHandle handle)
+std::optional<omega::Matrix4> make_mesh_preview_model(const omega::MeshMetadata& mesh)
 {
-    static_assert(std::is_trivially_copyable_v<omega::Vertex>);
-
-    const auto* mesh = meshes.get(handle);
-
-    if (!mesh || mesh->vertex_count == 0)
-        return std::nullopt;
-
-    const auto* layout = meshes.vertex_layout(mesh->layout);
-    const auto* group = meshes.layout_group(mesh->layout);
-
-    if (!layout || !group)
-        return std::nullopt;
-
-    const auto* page = group->page(mesh->allocation.page_index);
-
-    if (!page)
-        return std::nullopt;
-
-    const auto& allocation = mesh->allocation.allocation;
-
-    // Standard interleaved vertex stream.
-    if (layout->desc.bindings.size() != 1 || allocation.vertex_offsets.size() != 1)
-    {
-        return std::nullopt;
-    }
-
-    const uint64_t stride = layout->desc.bindings[0].stride;
-
-    if (stride != sizeof(omega::Vertex))
-        return std::nullopt;
-
-    const uint64_t offset = uint64_t(allocation.vertex_offsets[0]) * stride;
-
-    const uint64_t size = uint64_t(mesh->vertex_count) * stride;
-
-    const auto& source = page->vertex_data(0);
-
-    if (offset > source.size() || size > source.size() - offset)
-    {
-        return std::nullopt;
-    }
-
-    const double inf = std::numeric_limits<double>::infinity();
-
-    std::array<double, 3> minimum{inf, inf, inf};
-
-    std::array<double, 3> maximum{-inf, -inf, -inf};
-
-    for (uint32_t i = 0; i < mesh->vertex_count; ++i)
-    {
-        omega::Vertex vertex{};
-
-        std::memcpy(&vertex, source.data() + offset + uint64_t(i) * stride, sizeof(vertex));
-
-        const std::array<double, 3> position{vertex.position.x, vertex.position.y, vertex.position.z};
-
-        for (std::size_t axis = 0; axis < 3; ++axis)
-        {
-            if (!std::isfinite(position[axis]))
-                return std::nullopt;
-
-            minimum[axis] = std::min(minimum[axis], position[axis]);
-
-            maximum[axis] = std::max(maximum[axis], position[axis]);
-        }
-    }
+    if (!mesh.bounds) return std::nullopt;
+    const auto& minimum = mesh.bounds->minimum;
+    const auto& maximum = mesh.bounds->maximum;
 
     std::array<double, 3> center{};
     std::array<double, 3> half_extent{};
@@ -166,7 +103,6 @@ void PreviewPipeline::setup(PreviewPipelineDesc& desc)
 {
     m_graphics = &desc.graphics;
 
-    m_material_usage = &desc.material_usage;
 
     m_sphere_mesh = desc.graphics.sphere_mesh();
 
@@ -196,10 +132,6 @@ void PreviewPipeline::setup(PreviewPipelineDesc& desc)
     EmptyShadowDataFeatureDesc shadow_desc{m_light_data_feature->light_counts(0)};
 
     m_shadow_data_feature = &add_feature<EmptyShadowDataFeature>(shadow_desc, "Empty Shadow Data");
-
-    omega::MaterialDataFeatureDesc material_data_desc{desc.graphics, desc.material_usage};
-
-    m_material_data_feature = &add_feature<PreviewMaterialDataFeature>(material_data_desc, "Material Data Sync");
 
     // Diffuse irradiance
     ConstantCubemapFeatureDesc irradiance_desc{};
@@ -232,10 +164,7 @@ void PreviewPipeline::setup(PreviewPipelineDesc& desc)
 
         .lights = *m_light_data_feature,
         .shadows = *m_shadow_data_feature,
-        .materials = *m_material_data_feature,
-
-        .gpu_meshes = desc.graphics.gpu_meshes(),
-        .material_system = desc.graphics.materials(),
+        .graphics = desc.graphics,
 
         .frame_index = [&graphics = desc.graphics]() { return graphics.current_frame(); },
 
@@ -248,33 +177,8 @@ void PreviewPipeline::setup(PreviewPipelineDesc& desc)
         .render_items =
             [this, &graphics = desc.graphics](std::vector<omega::RenderItem<omega::PbrOpaqueMaterial>>& items)
         {
-            m_has_render_item = false;
-
-            if (!m_mesh.is_valid() || !m_material.is_valid())
-                return;
-
-            if (!graphics.gpu_meshes().is_resident(m_mesh))
-                return;
-
-            if (!graphics.gpu_meshes().get_draw_data(m_mesh).is_valid())
-                return;
-
-            const uint32_t frame_index = graphics.current_frame();
-
-            const auto* material = graphics.materials().get(m_material);
-
-            if (!material)
-                return;
-
-            if (!m_material_data_feature->is_ready(frame_index, m_material))
-                return;
-
-            if (!m_material_data_feature->is_ready(frame_index, material->opaque_material))
-                return;
-
-            items.push_back({m_mesh, m_material, m_model});
-
-            m_has_render_item = true;
+            if (m_mesh.is_valid() && m_material.is_valid())
+                items.push_back({m_mesh, m_material, m_model});
         },
 
         .clear_color = {0.0f, 0.0f, 0.0f, 0.0f}
@@ -288,22 +192,12 @@ void PreviewPipeline::setup(PreviewPipelineDesc& desc)
 
     rg.add_explicit_dependency(m_shadow_data_feature->node(), m_pbr_opaque_feature->node());
 
-    rg.add_explicit_dependency(m_material_data_feature->node(), m_pbr_opaque_feature->node());
 
     add_copy_node();
 }
 
 void PreviewPipeline::set_material(omega::MaterialHandle<omega::PbrOpaqueMaterial> material)
 {
-    if (m_material == material)
-        return;
-
-    if (material.is_valid())
-        m_material_usage->retain_root(material);
-
-    if (m_material.is_valid())
-        m_material_usage->release_root(m_material);
-
     m_material = material;
 }
 
@@ -316,40 +210,31 @@ void PreviewPipeline::set_material_preview(omega::MaterialHandle<omega::PbrOpaqu
 
 bool PreviewPipeline::supports_mesh_preview(omega::MeshHandle mesh) const
 {
-    if (!m_graphics || !mesh.is_valid())
-        return false;
-
-    const auto& meshes = m_graphics->meshes();
-
-    const auto* data = meshes.get(mesh);
-    const auto* sphere = meshes.get(m_sphere_mesh);
-    if (!data || !sphere || data->vertex_count == 0)
-        return false;
-
-    return data->layout.value == sphere->layout.value;
+    const auto* data = m_graphics ? m_graphics->assets().metadata(mesh) : nullptr;
+    return data && data->bounds && data->vertex_count &&
+        omega::same_layout(data->vertex_input, omega::standard_vertex_layout());
 }
 
 bool PreviewPipeline::set_mesh_preview(omega::MeshHandle mesh)
 {
-    if (!supports_mesh_preview(mesh))
-        return false;
-
-    if (m_framed_mesh != mesh)
-    {
-        const auto model = make_mesh_preview_model(m_graphics->meshes(), mesh);
-        if (!model)
-            return false;
-
-        m_framed_mesh = mesh;
-
-        m_framed_mesh_model = *model;
-    }
-
+    if (!supports_mesh_preview(mesh)) return false;
+    const auto model = make_mesh_preview_model(*m_graphics->assets().metadata(mesh));
+    if (!model) return false;
     m_mesh = mesh;
-
-    m_model = m_framed_mesh_model;
-
+    m_model = *model;
     return true;
+}
+
+void PreviewPipeline::prepare(omega::AssetUsageContext& usage)
+{
+    prepare_preview(usage, omega::AssetPriority::Interactive);
+}
+
+bool PreviewPipeline::prepare_preview(omega::AssetUsageContext& usage, omega::AssetPriority priority)
+{
+    m_pbr_opaque_feature->prepare(usage, {priority, false});
+    m_has_render_item = m_pbr_opaque_feature->has_prepared_draws();
+    return m_has_render_item;
 }
 
 void PreviewPipeline::setup_camera()

@@ -12,8 +12,7 @@
 namespace omega
 {
 
-class MaterialSystem;
-class MaterialUsageSystem;
+class GraphicsAssetSystem;
 
 } // namespace omega
 
@@ -32,8 +31,8 @@ struct MaterialAssetInfo
 {
     widgets::AssetBrowserKey key;
 
-    bool active = false;
-    uint32_t root_references = 0;
+    bool referenced = false;
+    uint32_t references = 0;
 
     std::optional<MaterialPreview> preview;
 };
@@ -45,10 +44,10 @@ struct MaterialEditor
     std::type_index type = typeid(void);
     std::string name;
 
-    std::function<void(const omega::MaterialSystem&, const omega::MaterialUsageSystem&, const MaterialAssetVisitor&)> enumerate;
-    std::function<bool(const widgets::AssetBrowserKey&, const omega::MaterialSystem&)> has;
-    std::function<bool(const widgets::AssetBrowserKey&, omega::MaterialSystem&, MaterialEditorContext&)> edit;
-    std::function<std::optional<MaterialPreview>(const widgets::AssetBrowserKey&, const omega::MaterialSystem&)> preview;
+    std::function<void(const omega::GraphicsAssetSystem&, const MaterialAssetVisitor&)> enumerate;
+    std::function<bool(const widgets::AssetBrowserKey&, const omega::GraphicsAssetSystem&)> has;
+    std::function<bool(const widgets::AssetBrowserKey&, omega::GraphicsAssetSystem&, MaterialEditorContext&)> edit;
+    std::function<std::optional<MaterialPreview>(const widgets::AssetBrowserKey&, const omega::GraphicsAssetSystem&)> preview;
 };
 
 } // namespace omega_editor

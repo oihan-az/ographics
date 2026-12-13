@@ -125,18 +125,23 @@ Image::~Image()
 Image::Image(Image&&) noexcept = default;
 Image& Image::operator=(Image&&) noexcept = default;
 
+uint64_t Image::allocation_size() const
+{
+    return m_impl ? m_impl->m_allocation_size : 0;
+}
+
 void Image::allocate_memory()
 {
     if (!m_impl || m_impl->m_image == VK_NULL_HANDLE)
     {
         OGFX_LOG("Cannot allocate memory: image is not initialized");
-        return;
+        throw std::runtime_error("Failed to allocate memory for image.");
     }
 
     if (!m_desc.owned)
     {
         OGFX_LOG("Cannot allocate memory for an externally owned image");
-        return;
+        throw std::runtime_error("Failed to allocate memory for image.");
     }
 
     free_memory();
@@ -169,7 +174,7 @@ void Image::allocate_memory()
     if (memory_type_index == physical_memory_properties.memoryTypeCount)
     {
         OGFX_LOG("Failed to find compatible Vulkan image memory type");
-        return;
+        throw std::runtime_error("Failed to allocate memory for image.");
     }
 
     VkMemoryAllocateInfo allocation_info{};
@@ -181,8 +186,10 @@ void Image::allocate_memory()
     {
         m_impl->m_memory = VK_NULL_HANDLE;
         OGFX_LOG("Failed to allocate Vulkan image memory");
-        return;
+        throw std::runtime_error("Failed to allocate memory for image.");
     }
+
+    m_impl->m_allocation_size = memory_requirements.size;
 
     OGFX_LOG("Vulkan image memory allocated:");
     OGFX_LOG("  Size: " + std::to_string(static_cast<uint64_t>(memory_requirements.size)));
@@ -196,6 +203,7 @@ void Image::free_memory()
     }
 
     vkFreeMemory(m_impl->m_device, m_impl->m_memory, nullptr);
+    m_impl->m_allocation_size = 0;
     m_impl->m_memory = VK_NULL_HANDLE;
 
     OGFX_LOG("Vulkan image memory freed");
@@ -206,19 +214,19 @@ void Image::bind_memory()
     if (!m_impl || m_impl->m_image == VK_NULL_HANDLE || m_impl->m_memory == VK_NULL_HANDLE)
     {
         OGFX_LOG("Cannot bind Vulkan image memory: image or allocation is missing");
-        return;
+        throw std::runtime_error("Failed to bind memory for image.");
     }
 
     if (!m_desc.owned)
     {
         OGFX_LOG("Cannot bind memory for an externally owned image");
-        return;
+        throw std::runtime_error("Failed to bind memory for image.");
     }
 
     if (vkBindImageMemory(m_impl->m_device, m_impl->m_image, m_impl->m_memory, 0) != VK_SUCCESS)
     {
         OGFX_LOG("Failed to bind Vulkan image memory");
-        return;
+        throw std::runtime_error("Failed to bind memory for image.");
     }
 
     OGFX_LOG("Vulkan image memory bound");

@@ -66,6 +66,7 @@ class Image
     void allocate_memory();
     void free_memory();
     void bind_memory();
+    uint64_t allocation_size() const;
 
     [[nodiscard]] uint32_t width() const { return m_desc.width; }
     [[nodiscard]] uint32_t height() const { return m_desc.height; }

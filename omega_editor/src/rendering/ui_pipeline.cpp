@@ -1,3 +1,4 @@
+#include <omega/graphics/graphics_system.hpp>
 #include <omega_editor/rendering/ui_pipeline.hpp>
 #include <omega_editor/rendering/ui_feature.hpp>
 
@@ -15,7 +16,6 @@
 #include <omega/graphics/pipelines/raster_pipeline/features/light_data_feature.hpp>
 #include <omega/graphics/pipelines/raster_pipeline/features/shadow_data_feature.hpp>
 #include <omega/graphics/pipelines/raster_pipeline/features/volumetric_fog_feature.hpp>
-#include <omega/graphics/pipelines/raster_pipeline/features/material_data_feature.hpp>
 
 #include <omega/core/component/component_system.hpp>
 #include <omega/transform/transform_system.hpp>
@@ -63,28 +63,10 @@ void UIPipeline::setup(UIPipelineDesc& desc)
     omega::BrdfLutGenDesc brdf_lut_desc{};
     m_brdf_lut_gen = &add_feature<omega::BrdfLutGen>(brdf_lut_desc, "BRDF LUT Gen.");
 
-    using RasterMaterialDataFeature = omega::TypedMaterialDataFeature<omega::OpaqueMaterial, omega::PbrOpaqueMaterial>;
-
-    omega::MaterialDataFeatureDesc material_data_desc
-    {
-        desc.graphics,
-        desc.graphics.materials_usage()
-    };
-
-    auto material_data_feature = &add_feature<RasterMaterialDataFeature>(material_data_desc, "Material Data Sync");
-
-    const auto default_opaque = material_data_feature->create_default_material(omega::OpaqueMaterial{});
-
-    omega::PbrOpaqueMaterial default_pbr{};
-    default_pbr.opaque_material = default_opaque;
-
-    material_data_feature->create_default_material(default_pbr);
-
     omega::ShadowMapGenDesc shadow_map_gen_desc
     {
         desc.camera,
         desc.camera_type,
-        *material_data_feature,
         desc.components,
         desc.events,
         desc.transforms,
@@ -94,7 +76,6 @@ void UIPipeline::setup(UIPipelineDesc& desc)
 
     m_shadow_map_gen = &add_feature<omega::ShadowMapGen>(shadow_map_gen_desc, "Shadow Map Gen.");
 
-    m_render_graph.add_explicit_dependency(material_data_feature->node(), m_shadow_map_gen->node());
 
     omega::ShadowDataFeatureDesc shadow_data_desc
     {
@@ -129,10 +110,8 @@ void UIPipeline::setup(UIPipelineDesc& desc)
 
         *m_light_data_feature,
         *m_shadow_data_feature,
-        *material_data_feature,
 
-        desc.graphics.gpu_meshes(),
-        desc.graphics.materials(),
+        desc.graphics,
 
         [&graphics = desc.graphics]()
         {
@@ -254,6 +233,12 @@ void UIPipeline::setup(UIPipelineDesc& desc)
     };
 
     add_feature<UIFeature>(ui_feature_desc, "UI");
+}
+
+void UIPipeline::prepare(omega::AssetUsageContext& usage)
+{
+    m_shadow_map_gen->prepare(usage);
+    m_pbr_opaque_feature->prepare(usage);
 }
 
 void UIPipeline::set_viewport(const omega::RenderRegion& region)

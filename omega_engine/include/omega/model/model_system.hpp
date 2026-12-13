@@ -4,7 +4,11 @@
 #include <omega/core/entity/entity.hpp>
 #include <omega/assets/imported_model.hpp>
 #include <omega/model/model_handle.hpp>
-#include <omega/texture/texture_handle.hpp>
+#include <omega/mesh/mesh_handle.hpp>
+#include <omega/graphics/assets/core/asset_id.hpp>
+#include <omega/graphics/assets/loading/processed_asset_store.hpp>
+#include <omega/material/material_handle.hpp>
+#include <omega/material/materials/pbr_opaque_material.hpp>
 
 #include <filesystem>
 
@@ -17,11 +21,34 @@ class ComponentSystem;
 class GraphicsSystem;
 class ModelImporter;
 
+struct LoadedPrimitive
+{
+    MeshHandle mesh;
+    MaterialHandle<PbrOpaqueMaterial> material;
+};
+
+struct LoadedMesh
+{
+    std::string name;
+    std::vector<LoadedPrimitive> primitives;
+};
+
+struct LoadedModel
+{
+    std::string name;
+    std::vector<LoadedMesh> meshes;
+    std::vector<ImportedNode> nodes;
+    std::vector<uint32_t> root_nodes;
+    std::vector<AssetId> references;
+};
+
 class ModelSystem
 {
   public:
     ModelSystem(EntitySystem& entities, HierarchySystem& hierarchy, ComponentSystem& components, GraphicsSystem& graphics, 
                 ModelImporter& importer);
+
+    ~ModelSystem();
 
     ModelHandle load(const std::filesystem::path& path);
     bool unload(ModelHandle model);
@@ -29,7 +56,7 @@ class ModelSystem
     bool is_valid(ModelHandle model) const;
     bool has(ModelHandle model) const;
 
-    const ImportedModel* get(ModelHandle model) const;
+    const LoadedModel* get(ModelHandle model) const;
 
     bool instantiate(ModelHandle model, Entity& root);
 
@@ -39,12 +66,13 @@ class ModelSystem
         uint32_t generation = 0;
         bool occupied = false;
 
-        ImportedModel model;
+        LoadedModel model;
     };
 
     std::vector<ModelSlot> m_models;
     std::vector<uint32_t> m_free_indices;
 
+    ProcessedAssetStore m_store;
     ModelImporter& m_importer;
 
     EntitySystem& m_entities;

@@ -6,8 +6,7 @@
 namespace omega
 {
 
-class TextureSystem;
-class GpuTextureSystem;
+class GraphicsAssetSystem;
 
 } // namespace omega
 
@@ -19,15 +18,14 @@ class TextureThumbnailCache;
 class TextureInspector
 {
   public:
-    TextureInspector(const omega::TextureSystem& textures, const omega::GpuTextureSystem& gpu_textures);
+    TextureInspector(omega::GraphicsAssetSystem& assets);
 
     void render(omega::TextureHandle handle);
 
     void set_thumbnail_cache(TextureThumbnailCache& cache);
 
   private:
-    const omega::TextureSystem& m_textures;
-    const omega::GpuTextureSystem& m_gpu_textures;
+    omega::GraphicsAssetSystem& m_assets;
 
     TextureThumbnailCache* m_thumbnails = nullptr;
 

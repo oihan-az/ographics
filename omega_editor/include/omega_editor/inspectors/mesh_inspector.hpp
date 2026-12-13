@@ -6,30 +6,28 @@
 namespace omega
 {
 
-class MeshSystem;
-class GpuMeshSystem;
+class GraphicsAssetSystem;
 
 } // namespace omega
 
 namespace omega_editor
 {
 
-class MeshThumbnailCache;
+class RenderedThumbnailCache;
 
 class MeshInspector
 {
   public:
-    MeshInspector(const omega::MeshSystem& meshes, const omega::GpuMeshSystem& gpu_meshes);
+    MeshInspector(omega::GraphicsAssetSystem& assets);
 
-    void set_thumbnail_cache(MeshThumbnailCache& cache);
+    void set_thumbnail_cache(RenderedThumbnailCache& cache);
 
     void render(omega::MeshHandle handle);
 
   private:
-    const omega::MeshSystem& m_meshes;
-    const omega::GpuMeshSystem& m_gpu_meshes;
+    omega::GraphicsAssetSystem& m_assets;
 
-    MeshThumbnailCache* m_thumbnails = nullptr;
+    RenderedThumbnailCache* m_thumbnails = nullptr;
 };
 
 } // namespace omega_editor

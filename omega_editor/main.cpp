@@ -167,6 +167,7 @@ int main()
         }
 
         editor.render_previews();
+        editor.update_texture_thumbnails();
 
         engine.render();
 

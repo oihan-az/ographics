@@ -1,7 +1,7 @@
+#include <omega/graphics/assets/graphics_asset_system.hpp>
 #ifndef OMEGA_EDITOR_TEXTURE_DRAG_DROP_HPP
 #define OMEGA_EDITOR_TEXTURE_DRAG_DROP_HPP
 
-#include <omega/texture/texture_system.hpp>
 
 #include <imgui.h>
 
@@ -36,7 +36,7 @@ inline void begin_texture_drag(omega::TextureHandle handle)
     ImGui::EndDragDropSource();
 }
 
-inline bool is_material_texture_compatible(const omega::TextureAsset& asset)
+inline bool is_material_texture_compatible(const omega::TextureMetadata& asset)
 {
     if (asset.type != ogfx::ImageType::Image2D || asset.depth != 1 || asset.array_layers != 1)
     {
@@ -57,7 +57,7 @@ inline bool is_material_texture_compatible(const omega::TextureAsset& asset)
     }
 }
 
-inline std::optional<omega::TextureHandle> accept_texture_drop(const omega::TextureSystem& textures)
+inline std::optional<omega::TextureHandle> accept_texture_drop(const omega::GraphicsAssetSystem& textures)
 {
     if (!ImGui::BeginDragDropTarget())
         return std::nullopt;
@@ -74,9 +74,9 @@ inline std::optional<omega::TextureHandle> accept_texture_drop(const omega::Text
 
         const omega::TextureHandle handle{data.index, data.generation};
 
-        const auto* texture = textures.get(handle);
+        const auto* texture = textures.metadata(handle);
 
-        if (texture && is_material_texture_compatible(texture->asset))
+        if (texture && is_material_texture_compatible(*texture))
         {
             const ImGuiPayload* accepted = ImGui::AcceptDragDropPayload(texture_payload_type);
 

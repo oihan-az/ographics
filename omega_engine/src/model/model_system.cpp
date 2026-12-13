@@ -5,9 +5,7 @@
 #include <omega/core/hierarchy/hierarchy_system.hpp>
 #include <omega/core/component/component_system.hpp>
 #include <omega/graphics/graphics_system.hpp>
-#include <omega/mesh/mesh_system.hpp>
-#include <omega/texture/texture_system.hpp>
-#include <omega/material/material_system.hpp>
+#include <omega/graphics/assets/graphics_asset_system.hpp>
 #include <omega/material/material_handle.hpp>
 #include <omega/material/materials/pbr_opaque_material.hpp>
 #include <omega/renderable/pbr_opaque_renderable.hpp>
@@ -16,7 +14,8 @@
 #include <omega/assets/model_importer.hpp>
 
 #include <vector>
-#include <iostream>
+#include <stdexcept>
+#include <limits>
 
 namespace omega
 {
@@ -28,28 +27,111 @@ ModelSystem::ModelSystem(EntitySystem& entities, HierarchySystem& hierarchy, Com
 {
 }
 
+ModelSystem::~ModelSystem()
+{
+    for (auto& slot : m_models)
+        if (slot.occupied)
+            for (auto id : slot.model.references)
+                m_graphics.assets().release(id);
+}
+
 ModelHandle ModelSystem::load(const std::filesystem::path& path)
 {
-    omega::ImportedModel model = m_importer.import(path);
+    auto imported = m_importer.import(path);
+    auto& assets = m_graphics.assets();
+    LoadedModel model;
+    model.name = std::move(imported.name);
+    model.nodes = std::move(imported.nodes);
+    model.root_nodes = std::move(imported.root_nodes);
 
-    uint32_t index = 0;
-    if (!m_free_indices.empty())
+    size_t count = imported.textures.size() + 2 * imported.materials.size();
+    for (const auto& mesh : imported.meshes) count += mesh.primitives.size();
+    model.references.reserve(count);
+    auto own = [&](auto handle)
     {
-        index = m_free_indices.back();
-        m_free_indices.pop_back();
-    }
-    else
+        if (!assets.retain(handle)) throw std::runtime_error("Failed to retain model asset");
+        model.references.push_back(AssetId::from(handle));
+        return handle;
+    };
+    try
     {
-        index = static_cast<uint32_t>(m_models.size());
-        m_models.emplace_back();
+        std::vector<TextureHandle> textures;
+        textures.reserve(imported.textures.size());
+        for (auto& texture : imported.textures)
+        {
+            textures.push_back(own(assets.create(describe_texture(texture.texture),
+                                                 m_store.store(texture.texture))));
+            texture.texture = {};
+        }
+        auto resolve_texture = [&](uint32_t index)
+        {
+            return index == invalid_imported_index ? TextureHandle{} : textures.at(index);
+        };
+        std::vector<MaterialHandle<PbrOpaqueMaterial>> materials;
+        materials.reserve(imported.materials.size());
+        for (const auto& source : imported.materials)
+        {
+            OpaqueMaterial opaque{};
+            opaque.base_color_factor = source.base_color_factor;
+            opaque.base_color_texture = resolve_texture(source.base_color_texture);
+            opaque.alpha_mask = source.alpha_mask;
+            opaque.alpha_cutoff = source.alpha_cutoff;
+            PbrOpaqueMaterial material{};
+            material.opaque_material = own(assets.create(opaque));
+            material.metallic_factor = source.metallic_factor;
+            material.roughness_factor = source.roughness_factor;
+            material.emissive_factor = source.emissive_factor;
+            material.normal_scale = source.normal_scale;
+            material.occlusion_strength = source.occlusion_strength;
+            material.metallic_roughness_texture = resolve_texture(source.metallic_roughness_texture);
+            material.normal_texture = resolve_texture(source.normal_texture);
+            material.occlusion_texture = resolve_texture(source.occlusion_texture);
+            material.emissive_texture = resolve_texture(source.emissive_texture);
+            materials.push_back(own(assets.create(material)));
+        }
+        model.meshes.reserve(imported.meshes.size());
+        for (auto& mesh : imported.meshes)
+        {
+            LoadedMesh loaded;
+            loaded.name = std::move(mesh.name);
+            loaded.primitives.reserve(mesh.primitives.size());
+            for (auto& primitive : mesh.primitives)
+            {
+                auto material = materials.at(primitive.material);
+                auto handle = own(assets.create(describe_mesh(primitive.mesh),
+                                                m_store.store(primitive.mesh), {loaded.name}));
+                loaded.primitives.push_back({handle, material});
+                primitive.mesh = {};
+            }
+            model.meshes.push_back(std::move(loaded));
+        }
+        uint32_t index;
+        if (!m_free_indices.empty())
+        {
+            index = m_free_indices.back();
+            m_free_indices.pop_back();
+        }
+        else
+        {
+            if (m_models.size() >= std::numeric_limits<uint32_t>::max())
+                throw std::overflow_error("Model registry exhausted");
+            index = static_cast<uint32_t>(m_models.size());
+            m_models.emplace_back();
+        }
+        auto& slot = m_models[index];
+        slot.model = std::move(model);
+        slot.occupied = true;
+        return {index, slot.generation};
     }
-
-    ModelSlot& slot = m_models[index];
-
-    slot.model = std::move(model);
-    slot.occupied = true;
-
-    return ModelHandle{index, slot.generation};
+    catch (...)
+    {
+        for (auto it = model.references.rbegin(); it != model.references.rend(); ++it)
+        {
+            assets.release(*it);
+            assets.destroy(*it);
+        }
+        throw;
+    }
 }
 
 bool ModelSystem::unload(ModelHandle model)
@@ -59,11 +141,15 @@ bool ModelSystem::unload(ModelHandle model)
 
     ModelSlot& slot = m_models[model.index];
 
-    slot.model = ImportedModel{};
+    for (auto id : slot.model.references)
+        m_graphics.assets().release(id);
+    slot.model = LoadedModel{};
     slot.occupied = false;
-    ++slot.generation;
-
-    m_free_indices.push_back(model.index);
+    if (slot.generation != std::numeric_limits<uint32_t>::max())
+    {
+        ++slot.generation;
+        m_free_indices.push_back(model.index);
+    }
 
     return true;
 }
@@ -79,7 +165,7 @@ bool ModelSystem::has(ModelHandle model) const
     return is_valid(model);
 }
 
-const ImportedModel* ModelSystem::get(ModelHandle model) const
+const LoadedModel* ModelSystem::get(ModelHandle model) const
 {
     if (!is_valid(model))
         return nullptr;
@@ -89,7 +175,7 @@ const ImportedModel* ModelSystem::get(ModelHandle model) const
 
 bool ModelSystem::instantiate(ModelHandle model, Entity& root)
 {
-    const ImportedModel* imported_model = get(model);
+    const LoadedModel* imported_model = get(model);
     if (!imported_model)
         return false;
 
@@ -114,85 +200,6 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root)
         }
     }
 
-    // Create each imported mesh only once
-    std::vector<std::vector<MeshHandle>> mesh_handles(imported_model->meshes.size());
-    std::vector<MeshHandle> created_meshes;
-    for (uint32_t i = 0; i < imported_model->meshes.size(); ++i)
-    {
-        const ImportedMesh& imported_mesh = imported_model->meshes[i];
-        mesh_handles[i].reserve(imported_mesh.primitives.size());
-
-        for (const ImportedPrimitive& primitive : imported_mesh.primitives)
-        {
-            MeshHandle handle{};
-
-            if (!m_graphics.meshes().create_mesh(primitive.mesh, handle))
-            {
-                for (MeshHandle created : created_meshes)
-                    m_graphics.meshes().release_mesh(created);
-
-                return false;
-            }
-
-            mesh_handles[i].push_back(handle);
-            created_meshes.push_back(handle);
-        }
-    }
-
-
-    // Create each imported texture only once
-    std::vector<TextureHandle> texture_handles;
-    texture_handles.reserve(imported_model->textures.size());
-    for (const ImportedTexture& imported_texture : imported_model->textures)
-    {
-        TextureHandle handle{};
-        if (!m_graphics.textures().create_texture(imported_texture.texture, handle))
-        {
-            for (TextureHandle created : texture_handles)
-                m_graphics.textures().release_texture(created);
-
-            return false;
-        }
-
-        texture_handles.push_back(handle);
-    }
-
-    auto resolve_texture = [&](uint32_t index) -> TextureHandle
-    {
-        if (index == invalid_imported_index)
-            return TextureHandle{};
-
-        return texture_handles[index];
-    };
-
-    // Create each imported material only once
-    std::vector<MaterialHandle<PbrOpaqueMaterial>> material_handles;
-    material_handles.reserve(imported_model->materials.size());
-    for (const ImportedPbrOpaqueMaterial& imported : imported_model->materials)
-    {
-        OpaqueMaterial opaque{};
-        opaque.base_color_factor = imported.base_color_factor;
-        opaque.base_color_texture = resolve_texture(imported.base_color_texture);
-        opaque.alpha_mask = imported.alpha_mask;
-        opaque.alpha_cutoff = imported.alpha_cutoff;
-
-        PbrOpaqueMaterial material{};
-        material.opaque_material = m_graphics.materials().create(opaque);
-
-        material.metallic_factor = imported.metallic_factor;
-        material.roughness_factor = imported.roughness_factor;
-        material.emissive_factor = imported.emissive_factor;
-        material.normal_scale = imported.normal_scale;
-        material.occlusion_strength = imported.occlusion_strength;
-
-        material.metallic_roughness_texture = resolve_texture(imported.metallic_roughness_texture);
-        material.normal_texture = resolve_texture(imported.normal_texture);
-        material.occlusion_texture = resolve_texture(imported.occlusion_texture);
-        material.emissive_texture = resolve_texture(imported.emissive_texture);
-
-        material_handles.push_back(m_graphics.materials().create(material));
-    }
-
     std::vector<Entity> node_entities(imported_model->nodes.size());
     std::vector<Entity> created_entities;
 
@@ -203,8 +210,6 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root)
             m_entities.destroy_entity(*it);
         }
 
-        for (MeshHandle handle : created_meshes)
-            m_graphics.meshes().release_mesh(handle);
     };
 
     // Create node entities and their transforms
@@ -243,12 +248,10 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root)
         for (uint32_t mesh_index : node.meshes)
         {
             const auto& imported_mesh = imported_model->meshes[mesh_index];
-            const auto& handles = mesh_handles[mesh_index];
 
             for (uint32_t primitive_index = 0; primitive_index < imported_mesh.primitives.size(); ++primitive_index)
             {
-                const ImportedPrimitive& primitive = imported_mesh.primitives[primitive_index];
-                const MeshHandle mesh_handle = handles[primitive_index];
+                const LoadedPrimitive& primitive = imported_mesh.primitives[primitive_index];
 
                 const Entity renderable_entity = m_entities.create_entity();
 
@@ -278,8 +281,14 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root)
                 }
 
                 PbrOpaqueRenderable renderable{};
-                renderable.mesh = mesh_handle;
-                renderable.material = material_handles[primitive.material];
+                renderable.mesh = primitive.mesh;
+                renderable.material = primitive.material;
+
+                // Components are committed on the next ECS update. The
+                // model may be unloaded before that happens.
+                auto& usage = m_graphics.asset_usage();
+                usage.hold_until_update(AssetId::from(renderable.mesh));
+                usage.hold_until_update(AssetId::from(renderable.material));
 
                 if (!m_components.add<PbrOpaqueRenderable>(renderable_entity, renderable))
                 {

@@ -1,6 +1,7 @@
 #ifndef OMEGA_PBR_OPAQUE_MATERIAL_HPP
 #define OMEGA_PBR_OPAQUE_MATERIAL_HPP
 
+#include <cstddef>
 #include <omega/core/math/vector3.hpp>
 #include <omega/material/material_handle.hpp>
 #include <omega/material/materials/opaque_material.hpp>
@@ -35,15 +36,24 @@ struct PbrOpaqueMaterial
 template <>
 struct MaterialTraits<PbrOpaqueMaterial>
 {
+    static constexpr MaterialTextureFallback fallback_texture() { return {}; }
+
+    static auto texture_slots(const PbrOpaqueMaterial& material)
+    {
+        return std::array{
+            MaterialTextureSlot{material.metallic_roughness_texture, fallback_texture()},
+            MaterialTextureSlot{material.normal_texture, {{128, 128, 255, 255}}},
+            MaterialTextureSlot{material.occlusion_texture, fallback_texture()},
+            MaterialTextureSlot{material.emissive_texture, fallback_texture()}
+        };
+    }
+
     static auto textures(const PbrOpaqueMaterial& material)
     {
-        return std::array
-        {
-            material.metallic_roughness_texture,
-            material.normal_texture,
-            material.occlusion_texture,
-            material.emissive_texture
-        };
+        const auto slots = texture_slots(material);
+        std::array<TextureHandle, std::tuple_size_v<decltype(slots)>> result{};
+        for (std::size_t i = 0; i < slots.size(); ++i) result[i] = slots[i].texture;
+        return result;
     }
 
     template <typename TVisitor>

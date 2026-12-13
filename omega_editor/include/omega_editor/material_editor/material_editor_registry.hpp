@@ -21,7 +21,7 @@ class MaterialEditorRegistry
   public:
     template <typename T>
     void register_material(std::string name, std::function<bool(T&, MaterialEditorContext&)> edit,
-                           std::function<std::optional<MaterialPreview>(const T&, const omega::MaterialSystem&)> preview = {});
+                           std::function<std::optional<MaterialPreview>(const T&, const omega::GraphicsAssetSystem&)> preview = {});
 
     const MaterialEditor* find(const widgets::AssetBrowserKey& key) const;
 
@@ -30,7 +30,7 @@ class MaterialEditorRegistry
     void begin_drag(const widgets::AssetBrowserKey& key) const;
 
     template <typename T>
-    std::optional<omega::MaterialHandle<T>> accept_drop(const omega::MaterialSystem& materials) const;
+    std::optional<omega::MaterialHandle<T>> accept_drop(const omega::GraphicsAssetSystem& materials) const;
 
   private:
     std::vector<MaterialEditor> m_editors;

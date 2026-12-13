@@ -2,7 +2,6 @@
 
 #include <omega/graphics/resources/shadow_data_provider.hpp>
 #include <omega/graphics/resources/light_data_provider.hpp>
-#include <omega/graphics/resources/material_data_provider.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/node_context/raster_context.hpp>
@@ -13,8 +12,6 @@
 #include <ogfx/image_view.hpp>
 #include <ogfx/resource_allocator.hpp>
 
-#include <omega/material/material_system.hpp>
-#include <omega/mesh/gpu_mesh_system.hpp>
 
 #include <omega/core/math/matrix4.hpp>
 #include <omega/core/math/matrix_transform.hpp>
@@ -22,10 +19,10 @@
 #include <omega/core/math/vector4.hpp>
 #include <omega/graphics/resources/gpu_light_data.hpp>
 #include <omega/loader/loader.hpp>
-#include <omega/material/material_system.hpp>
-#include <omega/mesh/gpu_mesh_system.hpp>
 #include <omega/mesh/vertex.hpp>
-#include <omega/texture/gpu_texture_system.hpp>
+#include <omega/graphics/graphics_system.hpp>
+#include <omega/graphics/assets/assets/material/material_bindings.hpp>
+#include <omega/material/materials/opaque_material_gpu_traits.hpp>
 
 #include <algorithm>
 #include <array>
@@ -121,6 +118,9 @@ void PbrOpaqueRenderFeature::build(orenderer::RenderFeatureContext& ctx)
     validate_shadow_limits(rg);
 
     create_resources(rg);
+    m_material_sampler = rg.create_resource<ogfx::Sampler>(ogfx::SamplerDesc{});
+    m_material_sampler_ptr = rg.get_resource(m_material_sampler);
+    m_bindings = std::make_unique<MaterialBindingCache>(rg.device(), m_desc.graphics.resource_allocator());
     add_node(rg);
 }
 
@@ -259,10 +259,10 @@ void PbrOpaqueRenderFeature::describe_resource_layouts(orendergraph::RasterConte
     desc.resource_set_layouts_desc.push_back(m_desc.lights.resource_set_layout_desc());
 
     // Set 1: common opaque material
-    desc.resource_set_layouts_desc.push_back(m_desc.materials.resource_set_layout_desc<OpaqueMaterial>());
+    desc.resource_set_layouts_desc.push_back(material_layout<OpaqueMaterial>());
 
     // Set 2: PBR-specific material
-    desc.resource_set_layouts_desc.push_back(m_desc.materials.resource_set_layout_desc<PbrOpaqueMaterial>());
+    desc.resource_set_layouts_desc.push_back(material_layout<PbrOpaqueMaterial>());
 
     // set 3: IBL
     ogfx::ResourceSetLayoutDesc ibl{};
@@ -470,52 +470,13 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd)
 {
     auto& ctx = m_pbr_node->context();
 
-    auto& meshes = m_desc.gpu_meshes;
-    const auto& materials = m_desc.material_system;
-
-    uint32_t frame_index = m_desc.frame_index();
-
-    for (const auto& item : m_render_items)
+    for (const auto& item : m_prepared)
     {
-        if (!meshes.is_resident(item.mesh))
-        {
-            meshes.make_resident(item.mesh);
-            continue;
-        }
-
-        const GpuMeshDrawData draw = meshes.get_draw_data(item.mesh);
-        if (!draw.is_valid())
-            continue;
-
-        const PbrOpaqueMaterial* material = materials.get(item.material);
-        if (!material)
-            continue;
-
-        const OpaqueMaterial* opaque = materials.get(material->opaque_material);
-        if (!opaque)
-            continue;
-
-        auto* opaque_set = m_desc.materials.resource_set(frame_index, material->opaque_material);
-        auto* pbr_set = m_desc.materials.resource_set(frame_index, item.material);
-
-        // Use the default material only for fully opaque surfaces
-        if (!opaque_set || !pbr_set)
-        {
-            if (opaque->alpha_mask)
-                continue;
-
-            const auto fallback_pbr = m_desc.materials.default_material<PbrOpaqueMaterial>();
-            const auto fallback_opaque = m_desc.materials.default_material<OpaqueMaterial>();
-
-            material = materials.get(fallback_pbr);
-            opaque = materials.get(fallback_opaque);
-
-            opaque_set = m_desc.materials.resource_set(frame_index, material->opaque_material);
-            pbr_set = m_desc.materials.resource_set(frame_index, item.material);
-        }
-
-        if (!material || !opaque || !opaque_set || !pbr_set)
-            continue;
+        const auto& draw = item.mesh;
+        const auto* material = &item.material;
+        const auto* opaque = &item.opaque;
+        const auto* opaque_set = item.opaque_set;
+        const auto* pbr_set = item.pbr_set;
 
         for (const GpuMeshVertexBinding& vertex : draw.vertex_bindings)
         {
@@ -593,11 +554,40 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd)
     }
 }
 
-void PbrOpaqueRenderFeature::execute(ogfx::CommandBuffer& cmd)
+void PbrOpaqueRenderFeature::prepare(AssetUsageContext& usage, AssetRequest request)
 {
+    m_prepared.clear();
     m_render_items.clear();
     m_desc.render_items(m_render_items);
+    m_bindings->collect();
+    auto& assets = m_desc.graphics.assets();
+    auto& context = m_pbr_node->context();
+    for (const auto& item : m_render_items)
+    {
+        const auto* metadata = assets.metadata(item.mesh);
+        if (!metadata || !same_layout(metadata->vertex_input, standard_vertex_layout()))
+            continue;
+        auto mesh = assets.acquire(item.mesh, usage, request);
+        auto material = assets.acquire(item.material, usage, request);
+        if (!mesh || !mesh.view->is_valid() || !material.usable() || material.dependencies.empty())
+            continue;
+        const auto& opaque = material.dependencies.front();
+        const auto* pbr_parameters = material.get<PbrOpaqueMaterial>();
+        const auto* opaque_parameters = opaque.get<OpaqueMaterial>();
+        if (!pbr_parameters || !opaque_parameters || !opaque.usable())
+            continue;
+        const auto* opaque_set = bind_material<OpaqueMaterial>(*m_bindings, opaque,
+            *context.resource_set_layouts.at(1), usage, m_material_sampler_ptr);
+        const auto* pbr_set = bind_material<PbrOpaqueMaterial>(*m_bindings, material,
+            *context.resource_set_layouts.at(2), usage, nullptr);
+        if (opaque_set && pbr_set)
+            m_prepared.push_back({*mesh.view, item.model, *opaque_parameters, *pbr_parameters,
+                                  opaque_set, pbr_set});
+    }
+}
 
+void PbrOpaqueRenderFeature::execute(ogfx::CommandBuffer& cmd)
+{
     push_frame_constants(cmd);
     bind_frame_sets(cmd);
     draw_renderables(cmd);

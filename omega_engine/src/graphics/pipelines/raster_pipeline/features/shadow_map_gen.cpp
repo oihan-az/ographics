@@ -1,5 +1,4 @@
 #include <omega/graphics/pipelines/raster_pipeline/features/shadow_map_gen.hpp>
-#include <omega/graphics/pipelines/raster_pipeline/features/material_data_feature.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/node_context/raster_context.hpp>
@@ -18,12 +17,12 @@
 #include <omega/core/math/matrix_projection.hpp>
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/loader/loader.hpp>
-#include <omega/mesh/gpu_mesh_system.hpp>
 #include <omega/mesh/vertex.hpp>
 #include <omega/renderable/opaque_renderable.hpp>
 #include <omega/transform/transform_system.hpp>
-#include <omega/material/material_system.hpp>
 #include <omega/material/materials/opaque_material.hpp>
+#include <omega/material/materials/opaque_material_gpu_traits.hpp>
+#include <omega/graphics/assets/assets/material/material_bindings.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -101,6 +100,9 @@ ShadowMapGen::ShadowMapGen(const ShadowMapGenDesc& desc)
 void ShadowMapGen::build(orenderer::RenderFeatureContext& ctx)
 {
     orendergraph::RenderGraph& rg = ctx.render_graph();
+    m_material_sampler = rg.get_resource(rg.create_resource<ogfx::Sampler>(ogfx::SamplerDesc{}));
+    m_bindings = std::make_unique<MaterialBindingCache>(rg.device(), m_desc.graphics.resource_allocator());
+
     add_node(rg);
 
     m_atlas_fallback = create_atlas_page_resource(rg, 1);
@@ -1082,7 +1084,7 @@ void ShadowMapGen::add_node(orendergraph::RenderGraph& rg)
             desc.inline_constants_ranges.push_back(fragment_constants);
 
             // Set 0: shared opaque material
-            desc.resource_set_layouts_desc.push_back(m_desc.materials.resource_set_layout_desc<OpaqueMaterial>());
+            desc.resource_set_layouts_desc.push_back(material_layout<OpaqueMaterial>());
 
             desc.vertex_input = standard_vertex_layout();
             desc.input_assembly.topology = ogfx::PrimitiveTopology::TriangleList;
@@ -1127,7 +1129,6 @@ void ShadowMapGen::add_node(orendergraph::RenderGraph& rg)
             retire_empty_atlas_pages();
             collect_retired_atlas_pages(rg);
 
-            collect_shadow_casters();
 
             initialize_atlas_fallback(rg, cmd);
             transition_all(rg, cmd, true);
@@ -1263,18 +1264,18 @@ uint32_t ShadowMapGen::local_shadow_resolution(const ShadowLodRegistry& registry
     return tile_resolution(configured_resolution, m_atlases.settings());
 }
 
-void ShadowMapGen::collect_shadow_casters()
+void ShadowMapGen::prepare(AssetUsageContext& usage)
+{
+    m_bindings->collect();
+    collect_shadow_casters(usage);
+}
+
+void ShadowMapGen::collect_shadow_casters(AssetUsageContext& usage)
 {
     m_shadow_casters.clear();
 
-    const uint32_t frame_index = m_desc.graphics.current_frame();
-
-    auto& meshes = m_desc.graphics.gpu_meshes();
-    auto& materials = m_desc.graphics.materials();
-    auto& material_data = m_desc.materials;
-
-    const auto default_material = material_data.default_material<OpaqueMaterial>();
-    const auto* default_set = material_data.resource_set(frame_index, default_material);
+    auto& assets = m_desc.graphics.assets();
+    auto& context = m_shadow_node->context();
 
     for (Entity entity : m_desc.components.entities_with<ShadowCaster>())
     {
@@ -1288,32 +1289,23 @@ void ShadowMapGen::collect_shadow_casters()
             if (!renderable->mesh.is_valid())
                 continue;
 
-            const auto material_handle = renderable->opaque_material(materials);
-            const OpaqueMaterial* material = materials.get(material_handle);
-
-            if (!material)
+            const auto* metadata = assets.metadata(renderable->mesh);
+            if (!metadata || !same_layout(metadata->vertex_input, standard_vertex_layout()))
                 continue;
-
-            if (!meshes.is_resident(renderable->mesh))
-            {
-                meshes.make_resident(renderable->mesh);
+            const auto material_handle = renderable->opaque_material(assets);
+            auto mesh = assets.acquire(renderable->mesh, usage);
+            auto resolved = assets.acquire(material_handle, usage);
+            const auto* material = resolved.get<OpaqueMaterial>();
+            if (!mesh || !mesh.view->is_valid() || !resolved.usable() || !material)
                 continue;
-            }
-
-            GpuMeshDrawData draw_data = meshes.get_draw_data(renderable->mesh);
-
-            if (!draw_data.is_valid())
-                continue;
-
             const bool textured_mask = material->alpha_mask && material->base_color_texture.is_valid();
-
-            // Only textured alpha masks require the actual material texture
-            const ogfx::ResourceSet* material_set = textured_mask ? material_data.resource_set(frame_index, material_handle) : default_set;
+            const auto* material_set = bind_material<OpaqueMaterial>(*m_bindings, resolved,
+                *context.resource_set_layouts.at(0), usage, m_material_sampler);
             if (!material_set)
                 continue;
 
             ShadowCasterDraw draw{};
-            draw.mesh = std::move(draw_data);
+            draw.mesh = *mesh.view;
             draw.model = m_desc.transforms.get_world_matrix(entity);
             draw.material_set = material_set;
 

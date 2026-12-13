@@ -4,6 +4,7 @@
 #include <omega_editor/assets/thumbnail_cache.hpp>
 
 #include <omega/texture/texture_handle.hpp>
+#include <omega/graphics/assets/lifetime/gpu_submission_tracker.hpp>
 
 #include <cstdint>
 #include <memory>
@@ -41,7 +42,8 @@ class TextureThumbnailCache
 
     std::optional<ImTextureID> get_thumbnail(omega::TextureHandle texture, uint32_t array_layer = 0);
 
-    void record_uploads(ogfx::CommandBuffer& cmd, uint32_t frame_index);
+    void request_payloads();
+    void update();
 
     void clear();
 
@@ -77,9 +79,12 @@ class TextureThumbnailCache
         std::vector<uint8_t> pixels;
     };
 
-    struct FrameResources
+    struct PendingThumbnail
     {
-        std::vector<std::unique_ptr<ogfx::Buffer>> staging_buffers;
+        ThumbnailKey key;
+        uint64_t revision;
+        std::unique_ptr<ThumbnailImage> image;
+        omega::GpuSubmissionTracker::Token submission;
     };
 
     omega::GraphicsSystem& m_graphics;
@@ -87,12 +92,12 @@ class TextureThumbnailCache
 
     ThumbnailCache<ThumbnailKey, ThumbnailKeyHash> m_cache;
 
-    std::vector<FrameResources> m_frames;
+    std::vector<PendingThumbnail> m_pending;
 
     bool generate_thumbnail(const omega::TextureAsset& asset, uint32_t array_layer, ThumbnailData& thumbnail) const;
 
-    bool upload_thumbnail(ogfx::CommandBuffer& cmd, uint32_t frame_index, const ThumbnailData& thumbnail,
-                          const ThumbnailKey& key);
+    bool upload_thumbnail(const ThumbnailData&, const ThumbnailKey&, uint64_t revision);
+
 };
 
 } // namespace omega_editor

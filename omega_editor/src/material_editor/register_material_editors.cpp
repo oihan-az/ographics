@@ -1,3 +1,4 @@
+#include <omega/graphics/assets/graphics_asset_system.hpp>
 #include <omega_editor/material_editor/material_editor_registry.hpp>
 #include <omega_editor/material_editor/register_material_editors.hpp>
 
@@ -26,7 +27,7 @@ void register_material_editors(MaterialEditorRegistry& registry)
 {
     registry.register_material<omega::OpaqueMaterial>(
         "Opaque", edit_opaque_material,
-        [](const omega::OpaqueMaterial& material, const omega::MaterialSystem&) -> std::optional<MaterialPreview>
+        [](const omega::OpaqueMaterial& material, const omega::GraphicsAssetSystem&) -> std::optional<MaterialPreview>
         {
             return MaterialPreview
             {
@@ -37,7 +38,7 @@ void register_material_editors(MaterialEditorRegistry& registry)
 
     registry.register_material<omega::PbrOpaqueMaterial>(
         "PBR Opaque", edit_pbr_opaque_material,
-        [](const omega::PbrOpaqueMaterial& material, const omega::MaterialSystem& materials) -> std::optional<MaterialPreview>
+        [](const omega::PbrOpaqueMaterial& material, const omega::GraphicsAssetSystem& materials) -> std::optional<MaterialPreview>
         {
             const auto* opaque = materials.get(material.opaque_material);
             if (!opaque)
