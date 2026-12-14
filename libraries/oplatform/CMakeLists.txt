@@ -44,8 +44,7 @@ target_sources(
         "src/backends/glfw/glfw_runtime.cpp"
         "src/backends/glfw/glfw_window.cpp"
         "src/backends/glfw/glfw_access.cpp"
-        "src/backends/glfw/glfw_file_drop_source.cpp" 
-        "src/backends/win32/window_chrome.cpp")
+        "src/backends/glfw/glfw_file_drop_source.cpp")
 
 find_package(glfw3 CONFIG REQUIRED)
 
@@ -76,7 +75,7 @@ if(WIN32)
     target_sources(
         oplatform
         PRIVATE
-            src/backends/win32/window_chrome.cpp
+            src/backends/glfw/backends/win32/window_chrome.cpp
     )
 
     target_link_libraries(

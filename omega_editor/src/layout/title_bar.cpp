@@ -6,11 +6,46 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace
 {
 
 using namespace omega_editor;
+
+void draw_native_window_button(const ImVec2& position, const ImVec2& size, icons::DrawIcon icon,
+                               oplatform::TitleBarButtonState state)
+{
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const ImVec2 max{position.x + size.x, position.y + size.y};
+
+    // Background
+    switch (state)
+    {
+    case oplatform::TitleBarButtonState::Normal:
+        break;
+
+    case oplatform::TitleBarButtonState::Hovered:
+    {
+        draw->AddRectFilled(position, max, ImGui::GetColorU32(ImGuiCol_ButtonHovered));
+
+        break;
+    }
+
+    case oplatform::TitleBarButtonState::Pressed:
+    {
+        draw->AddRectFilled(position, max, ImGui::GetColorU32(ImGuiCol_ButtonActive));
+
+        break;
+    }
+    }
+
+    // Centered icon
+    const float icon_size = ImGui::GetTextLineHeight();
+    const ImVec2 icon_position{position.x + (size.x - icon_size) * 0.5f, position.y + (size.y - icon_size) * 0.5f};
+    const ImU32 color = ImGui::GetColorU32(state == oplatform::TitleBarButtonState::Normal ? ImGuiCol_TextDisabled : ImGuiCol_Text);
+    icon(draw, icon_position, icon_size, color);
+}
 
 bool window_button(const char* id, const ImVec2& size, icons::DrawIcon icon, const char* tooltip,
                    bool close_button = false)
@@ -61,17 +96,13 @@ void TitleBar::render_window_controls(oplatform::Window& window) const
         return;
 
     const ImGuiStyle& style = ImGui::GetStyle();
-
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
 
     const ImVec2 bar_position = ImGui::GetWindowPos();
-
     const ImVec2 bar_size = ImGui::GetWindowSize();
 
-    const float button_height = ImGui::GetFrameHeight();
-
-    const float button_width = button_height * 1.6f;
-
+    const float button_height = bar_size.y;
+    const float button_width = std::round(button_height * 1.6f);
     const ImVec2 button_size{button_width, button_height};
 
     // Current position after the left-aligned menu content
@@ -79,45 +110,43 @@ void TitleBar::render_window_controls(oplatform::Window& window) const
 
     const ImVec2 cursor = ImGui::GetCursorScreenPos();
 
-    const float right_padding = std::max(style.DisplaySafeAreaPadding.x, style.FramePadding.x);
+    // Window control positions
+    const float controls_x = bar_position.x + bar_size.x - button_width * 3.0f;
+    const ImVec2 minimize_position{controls_x, bar_position.y};
+    const ImVec2 maximize_position{controls_x + button_width, bar_position.y};
+    const ImVec2 close_position{controls_x + button_width * 2.0f, bar_position.y};
 
-    const float controls_x = bar_position.x + bar_size.x - right_padding - button_width * 3.0f;
-
-    // Publish the empty space between the menu content
-    // and the window controls as the native drag region
-    const float drag_start = cursor.x + style.ItemSpacing.x;
-
+    // Draggable region
+    const float drag_start = cursor.x;
     const float drag_end = controls_x - style.ItemSpacing.x;
 
-    window.set_title_bar_drag_region({.x = drag_start - viewport->Pos.x,
-                                      .y = bar_position.y - viewport->Pos.y,
-                                      .width = std::max(0.0f, drag_end - drag_start),
-                                      .height = bar_size.y});
+    // Publish native title bar regions
+    window.set_title_bar_regions({.drag = {.x = drag_start - viewport->Pos.x,
+                                           .y = bar_position.y - viewport->Pos.y,
+                                           .width = std::max(0.0f, drag_end - drag_start),
+                                           .height = bar_size.y},
+
+                                  .maximize = {.x = maximize_position.x - viewport->Pos.x,
+                                               .y = maximize_position.y - viewport->Pos.y,
+                                               .width = button_width,
+                                               .height = button_height}});
 
     // Minimize
-    ImGui::SetCursorScreenPos(ImVec2(controls_x, cursor.y));
+    ImGui::SetCursorScreenPos(minimize_position);
 
     if (window_button("##MinimizeWindow", button_size, icons::draw_minimize, "Minimize"))
     {
         window.minimize();
     }
 
-    // Maximize / Restore
+    // Native maximize / restore button
     const bool maximized = window.is_maximized();
 
-    ImGui::SetCursorScreenPos(ImVec2(controls_x + button_width, cursor.y));
-
-    if (window_button("##MaximizeWindow", button_size, maximized ? icons::draw_restore : icons::draw_maximize,
-                      maximized ? "Restore" : "Maximize"))
-    {
-        if (maximized)
-            window.restore();
-        else
-            window.maximize();
-    }
+    draw_native_window_button(maximize_position, button_size, maximized ? icons::draw_restore : icons::draw_maximize,
+                              window.title_bar_maximize_button_state());
 
     // Close
-    ImGui::SetCursorScreenPos(ImVec2(controls_x + button_width * 2.0f, cursor.y));
+    ImGui::SetCursorScreenPos(close_position);
 
     if (window_button("##CloseWindow", button_size, icons::draw_close, "Close", true))
     {

@@ -1,0 +1,38 @@
+#ifndef OMEGA_EDITOR_MAIN_MENU_BAR_HPP
+#define OMEGA_EDITOR_MAIN_MENU_BAR_HPP
+
+#include <omega_editor/layout/title_bar.hpp>
+
+namespace oplatform
+{
+
+class Window;
+
+}
+
+namespace omega_editor
+{
+
+enum class MainMenuBarAction
+{
+    None,
+    InspectEditorCamera
+};
+
+struct MainMenuBarData
+{
+    bool editor_camera_selected = false;
+};
+
+class MainMenuBar
+{
+  public:
+    MainMenuBarAction render(oplatform::Window& window, const MainMenuBarData& data) const;
+
+  private:
+    TitleBar m_title_bar;
+};
+
+} // namespace omega_editor
+
+#endif // OMEGA_EDITOR_MAIN_MENU_BAR_HPP

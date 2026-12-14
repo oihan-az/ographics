@@ -5,7 +5,7 @@
 
 #include <omega_editor/selection/selection.hpp>
 
-#include <omega_editor/layout/title_bar.hpp>
+#include <omega_editor/layout/main_menu_bar.hpp>
 #include <omega_editor/layout/camera_viewport.hpp>
 #include <omega_editor/layout/panel.hpp>
 #include <omega_editor/layout/panel_slot.hpp>
@@ -156,7 +156,7 @@ class Editor
 
     CameraViewport m_camera_viewport;
 
-    TitleBar m_title_bar;
+    MainMenuBar m_main_menu_bar;
     StatusBar m_status_bar;
     void render_status_bar(const PanelBounds& bounds);
 

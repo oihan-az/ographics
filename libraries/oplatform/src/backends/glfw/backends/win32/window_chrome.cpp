@@ -24,30 +24,35 @@ namespace
 
 constexpr UINT_PTR subclass_id = 1;
 
-bool contains(const oplatform::TitleBarDragRegion& region, const POINT& point)
+bool contains(const oplatform::TitleBarRegion& region, const POINT& point)
 {
-    return point.x >= region.x && point.y >= region.y && point.x < region.x + region.width &&
+    return point.x >= region.x && 
+           point.y >= region.y && 
+           point.x < region.x + region.width && 
            point.y < region.y + region.height;
 }
 
-LRESULT hit_test(HWND window, LPARAM l_param, const oplatform::TitleBarDragRegion& drag_region)
+LRESULT hit_test(HWND window, POINT point, const oplatform::TitleBarRegions& regions)
 {
-    POINT point{GET_X_LPARAM(l_param), GET_Y_LPARAM(l_param)};
-
     ScreenToClient(window, &point);
 
     RECT client_rect{};
     GetClientRect(window, &client_rect);
 
     const bool maximized = IsZoomed(window);
+
     const LONG_PTR style = GetWindowLongPtrW(window, GWL_STYLE);
+
     const bool resizable = (style & WS_THICKFRAME) != 0;
+
+    const bool maximizable = (style & WS_MAXIMIZEBOX) != 0;
 
     // Native resize borders
     if (!maximized && resizable)
     {
         const UINT dpi = GetDpiForWindow(window);
         const int padding = GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+
         const int border_x = GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) + padding;
         const int border_y = GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) + padding;
 
@@ -81,8 +86,12 @@ LRESULT hit_test(HWND window, LPARAM l_param, const oplatform::TitleBarDragRegio
             return HTBOTTOM;
     }
 
+    // Native maximize button and Windows Snap Layouts
+    if (maximizable && contains(regions.maximize, point))
+        return HTMAXBUTTON;
+
     // Native title bar dragging
-    if (contains(drag_region, point))
+    if (contains(regions.drag, point))
         return HTCAPTION;
 
     // Regular application content
@@ -91,7 +100,7 @@ LRESULT hit_test(HWND window, LPARAM l_param, const oplatform::TitleBarDragRegio
 
 LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w_param, LPARAM l_param, UINT_PTR id, DWORD_PTR ref_data)
 {
-    const auto& drag_region = *reinterpret_cast<const oplatform::TitleBarDragRegion*>(ref_data);
+    auto& state = *reinterpret_cast<oplatform::win32::WindowChromeState*>(ref_data);
 
     switch (message)
     {
@@ -135,11 +144,79 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w_param, LPARAM l
     }
 
     case WM_NCHITTEST:
-        return hit_test(window, l_param, drag_region);
-
+    {
+        const POINT point{GET_X_LPARAM(l_param), GET_Y_LPARAM(l_param)};
+        return hit_test(window, point, state.regions);
+    }
     case WM_NCDESTROY:
         RemoveWindowSubclass(window, window_proc, id);
         break;
+
+    // Maximize button pressed
+    case WM_NCLBUTTONDOWN:
+    case WM_NCLBUTTONDBLCLK:
+    {
+        if (w_param == HTMAXBUTTON)
+        {
+            SetCapture(window);
+
+            state.maximize_pressed = GetCapture() == window;
+
+            return 0;
+        }
+
+        break;
+    }
+
+    // Maximize button released
+    case WM_LBUTTONUP:
+    case WM_NCLBUTTONUP:
+    {
+        if (state.maximize_pressed)
+        {
+            POINT point{};
+
+            const bool clicked = GetCursorPos(&point) && hit_test(window, point, state.regions) == HTMAXBUTTON;
+
+            state.maximize_pressed = false;
+
+            if (GetCapture() == window)
+                ReleaseCapture();
+
+            if (clicked)
+            {
+                const WPARAM command = IsZoomed(window) ? SC_RESTORE : SC_MAXIMIZE;
+
+                PostMessageW(window, WM_SYSCOMMAND, command, 0);
+            }
+
+            return 0;
+        }
+
+        break;
+    }
+
+    // Interaction cancelled
+    case WM_CANCELMODE:
+    {
+        if (state.maximize_pressed)
+        {
+            state.maximize_pressed = false;
+
+            if (GetCapture() == window)
+                ReleaseCapture();
+        }
+
+        break;
+    }
+
+    // Mouse capture lost
+    case WM_CAPTURECHANGED:
+    {
+        state.maximize_pressed = false;
+
+        break;
+    }
 
     default:
         break;
@@ -154,17 +231,16 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w_param, LPARAM l
 namespace oplatform::win32
 {
 
-bool install_custom_title_bar(GLFWwindow* window, TitleBarDragRegion& drag_region)
+bool install_custom_title_bar(GLFWwindow* window, WindowChromeState& state)
 {
     const HWND handle = glfwGetWin32Window(window);
-
     if (!handle)
         return false;
 
     RECT client_rect{};
     GetClientRect(handle, &client_rect);
 
-    if (!SetWindowSubclass(handle, window_proc, subclass_id, reinterpret_cast<DWORD_PTR>(&drag_region)))
+    if (!SetWindowSubclass(handle, window_proc, subclass_id, reinterpret_cast<DWORD_PTR>(&state)))
     {
         return false;
     }
@@ -180,6 +256,27 @@ bool install_custom_title_bar(GLFWwindow* window, TitleBarDragRegion& drag_regio
     }
 
     return true;
+}
+
+TitleBarButtonState maximize_button_state(GLFWwindow* window, const WindowChromeState& state)
+{
+    const HWND handle = glfwGetWin32Window(window);
+
+    if (!handle)
+        return TitleBarButtonState::Normal;
+
+    POINT point{};
+    if (!GetCursorPos(&point))
+        return TitleBarButtonState::Normal;
+
+    if (WindowFromPoint(point) != handle)
+        return TitleBarButtonState::Normal;
+
+    const bool hovered = hit_test(handle, point, state.regions) == HTMAXBUTTON;
+    if (!hovered)
+        return TitleBarButtonState::Normal;
+
+    return state.maximize_pressed ? TitleBarButtonState::Pressed : TitleBarButtonState::Hovered;
 }
 
 } // namespace oplatform::win32

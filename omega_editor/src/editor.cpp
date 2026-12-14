@@ -284,7 +284,6 @@ void Editor::validate_selection()
 void Editor::render()
 {
     auto& window = m_engine.platform().window();
-    window.set_title_bar_drag_region({});
 
     process_file_drops();
 
@@ -302,99 +301,31 @@ void Editor::render()
     }
 
     // Main menu bar
-    const ImGuiStyle& style = ImGui::GetStyle();
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(style.FramePadding.x, 8.0f));
-
-    if (!m_camera_viewport.fullscreen() && ImGui::BeginMainMenuBar())
+    if (!m_camera_viewport.fullscreen())
     {
-        const float icon_size = ImGui::GetFrameHeight();
-
-        ImGui::Dummy(ImVec2(icon_size, icon_size));
-
-        icons::draw_omega(ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), icon_size);
-
-        ImGui::SameLine();
-
-        {
-            const Fonts::ScopedFont font(Fonts::semibold());
-
-            ImGui::TextUnformatted("Omega Engine");
-        }
-
-        ImGui::SameLine();
-
-        ImGui::Separator();
-
         const auto* selected_entity = std::get_if<omega::Entity>(&m_selection.get());
 
-        const bool camera_selected = selected_entity && *selected_entity == m_camera_entity;
+        const MainMenuBarData data{.editor_camera_selected = selected_entity && *selected_entity == m_camera_entity};
+        const MainMenuBarAction action = m_main_menu_bar.render(window, data);
 
-        // Editor camera shortcut
+        switch (action)
         {
-            const Fonts::ScopedFont font(Fonts::medium());
+        case MainMenuBarAction::InspectEditorCamera:
+        {
+            m_selection.set(m_camera_entity);
+            m_properties_panel.select_content(m_inspector_content);
 
-            const ImGuiStyle& style = ImGui::GetStyle();
-
-            const float height = ImGui::GetFrameHeight();
-            const float camera_icon_size = ImGui::GetTextLineHeight();
-
-            const char* label = "Editor Camera";
-
-            const float width = style.FramePadding.x * 2.0f + camera_icon_size + style.ItemInnerSpacing.x +
-                                ImGui::CalcTextSize(label).x;
-
-            ImGui::PushStyleColor(ImGuiCol_Button, camera_selected ? ImGui::GetStyleColorVec4(ImGuiCol_Header)
-                                                                   : ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
-
-            const bool clicked = ImGui::Button("##InspectEditorCamera", ImVec2(width, height));
-
-            ImGui::PopStyleColor();
-
-            if (ImGui::IsItemVisible())
-            {
-                const ImVec2 min = ImGui::GetItemRectMin();
-                const ImVec2 max = ImGui::GetItemRectMax();
-
-                const float center_y = (min.y + max.y) * 0.5f;
-
-                ImDrawList* draw = ImGui::GetWindowDrawList();
-
-                const float x = min.x + style.FramePadding.x;
-
-                const ImU32 color = ImGui::GetColorU32(
-                    camera_selected || ImGui::IsItemHovered() ? ImGuiCol_Text : ImGuiCol_TextDisabled);
-
-                icons::draw_camera(draw, ImVec2(x, center_y - camera_icon_size * 0.5f), camera_icon_size,
-                                               color);
-
-                draw->AddText(ImVec2(x + camera_icon_size + style.ItemInnerSpacing.x,
-                                     center_y - ImGui::GetTextLineHeight() * 0.5f),
-                              color, label);
-            }
-
-            ImGui::SetItemTooltip("Inspect editor camera");
-
-            if (clicked)
-            {
-                m_selection.set(m_camera_entity);
-
-                m_properties_panel.select_content(m_inspector_content);
-
-                // Restore the editor panels if necessary.
-                if (m_camera_viewport.fullscreen())
-                {
-                    m_camera_viewport.toggle_fullscreen();
-                    m_viewport_toolbar.show();
-                }
-            }
+            break;
         }
 
-        m_title_bar.render_window_controls(window);
-
-        ImGui::EndMainMenuBar();
+        case MainMenuBarAction::None:
+            break;
+        }
     }
-
-    ImGui::PopStyleVar();
+    else
+    {
+        window.set_title_bar_regions({});
+    }
 
     // Editor workspace
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -450,7 +381,7 @@ void Editor::render()
     if (m_camera_viewport.fullscreen() || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
     {
         m_assets_panel.clear_file_drop_target();
-        window.set_title_bar_drag_region({});
+        window.set_title_bar_regions({});
     }
 }
 

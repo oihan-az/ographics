@@ -48,7 +48,7 @@ Window::Window(const WindowDesc& desc) : m_impl(std::make_unique<Impl>())
 #ifdef _WIN32
     if (desc.custom_title_bar && !desc.fullscreen)
     {
-        m_impl->m_custom_title_bar = win32::install_custom_title_bar(m_impl->m_handle, m_impl->m_title_bar_drag_region);
+        m_impl->m_custom_title_bar = win32::install_custom_title_bar(m_impl->m_handle, m_impl->m_chrome);
 
         if (!m_impl->m_custom_title_bar)
         {
@@ -136,9 +136,25 @@ bool Window::has_custom_title_bar() const
     return m_impl->m_custom_title_bar;
 }
 
-void Window::set_title_bar_drag_region(const TitleBarDragRegion& region)
+void Window::set_title_bar_regions(const TitleBarRegions& regions)
 {
-    m_impl->m_title_bar_drag_region = region;
+#ifdef _WIN32
+    m_impl->m_chrome.regions = regions;
+#else
+    (void)regions;
+#endif
+}
+
+TitleBarButtonState Window::title_bar_maximize_button_state() const
+{
+#ifdef _WIN32
+    if (m_impl->m_custom_title_bar)
+    {
+        return win32::maximize_button_state(m_impl->m_handle, m_impl->m_chrome);
+    }
+#endif
+
+    return TitleBarButtonState::Normal;
 }
 
 } // namespace oplatform

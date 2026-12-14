@@ -1,6 +1,10 @@
 #ifndef OGFX_GLFW_WINDOW_HPP
 #define OGFX_GLFW_WINDOW_HPP
 
+#ifdef _WIN32
+#include "backends/win32/window_chrome.hpp"
+#endif
+
 struct GLFWwindow;
 
 namespace oplatform
@@ -15,7 +19,9 @@ struct Window::Impl
 
     bool m_custom_title_bar = false;
 
-    TitleBarDragRegion m_title_bar_drag_region;
+#ifdef _WIN32
+    win32::WindowChromeState m_chrome;
+#endif
 };
 
 } // namespace oplatform

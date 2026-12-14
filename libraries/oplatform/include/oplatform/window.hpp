@@ -45,13 +45,26 @@ struct WindowDesc
     bool custom_title_bar = false;
 };
 
-struct TitleBarDragRegion
+struct TitleBarRegion
 {
     float x = 0.0f;
     float y = 0.0f;
 
     float width = 0.0f;
     float height = 0.0f;
+};
+
+struct TitleBarRegions
+{
+    TitleBarRegion drag;
+    TitleBarRegion maximize;
+};
+
+enum class TitleBarButtonState
+{
+    Normal,
+    Hovered,
+    Pressed
 };
 
 /**
@@ -99,7 +112,8 @@ class Window
     [[nodiscard]] bool is_maximized() const;
     [[nodiscard]] bool has_custom_title_bar() const;
 
-    void set_title_bar_drag_region(const TitleBarDragRegion& region);
+    void set_title_bar_regions(const TitleBarRegions& regions);
+    [[nodiscard]] TitleBarButtonState title_bar_maximize_button_state() const;
 
   private:
     friend class glfw::GLFWAccess;
