@@ -145,28 +145,31 @@ ViewportToolbar::ViewportToolbar(omega::ComponentSystem& components, const omega
 {
 }
 
-ViewportToolbarAction ViewportToolbar::render(CameraViewport& viewport, TransformGizmo& gizmo)
+float ViewportToolbar::height() const
 {
-    const auto& rect = viewport.rect();
+    return 30.0f;
+}
 
-    constexpr float toolbar_height = 30.0f;
-    constexpr float tab_width = 36.0f;
-    constexpr float tab_height = 12.0f;
+ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, CameraViewport& viewport, TransformGizmo& gizmo)
+{
+    const float toolbar_height = height();
+
     constexpr float button_height = 24.0f;
 
-    const bool collapsed = viewport.fullscreen() && m_hidden;
-    if (collapsed)
+    if (available.size.x <= 0.0f || available.size.y <= 0.0f)
+    {
         return ViewportToolbarAction::None;
+    }
 
-    ImGui::SetNextWindowPos(rect.position, ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(rect.size.x, toolbar_height), ImGuiCond_Always);
+    ImGui::SetNextWindowPos(available.position, ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(available.size.x, toolbar_height), ImGuiCond_Always);
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(collapsed ? 0.0f : 8.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6.0f, 0.0f));
 
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.10f, 0.12f, 0.15f, 0.90f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(ImGuiCol_MenuBarBg));
 
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                    ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollbar |
@@ -193,37 +196,53 @@ ViewportToolbarAction ViewportToolbar::render(CameraViewport& viewport, Transfor
 
         draw_camera_picker(viewport, camera_changed);
 
-        if (viewport.camera().type == omega::CameraType::Perspective)
-        {
-            // Aspect ratio selection
             ImGui::SameLine(0.0f, 6.0f);
-            ImGui::SetCursorPosY((toolbar_height - button_height) * 0.5f);
 
-            const std::string aspect_label = viewport.aspect_ratio_label();
+        ImGui::SetCursorPosY((toolbar_height - button_height) * 0.5f);
 
-            if (flat_picker_button("##AspectRatio", aspect_label.c_str()))
-                ImGui::OpenPopup("##AspectRatioPresets");
+        const bool supports_auto = viewport.camera().entity == m_editor_camera;
+        const bool auto_enabled = supports_auto && viewport.auto_aspect_ratio();
+        const char* aspect_label = auto_enabled ? "Auto" : viewport.aspect_ratio_label();
 
-            if (ImGui::BeginPopup("##AspectRatioPresets"))
+        if (flat_picker_button("##AspectRatio", aspect_label))
+        {
+            ImGui::OpenPopup("##AspectRatioPresets");
+        }
+
+        if (ImGui::BeginPopup("##AspectRatioPresets"))
+        {
+            if (supports_auto)
             {
-                const auto active_preset = viewport.aspect_ratio_preset();
-
-                for (const auto& info : aspect_ratio_presets)
+                if (ImGui::Selectable("Auto", auto_enabled))
                 {
-                    const bool selected = active_preset && *active_preset == info.preset;
-
-                    if (ImGui::Selectable(info.label, selected))
-                        viewport.set_aspect_ratio(info.preset);
-
-                    if (selected)
-                        ImGui::SetItemDefaultFocus();
+                    viewport.set_auto_aspect_ratio(true);
                 }
 
-                ImGui::EndPopup();
+                ImGui::Separator();
             }
 
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("Camera viewport aspect ratio");
+            const auto active_preset = viewport.aspect_ratio_preset();
+
+            for (const auto& info : aspect_ratio_presets)
+            {
+                const bool selected = !auto_enabled && active_preset && *active_preset == info.preset;
+                if (ImGui::Selectable(info.label, selected))
+                {
+                    if (supports_auto)
+                    {
+                        viewport.set_auto_aspect_ratio(false);
+                    }
+
+                    viewport.set_aspect_ratio(info.preset);
+                }
+
+                if (selected)
+                {
+                    ImGui::SetItemDefaultFocus();
+                }
+            }
+
+            ImGui::EndPopup();
         }
 
         ImGui::SameLine(0.0f, 10.0f);
@@ -233,45 +252,41 @@ ViewportToolbarAction ViewportToolbar::render(CameraViewport& viewport, Transfor
         draw_transform_tools(gizmo);
 
         // Right-side controls
-        const float controls_width = viewport.fullscreen() ? 94.0f : 70.0f;
+        constexpr float button_size = 24.0f;
+        constexpr float spacing = 6.0f;
+
+        const float immersive_width = ImGui::CalcTextSize("Immersive").x + ImGui::GetStyle().FramePadding.x * 2.0f;
+
+        const float controls_width = button_size + spacing + immersive_width;
 
         ImGui::SameLine();
 
         ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(),
                                       ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - controls_width));
 
-        ImGui::SetCursorPosY((toolbar_height - button_height) * 0.5f);
-
-        // Fullscreen button
-        constexpr float button_size = 24.0f;
         ImGui::SetCursorPosY((toolbar_height - button_size) * 0.5f);
-        if (toolbar_icon_button("##Fullscreen", viewport.fullscreen() ? "Exit Fullscreen (F11)" : "Fullscreen (F11)",
+
+        // Expanded viewport
+        if (toolbar_icon_button("##ExpandedViewport",
+                                viewport.is_expanded() ? "Exit Expanded View (F11)" : "Expand Viewport (F11)",
                                 ImVec2(button_size, button_size), [&](ImDrawList* draw, ImVec2 center, ImU32 color)
-                                { icons::draw_fullscreen(draw, center, viewport.fullscreen(), color); }))
+                                { icons::draw_fullscreen(draw, center, viewport.is_expanded(), color); }))
         {
-            action = ViewportToolbarAction::ToggleFullscreen;
+            action = ViewportToolbarAction::ToggleExpanded;
         }
 
-        // Shortcut hint
-        ImGui::SameLine(0.0f, 3.0f);
+        ImGui::SameLine(0.0f, spacing);
 
-        ImGui::SetCursorPosY((toolbar_height - ImGui::GetTextLineHeight()) * 0.5f);
+        ImGui::SetCursorPosY((toolbar_height - button_size) * 0.5f);
 
-        ImGui::TextDisabled("F11");
-
-        // Hide toolbar button, only in fullscreen
-        if (viewport.fullscreen())
+        // Immersive viewport
+        if (ImGui::Button("Immersive", ImVec2(immersive_width, button_size)))
         {
-            ImGui::SameLine(0.0f, 10.0f);
-            ImGui::SetCursorPosY((toolbar_height - button_size) * 0.5f);
-
-            if (toolbar_icon_button("##HideToolbar", "Hide Toolbar", ImVec2(button_size, button_size),
-                                    [&](ImDrawList* draw, ImVec2 center, ImU32 color)
-                                    { icons::draw_chevron(draw, center, false, color); }))
-            {
-                m_hidden = true;
-            }
+            action = ViewportToolbarAction::ToggleImmersive;
         }
+
+        ImGui::SetItemTooltip("Immersive View (Shift + F11)\n"
+                              "Press Esc to return");
     }
 
     ImGui::End();
@@ -283,11 +298,6 @@ ViewportToolbarAction ViewportToolbar::render(CameraViewport& viewport, Transfor
         action = ViewportToolbarAction::CameraChanged;
 
     return action;
-}
-
-void ViewportToolbar::show()
-{
-    m_hidden = false;
 }
 
 void ViewportToolbar::draw_camera_picker(CameraViewport& viewport, bool& changed)

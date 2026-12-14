@@ -50,6 +50,7 @@
 
 #include <string>
 #include <vector>
+#include <optional>
 
 namespace ogfx
 {
@@ -155,6 +156,7 @@ class Editor
     TabbedPanel m_assets_panel{m_bottom_slot, "Assets"};
 
     CameraViewport m_camera_viewport;
+    std::optional<ViewportDisplayMode> m_pending_display_mode;
 
     MainMenuBar m_main_menu_bar;
     StatusBar m_status_bar;
@@ -183,7 +185,7 @@ class Editor
     void render_panels(const PanelBounds& work_area);
 
     ViewportToolbar m_viewport_toolbar;
-    void update_camera_viewport(const PanelBounds& work_area);
+    ViewportRect camera_viewport_area(const PanelBounds& work_area) const;
 
     TransformGizmo m_transform_gizmo;
     void render_transform_gizmo();

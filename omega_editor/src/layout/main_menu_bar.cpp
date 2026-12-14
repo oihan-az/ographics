@@ -81,9 +81,9 @@ bool render_editor_camera_button(bool selected)
 namespace omega_editor
 {
 
-MainMenuBarAction MainMenuBar::render(oplatform::Window& window, const MainMenuBarData& data) const
+MainMenuBarResult MainMenuBar::render(oplatform::Window& window, const MainMenuBarData& data) const
 {
-    MainMenuBarAction action = MainMenuBarAction::None;
+    MainMenuBarResult result;
 
     const ImGuiStyle& style = ImGui::GetStyle();
 
@@ -98,6 +98,8 @@ MainMenuBarAction MainMenuBar::render(oplatform::Window& window, const MainMenuB
 
     if (ImGui::BeginMainMenuBar())
     {
+        result.height = ImGui::GetWindowSize().y;
+
         // Branding
         render_branding();
 
@@ -107,9 +109,7 @@ MainMenuBarAction MainMenuBar::render(oplatform::Window& window, const MainMenuB
 
         // Editor camera shortcut
         if (render_editor_camera_button(data.editor_camera_selected))
-        {
-            action = MainMenuBarAction::InspectEditorCamera;
-        }
+            result.action = MainMenuBarAction::InspectEditorCamera;
 
         // Native window controls
         m_title_bar.render_window_controls(window);
@@ -123,7 +123,7 @@ MainMenuBarAction MainMenuBar::render(oplatform::Window& window, const MainMenuB
 
     ImGui::PopStyleVar(4);
 
-    return action;
+    return result;
 }
 
 } // namespace omega_editor

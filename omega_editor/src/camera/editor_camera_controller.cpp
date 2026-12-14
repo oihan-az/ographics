@@ -381,18 +381,33 @@ bool EditorCameraController::update_dolly(omega::Transform& transform, const Cam
 
     auto& proj = camera->proj;
 
+    const float width = proj.right - proj.left;
+    const float height = proj.top - proj.bottom;
+    if (width <= 0.0f || height <= 0.0f)
+        return false;
+
+    const float ratio = width / height;
+
     const float center_x = (proj.left + proj.right) * 0.5f;
     const float center_y = (proj.bottom + proj.top) * 0.5f;
 
-    const float half_width = std::clamp(std::abs(proj.right - proj.left) * 0.5f * factor, 0.01f, 100000.0f);
-    const float half_height = std::clamp(std::abs(proj.top - proj.bottom) * 0.5f * factor, 0.01f, 100000.0f);
+    const float previous_half_height = height * 0.5f;
+    const float half_height = std::clamp(previous_half_height * factor, 0.01f, 100000.0f);
+    if (half_height == previous_half_height)
+        return false;
+
+    const float half_width = half_height * ratio;
 
     proj.left = center_x - half_width;
     proj.right = center_x + half_width;
+
     proj.bottom = center_y - half_height;
     proj.top = center_y + half_height;
 
     components.mark_dirty<omega::OrthogonalCamera>(selection.entity);
+
+    // Refresh the cached projection for the current frame.
+    engine.cameras().invalidate(selection.entity, omega::CameraType::Orthographic);
 
     return false;
 }

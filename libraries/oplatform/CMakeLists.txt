@@ -83,6 +83,7 @@ if(WIN32)
         PRIVATE
             comctl32
             user32
+            dwmapi
     )
 
 endif()

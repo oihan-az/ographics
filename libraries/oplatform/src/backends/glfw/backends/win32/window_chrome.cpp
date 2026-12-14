@@ -12,6 +12,7 @@
 #include <Windows.h>
 #include <Windowsx.h>
 #include <CommCtrl.h>
+#include <dwmapi.h>
 // clang-format on
 
 #define GLFW_EXPOSE_NATIVE_WIN32
@@ -254,6 +255,10 @@ bool install_custom_title_bar(GLFWwindow* window, WindowChromeState& state)
 
         return false;
     }
+
+    // Request native rounded window corners
+    const DWM_WINDOW_CORNER_PREFERENCE corner_preference = DWMWCP_ROUND;
+    DwmSetWindowAttribute(handle, DWMWA_WINDOW_CORNER_PREFERENCE, &corner_preference, sizeof(corner_preference));
 
     return true;
 }

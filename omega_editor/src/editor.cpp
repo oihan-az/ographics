@@ -32,23 +32,6 @@
 #include <algorithm>
 #include <utility>
 
-namespace
-{
-
-void draw_viewport_outline(const omega_editor::ViewportRect& rect)
-{
-    if (rect.size.x <= 0.0f || rect.size.y <= 0.0f)
-        return;
-
-    const ImVec2 min = rect.position;
-    const ImVec2 max(rect.position.x + rect.size.x, rect.position.y + rect.size.y);
-    ImDrawList* draw_list = ImGui::GetForegroundDrawList();
-
-    draw_list->AddRect(min, max, IM_COL32(140, 150, 170, 150), 0.0f, 0, 1.0f);
-}
-
-} // namespace
-
 namespace omega_editor
 {
 
@@ -293,27 +276,54 @@ void Editor::render()
 
     m_camera_changed = validate_camera_selection();
 
-    // Fullscreen shortcut
-    if (ImGui::IsKeyPressed(ImGuiKey_F11, false))
+    // Apply pending display mode transitions
+    if (m_pending_display_mode)
     {
-        m_camera_viewport.toggle_fullscreen();
-        m_viewport_toolbar.show();
+        m_camera_viewport.set_display_mode(*m_pending_display_mode);
+
+        m_pending_display_mode.reset();
     }
 
+    // Display mode shortcuts
+    if (ImGui::IsKeyPressed(ImGuiKey_F11, false))
+    {
+        m_camera_viewport.toggle_display_mode(ImGui::GetIO().KeyShift ? ViewportDisplayMode::Immersive
+                                                                      : ViewportDisplayMode::Expanded);
+    }
+
+    if (m_camera_viewport.is_immersive() && ImGui::IsKeyPressed(ImGuiKey_Escape, false) &&
+        !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
+    {
+        m_camera_viewport.set_display_mode(ViewportDisplayMode::Workspace);
+    }
+
+    // Entire application client area
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+
+    PanelBounds work_area{viewport->Pos.x, viewport->Pos.y, viewport->Size.x, viewport->Size.y};
+
     // Main menu bar
-    if (!m_camera_viewport.fullscreen())
+    if (!m_camera_viewport.is_immersive())
     {
         const auto* selected_entity = std::get_if<omega::Entity>(&m_selection.get());
 
         const MainMenuBarData data{.editor_camera_selected = selected_entity && *selected_entity == m_camera_entity};
-        const MainMenuBarAction action = m_main_menu_bar.render(window, data);
+        const MainMenuBarResult result = m_main_menu_bar.render(window, data);
+        const float menu_height = std::clamp(result.height, 0.0f, work_area.height);
 
-        switch (action)
+        work_area.y += menu_height;
+        work_area.height -= menu_height;
+
+        switch (result.action)
         {
         case MainMenuBarAction::InspectEditorCamera:
         {
             m_selection.set(m_camera_entity);
+
             m_properties_panel.select_content(m_inspector_content);
+
+            // The inspector must be visible
+            m_camera_viewport.set_display_mode(ViewportDisplayMode::Workspace);
 
             break;
         }
@@ -327,60 +337,122 @@ void Editor::render()
         window.set_title_bar_regions({});
     }
 
-    // Editor workspace
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    PanelBounds work_area{viewport->WorkPos.x, viewport->WorkPos.y, viewport->WorkSize.x, viewport->WorkSize.y};
-    const float status_height = std::clamp(m_status_bar.height(), 0.0f, std::max(0.0f, work_area.height));
-    const PanelBounds status_bounds{work_area.x, work_area.y + work_area.height - status_height, work_area.width, status_height};
+    // Status bar
+    PanelBounds status_bounds{};
 
-    if (!m_camera_viewport.fullscreen())
+    if (m_camera_viewport.is_workspace())
     {
-        // Reserve the status bar's space
+        const float status_height = std::clamp(m_status_bar.height(), 0.0f, work_area.height);
+        status_bounds = {work_area.x, work_area.y + work_area.height - status_height, work_area.width, status_height};
         work_area.height -= status_height;
     }
 
     // Editor panels
-    if (!m_camera_viewport.fullscreen())
+    if (m_camera_viewport.is_workspace())
+    {
         render_panels(work_area);
-
-    // Viewport toolbar
-    const ViewportToolbarAction action = m_viewport_toolbar.render(m_camera_viewport, m_transform_gizmo);
-    switch (action)
-    {
-    case ViewportToolbarAction::ToggleFullscreen:
-    {
-        m_camera_viewport.toggle_fullscreen();
-        m_viewport_toolbar.show();
-        break;
     }
-    case ViewportToolbarAction::CameraChanged:
+
+    // Available central viewport area
+    ViewportRect available = camera_viewport_area(work_area);
+
+    // Keep track of projection and camera changes
+    // made through the viewport toolbar
+    const CameraSelection previous_camera = m_camera_viewport.camera();
+    const float previous_aspect = m_camera_viewport.aspect_ratio();
+
+    // Viewport toolbar.
+    if (!m_camera_viewport.is_immersive() && available.size.y > m_viewport_toolbar.height())
+    {
+        const float toolbar_height = m_viewport_toolbar.height();
+
+        const ViewportToolbarAction action = m_viewport_toolbar.render(available, m_camera_viewport, m_transform_gizmo);
+
+        // Reserve the toolbar space.
+        available.position.y += toolbar_height;
+        available.size.y -= toolbar_height;
+
+        switch (action)
+        {
+        case ViewportToolbarAction::ToggleExpanded:
+        {
+            m_pending_display_mode =
+                m_camera_viewport.is_expanded() ? ViewportDisplayMode::Workspace : ViewportDisplayMode::Expanded;
+
+            break;
+        }
+
+        case ViewportToolbarAction::ToggleImmersive:
+        {
+            m_pending_display_mode = ViewportDisplayMode::Immersive;
+
+            break;
+        }
+
+        case ViewportToolbarAction::CameraChanged:
+        {
+            m_camera_changed = true;
+
+            break;
+        }
+
+        case ViewportToolbarAction::None:
+            break;
+        }
+    }
+
+    // Automatic aspect ratio is restricted to the
+    // internal editor perspective camera
+    const CameraSelection active_camera = m_camera_viewport.camera();
+    const bool allow_auto_aspect = active_camera.entity == m_camera_entity;
+
+    // Update the actual scene viewport
+    const bool auto_projection_changed = m_camera_viewport.update(available, allow_auto_aspect);
+    const bool manual_projection_changed = previous_camera == active_camera && std::abs(previous_aspect - m_camera_viewport.aspect_ratio()) > 0.0001f;
+
+    // Invalidate cached projection data immediately
+    if (auto_projection_changed || manual_projection_changed)
+    {
+        m_engine.cameras().invalidate(active_camera.entity, active_camera.type);
+
+        // Also refresh camera-dependent rendering features
+        m_camera_changed = true;
+    }
+
+    if (previous_camera != active_camera)
     {
         m_camera_changed = true;
-        break;
-    }
-    case ViewportToolbarAction::None:
-        break;
     }
 
-    update_camera_viewport(work_area);
-
-    if (!m_camera_viewport.fullscreen())
-        draw_viewport_outline(m_camera_viewport.rect());
-
+    // Camera navigation remains available in every mode
     update_editor_camera();
 
-    if (m_camera_viewport.camera().entity == m_camera_entity)
+    // Transform gizmos are hidden in immersive mode
+    if (!m_camera_viewport.is_immersive() && active_camera.entity == m_camera_entity)
+    {
         render_transform_gizmo();
+    }
 
-    // Editor status bar
-    if (!m_camera_viewport.fullscreen())
+    // Status bar
+    if (m_camera_viewport.is_workspace())
+    {
         render_status_bar(status_bounds);
+    }
 
     render_import_errors();
 
-    if (m_camera_viewport.fullscreen() || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
+    const bool popup_open = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+
+    // File drops require the asset panels
+    if (!m_camera_viewport.is_workspace() || popup_open)
     {
         m_assets_panel.clear_file_drop_target();
+    }
+
+    // Native window interactions must not interfere
+    // with immersive mode or popup interactions
+    if (m_camera_viewport.is_immersive() || popup_open)
+    {
         window.set_title_bar_regions({});
     }
 }
@@ -802,36 +874,30 @@ void Editor::render_panels(const PanelBounds& work_area)
     m_last_selection = m_selection.get();
 }
 
-void Editor::update_camera_viewport(const PanelBounds& work_area)
+ViewportRect Editor::camera_viewport_area(const PanelBounds& work_area) const
 {
-    const ImVec2 origin(work_area.x, work_area.y);
+    ViewportRect available{{work_area.x, work_area.y}, {work_area.width, work_area.height}};
 
-    const ImVec2 size(work_area.width, work_area.height);
-
-    ViewportRect available{origin, size};
-
-    if (!m_camera_viewport.fullscreen())
+    if (m_camera_viewport.is_workspace())
     {
-        constexpr float padding = 8.0f;
+        constexpr float gap = 2.0f;
 
         const PanelBounds& left = m_left_slot.bounds();
         const PanelBounds& right = m_right_slot.bounds();
         const PanelBounds& bottom = m_bottom_slot.bounds();
 
-        const float x_min = left.x + left.width + padding;
-        const float x_max = right.x - padding;
+        const float x_min = left.x + left.width + gap;
+        const float x_max = right.x - gap;
 
-        const float y_min = origin.y;
-        const float y_max = bottom.y - padding;
+        const float y_min = work_area.y;
+        const float y_max = bottom.y - gap;
 
-        available.position.x = x_min;
-        available.position.y = y_min;
+        available.position = {x_min, y_min};
 
-        available.size.x = std::max(0.0f, x_max - x_min);
-        available.size.y = std::max(0.0f, y_max - y_min);
+        available.size = {std::max(0.0f, x_max - x_min), std::max(0.0f, y_max - y_min)};
     }
 
-    m_camera_viewport.update(available);
+    return available;
 }
 
 void Editor::render_transform_gizmo()

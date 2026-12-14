@@ -24,49 +24,56 @@ CameraSelection CameraViewport::camera() const
     return m_camera;
 }
 
-void CameraViewport::update(const ViewportRect& available)
+bool CameraViewport::update(const ViewportRect& available, bool allow_auto_aspect_ratio)
 {
     const float width = available.size.x;
     const float height = available.size.y;
-
     if (width <= 0.0f || height <= 0.0f)
     {
         m_rect = {available.position, {0.0f, 0.0f}};
-        return;
+        return false;
     }
 
+    // Adapt the active editor camera to the available space.
+    if (allow_auto_aspect_ratio && auto_aspect_ratio())
+    {
+        const float ratio = width / height;
+        const bool projection_changed = apply_aspect_ratio(ratio);
+
+        m_rect = available;
+
+        return projection_changed;
+    }
+
+    // Preserve the camera projection's aspect ratio.
     const float ratio = aspect_ratio();
+
+    if (!std::isfinite(ratio) || ratio <= 0.0f)
+    {
+        m_rect = {available.position, {0.0f, 0.0f}};
+        return false;
+    }
 
     const float fitted_width = std::min(width, height * ratio);
     const float fitted_height = fitted_width / ratio;
 
     m_rect.size = {fitted_width, fitted_height};
+
     m_rect.position = {available.position.x + (width - fitted_width) * 0.5f,
                        available.position.y + (height - fitted_height) * 0.5f};
+
+    return false;
 }
 
 void CameraViewport::set_aspect_ratio(AspectRatioPreset preset)
 {
-    if (m_camera.type != omega::CameraType::Perspective)
-        return;
-
-    if (!m_components.has<omega::PerspectiveCamera>(m_camera.entity))
-        return;
-
     const auto it = std::find_if(aspect_ratio_presets.begin(), aspect_ratio_presets.end(),
                                  [preset](const auto& info) { return info.preset == preset; });
 
     if (it == aspect_ratio_presets.end())
         return;
 
-    auto camera = m_components.get<omega::PerspectiveCamera>(m_camera.entity);
-
-    if (camera->proj.aspect_ratio == it->ratio)
-        return;
-
-    camera->proj.aspect_ratio = it->ratio;
-
-    m_components.mark_dirty<omega::PerspectiveCamera>(m_camera.entity);
+    apply_aspect_ratio(it->ratio);
 }
 
 std::optional<AspectRatioPreset> CameraViewport::aspect_ratio_preset() const
@@ -133,24 +140,125 @@ const char* CameraViewport::aspect_ratio_label() const
     return "Custom";
 }
 
-void CameraViewport::set_fullscreen(bool fullscreen)
+void CameraViewport::set_auto_aspect_ratio(bool enabled)
 {
-    m_fullscreen = fullscreen;
+    switch (m_camera.type)
+    {
+    case omega::CameraType::Perspective:
+        m_perspective_auto_aspect_ratio = enabled;
+        break;
+
+    case omega::CameraType::Orthographic:
+        m_orthographic_auto_aspect_ratio = enabled;
+        break;
+    }
 }
 
-bool CameraViewport::fullscreen() const
+bool CameraViewport::auto_aspect_ratio() const
 {
-    return m_fullscreen;
+    switch (m_camera.type)
+    {
+    case omega::CameraType::Perspective:
+        return m_perspective_auto_aspect_ratio;
+
+    case omega::CameraType::Orthographic:
+        return m_orthographic_auto_aspect_ratio;
+    }
+
+    return false;
 }
 
-void CameraViewport::toggle_fullscreen()
+void CameraViewport::set_display_mode(ViewportDisplayMode mode)
 {
-    m_fullscreen = !m_fullscreen;
+    m_display_mode = mode;
+}
+
+ViewportDisplayMode CameraViewport::display_mode() const
+{
+    return m_display_mode;
+}
+
+void CameraViewport::toggle_display_mode(ViewportDisplayMode mode)
+{
+    m_display_mode = m_display_mode == mode ? ViewportDisplayMode::Workspace : mode;
+}
+
+bool CameraViewport::is_workspace() const
+{
+    return m_display_mode == ViewportDisplayMode::Workspace;
+}
+
+bool CameraViewport::is_expanded() const
+{
+    return m_display_mode == ViewportDisplayMode::Expanded;
+}
+
+bool CameraViewport::is_immersive() const
+{
+    return m_display_mode == ViewportDisplayMode::Immersive;
 }
 
 const ViewportRect& CameraViewport::rect() const
 {
     return m_rect;
+}
+
+bool CameraViewport::apply_aspect_ratio(float ratio)
+{
+    if (!std::isfinite(ratio) || ratio <= 0.0f)
+        return false;
+
+    constexpr float epsilon = 0.0001f;
+
+    switch (m_camera.type)
+    {
+    case omega::CameraType::Perspective:
+    {
+        auto* camera = m_components.get<omega::PerspectiveCamera>(m_camera.entity);
+
+        if (!camera)
+            return false;
+
+        if (std::abs(camera->proj.aspect_ratio - ratio) < epsilon)
+            return false;
+
+        camera->proj.aspect_ratio = ratio;
+
+        m_components.mark_dirty<omega::PerspectiveCamera>(m_camera.entity);
+
+        return true;
+    }
+
+    case omega::CameraType::Orthographic:
+    {
+        auto* camera = m_components.get<omega::OrthogonalCamera>(m_camera.entity);
+        if (!camera)
+            return false;
+
+        auto& proj = camera->proj;
+
+        const float width = proj.right - proj.left;
+        const float height = proj.top - proj.bottom;
+        if (width <= 0.0f || height <= 0.0f)
+            return false;
+
+        const float current_ratio = width / height;
+        if (std::abs(current_ratio - ratio) < epsilon)
+            return false;
+
+        // Preserve the projection center and vertical extent
+        const float center_x = (proj.left + proj.right) * 0.5f;
+        const float half_width = height * ratio * 0.5f;
+        proj.left = center_x - half_width;
+        proj.right = center_x + half_width;
+
+        m_components.mark_dirty<omega::OrthogonalCamera>(m_camera.entity);
+
+        return true;
+    }
+    }
+
+    return false;
 }
 
 } // namespace omega_editor

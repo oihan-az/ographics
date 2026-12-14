@@ -37,9 +37,9 @@ class CameraSystem
 
     CameraData get_camera_data(Entity entity, CameraType type);
     CameraData get_camera_data(Entity entity);
+    void invalidate(Entity entity, CameraType type);
 
   private:
-    void invalidate(Entity entity, CameraType type);
     void invalidate(Entity entity);
 
   private:

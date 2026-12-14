@@ -64,6 +64,13 @@ struct CameraSelection
     bool operator==(const CameraSelection&) const = default;
 };
 
+enum class ViewportDisplayMode
+{
+    Workspace,
+    Expanded,
+    Immersive
+};
+
 class CameraViewport
 {
   public:
@@ -71,16 +78,24 @@ class CameraViewport
 
     void set_camera(CameraSelection camera);
     CameraSelection camera() const;
-    void update(const ViewportRect& available);
+    bool update(const ViewportRect& available, bool allow_auto_aspect_ratio);
 
     void set_aspect_ratio(AspectRatioPreset preset);
     std::optional<AspectRatioPreset> aspect_ratio_preset() const;
     float aspect_ratio() const;
     const char* aspect_ratio_label() const;
 
-    void set_fullscreen(bool fullscreen);
-    bool fullscreen() const;
-    void toggle_fullscreen();
+    void set_auto_aspect_ratio(bool enabled);
+    bool auto_aspect_ratio() const;
+
+    void set_display_mode(ViewportDisplayMode mode);
+    ViewportDisplayMode display_mode() const;
+
+    void toggle_display_mode(ViewportDisplayMode mode);
+
+    bool is_workspace() const;
+    bool is_expanded() const;
+    bool is_immersive() const;
 
     const ViewportRect& rect() const;
 
@@ -89,7 +104,10 @@ class CameraViewport
     CameraSelection m_camera;
 
     ViewportRect m_rect;
-    bool m_fullscreen = false;
+    ViewportDisplayMode m_display_mode = ViewportDisplayMode::Workspace;
+    bool apply_aspect_ratio(float ratio);
+    bool m_perspective_auto_aspect_ratio = true;
+    bool m_orthographic_auto_aspect_ratio = true;
 };
 
 } // namespace omega_editor

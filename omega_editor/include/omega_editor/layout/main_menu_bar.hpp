@@ -24,10 +24,16 @@ struct MainMenuBarData
     bool editor_camera_selected = false;
 };
 
+struct MainMenuBarResult
+{
+    MainMenuBarAction action = MainMenuBarAction::None;
+    float height = 0.0f;
+};
+
 class MainMenuBar
 {
   public:
-    MainMenuBarAction render(oplatform::Window& window, const MainMenuBarData& data) const;
+    MainMenuBarResult render(oplatform::Window& window, const MainMenuBarData& data) const;
 
   private:
     TitleBar m_title_bar;

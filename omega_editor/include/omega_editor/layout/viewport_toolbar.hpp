@@ -13,11 +13,13 @@ namespace omega_editor
 
 class CameraViewport;
 class TransformGizmo;
+struct ViewportRect;
 
 enum class ViewportToolbarAction
 {
     None,
-    ToggleFullscreen,
+    ToggleExpanded,
+    ToggleImmersive,
     CameraChanged
 };
 
@@ -26,18 +28,17 @@ class ViewportToolbar
   public:
     ViewportToolbar(omega::ComponentSystem& components, const omega::Entity& editor_camera);
 
-    ViewportToolbarAction render(CameraViewport& viewport, TransformGizmo& gizmo);
+    float height() const;
 
-    void show();
+    ViewportToolbarAction render(const ViewportRect& available, CameraViewport& viewport, TransformGizmo& gizmo);
 
   private:
     omega::ComponentSystem& m_components;
     const omega::Entity& m_editor_camera;
 
     void draw_camera_picker(CameraViewport& viewport, bool& changed);
-    void draw_transform_tools(TransformGizmo& gizmo);
 
-    bool m_hidden = false;
+    void draw_transform_tools(TransformGizmo& gizmo);
 };
 
 } // namespace omega_editor
