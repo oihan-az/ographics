@@ -18,7 +18,7 @@ void Panel::render(const PanelBounds& available)
     if (visible)
         render_content();
 
-    m_slot.end();
+    m_slot.end(m_title.c_str());
 }
 
 void Panel::render_content()

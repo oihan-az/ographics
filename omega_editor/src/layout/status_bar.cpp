@@ -132,6 +132,8 @@ void StatusBar::render(const PanelBounds& bounds, const StatusBarData& data) con
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
 
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(1.0f, 1.0f));
+
     ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(ImGuiCol_MenuBarBg));
 
     const Fonts::ScopedFont font(Fonts::regular());
@@ -150,9 +152,6 @@ void StatusBar::render(const PanelBounds& bounds, const StatusBarData& data) con
 
         const float padding = style.FramePadding.x * 2.0f;
         const float group_spacing = style.ItemSpacing.x * 2.0f;
-
-        // Top border
-        draw.AddLine(min, ImVec2(max.x, min.y), ImGui::GetColorU32(ImGuiCol_Border));
 
         // Format status values
         const std::string entity_count = std::to_string(data.entity_count);
@@ -235,7 +234,7 @@ void StatusBar::render(const PanelBounds& bounds, const StatusBarData& data) con
     ImGui::End();
 
     ImGui::PopStyleColor();
-    ImGui::PopStyleVar(3);
+    ImGui::PopStyleVar(4);
 }
 
 } // namespace omega_editor

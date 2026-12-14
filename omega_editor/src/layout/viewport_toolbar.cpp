@@ -2,6 +2,7 @@
 #include <omega_editor/layout/viewport_toolbar.hpp>
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/gizmos/transform_gizmo.hpp>
+#include <omega_editor/widgets/bar_separator.hpp>
 
 #include <omega/core/component/component_system.hpp>
 #include <omega/camera/camera.hpp>
@@ -47,22 +48,6 @@ bool flat_picker_button(const char* id, const char* label)
                                       IM_COL32(135, 145, 160, 220));
 
     return clicked;
-}
-
-void toolbar_separator()
-{
-    constexpr float toolbar_height = 30.0f;
-    constexpr float separator_height = 16.0f;
-    constexpr float separator_width = 1.0f;
-
-    ImGui::SetCursorPosY((toolbar_height - separator_height) * 0.5f);
-
-    const ImVec2 position = ImGui::GetCursorScreenPos();
-
-    ImGui::Dummy(ImVec2(separator_width, separator_height));
-
-    ImGui::GetWindowDrawList()->AddLine(position, ImVec2(position.x, position.y + separator_height),
-                                        ImGui::GetColorU32(ImGuiCol_Separator));
 }
 
 using IconDrawFunction = void (*)(ImDrawList*, ImVec2, float, ImU32);
@@ -168,6 +153,7 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(1.0f, 1.0f));
 
     ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(ImGuiCol_MenuBarBg));
 
@@ -245,19 +231,15 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
             ImGui::EndPopup();
         }
 
-        ImGui::SameLine(0.0f, 10.0f);
-        toolbar_separator();
-        ImGui::SameLine(0.0f, 10.0f);
+        widgets::bar_separator();
 
         draw_transform_tools(gizmo);
 
         // Right-side controls
         constexpr float button_size = 24.0f;
-        constexpr float spacing = 6.0f;
+        constexpr float spacing = 4.0f;
 
-        const float immersive_width = ImGui::CalcTextSize("Immersive").x + ImGui::GetStyle().FramePadding.x * 2.0f;
-
-        const float controls_width = button_size + spacing + immersive_width;
+        const float controls_width = button_size * 2.0f + spacing;
 
         ImGui::SameLine();
 
@@ -268,9 +250,9 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
 
         // Expanded viewport
         if (toolbar_icon_button("##ExpandedViewport",
-                                viewport.is_expanded() ? "Exit Expanded View (F11)" : "Expand Viewport (F11)",
+                                viewport.is_expanded() ? "Restore Workspace (F11)" : "Expand Viewport (F11)",
                                 ImVec2(button_size, button_size), [&](ImDrawList* draw, ImVec2 center, ImU32 color)
-                                { icons::draw_fullscreen(draw, center, viewport.is_expanded(), color); }))
+                                { icons::draw_expanded_view(draw, center, viewport.is_expanded(), color); }))
         {
             action = ViewportToolbarAction::ToggleExpanded;
         }
@@ -280,19 +262,18 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
         ImGui::SetCursorPosY((toolbar_height - button_size) * 0.5f);
 
         // Immersive viewport
-        if (ImGui::Button("Immersive", ImVec2(immersive_width, button_size)))
+        if (toolbar_icon_button("##ImmersiveViewport", "Immersive View (Shift + F11)\nPress Esc to return",
+                                ImVec2(button_size, button_size), [&](ImDrawList* draw, ImVec2 center, ImU32 color)
+                                { icons::draw_fullscreen(draw, center, false, color); }))
         {
             action = ViewportToolbarAction::ToggleImmersive;
         }
-
-        ImGui::SetItemTooltip("Immersive View (Shift + F11)\n"
-                              "Press Esc to return");
     }
 
     ImGui::End();
 
     ImGui::PopStyleColor();
-    ImGui::PopStyleVar(4);
+    ImGui::PopStyleVar(5);
 
     if (camera_changed)
         action = ViewportToolbarAction::CameraChanged;
@@ -409,12 +390,9 @@ void ViewportToolbar::draw_transform_tools(TransformGizmo& gizmo)
         gizmo.toggle_operation(ImGuizmo::SCALE);
     }
 
-    ImGui::SameLine(0.0f, 10.0f);
-    toolbar_separator();
+    widgets::bar_separator();
 
-    ImGui::SameLine(0.0f, 8.0f);
-
-    // Toggle snapping using the same button style as the transform tools.
+    // Toggle snapping using the same button style as the transform tools
     if (operation_button("##SnapToggle", gizmo.snapping_enabled() ? "Disable snapping" : "Enable snapping",
                          gizmo.snapping_enabled(), icons::draw_snap))
     {

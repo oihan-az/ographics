@@ -5,6 +5,7 @@
 
 #include <orendergraph/resource_handle.hpp>
 
+#include <array>
 #include <vector>
 #include <optional>
  
@@ -59,6 +60,7 @@ class ToSwapchain : public orenderer::IRenderFeature
     void set_destination_region(const RenderRegion& region);
     void clear_destination_region();
 
+    void set_clear_color(const std::array<float, 4>& color);
 
   private:
     ToSwapchainDesc m_desc;
@@ -69,6 +71,8 @@ class ToSwapchain : public orenderer::IRenderFeature
 
     orendergraph::RenderGraphNode<orendergraph::BlitContext>* m_to_swapchain_node = nullptr;
     orendergraph::RenderGraphNode<orendergraph::ClearContext>* m_clear_node = nullptr;
+
+    std::array<float, 4> m_clear_color{0.08f, 0.08f, 0.09f, 1.0f};
 
     void add_clear_node(orendergraph::RenderGraph& rg);
     void add_blit_node(orendergraph::RenderGraph& rg);

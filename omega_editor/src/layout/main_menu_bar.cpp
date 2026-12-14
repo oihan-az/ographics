@@ -2,6 +2,7 @@
 
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/ui/fonts.hpp>
+#include <omega_editor/widgets/bar_separator.hpp>
 
 #include <oplatform/window.hpp>
 
@@ -103,9 +104,7 @@ MainMenuBarResult MainMenuBar::render(oplatform::Window& window, const MainMenuB
         // Branding
         render_branding();
 
-        ImGui::SameLine();
-
-        ImGui::Separator();
+        widgets::bar_separator();
 
         // Editor camera shortcut
         if (render_editor_camera_button(data.editor_camera_selected))

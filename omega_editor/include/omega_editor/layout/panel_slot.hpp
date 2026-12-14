@@ -43,7 +43,7 @@ class PanelSlot
     PanelSlot(PanelAnchor anchor, PanelSize size);
 
     bool begin(const char* title, const PanelBounds& available);
-    void end();
+    void end(const char* title);
 
     PanelAnchor anchor() const;
 
@@ -52,14 +52,17 @@ class PanelSlot
 
     const PanelBounds& bounds() const;
 
-  private:
+private:
+    static constexpr float splitter_hit_size = 5.0f;
+
     PanelAnchor m_anchor;
     PanelSize m_size;
 
     PanelBounds m_available;
     PanelBounds m_bounds;
-};
 
+    void render_splitters(const char* title);
+};
 } // namespace omega_editor
 
 #endif // OMEGA_EDITOR_PANEL_SLOT_HPP

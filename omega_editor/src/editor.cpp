@@ -340,7 +340,7 @@ void Editor::render()
     // Status bar
     PanelBounds status_bounds{};
 
-    if (m_camera_viewport.is_workspace())
+    if (!m_camera_viewport.is_immersive())
     {
         const float status_height = std::clamp(m_status_bar.height(), 0.0f, work_area.height);
         status_bounds = {work_area.x, work_area.y + work_area.height - status_height, work_area.width, status_height};
@@ -434,7 +434,7 @@ void Editor::render()
     }
 
     // Status bar
-    if (m_camera_viewport.is_workspace())
+    if (!m_camera_viewport.is_immersive())
     {
         render_status_bar(status_bounds);
     }
@@ -880,17 +880,14 @@ ViewportRect Editor::camera_viewport_area(const PanelBounds& work_area) const
 
     if (m_camera_viewport.is_workspace())
     {
-        constexpr float gap = 2.0f;
-
         const PanelBounds& left = m_left_slot.bounds();
         const PanelBounds& right = m_right_slot.bounds();
         const PanelBounds& bottom = m_bottom_slot.bounds();
 
-        const float x_min = left.x + left.width + gap;
-        const float x_max = right.x - gap;
-
+        const float x_min = left.x + left.width;
+        const float x_max = right.x;
         const float y_min = work_area.y;
-        const float y_max = bottom.y - gap;
+        const float y_max = bottom.y;
 
         available.position = {x_min, y_min};
 

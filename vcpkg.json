@@ -1,26 +1,33 @@
 {
-    "name": "ographics",
-    "version-string": "0.1.0",
-    "description": "A modular, API-agnostic C++ graphics and GPU framework",
-    "dependencies": [
-        "glfw3",
-        "vulkan",
-        {
-          "name": "directx-dxc",
-          "host": true
-        },
-        "magic-enum",
-        "gtest",
-        "glm",
-        "assimp",
-        "stb",
-        {
-          "name": "imgui",
-          "features": [
-            "glfw-binding",
-            "vulkan-binding"
-          ]
-        },
-        "imguizmo"
-    ]
+  "name": "ographics",
+  "version-string": "0.1.0",
+  "description": "A modular, API-agnostic C++ graphics and GPU framework",
+  "dependencies": [
+    "glfw3",
+    "vulkan",
+    {
+      "name": "directx-dxc",
+      "host": true
+    },
+    "magic-enum",
+    "gtest",
+    "glm",
+    "assimp",
+    "stb",
+    {
+      "name": "imgui",
+      "features": [
+        "glfw-binding",
+        "vulkan-binding"
+      ]
+    },
+    "imguizmo"
+  ],
+  "builtin-baseline": "0170365f2ac2048e9ef5ab5faffa4064d803867d",
+  "overrides": [
+    {
+      "name": "imgui",
+      "version": "1.92.9"
+    }
+  ]
 }

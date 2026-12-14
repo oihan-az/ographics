@@ -72,7 +72,7 @@ void apply(ImGuiStyle& style)
 
     style.WindowPadding = ImVec2(10.0f, 8.0f);
     style.WindowRounding = 0.0f;
-    style.WindowBorderSize = 1.0f;
+    style.WindowBorderSize = 0.0f;
     style.WindowBorderHoverPadding = 4.0f;
     style.WindowMinSize = ImVec2(32.0f, 32.0f);
     style.WindowTitleAlign = ImVec2(0.0f, 0.5f);
@@ -82,14 +82,14 @@ void apply(ImGuiStyle& style)
     // Child windows
     // =========================================================
 
-    style.ChildRounding = 0.0f;
+    style.ChildRounding = 5.0f;
     style.ChildBorderSize = 1.0f;
 
     // =========================================================
     // Popups
     // =========================================================
 
-    style.PopupRounding = 5.0f;
+    style.PopupRounding = 6.0f;
     style.PopupBorderSize = 1.0f;
 
     // =========================================================
@@ -97,7 +97,7 @@ void apply(ImGuiStyle& style)
     // =========================================================
 
     style.FramePadding = ImVec2(8.0f, 4.0f);
-    style.FrameRounding = 3.0f;
+    style.FrameRounding = 5.0f;
     style.FrameBorderSize = 0.0f;
 
     style.ItemSpacing = ImVec2(8.0f, 5.0f);
@@ -113,7 +113,7 @@ void apply(ImGuiStyle& style)
     // =========================================================
 
     style.ScrollbarSize = 12.0f;
-    style.ScrollbarRounding = 4.0f;
+    style.ScrollbarRounding = 5.0f;
     style.ScrollbarPadding = 2.0f;
 
     // =========================================================
@@ -121,7 +121,7 @@ void apply(ImGuiStyle& style)
     // =========================================================
 
     style.GrabMinSize = 10.0f;
-    style.GrabRounding = 3.0f;
+    style.GrabRounding = 5.0f;
     style.LogSliderDeadzone = 4.0f;
 
     // =========================================================
@@ -134,7 +134,7 @@ void apply(ImGuiStyle& style)
     // Tabs
     // =========================================================
 
-    style.TabRounding = 0.0f;
+    style.TabRounding = 5.0f;
     style.TabBorderSize = 0.0f;
     style.TabMinWidthBase = 0.0f;
     style.TabMinWidthShrink = 0.0f;
@@ -142,6 +142,13 @@ void apply(ImGuiStyle& style)
     style.TabCloseButtonMinWidthUnselected = 0.0f;
     style.TabBarBorderSize = 1.0f;
     style.TabBarOverlineSize = 2.0f;
+
+    // =========================================================
+    // Selectables
+    // =========================================================
+
+    style.SelectableRounding = 5.0f;
+    style.MenuItemRounding = 5.0f;
 
     // =========================================================
     // Tables
@@ -225,7 +232,7 @@ void apply(ImGuiStyle& style)
 
     // Window titles
     colors[ImGuiCol_TitleBg] = Colors::Background;
-    colors[ImGuiCol_TitleBgActive] = Colors::Surface;
+    colors[ImGuiCol_TitleBgActive] = Colors::Background;
     colors[ImGuiCol_TitleBgCollapsed] = Colors::Background;
 
     // Menu bar

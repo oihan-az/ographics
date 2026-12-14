@@ -24,6 +24,8 @@
 
 #include <omega/graphics/render_view_utils.hpp>
 
+#include <imgui.h>
+
 namespace omega_editor
 {
 
@@ -244,6 +246,8 @@ void UIPipeline::prepare(omega::AssetUsageContext& usage)
 void UIPipeline::set_viewport(const omega::RenderRegion& region)
 {
     m_to_swapchain->set_destination_region(region);
+    const ImVec4 color = ImGui::GetStyleColorVec4(ImGuiCol_MenuBarBg);
+    m_to_swapchain->set_clear_color({color.x, color.y, color.z, color.w});
 }
 
 void UIPipeline::set_camera(omega::Entity camera, omega::CameraType camera_type)

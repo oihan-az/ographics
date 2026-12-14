@@ -237,6 +237,45 @@ void draw_restore(ImDrawList* draw_list, ImVec2 position, float size, ImU32 colo
     draw_list->AddPolyline(points, 5, color, 0, thickness);
 }
 
+void draw_expanded_view(ImDrawList* draw, ImVec2 center, bool expanded, ImU32 color)
+{
+    constexpr float size = 18.0f;
+
+    const ImVec2 origin{center.x - size * 0.5f, center.y - size * 0.5f};
+
+    IconPath path(draw, origin, size, color);
+
+    // Application outline
+    path.move(3, 4);
+    path.line(21, 4);
+    path.line(21, 20);
+    path.line(3, 20);
+    path.line(3, 4);
+    path.stroke();
+
+    // Main menu bar
+    path.move(3, 8);
+    path.line(21, 8);
+    path.stroke();
+
+    // Show the workspace layout when the action
+    // will restore the editor panels
+    if (expanded)
+    {
+        path.move(8, 8);
+        path.line(8, 16);
+        path.stroke();
+
+        path.move(16, 8);
+        path.line(16, 16);
+        path.stroke();
+
+        path.move(3, 16);
+        path.line(21, 16);
+        path.stroke();
+    }
+}
+
 void draw_disclosure(ImDrawList* draw_list, ImVec2 position, float size, bool opened, ImU32 color)
 {
     IconPath path(draw_list, position, size, color);

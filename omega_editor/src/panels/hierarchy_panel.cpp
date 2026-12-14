@@ -418,9 +418,12 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
         if (selected)
         {
             constexpr float accent_width = 3.0f;
+            constexpr float inset_x = 3.0f;
+            constexpr float inset_y = 5.0f;
 
-            draw->AddRectFilled(ImVec2(row_min.x, row_min.y + 3.0f), ImVec2(row_min.x + accent_width, row_max.y - 3.0f),
-                                ImGui::GetColorU32(ImGuiCol_CheckMark), 1.5f);
+            draw->AddRectFilled(ImVec2(row_min.x + inset_x, row_min.y + inset_y),
+                                ImVec2(row_min.x + inset_x + accent_width, row_max.y - inset_y),
+                                ImGui::GetColorU32(ImGuiCol_CheckMark), accent_width * 0.5f);
         }
 
         float x = content_x;

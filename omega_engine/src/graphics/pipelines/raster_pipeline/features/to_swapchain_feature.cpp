@@ -64,6 +64,11 @@ void ToSwapchain::clear_destination_region()
     m_destination_region.reset();
 }
 
+void ToSwapchain::set_clear_color(const std::array<float, 4>& color)
+{
+    m_clear_color = color;
+}
+
 void ToSwapchain::add_clear_node(orendergraph::RenderGraph& rg)
 {
     m_clear_node = rg.add_node<orendergraph::ClearContext>
@@ -83,7 +88,12 @@ void ToSwapchain::add_clear_node(orendergraph::RenderGraph& rg)
     m_clear_node->set_pre_execute(
     [this](orendergraph::RenderGraph&, ogfx::CommandBuffer&, orendergraph::RenderGraphNode<orendergraph::ClearContext>& node)
     { 
-        node.descriptor().image_index = m_desc.graphics.current_image_index(); 
+        auto& desc = node.descriptor();
+
+        desc.image_index = m_desc.graphics.current_image_index();
+
+        for (size_t i = 0; i < m_clear_color.size(); ++i)
+            desc.color[i] = m_clear_color[i];
     });
 }
 
