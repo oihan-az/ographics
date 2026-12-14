@@ -14,6 +14,9 @@ void draw_omega(ImDrawList* draw_list, ImVec2 position, float size);
 // Window icons
 void draw_fullscreen(ImDrawList* draw, ImVec2 center, bool fullscreen, ImU32 color);
 void draw_chevron(ImDrawList* draw, ImVec2 center, bool down, ImU32 color);
+void draw_minimize(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_maximize(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_restore(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 
 // Utility icons
 void draw_disclosure(ImDrawList* draw_list, ImVec2 position, float size, bool opened, ImU32 color);

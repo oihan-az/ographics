@@ -13,6 +13,10 @@
 
 #include <stdexcept>
 
+#ifdef _WIN32
+#include "backends/win32/window_chrome.hpp"
+#endif
+
 namespace oplatform
 {
 
@@ -40,6 +44,18 @@ Window::Window(const WindowDesc& desc) : m_impl(std::make_unique<Impl>())
         OPLATFORM_LOG_ERROR("Failed to create GLFW window");
         throw std::runtime_error("Failed to create window.");
     }
+
+#ifdef _WIN32
+    if (desc.custom_title_bar && !desc.fullscreen)
+    {
+        m_impl->m_custom_title_bar = win32::install_custom_title_bar(m_impl->m_handle, m_impl->m_title_bar_drag_region);
+
+        if (!m_impl->m_custom_title_bar)
+        {
+            OPLATFORM_LOG_ERROR("Failed to install custom title bar");
+        }
+    }
+#endif
 
     OPLATFORM_LOG("GLFW window created");
 
@@ -88,6 +104,41 @@ uint32_t Window::width() const
 uint32_t Window::height() const
 {
     return m_impl->m_height;
+}
+
+void Window::minimize()
+{
+    glfwIconifyWindow(m_impl->m_handle);
+}
+
+void Window::maximize()
+{
+    glfwMaximizeWindow(m_impl->m_handle);
+}
+
+void Window::restore()
+{
+    glfwRestoreWindow(m_impl->m_handle);
+}
+
+void Window::request_close()
+{
+    glfwSetWindowShouldClose(m_impl->m_handle, GLFW_TRUE);
+}
+
+bool Window::is_maximized() const
+{
+    return glfwGetWindowAttrib(m_impl->m_handle, GLFW_MAXIMIZED) == GLFW_TRUE;
+}
+
+bool Window::has_custom_title_bar() const
+{
+    return m_impl->m_custom_title_bar;
+}
+
+void Window::set_title_bar_drag_region(const TitleBarDragRegion& region)
+{
+    m_impl->m_title_bar_drag_region = region;
 }
 
 } // namespace oplatform

@@ -2,7 +2,7 @@
 
 #include <debug.hpp>
 
-#include <glfw_window.hpp>
+#include <backends/glfw/glfw_window.hpp>
 
 #include <ogfx/instance.hpp>
 

@@ -41,6 +41,17 @@ struct WindowDesc
 
     bool resizable = true;
     bool fullscreen = false;
+
+    bool custom_title_bar = false;
+};
+
+struct TitleBarDragRegion
+{
+    float x = 0.0f;
+    float y = 0.0f;
+
+    float width = 0.0f;
+    float height = 0.0f;
 };
 
 /**
@@ -79,6 +90,16 @@ class Window
     [[nodiscard]] bool should_close() const;
     [[nodiscard]] uint32_t width() const;
     [[nodiscard]] uint32_t height() const;
+
+    void minimize();
+    void maximize();
+    void restore();
+    void request_close();
+
+    [[nodiscard]] bool is_maximized() const;
+    [[nodiscard]] bool has_custom_title_bar() const;
+
+    void set_title_bar_drag_region(const TitleBarDragRegion& region);
 
   private:
     friend class glfw::GLFWAccess;

@@ -30,6 +30,7 @@ int main()
         .title = desc.application_name,
         .resizable = true,
         .fullscreen = false,
+        .custom_title_bar = true,
     };
     desc.max_frames_in_flight = 2;
 

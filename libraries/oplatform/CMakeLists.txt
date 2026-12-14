@@ -40,11 +40,12 @@ endif()
 target_sources(
     oplatform
     PRIVATE
-        src/debug.cpp
-        src/runtime.cpp
-        src/glfw_window.cpp
-        src/glfw_access.cpp
- "src/backends/glfw_file_drop_source.cpp")
+        "src/debug.cpp"
+        "src/backends/glfw/glfw_runtime.cpp"
+        "src/backends/glfw/glfw_window.cpp"
+        "src/backends/glfw/glfw_access.cpp"
+        "src/backends/glfw/glfw_file_drop_source.cpp" 
+        "src/backends/win32/window_chrome.cpp")
 
 find_package(glfw3 CONFIG REQUIRED)
 
@@ -62,10 +63,27 @@ target_link_libraries(
 
 if(OGRAPHICS_API  STREQUAL "VULKAN")
 
-    add_subdirectory(src/backends/vulkan)
+    add_subdirectory(src/backends/glfw/backends/vulkan)
 
 else()
 
     message(FATAL_ERROR "Unsupported OGRAPHICS_API: ${OGRAPHICS_API}")
+
+endif()
+
+if(WIN32)
+
+    target_sources(
+        oplatform
+        PRIVATE
+            src/backends/win32/window_chrome.cpp
+    )
+
+    target_link_libraries(
+        oplatform
+        PRIVATE
+            comctl32
+            user32
+    )
 
 endif()

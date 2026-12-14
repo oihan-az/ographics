@@ -206,6 +206,37 @@ void draw_chevron(ImDrawList* draw, ImVec2 center, bool down, ImU32 color)
     path.stroke();
 }
 
+void draw_minimize(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    draw_list->AddLine(ImVec2(position.x + size * 0.20f, position.y + size * 0.50f),
+                       ImVec2(position.x + size * 0.80f, position.y + size * 0.50f), color, 1.2f);
+}
+
+void draw_maximize(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    draw_list->AddRect(ImVec2(position.x + size * 0.20f, position.y + size * 0.20f),
+                       ImVec2(position.x + size * 0.80f, position.y + size * 0.80f), color, 0.0f, 0, 1.2f);
+}
+
+void draw_restore(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    const float x = position.x;
+    const float y = position.y;
+
+    constexpr float thickness = 1.2f;
+
+    // Front window
+    draw_list->AddRect(ImVec2(x + size * 0.15f, y + size * 0.35f), ImVec2(x + size * 0.65f, y + size * 0.85f), color,
+                       0.0f, 0, thickness);
+
+    // Back window
+    const ImVec2 points[]{ImVec2(x + size * 0.35f, y + size * 0.35f), ImVec2(x + size * 0.35f, y + size * 0.15f),
+                          ImVec2(x + size * 0.85f, y + size * 0.15f), ImVec2(x + size * 0.85f, y + size * 0.65f),
+                          ImVec2(x + size * 0.65f, y + size * 0.65f)};
+
+    draw_list->AddPolyline(points, 5, color, 0, thickness);
+}
+
 void draw_disclosure(ImDrawList* draw_list, ImVec2 position, float size, bool opened, ImU32 color)
 {
     IconPath path(draw_list, position, size, color);

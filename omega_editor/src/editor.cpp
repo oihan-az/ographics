@@ -283,6 +283,9 @@ void Editor::validate_selection()
 
 void Editor::render()
 {
+    auto& window = m_engine.platform().window();
+    window.set_title_bar_drag_region({});
+
     process_file_drops();
 
     begin_preview_frame();
@@ -299,6 +302,9 @@ void Editor::render()
     }
 
     // Main menu bar
+    const ImGuiStyle& style = ImGui::GetStyle();
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(style.FramePadding.x, 8.0f));
+
     if (!m_camera_viewport.fullscreen() && ImGui::BeginMainMenuBar())
     {
         const float icon_size = ImGui::GetFrameHeight();
@@ -383,8 +389,12 @@ void Editor::render()
             }
         }
 
+        m_title_bar.render_window_controls(window);
+
         ImGui::EndMainMenuBar();
     }
+
+    ImGui::PopStyleVar();
 
     // Editor workspace
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -440,6 +450,7 @@ void Editor::render()
     if (m_camera_viewport.fullscreen() || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
     {
         m_assets_panel.clear_file_drop_target();
+        window.set_title_bar_drag_region({});
     }
 }
 
