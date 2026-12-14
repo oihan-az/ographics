@@ -18,6 +18,9 @@ class TabbedPanel : public Panel
     void add_content(PanelContent& content);
     void select_content(const PanelContent& content);
 
+    [[nodiscard]] PanelContent* file_drop_target(double x, double y) const;
+    void clear_file_drop_target();
+
   protected:
     void render_content() override;
 
@@ -25,6 +28,10 @@ class TabbedPanel : public Panel
     std::vector<PanelContent*> m_contents;
     const PanelContent* m_requested_content = nullptr;
     const PanelContent* m_selected_content = nullptr;
+
+    PanelContent* m_file_drop_content = nullptr;
+    PanelBounds m_file_drop_bounds;
+    void record_file_drop_target(PanelContent& content);
 };
 
 } // namespace omega_editor

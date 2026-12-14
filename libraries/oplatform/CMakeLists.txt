@@ -44,7 +44,7 @@ target_sources(
         src/runtime.cpp
         src/glfw_window.cpp
         src/glfw_access.cpp
-)
+ "src/backends/glfw_file_drop_source.cpp")
 
 find_package(glfw3 CONFIG REQUIRED)
 

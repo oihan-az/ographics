@@ -283,6 +283,8 @@ void Editor::validate_selection()
 
 void Editor::render()
 {
+    process_file_drops();
+
     begin_preview_frame();
 
     validate_selection();
@@ -432,6 +434,13 @@ void Editor::render()
     // Editor status bar
     if (!m_camera_viewport.fullscreen())
         render_status_bar(status_bounds);
+
+    render_import_errors();
+
+    if (m_camera_viewport.fullscreen() || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
+    {
+        m_assets_panel.clear_file_drop_target();
+    }
 }
 
 void Editor::render_previews()
@@ -564,6 +573,119 @@ const CameraViewport& Editor::camera_viewport() const
 bool Editor::camera_changed() const
 {
     return m_camera_changed;
+}
+
+void Editor::process_file_drops()
+{
+    auto batch = m_file_drops.take_events();
+
+    if (batch.capture_failed)
+    {
+        m_import_errors.emplace_back("One or more dropped file paths "
+                                     "could not be captured.");
+
+        m_open_import_errors = true;
+    }
+
+    for (const auto& event : batch.events)
+    {
+        PanelContent* target = m_assets_panel.file_drop_target(event.x, event.y);
+
+        if (!target)
+            continue;
+
+        for (const auto& path : event.paths)
+        {
+            try
+            {
+                if (target == &m_texture_assets_content)
+                {
+                    const auto handle = m_asset_importer.import_texture(path);
+
+                    m_texture_assets_content.select(handle);
+                }
+                else if (target == &m_mesh_assets_content)
+                {
+                    const auto handles = m_asset_importer.import_meshes(path);
+
+                    if (!handles.empty())
+                    {
+                        m_mesh_assets_content.select(handles.back());
+                    }
+                }
+                else if (target == &m_model_assets_content)
+                {
+                    const auto handle = m_asset_importer.import_model(path);
+
+                    m_model_assets_content.select(handle);
+                }
+                else
+                {
+                    throw std::runtime_error("This asset panel does not " "support file imports");
+                }
+
+                m_assets_panel.select_content(*target);
+            }
+            catch (const std::exception& exception)
+            {
+                const auto utf8 = path.filename().u8string();
+                const std::string filename(utf8.begin(), utf8.end());
+                m_import_errors.push_back(filename + ": " + exception.what());
+                m_open_import_errors = true;
+            }
+        }
+    }
+
+    // The following editor render will publish
+    // the drop region for the next frame
+    m_assets_panel.clear_file_drop_target();
+}
+
+void Editor::render_import_errors()
+{
+    if (m_open_import_errors)
+    {
+        ImGui::OpenPopup("Asset Import");
+
+        m_open_import_errors = false;
+    }
+
+    if (!ImGui::BeginPopupModal("Asset Import", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        return;
+    }
+
+    ImGui::TextUnformatted("Some files could not be imported.");
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    ImGui::BeginChild(
+        "##ImportErrors",
+        ImVec2(500.0f, std::min(240.0f, std::max(64.0f, static_cast<float>(m_import_errors.size()) * 64.0f))),
+        ImGuiChildFlags_Borders);
+
+    for (size_t i = 0; i < m_import_errors.size(); ++i)
+    {
+        if (i > 0)
+            ImGui::Separator();
+
+        ImGui::TextWrapped("%s", m_import_errors[i].c_str());
+    }
+
+    ImGui::EndChild();
+
+    ImGui::Spacing();
+
+    if (ImGui::Button("Close", ImVec2(100.0f, 0.0f)))
+    {
+        m_import_errors.clear();
+
+        ImGui::CloseCurrentPopup();
+    }
+
+    ImGui::EndPopup();
 }
 
 void Editor::create_editor_camera() 

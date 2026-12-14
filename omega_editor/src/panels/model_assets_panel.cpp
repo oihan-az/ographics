@@ -3,6 +3,7 @@
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/model_drag_drop.hpp>
+#include <omega_editor/widgets/asset_import.hpp>
 
 #include <omega/model/model_system.hpp>
 
@@ -59,6 +60,12 @@ void ModelAssetsPanel::render()
     ImGui::Spacing();
 
     m_browser.render_toolbar();
+
+    ImGui::Spacing();
+
+    widgets::render_asset_import_hint(omega::AssetFileType::Model);
+
+    ImGui::Spacing();
 
     const auto items = collect_assets();
 

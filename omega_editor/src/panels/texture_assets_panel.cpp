@@ -9,7 +9,7 @@
 #include <omega/rendering/asset_consumer.hpp>
 #include <omega_editor/rendering/asset_consumer.hpp>
 #include <omega_editor/widgets/asset_status.hpp>
-
+#include <omega_editor/widgets/asset_import.hpp>
 
 #include <imgui.h>
 
@@ -55,6 +55,10 @@ void TextureAssetsPanel::render()
     ImGui::Spacing();
 
     render_toolbar(selected);
+
+    ImGui::Spacing();
+
+    widgets::render_asset_import_hint(omega::AssetFileType::Texture);
 
     ImGui::Spacing();
 

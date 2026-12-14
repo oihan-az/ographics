@@ -71,7 +71,7 @@ target_sources(
         src/graphics/performance/gpu_memory_monitor.cpp
 
         src/loader/loader.cpp
-        src/assets/assimp/assimp_model_importer.cpp
+        "src/assets/assimp/assimp_importer.cpp"
         src/assets/texture_loader.cpp
 
         src/model/model_system.cpp
@@ -82,7 +82,7 @@ target_sources(
         src/shadows/atlas/shadow_atlas_manager.cpp
         src/shadows/atlas/shadow_view_range_table.cpp
         src/shadows/atlas/shadow_change_journal.cpp
- "src/graphics/assets/loading/cpu_load_workers.cpp")
+ "src/graphics/assets/loading/cpu_load_workers.cpp" "src/assets/asset_file_importer.cpp")
 
 find_package(Threads REQUIRED)
 find_package(assimp CONFIG REQUIRED)

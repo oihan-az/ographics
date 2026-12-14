@@ -1,5 +1,9 @@
 #include <omega/assets/texture_loader.hpp>
 
+#ifdef _WIN32
+#define STBI_WINDOWS_UTF8
+#endif
+
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
@@ -176,7 +180,8 @@ bool create_texture_asset(void* pixels, int width, int height, int channels, Pix
 
 bool TextureLoader::load(const std::filesystem::path& path, TextureAsset& texture)
 {
-    const std::string filename = path.string();
+    const auto utf8 = path.u8string();
+    const std::string filename(utf8.begin(), utf8.end());
 
     int width = 0;
     int height = 0;

@@ -2,6 +2,7 @@
 
 #include <omega/assets/imported_model.hpp>
 #include <omega/assets/texture_loader.hpp>
+#include <omega/assets/mesh_importer.hpp>
 #include <omega/mesh/vertex.hpp>
 
 #include <assimp/Importer.hpp>
@@ -19,6 +20,23 @@ namespace omega
 
 namespace
 {
+
+const aiScene* read_scene(Assimp::Importer& importer, const std::filesystem::path& path)
+{
+    constexpr unsigned int flags = aiProcess_Triangulate | aiProcess_GenSmoothNormals | aiProcess_CalcTangentSpace |
+                                   aiProcess_JoinIdenticalVertices | aiProcess_FindInstances |
+                                   aiProcess_ValidateDataStructure;
+
+    const auto utf8 = path.u8string();
+    const std::string filename(utf8.begin(), utf8.end());
+    const aiScene* scene = importer.ReadFile(filename, flags);
+    if (!scene || (scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE) || !scene->mRootNode)
+    {
+        throw std::runtime_error("Failed to import '" + filename + "': " + importer.GetErrorString());
+    }
+
+    return scene;
+}
 
 Vector3 to_vector3(const aiVector3D& value)
 {
@@ -369,18 +387,7 @@ ImportedModel ModelImporter::import(const std::filesystem::path& path)
 {
     Assimp::Importer importer;
 
-    constexpr unsigned int flags = aiProcess_Triangulate | 
-                                   aiProcess_GenSmoothNormals | 
-                                   aiProcess_CalcTangentSpace |
-                                   aiProcess_JoinIdenticalVertices | 
-                                   aiProcess_FindInstances |
-                                   aiProcess_ValidateDataStructure;
-
-    const aiScene* scene = importer.ReadFile(path.string(), flags);
-    if (!scene || (scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE) || !scene->mRootNode)
-    {
-        throw std::runtime_error("Failed to import model '" + path.string() + "': " + importer.GetErrorString());
-    }
+    const aiScene* scene = read_scene(importer, path);
 
     ImportedModel result;
     result.name = path.stem().string();
@@ -444,6 +451,28 @@ ImportedModel ModelImporter::import(const std::filesystem::path& path)
     };
 
     result.root_nodes.push_back(convert_node(*scene->mRootNode));
+
+    return result;
+}
+
+std::vector<ImportedGeometry> MeshImporter::import(const std::filesystem::path& path)
+{
+    Assimp::Importer importer;
+
+    const aiScene* scene = read_scene(importer, path);
+
+    std::vector<ImportedGeometry> result;
+    result.reserve(scene->mNumMeshes);
+
+    for (uint32_t i = 0; i < scene->mNumMeshes; ++i)
+    {
+        auto mesh = convert_mesh(*scene->mMeshes[i]);
+        for (auto& primitive : mesh.primitives)
+            result.push_back({mesh.name, std::move(primitive.mesh)});
+    }
+
+    if (result.empty())
+        throw std::runtime_error("File contains no mesh geometry");
 
     return result;
 }
