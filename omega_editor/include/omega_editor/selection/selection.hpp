@@ -4,6 +4,7 @@
 #include <omega/core/entity/entity.hpp>
 #include <omega/texture/texture_handle.hpp>
 #include <omega/mesh/mesh_handle.hpp>
+#include <omega/model/model_handle.hpp>
 
 #include <omega_editor/widgets/asset_browser.hpp>
 
@@ -25,7 +26,8 @@ using Selection = std::variant<
     omega::Entity,
     omega::TextureHandle,
     MaterialSelection,
-    omega::MeshHandle>;
+    omega::MeshHandle,
+    omega::ModelHandle>;
 
 class EditorSelection
 {

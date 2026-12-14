@@ -28,9 +28,11 @@ class RenderedThumbnailCache
   public:
     using Key = widgets::AssetBrowserKey;
     using Configure = std::function<bool(PreviewPipeline&, const Key&)>;
+    using Validate = std::function<bool(const Key&)>;
+    using Revision = std::function<uint64_t(const Key&)>;
 
     RenderedThumbnailCache(omega::GraphicsSystem&, ImGuiLayer&);
-    void register_type(std::type_index, Configure);
+    void register_type(std::type_index type, Configure configure, Validate validate = {}, Revision revision = {});
     std::optional<ImTextureID> get_thumbnail(const Key&, bool priority = false);
     void begin_frame(uint32_t frame_slot);
     bool prepare_render(PreviewPipeline&, omega::AssetUsageContext&);
@@ -38,16 +40,24 @@ class RenderedThumbnailCache
     void clear(PreviewPipeline&);
 
   private:
+    struct Handler
+    {
+        Configure configure;
+        Validate validate;
+        Revision revision;
+    };
+
     struct Pending
     {
         Key key;
         uint64_t revision;
         std::unique_ptr<ThumbnailImage> image;
     };
+
     omega::GraphicsSystem& m_graphics;
     ImGuiLayer& m_imgui;
     ThumbnailCache<Key, widgets::AssetBrowserKeyHash> m_cache;
-    std::unordered_map<std::type_index, Configure> m_handlers;
+    std::unordered_map<std::type_index, Handler> m_handlers;
     std::vector<std::optional<Pending>> m_pending;
     std::optional<Pending> m_prepared;
     std::optional<Key> m_priority;

@@ -14,13 +14,15 @@ class MeshInspector;
 class TextureInspector;
 class MaterialInspector;
 class EditorCameraInspector;
+class ModelInspector;
 
 class InspectorPanel : public PanelContent
 {
   public:
     InspectorPanel(const EditorSelection& selection, const omega::Entity& camera_entity,
                    EntityInspector& entity_inspector, EditorCameraInspector& camera_inspector,
-                   MeshInspector& mesh_inspector, TextureInspector& texture_inspector, MaterialInspector& material_inspector);
+                   MeshInspector& mesh_inspector, TextureInspector& texture_inspector,
+                   MaterialInspector& material_inspector, ModelInspector& model_inspector);
 
     const char* title() const override;
 
@@ -36,6 +38,7 @@ class InspectorPanel : public PanelContent
     MeshInspector& m_mesh_inspector;
     TextureInspector& m_texture_inspector;
     MaterialInspector& m_material_inspector;
+    ModelInspector& m_model_inspector;
 
     std::optional<omega::Entity> m_last_entity;
 

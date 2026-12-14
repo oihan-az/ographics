@@ -40,6 +40,15 @@ struct LoadedModel
     std::vector<ImportedNode> nodes;
     std::vector<uint32_t> root_nodes;
     std::vector<AssetId> references;
+
+    size_t primitive_count() const
+    {
+        size_t count = 0;
+        for (const auto& mesh : meshes)
+            count += mesh.primitives.size();
+
+        return count;
+    }
 };
 
 class ModelSystem
@@ -58,7 +67,19 @@ class ModelSystem
 
     const LoadedModel* get(ModelHandle model) const;
 
-    bool instantiate(ModelHandle model, Entity& root);
+    bool instantiate(ModelHandle model, Entity& root, Entity parent = {});
+
+    template <typename F> void for_each(F&& callback) const
+    {
+        for (size_t i = 0; i < m_models.size(); ++i)
+        {
+            const auto& slot = m_models[i];
+            if (!slot.occupied)
+                continue;
+
+            callback(ModelHandle{static_cast<uint32_t>(i), slot.generation}, slot.model);
+        }
+    }
 
   private:
     struct ModelSlot

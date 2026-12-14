@@ -1,13 +1,14 @@
 #include <omega/graphics/graphics_system.hpp>
+#include <omega_editor/rendering/model_preview.hpp>
 #include <omega_editor/rendering/preview_pipeline.hpp>
 
-#include <omega/material/materials/opaque_material_gpu_traits.hpp>
 #include <omega/core/math/angle.hpp>
+#include <omega/material/materials/opaque_material_gpu_traits.hpp>
 #include <omega/mesh/vertex.hpp>
 
-#include <ogfx/commands/transfer_commands.hpp>
-#include <ogfx/commands/barrier_commands.hpp>
 #include <ogfx/command_buffer.hpp>
+#include <ogfx/commands/barrier_commands.hpp>
+#include <ogfx/commands/transfer_commands.hpp>
 
 #include <algorithm>
 #include <array>
@@ -23,11 +24,10 @@ namespace omega_editor
 namespace
 {
 
-std::optional<omega::Matrix4> make_mesh_preview_model(const omega::MeshMetadata& mesh)
+std::optional<omega::Matrix4> make_preview_normalization(const omega::MeshBounds& bounds)
 {
-    if (!mesh.bounds) return std::nullopt;
-    const auto& minimum = mesh.bounds->minimum;
-    const auto& maximum = mesh.bounds->maximum;
+    const auto& minimum = bounds.minimum;
+    const auto& maximum = bounds.maximum;
 
     std::array<double, 3> center{};
     std::array<double, 3> half_extent{};
@@ -103,7 +103,6 @@ void PreviewPipeline::setup(PreviewPipelineDesc& desc)
 {
     m_graphics = &desc.graphics;
 
-
     m_sphere_mesh = desc.graphics.sphere_mesh();
 
     m_mesh = m_sphere_mesh;
@@ -175,14 +174,22 @@ void PreviewPipeline::setup(PreviewPipelineDesc& desc)
         .view_pose = [this]() { return m_view_pose; },
 
         .render_items =
-            [this, &graphics = desc.graphics](std::vector<omega::RenderItem<omega::PbrOpaqueMaterial>>& items)
+            [this](std::vector<omega::RenderItem<omega::PbrOpaqueMaterial>>& items)
         {
+            if (!m_model_items.empty())
+            {
+                items.insert(items.end(), m_model_items.begin(), m_model_items.end());
+
+                return;
+            }
+
             if (m_mesh.is_valid() && m_material.is_valid())
+            {
                 items.push_back({m_mesh, m_material, m_model});
+            }
         },
 
-        .clear_color = {0.0f, 0.0f, 0.0f, 0.0f}
-    };
+        .clear_color = {0.0f, 0.0f, 0.0f, 0.0f}};
 
     m_pbr_opaque_feature = &add_feature<omega::PbrOpaqueRenderFeature>(pbr_desc, "PBR Opaque");
 
@@ -191,7 +198,6 @@ void PreviewPipeline::setup(PreviewPipelineDesc& desc)
     rg.add_explicit_dependency(m_light_data_feature->node(), m_pbr_opaque_feature->node());
 
     rg.add_explicit_dependency(m_shadow_data_feature->node(), m_pbr_opaque_feature->node());
-
 
     add_copy_node();
 }
@@ -212,16 +218,25 @@ bool PreviewPipeline::supports_mesh_preview(omega::MeshHandle mesh) const
 {
     const auto* data = m_graphics ? m_graphics->assets().metadata(mesh) : nullptr;
     return data && data->bounds && data->vertex_count &&
-        omega::same_layout(data->vertex_input, omega::standard_vertex_layout());
+           omega::same_layout(data->vertex_input, omega::standard_vertex_layout());
 }
 
 bool PreviewPipeline::set_mesh_preview(omega::MeshHandle mesh)
 {
-    if (!supports_mesh_preview(mesh)) return false;
-    const auto model = make_mesh_preview_model(*m_graphics->assets().metadata(mesh));
-    if (!model) return false;
+    if (!supports_mesh_preview(mesh))
+        return false;
+
+    const auto* metadata = m_graphics->assets().metadata(mesh);
+    const auto model = make_preview_normalization(*metadata->bounds);
+    if (!model)
+        return false;
+
+    m_model_items.clear();
+
     m_mesh = mesh;
+
     m_model = *model;
+
     return true;
 }
 
@@ -233,7 +248,10 @@ void PreviewPipeline::prepare(omega::AssetUsageContext& usage)
 bool PreviewPipeline::prepare_preview(omega::AssetUsageContext& usage, omega::AssetPriority priority)
 {
     m_pbr_opaque_feature->prepare(usage, {priority, false});
-    m_has_render_item = m_pbr_opaque_feature->has_prepared_draws();
+
+    const size_t expected_draws = m_model_items.empty() ? 1 : m_model_items.size();
+    m_has_render_item = m_pbr_opaque_feature->prepared_draw_count() == expected_draws;
+
     return m_has_render_item;
 }
 
@@ -270,9 +288,35 @@ void PreviewPipeline::setup_camera()
 
 void PreviewPipeline::set_mesh(omega::MeshHandle mesh)
 {
+    m_model_items.clear();
+
     m_mesh = mesh;
 
     m_model = omega::Matrix4{1.0f};
+}
+
+bool PreviewPipeline::set_model_preview(const omega::LoadedModel& model)
+{
+    if (!m_graphics)
+        return false;
+
+    auto preview = build_model_preview(model, m_graphics->assets());
+    if (!preview)
+        return false;
+
+    const auto normalization = make_preview_normalization(preview->bounds);
+
+    if (!normalization)
+        return false;
+
+    for (auto& item : preview->items)
+    {
+        item.model = *normalization * item.model;
+    }
+
+    m_model_items = std::move(preview->items);
+
+    return true;
 }
 
 orendergraph::ResourceHandle<ogfx::Image> PreviewPipeline::out_image() const
@@ -289,26 +333,13 @@ void PreviewPipeline::add_copy_node()
 {
     auto& rg = render_graph();
 
-    auto* node = rg.add_node<orendergraph::ResourceSetContext>
-    (
-        "Preview Copy",
-        [this](orendergraph::RenderGraph& graph, orendergraph::ResourceSetContext::Desc&)
-        {
-            graph.read(
-                out_image(),
-                ogfx::ImageState::TransferSrc,
-                {ogfx::ImageAspect::Color});
-        }
-    );
+    auto* node = rg.add_node<orendergraph::ResourceSetContext>(
+        "Preview Copy", [this](orendergraph::RenderGraph& graph, orendergraph::ResourceSetContext::Desc&)
+        { graph.read(out_image(), ogfx::ImageState::TransferSrc, {ogfx::ImageAspect::Color}); });
 
-    node->set_execute
-    (
-        [this](orendergraph::RenderGraph& graph, ogfx::CommandBuffer& cmd,
-               orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>&)
-        {
-            copy_output(graph, cmd);
-        }
-    );
+    node->set_execute([this](orendergraph::RenderGraph& graph, ogfx::CommandBuffer& cmd,
+                             orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>&)
+                      { copy_output(graph, cmd); });
 }
 
 void PreviewPipeline::copy_output(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd)

@@ -106,7 +106,7 @@ int main()
 
     // Editor
     omega_editor::ImGuiLayer imgui_layer;
-    omega_editor::Editor editor(engine);
+    omega_editor::Editor editor(engine, models);
     editor.initialize();
 
     // Renderer

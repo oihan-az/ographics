@@ -12,11 +12,19 @@
 #include <omega/graphics/render_extent.hpp>
 #include <omega/graphics/render_view.hpp>
 #include <omega/graphics/render_view_pose.hpp>
+#include <omega/graphics/render_item.hpp>
 
 #include <omega/mesh/mesh_handle.hpp>
 
 #include <omega/material/materials/opaque_material.hpp>
 #include <omega/material/materials/pbr_opaque_material.hpp>
+
+#include <vector>
+
+namespace omega
+{
+struct LoadedModel;
+} // namespace omega
 
 namespace omega_editor
 {
@@ -37,6 +45,7 @@ class PreviewPipeline : public omega::AssetPreparedPipeline
 
     void set_material(omega::MaterialHandle<omega::PbrOpaqueMaterial> material);
     void set_mesh(omega::MeshHandle mesh);
+    bool set_model_preview(const omega::LoadedModel& model);
 
     void set_material_preview(omega::MaterialHandle<omega::PbrOpaqueMaterial> material);
     bool set_mesh_preview(omega::MeshHandle mesh);
@@ -60,6 +69,8 @@ class PreviewPipeline : public omega::AssetPreparedPipeline
     omega::MeshHandle m_sphere_mesh;
 
     omega::Matrix4 m_model{1.0f};
+
+    std::vector<omega::RenderItem<omega::PbrOpaqueMaterial>> m_model_items;
 
     omega::RenderExtent m_extent{256, 256};
 

@@ -19,6 +19,8 @@
 #include <omega_editor/panels/texture_assets_panel.hpp>
 #include <omega_editor/panels/material_assets_panel.hpp>
 #include <omega_editor/panels/asset_settings_panel.hpp>
+#include <omega_editor/panels/model_assets_panel.hpp>
+#include <omega_editor/inspectors/model_inspector.hpp>
 
 #include <omega_editor/inspectors/entity_inspector.hpp>
 #include <omega_editor/inspectors/mesh_inspector.hpp>
@@ -53,6 +55,11 @@ namespace orenderer
 class RenderPipeline;
 } // namespace orenderer
 
+namespace omega
+{
+class ModelSystem;
+} // namespace omega
+
 namespace omega_editor
 {
 
@@ -64,7 +71,7 @@ class TextureThumbnailCache;
 class Editor
 {
   public:
-    Editor(omega::Engine& engine);
+    Editor(omega::Engine& engine, omega::ModelSystem& models);
     ~Editor();
 
     void initialize();
@@ -83,6 +90,7 @@ class Editor
 
   private:
     omega::Engine& m_engine;
+    omega::ModelSystem& m_models;
 
     // Preview rendering
     struct PreviewFrame
@@ -105,7 +113,6 @@ class Editor
     omega::MaterialHandle<omega::OpaqueMaterial> m_mesh_preview_opaque;
     omega::MaterialHandle<omega::PbrOpaqueMaterial> m_mesh_preview_material;
     void initialize_mesh_preview_material();
-
 
     void begin_preview_frame();
 
@@ -139,18 +146,20 @@ class Editor
     EditorCameraController m_editor_camera_controller;
     void update_editor_camera();
 
-    HierarchyPanel m_hierarchy_content{m_engine, m_selection, m_camera_entity, m_component_editors};
+    HierarchyPanel m_hierarchy_content{m_engine, m_models, m_selection, m_camera_entity, m_component_editors};
     EntityInspector m_entity_inspector{m_engine, m_component_editors};
     MeshInspector m_mesh_inspector{m_engine.graphics().assets()};
     TextureInspector m_texture_inspector{m_engine.graphics().assets()};
     MaterialInspector m_material_inspector{m_engine.graphics().assets()};
+    ModelInspector m_model_inspector{m_models};
     EditorCameraInspector m_camera_inspector{m_engine, m_editor_camera_controls, m_component_editors};
-    InspectorPanel m_inspector_content{m_selection, m_camera_entity, m_entity_inspector, m_camera_inspector, m_mesh_inspector, m_texture_inspector, m_material_inspector};
+    InspectorPanel m_inspector_content{m_selection,      m_camera_entity,     m_entity_inspector,   m_camera_inspector, m_mesh_inspector, m_texture_inspector, m_material_inspector, m_model_inspector};
     PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(), m_engine.graphics().gpu_memory_monitor(), m_engine.graphics().assets()};
     RenderFeaturesPanel m_render_features_content{m_render_feature_editors};
     MeshAssetsPanel m_mesh_assets_content{m_engine.graphics().assets(), m_selection};
     TextureAssetsPanel m_texture_assets_content{m_engine.graphics().assets(), m_selection};
     MaterialAssetsPanel m_material_assets_content{m_engine.graphics().assets(), m_material_editors, m_selection};
+    ModelAssetsPanel m_model_assets_content{m_models, m_selection};
     AssetSettingsPanel m_asset_settings_content{m_engine.graphics().assets()};
 
     void render_panels(const PanelBounds& work_area);

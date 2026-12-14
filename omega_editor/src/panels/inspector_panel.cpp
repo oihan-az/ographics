@@ -5,6 +5,7 @@
 #include <omega_editor/inspectors/material_inspector.hpp>
 #include <omega_editor/inspectors/texture_inspector.hpp>
 #include <omega_editor/inspectors/editor_camera_inspector.hpp>
+#include <omega_editor/inspectors/model_inspector.hpp>
 
 #include <omega_editor/ui/fonts.hpp>
 
@@ -17,10 +18,12 @@ namespace omega_editor
 
 InspectorPanel::InspectorPanel(const EditorSelection& selection, const omega::Entity& camera_entity,
                                EntityInspector& entity_inspector, EditorCameraInspector& camera_inspector,
-                               MeshInspector& mesh_inspector, TextureInspector& texture_inspector, MaterialInspector& material_inspector)
+                               MeshInspector& mesh_inspector, TextureInspector& texture_inspector,
+                               MaterialInspector& material_inspector, ModelInspector& model_inspector)
     : m_selection(selection), m_camera_entity(camera_entity), m_entity_inspector(entity_inspector),
       m_camera_inspector(camera_inspector), 
-      m_mesh_inspector(mesh_inspector), m_texture_inspector(texture_inspector), m_material_inspector(material_inspector)
+      m_mesh_inspector(mesh_inspector), m_texture_inspector(texture_inspector), 
+      m_material_inspector(material_inspector), m_model_inspector(model_inspector)
 {
 }
 
@@ -101,6 +104,18 @@ void InspectorPanel::render()
         m_material_inspector.render(material->key);
 
         ImGui::PopID();
+        return;
+    }
+
+    // Model
+    if (const auto* model = std::get_if<omega::ModelHandle>(&selection))
+    {
+        ImGui::PushID("ModelInspector");
+
+        m_model_inspector.render(*model);
+
+        ImGui::PopID();
+
         return;
     }
 

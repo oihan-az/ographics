@@ -70,6 +70,7 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
     void on_swapchain_recreated(orenderer::RenderFeatureContext& ctx) override;
 
     void prepare(AssetUsageContext&, AssetRequest request = {});
+    size_t prepared_draw_count() const { return m_prepared.size(); }
     bool has_prepared_draws() const { return !m_prepared.empty(); }
 
     void set_view_provider(std::function<RenderView()> view, std::function<RenderViewPose()> pose);

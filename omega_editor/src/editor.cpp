@@ -14,6 +14,7 @@
 #include <omega/engine/engine.hpp>
 #include <omega/transform/transform.hpp>
 #include <omega/camera/camera.hpp>
+#include <omega/model/model_system.hpp>
 
 #include <omega_editor/rendering/preview_pipeline.hpp>
 #include <omega_editor/assets/texture_thumbnail_cache.hpp>
@@ -51,8 +52,8 @@ void draw_viewport_outline(const omega_editor::ViewportRect& rect)
 namespace omega_editor
 {
 
-Editor::Editor(omega::Engine& engine)
-    : m_engine(engine), m_preview_renderer(engine.graphics().physical_device(), engine.graphics().device(),
+Editor::Editor(omega::Engine& engine, omega::ModelSystem& models)
+    : m_engine(engine), m_models(models), m_preview_renderer(engine.graphics().physical_device(), engine.graphics().device(),
                                            engine.graphics().resource_allocator()),
       m_camera_viewport(engine.components()), m_viewport_toolbar(engine.components(), m_camera_entity)
 {
@@ -89,6 +90,7 @@ void Editor::initialize()
     m_assets_panel.add_content(m_mesh_assets_content);
     m_assets_panel.add_content(m_texture_assets_content);
     m_assets_panel.add_content(m_material_assets_content);
+    m_assets_panel.add_content(m_model_assets_content);
 
     // Thumbnail providers
     const auto mesh_thumbnail =
@@ -268,6 +270,14 @@ void Editor::validate_selection()
         {
             m_selection.clear();
         }
+    }
+
+    if (const auto* model = std::get_if<omega::ModelHandle>(&selection))
+    {
+        if (!m_models.is_valid(*model))
+            m_selection.clear();
+
+        return;
     }
 }
 
@@ -478,6 +488,7 @@ void Editor::set_imgui_layer(ImGuiLayer& imgui)
             pipeline.set_material(m_mesh_preview_material);
             return true;
         });
+
     m_rendered_thumbnails->register_type(typeid(omega::MaterialHandle<omega::PbrOpaqueMaterial>),
         [](PreviewPipeline& pipeline, const widgets::AssetBrowserKey& key)
         {
@@ -485,12 +496,59 @@ void Editor::set_imgui_layer(ImGuiLayer& imgui)
             return true;
         });
 
+    m_rendered_thumbnails->register_type(typeid(omega::ModelHandle),
+
+        // Preview configuration
+        [this](PreviewPipeline& pipeline, const widgets::AssetBrowserKey& key)
+        {
+            const omega::ModelHandle handle{key.index, key.generation};
+
+            const auto* model = m_models.get(handle);
+
+            return model && pipeline.set_model_preview(*model);
+        },
+
+        // Model validity
+        [this](const widgets::AssetBrowserKey& key) { return m_models.is_valid({key.index, key.generation}); },
+
+        // Model content revision
+        [this](const widgets::AssetBrowserKey& key) -> uint64_t
+        {
+            const auto* model = m_models.get({key.index, key.generation});
+            if (!model)
+                return 0;
+
+            const auto& assets = m_engine.graphics().assets();
+
+            uint64_t revision = 1;
+
+            const auto combine = [&](omega::AssetId id)
+            {
+                const uint64_t value = assets.dependency_revision(id);
+                revision ^= value + omega::AssetIdHash{}(id) + 0x9e3779b97f4a7c15ull + (revision << 6) + (revision >> 2);
+            };
+
+            for (const auto& mesh : model->meshes)
+            {
+                for (const auto& primitive : mesh.primitives)
+                {
+                    combine(omega::AssetId::from(primitive.mesh));
+
+                    combine(omega::AssetId::from(primitive.material));
+                }
+            }
+
+            return revision;
+        });
+
     m_texture_assets_content.set_thumbnail_cache(*m_texture_thumbnails);
     m_material_assets_content.set_texture_thumbnail_cache(*m_texture_thumbnails);
     m_material_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
+    m_model_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
     m_mesh_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
     m_texture_inspector.set_thumbnail_cache(*m_texture_thumbnails);
     m_mesh_inspector.set_thumbnail_cache(*m_rendered_thumbnails);
+    m_model_inspector.set_thumbnail_cache(*m_rendered_thumbnails);
 }
 
 omega::Entity Editor::editor_camera() const

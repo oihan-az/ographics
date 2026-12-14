@@ -41,6 +41,9 @@ target_sources(
         "src/panels/performance_panel.cpp"
         "src/panels/texture_assets_panel.cpp"
         "src/panels/material_assets_panel.cpp"
+        "src/panels/model_assets_panel.cpp"
+        "src/inspectors/model_inspector.cpp"
+        "src/rendering/model_preview.cpp"
 
         "src/icons/icons.cpp"
         "src/gizmos/transform_gizmo.cpp"

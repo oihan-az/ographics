@@ -20,19 +20,39 @@ RenderedThumbnailCache::RenderedThumbnailCache(omega::GraphicsSystem& graphics, 
     : m_graphics(graphics), m_imgui(imgui), m_cache(graphics.max_frames_in_flight(), 256, 120),
       m_pending(graphics.max_frames_in_flight()) {}
 
-void RenderedThumbnailCache::register_type(std::type_index type, Configure configure)
+void RenderedThumbnailCache::register_type(std::type_index type, Configure configure, Validate validate, Revision revision)
 {
-    if (configure) m_handlers.emplace(type, std::move(configure));
+    if (!configure)
+        return;
+
+    if (!validate)
+    {
+        validate = [this](const Key& key)
+        { return m_graphics.assets().inspect(omega::AssetId{key.type, key.index, key.generation}) != nullptr; };
+    }
+
+    if (!revision)
+    {
+        revision = [this](const Key& key)
+        { return m_graphics.assets().dependency_revision({key.type, key.index, key.generation}); };
+    }
+
+    m_handlers.insert_or_assign(type, Handler{std::move(configure), std::move(validate), std::move(revision)});
 }
 
 bool RenderedThumbnailCache::valid(const Key& key) const
 {
-    return m_handlers.contains(key.type) && m_graphics.assets().inspect(omega::AssetId{key.type, key.index, key.generation});
+    const auto it = m_handlers.find(key.type);
+    return it != m_handlers.end() && it->second.validate(key);
 }
 
 uint64_t RenderedThumbnailCache::revision(const Key& key) const
 {
-    return m_graphics.assets().dependency_revision({key.type, key.index, key.generation});
+    const auto it = m_handlers.find(key.type);
+    if (it == m_handlers.end())
+        return 0;
+
+    return it->second.revision(key);
 }
 
 bool RenderedThumbnailCache::pending(const Key& key) const
@@ -81,7 +101,7 @@ bool RenderedThumbnailCache::prepare_render(PreviewPipeline& pipeline, omega::As
     const auto attempt = [&](const Key& key, bool priority)
     {
         const uint64_t content = revision(key);
-        if (!m_handlers.at(key.type)(pipeline, key))
+        if (!m_handlers.at(key.type).configure(pipeline, key))
         {
             m_cache.mark_unsupported(key);
             return false;

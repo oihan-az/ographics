@@ -173,13 +173,18 @@ const LoadedModel* ModelSystem::get(ModelHandle model) const
     return &m_models[model.index].model;
 }
 
-bool ModelSystem::instantiate(ModelHandle model, Entity& root)
+bool ModelSystem::instantiate(ModelHandle model, Entity& root, Entity parent)
 {
+    root = Entity{};
+
     const LoadedModel* imported_model = get(model);
     if (!imported_model)
         return false;
 
-    root = Entity{};
+    if (parent.is_valid() && !m_entities.is_alive(parent))
+    {
+        return false;
+    }
 
     if (imported_model->nodes.empty() || imported_model->root_nodes.empty())
         return false;
@@ -338,11 +343,23 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root)
         return false;
     }
 
-    root = node_entities[root_index];
+    const Entity instance_root = node_entities[root_index];
 
-    // Identify the model instance by its imported model name
     if (!imported_model->name.empty())
-        set_entity_name(root, m_components, imported_model->name);
+    {
+        set_entity_name(instance_root, m_components, imported_model->name);
+    }
+
+    if (parent.is_valid())
+    {
+        if (!m_hierarchy.set_parent(instance_root, parent, HierarchyTransformMode::KeepLocal))
+        {
+            rollback();
+            return false;
+        }
+    }
+
+    root = instance_root;
 
     return true;
 }

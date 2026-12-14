@@ -2,12 +2,14 @@
 #include <omega_editor/panels/hierarchy_panel.hpp>
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/component_editor/component_editor_registry.hpp>
+#include <omega_editor/widgets/model_drag_drop.hpp>
 
 #include <omega/core/entity/entity_system.hpp>
 #include <omega/core/name/entity_name.hpp>
 #include <omega/core/hierarchy/hierarchy_system.hpp>
 #include <omega/core/component/component_system.hpp>
 #include <omega/engine/engine.hpp>
+#include <omega/model/model_system.hpp>
 
 #include <imgui.h>
 
@@ -15,6 +17,7 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <cstring>
 
 namespace omega_editor
 {
@@ -145,9 +148,10 @@ bool entity_menu_item(const char* label, omega_editor::icons::DrawIcon icon, flo
 
 } // namespace
 
-HierarchyPanel::HierarchyPanel(omega::Engine& engine, EditorSelection& selection, omega::Entity& excluded_entity,
-                               ComponentEditorRegistry& registry)
-    : m_engine(engine), m_selection(selection), m_excluded_entity(excluded_entity), m_registry(registry)
+HierarchyPanel::HierarchyPanel(omega::Engine& engine, omega::ModelSystem& models, EditorSelection& selection,
+                               omega::Entity& excluded_entity, ComponentEditorRegistry& registry)
+    : m_engine(engine), m_selection(selection), m_excluded_entity(excluded_entity), m_models(models),
+      m_registry(registry)
 {
 }
 
@@ -247,7 +251,7 @@ void HierarchyPanel::render()
     // Root drop target layout
     const ImGuiPayload* payload = ImGui::GetDragDropPayload();
 
-    const bool dragging_entity = payload && payload->IsDataType("ENTITY");
+    const bool dragging_to_hierarchy = (payload && payload->IsDataType("ENTITY")) || widgets::is_dragging_model();
 
     const float available_height = ImGui::GetContentRegionAvail().y;
 
@@ -255,7 +259,7 @@ void HierarchyPanel::render()
 
     const bool has_drop_space = available_height - m_tree_content_height >= footer_height;
 
-    const bool show_footer = dragging_entity && !has_drop_space;
+    const bool show_footer = dragging_to_hierarchy && !has_drop_space;
 
     const float reserved_height = show_footer ? footer_height + ImGui::GetStyle().ItemSpacing.y : 0.0f;
 
@@ -285,7 +289,7 @@ void HierarchyPanel::render()
 
         m_tree_content_height = ImGui::GetCursorPosY() - tree_start_y + tree_start_y * 2.0f;
 
-        render_empty_space(has_entities, dragging_entity && !show_footer);
+        render_empty_space(has_entities, dragging_to_hierarchy && !show_footer);
 
         ImGui::PopStyleVar();
     }
@@ -311,8 +315,7 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
 
     const bool searching = !m_search_query.empty();
 
-    const bool has_children =
-        std::any_of(children.begin(), children.end(), [this](omega::Entity child) { return is_entity_visible(child); });
+    const bool has_children = std::any_of(children.begin(), children.end(), [this](omega::Entity child) { return is_entity_visible(child); });
 
     ImGui::PushID(static_cast<int>(entity.index));
     ImGui::PushID(static_cast<int>(entity.generation));
@@ -321,6 +324,13 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
     ImGuiStorage* storage = ImGui::GetStateStorage();
 
     const ImGuiID open_id = ImGui::GetID("##Opened");
+
+    if (m_open_after_drop && *m_open_after_drop == entity && has_children)
+    {
+        storage->SetBool(open_id, true);
+
+        m_open_after_drop.reset();
+    }
 
     bool opened = has_children && (searching || storage->GetBool(open_id, false));
 
@@ -500,23 +510,7 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
         }
 
         // Drop target
-        if (ImGui::BeginDragDropTarget())
-        {
-            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY"))
-            {
-                if (payload->DataSize == static_cast<int>(sizeof(omega::Entity)))
-                {
-                    const auto* dragged_entity = static_cast<const omega::Entity*>(payload->Data);
-
-                    if (*dragged_entity != entity)
-                    {
-                        m_pending_reparent = PendingReparent{*dragged_entity, entity};
-                    }
-                }
-            }
-
-            ImGui::EndDragDropTarget();
-        }
+        accept_drop(entity);
 
         // Context menu
         if (ImGui::BeginPopupContextItem("EntityContextMenu"))
@@ -594,6 +588,7 @@ void HierarchyPanel::render_empty_space(bool has_entities, bool show_root_hint)
     const ImGuiPayload* active_payload = ImGui::GetDragDropPayload();
 
     const bool dragging_entity = active_payload && active_payload->IsDataType("ENTITY");
+    const bool dragging_model = widgets::is_dragging_model();
 
     const ImVec2 min = ImGui::GetItemRectMin();
     const ImVec2 max = ImGui::GetItemRectMax();
@@ -605,9 +600,9 @@ void HierarchyPanel::render_empty_space(bool has_entities, bool show_root_hint)
 
         const char* message = nullptr;
 
-        if (dragging_entity && show_root_hint)
+        if ((dragging_entity || dragging_model) && show_root_hint)
         {
-            message = "Drop here to move to root";
+            message = dragging_model ? "Drop here to instantiate at root" : "Drop here to move to root";
 
             const ImVec2 border_min(min.x + 2.0f, min.y + 2.0f);
 
@@ -641,20 +636,7 @@ void HierarchyPanel::render_empty_space(bool has_entities, bool show_root_hint)
     }
 
     // Root drop target
-    if (ImGui::BeginDragDropTarget())
-    {
-        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY"))
-        {
-            if (payload->DataSize == static_cast<int>(sizeof(omega::Entity)))
-            {
-                const auto* dragged_entity = static_cast<const omega::Entity*>(payload->Data);
-
-                m_pending_reparent = PendingReparent{*dragged_entity, std::nullopt};
-            }
-        }
-
-        ImGui::EndDragDropTarget();
-    }
+    accept_drop(std::nullopt);
 }
 
 void HierarchyPanel::delete_entity(const PendingDelete& action)
@@ -744,6 +726,12 @@ void HierarchyPanel::apply_pending_actions()
         m_pending_delete.reset();
 
         delete_entity(action);
+    }
+
+    // Instantiate models
+    if (const auto action = std::exchange(m_pending_instantiation, std::nullopt))
+    {
+        instantiate_model(*action);
     }
 }
 
@@ -835,6 +823,85 @@ bool HierarchyPanel::is_entity_visible(omega::Entity entity) const
         return false;
 
     return m_search_query.empty() || m_search_visible.contains(entity);
+}
+
+void HierarchyPanel::accept_drop(std::optional<omega::Entity> parent)
+{
+    if (!ImGui::BeginDragDropTarget())
+        return;
+
+    const auto* active = ImGui::GetDragDropPayload();
+
+    if (active && active->IsDataType("ENTITY"))
+    {
+        if (active->DataSize == sizeof(omega::Entity))
+        {
+            omega::Entity dragged{};
+
+            std::memcpy(&dragged, active->Data, sizeof(dragged));
+
+            auto& entities = m_engine.entities();
+
+            auto& hierarchy = m_engine.hierarchy();
+
+            const bool valid = entities.is_alive(dragged) && dragged != m_excluded_entity &&
+                               (!parent || (entities.is_alive(*parent) && !is_in_subtree(hierarchy, dragged, *parent)));
+
+            if (valid)
+            {
+                const auto* payload = ImGui::AcceptDragDropPayload("ENTITY");
+
+                if (payload && payload->IsDelivery())
+                {
+                    m_pending_reparent = PendingReparent{dragged, parent};
+                }
+            }
+        }
+    }
+    else if (active && active->IsDataType(widgets::model_payload_type))
+    {
+        const bool valid_parent = !parent || (*parent != m_excluded_entity && m_engine.entities().is_alive(*parent));
+
+        if (valid_parent)
+        {
+            if (const auto model = widgets::accept_model_payload(m_models))
+            {
+                m_pending_instantiation = PendingInstantiation{*model, parent};
+            }
+        }
+    }
+
+    ImGui::EndDragDropTarget();
+}
+
+void HierarchyPanel::instantiate_model(const PendingInstantiation& action)
+{
+    if (!m_models.is_valid(action.model))
+        return;
+
+    const omega::Entity parent = action.parent.value_or(omega::Entity{});
+
+    if (action.parent && (parent == m_excluded_entity || !m_engine.entities().is_alive(parent)))
+    {
+        return;
+    }
+
+    omega::Entity root;
+
+    if (!m_models.instantiate(action.model, root, parent))
+    {
+        return;
+    }
+
+    m_rename.cancel();
+
+    m_rename_request.reset();
+
+    m_search_query.clear();
+
+    m_selection.set(root);
+
+    m_open_after_drop = action.parent;
 }
 
 } // namespace omega_editor
