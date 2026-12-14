@@ -794,6 +794,10 @@ void Editor::render_status_bar(const PanelBounds& bounds)
     {
         data.selected_object = "Material " + std::to_string(material->key.index);
     }
+    else if (const auto* model = std::get_if<omega::ModelHandle>(&selection))
+    {
+        data.selected_object = "Model " + std::to_string(model->index);
+    }
 
     // Camera viewport dimensions
     data.viewport_size = m_camera_viewport.rect().size;

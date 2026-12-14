@@ -1,0 +1,76 @@
+#include <omega_editor/icons/icons.hpp>
+#include <omega_editor/widgets/search_bar.hpp>
+
+#include <imgui.h>
+#include <imgui_stdlib.h>
+
+#include <algorithm>
+
+namespace omega_editor::widgets
+{
+
+bool search_bar(const char* id, const char* hint, std::string& query)
+{
+    ImGui::PushID(id);
+
+    const ImGuiStyle& style = ImGui::GetStyle();
+
+    const float height = ImGui::GetFrameHeight();
+    const float icon_size = height * 0.60f;
+
+    const float available_width = ImGui::GetContentRegionAvail().x;
+
+    const float input_width = std::max(1.0f, available_width - icon_size - height - style.ItemSpacing.x * 2.0f);
+
+    // Search icon
+    ImGui::Dummy(ImVec2(icon_size, height));
+
+    if (ImGui::IsItemVisible())
+    {
+        const ImVec2 min = ImGui::GetItemRectMin();
+        const ImVec2 max = ImGui::GetItemRectMax();
+
+        const ImVec2 position(min.x, (min.y + max.y - icon_size) * 0.5f);
+
+        icons::draw_search(ImGui::GetWindowDrawList(), position, icon_size, ImGui::GetColorU32(ImGuiCol_TextDisabled));
+    }
+
+    ImGui::SameLine();
+
+    // Search input
+    ImGui::SetNextItemWidth(input_width);
+
+    bool changed = ImGui::InputTextWithHint("##Query", hint, &query);
+
+    ImGui::SameLine();
+
+    // Clear search button
+    ImGui::BeginDisabled(query.empty());
+
+    if (ImGui::Button("##Clear", ImVec2(height, height)))
+    {
+        query.clear();
+
+        changed = true;
+    }
+
+    if (ImGui::IsItemVisible())
+    {
+        const ImVec2 min = ImGui::GetItemRectMin();
+        const ImVec2 max = ImGui::GetItemRectMax();
+
+        const ImVec2 position((min.x + max.x - icon_size) * 0.5f, (min.y + max.y - icon_size) * 0.5f);
+
+        icons::draw_close(ImGui::GetWindowDrawList(), position, icon_size, ImGui::GetColorU32(ImGuiCol_Text));
+    }
+
+    ImGui::SetItemTooltip("Clear search");
+
+    ImGui::EndDisabled();
+
+    ImGui::PopID();
+
+    return changed;
+}
+
+} // namespace omega_editor::widgets

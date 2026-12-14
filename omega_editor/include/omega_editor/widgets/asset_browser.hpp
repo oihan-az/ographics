@@ -80,6 +80,8 @@ class AssetBrowser
                                           const AssetPreviewProvider& preview = {},
                                           const AssetDragSource& drag_source = {});
 
+    void clear_search();
+
   private:
     enum class ViewMode
     {
@@ -93,6 +95,10 @@ class AssetBrowser
     ViewMode m_view_mode = ViewMode::Grid;
 
     int m_grid_columns = 12;
+
+    std::string m_search_query;
+
+    bool is_visible(const AssetBrowserItem& item) const;
 
     void render_list(const std::vector<AssetBrowserItem>& items, std::initializer_list<const char*> columns,
                      std::optional<AssetBrowserKey>& selection, const AssetPreviewProvider& preview,

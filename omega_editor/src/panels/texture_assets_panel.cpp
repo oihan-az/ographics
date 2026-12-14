@@ -152,7 +152,9 @@ bool TextureAssetsPanel::select(omega::TextureHandle handle)
     if (!m_assets.metadata(handle))
         return false;
 
-m_filter = widgets::AssetFilter::All;
+    m_filter = widgets::AssetFilter::All;
+    
+    m_browser.clear_search();
 
     m_selection.set(handle);
 

@@ -136,6 +136,8 @@ bool MaterialAssetsPanel::select(const widgets::AssetBrowserKey& key)
 
     m_filter = widgets::AssetFilter::All;
 
+    m_browser.clear_search();
+
     m_selection.set(MaterialSelection{key});
 
     return true;

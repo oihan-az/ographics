@@ -409,6 +409,53 @@ void draw_keyboard(ImDrawList* draw_list, ImVec2 position, float size, ImU32 col
     draw_list->AddLine(point(8.0f, 16.0f), point(16.0f, 16.0f), color, thickness);
 }
 
+void draw_search(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    draw_list->AddCircle(path.point(10.5f, 10.5f), 6.5f * path.scale, color, 24, path.thickness);
+
+    path.move(15.2f, 15.2f);
+    path.line(21.0f, 21.0f);
+    path.stroke();
+}
+
+void draw_list(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    constexpr float rows[] = {5.0f, 12.0f, 19.0f};
+
+    for (float y : rows)
+    {
+        draw_list->AddRectFilled(path.point(3.0f, y - 1.5f), path.point(6.0f, y + 1.5f), color, 0.6f * path.scale);
+
+        path.move(10.0f, y);
+        path.line(21.0f, y);
+        path.stroke();
+    }
+}
+
+void draw_grid(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    constexpr float cell_size = 7.0f;
+    constexpr float spacing = 4.0f;
+
+    for (int row = 0; row < 2; ++row)
+    {
+        for (int column = 0; column < 2; ++column)
+        {
+            const float x = 3.0f + column * (cell_size + spacing);
+            const float y = 3.0f + row * (cell_size + spacing);
+
+            draw_list->AddRect(path.point(x, y), path.point(x + cell_size, y + cell_size), color, 1.0f * path.scale,
+                               ImDrawFlags_None, path.thickness);
+        }
+    }
+}
+
 void draw_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     IconPath path(draw_list, position, size, color);

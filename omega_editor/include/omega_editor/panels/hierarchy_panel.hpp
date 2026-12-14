@@ -91,8 +91,6 @@ class HierarchyPanel : public PanelContent
     void delete_entity(const PendingDelete& action);
     void apply_pending_actions();
 
-    bool render_search();
-
     void rebuild_search_results(omega::HierarchySystem& hierarchy);
 
     bool collect_search_matches(omega::Entity entity, omega::HierarchySystem& hierarchy);

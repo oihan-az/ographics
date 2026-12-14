@@ -1,0 +1,14 @@
+#ifndef OMEGA_EDITOR_SEARCH_BAR_HPP
+#define OMEGA_EDITOR_SEARCH_BAR_HPP
+
+#include <string>
+
+namespace omega_editor::widgets
+{
+
+// Returns true when the query changes
+bool search_bar(const char* id, const char* hint, std::string& query);
+
+} // namespace omega_editor::widgets
+
+#endif

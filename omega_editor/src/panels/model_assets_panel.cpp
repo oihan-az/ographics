@@ -44,6 +44,8 @@ bool ModelAssetsPanel::select(omega::ModelHandle handle)
     if (!m_models.is_valid(handle))
         return false;
 
+    m_browser.clear_search();
+
     m_selection.set(handle);
 
     return true;
@@ -98,7 +100,10 @@ void ModelAssetsPanel::render()
 
     if (result && result != selection)
     {
-        select({result->index, result->generation});
+        const omega::ModelHandle handle{result->index, result->generation};
+
+        if (m_models.is_valid(handle))
+            m_selection.set(handle);
     }
 
     ImGui::PopID();

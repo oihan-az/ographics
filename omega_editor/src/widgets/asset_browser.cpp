@@ -1,7 +1,12 @@
 #include <omega_editor/widgets/asset_browser.hpp>
 #include <omega_editor/widgets/asset_thumbnail.hpp>
+#include <omega_editor/widgets/search_bar.hpp>
 #include <omega_editor/ui/fonts.hpp>
+#include <omega_editor/icons/icons.hpp>
 
+#include <imgui_stdlib.h>
+
+#include <string_view>
 #include <algorithm>
 
 namespace
@@ -72,6 +77,61 @@ void render_asset_tooltip(const AssetBrowserItem& item, std::initializer_list<co
     ImGui::EndTooltip();
 }
 
+bool view_mode_button(const char* id, const char* tooltip, omega_editor::icons::DrawIcon icon, bool selected)
+{
+    const float button_size = ImGui::GetFrameHeight();
+
+    if (selected)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
+    }
+    else
+    {
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
+    }
+
+    const bool clicked = ImGui::Button(id, ImVec2(button_size, button_size));
+
+    ImGui::PopStyleColor(selected ? 3 : 1);
+
+    if (ImGui::IsItemVisible())
+    {
+        const ImVec2 min = ImGui::GetItemRectMin();
+        const ImVec2 max = ImGui::GetItemRectMax();
+
+        const float icon_size = button_size * 0.58f;
+        const ImVec2 position{(min.x + max.x - icon_size) * 0.5f, (min.y + max.y - icon_size) * 0.5f};
+        const ImU32 color = ImGui::GetColorU32(selected || ImGui::IsItemHovered() ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+
+        icon(ImGui::GetWindowDrawList(), position, icon_size, color);
+    }
+
+    ImGui::SetItemTooltip("%s", tooltip);
+
+    return clicked;
+}
+
+constexpr unsigned char to_lower_ascii(unsigned char character)
+{
+    if (character >= 'A' && character <= 'Z')
+        return character + ('a' - 'A');
+
+    return character;
+}
+
+bool contains_ignore_case(std::string_view text, std::string_view query)
+{
+    if (query.empty())
+        return true;
+
+    const auto it = std::search(text.begin(), text.end(), query.begin(), query.end(),
+                    [](unsigned char a, unsigned char b) { return to_lower_ascii(a) == to_lower_ascii(b); });
+
+    return it != text.end();
+}
+
 } // namespace
 
 namespace omega_editor::widgets
@@ -79,24 +139,39 @@ namespace omega_editor::widgets
 
 void AssetBrowser::render_toolbar()
 {
-    if (ImGui::RadioButton("List", m_view_mode == ViewMode::List))
+    ImGui::PushID(this);
+
+    search_bar("AssetSearch", "Search assets...", m_search_query);
+
+    ImGui::Spacing();
+
+    // View mode
+    if (view_mode_button("##ListView", "List view", icons::draw_list, m_view_mode == ViewMode::List))
+    {
         m_view_mode = ViewMode::List;
+    }
 
-    ImGui::SameLine();
+    ImGui::SameLine(0.0f, 2.0f);
 
-    if (ImGui::RadioButton("Grid", m_view_mode == ViewMode::Grid))
+    if (view_mode_button("##GridView", "Grid view", icons::draw_grid, m_view_mode == ViewMode::Grid))
+    {
         m_view_mode = ViewMode::Grid;
+    }
 
+    // Grid configuration
     if (m_view_mode == ViewMode::Grid)
     {
         ImGui::SameLine();
 
-        ImGui::SetNextItemWidth(120.0f);
+        ImGui::SetNextItemWidth(100.0f);
 
-        ImGui::SliderInt("Columns", &m_grid_columns, min_columns, max_columns, "%d", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SliderInt("##GridColumns", &m_grid_columns, min_columns, max_columns, "%d columns",
+                         ImGuiSliderFlags_AlwaysClamp);
 
         ImGui::SetItemTooltip("Number of assets per row");
     }
+
+    ImGui::PopID();
 }
 
 std::optional<AssetBrowserKey> AssetBrowser::render(const std::vector<AssetBrowserItem>& items,
@@ -107,9 +182,31 @@ std::optional<AssetBrowserKey> AssetBrowser::render(const std::vector<AssetBrows
 {
     ImGui::PushID(this);
 
+    const bool has_visible_assets = std::any_of(items.begin(), items.end(), [this](const AssetBrowserItem& item) { return is_visible(item); });
+    if (!has_visible_assets)
+    {
+        if (items.empty())
+        {
+            ImGui::TextDisabled("No registered assets.");
+        }
+        else if (!m_search_query.empty())
+        {
+            ImGui::TextDisabled("No assets match the current search.");
+        }
+        else
+        {
+            ImGui::TextDisabled("No assets match the current filters.");
+        }
+
+        ImGui::PopID();
+
+        return selection;
+    }
+
     switch (m_view_mode)
     {
     case ViewMode::List:
+
         render_list(items, columns, selection, preview, drag_source);
         break;
 
@@ -155,7 +252,7 @@ void AssetBrowser::render_list(const std::vector<AssetBrowserItem>& items, std::
 
     for (const AssetBrowserItem& item : items)
     {
-        if (!item.visible)
+        if (!is_visible(item))
             continue;
 
         push_asset_id(item.key);
@@ -242,7 +339,7 @@ void AssetBrowser::render_grid(const std::vector<AssetBrowserItem>& items, std::
 
     for (const AssetBrowserItem& item : items)
     {
-        if (!item.visible)
+        if (!is_visible(item))
             continue;
 
         if (index % column_count != 0)
@@ -324,10 +421,17 @@ void AssetBrowser::render_grid(const std::vector<AssetBrowserItem>& items, std::
         pop_asset_id();
     }
 
-    if (index == 0)
-        ImGui::TextDisabled("No assets to display.");
-
     ImGui::EndChild();
+}
+
+void AssetBrowser::clear_search()
+{
+    m_search_query.clear();
+}
+
+bool AssetBrowser::is_visible(const AssetBrowserItem& item) const
+{
+    return item.visible && contains_ignore_case(item.name, m_search_query);
 }
 
 } // namespace omega_editor::widgets

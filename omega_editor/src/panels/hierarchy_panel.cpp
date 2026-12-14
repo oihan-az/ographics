@@ -3,6 +3,7 @@
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega_editor/widgets/model_drag_drop.hpp>
+#include <omega_editor/widgets/search_bar.hpp>
 
 #include <omega/core/entity/entity_system.hpp>
 #include <omega/core/name/entity_name.hpp>
@@ -217,7 +218,7 @@ void HierarchyPanel::render()
     ImGui::Spacing();
 
     // Search
-    if (render_search())
+    if (widgets::search_bar("EntitySearch", "Search entities...", m_search_query))
     {
         m_rename.cancel();
         m_rename_request.reset();
@@ -733,51 +734,6 @@ void HierarchyPanel::apply_pending_actions()
     {
         instantiate_model(*action);
     }
-}
-
-bool HierarchyPanel::render_search()
-{
-    const ImGuiStyle& style = ImGui::GetStyle();
-
-    const float button_size = ImGui::GetFrameHeight();
-
-    const float available_width = ImGui::GetContentRegionAvail().x;
-
-    const float input_width = std::max(1.0f, available_width - button_size - style.ItemSpacing.x);
-
-    ImGui::SetNextItemWidth(input_width);
-
-    bool changed = ImGui::InputTextWithHint("##EntitySearch", "Search entities...", &m_search_query);
-
-    ImGui::SameLine();
-
-    // Clear search button
-    ImGui::BeginDisabled(m_search_query.empty());
-
-    if (ImGui::Button("##ClearSearch", ImVec2(button_size, button_size)))
-    {
-        m_search_query.clear();
-
-        changed = true;
-    }
-
-    if (ImGui::IsItemVisible())
-    {
-        const ImVec2 min = ImGui::GetItemRectMin();
-        const ImVec2 max = ImGui::GetItemRectMax();
-
-        const float icon_size = ImGui::GetTextLineHeight();
-
-        const ImVec2 position((min.x + max.x - icon_size) * 0.5f, (min.y + max.y - icon_size) * 0.5f);
-
-        icons::draw_close(ImGui::GetWindowDrawList(), position, icon_size, ImGui::GetColorU32(ImGuiCol_Text));
-    }
-
-    ImGui::SetItemTooltip("Clear search");
-
-    ImGui::EndDisabled();
-
-    return changed;
 }
 
 bool HierarchyPanel::collect_search_matches(omega::Entity entity, omega::HierarchySystem& hierarchy)
