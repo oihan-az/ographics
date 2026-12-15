@@ -13,6 +13,7 @@ class ComponentHighlightRegistry
 {
   public:
     template <typename T> void register_component(std::function<void(const T&, ComponentHighlightContext&)> draw);
+    template <typename T> void register_derived_component(std::function<void(const T&, ComponentHighlightContext&)> draw);
 
     void draw(omega::Entity entity, const omega::ComponentSystem& components, ComponentHighlightContext& context) const;
 

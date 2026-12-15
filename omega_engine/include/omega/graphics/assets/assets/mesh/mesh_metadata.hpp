@@ -49,6 +49,7 @@ struct MeshMetadata
 MeshMetadata describe_mesh(const MeshAsset&);
 bool same_layout(const ogfx::VertexInputStateDesc&, const ogfx::VertexInputStateDesc&);
 bool same_metadata(const MeshMetadata&, const MeshMetadata&);
+std::optional<ogfx::VertexInputStateDesc> position_vertex_layout(const ogfx::VertexInputStateDesc& layout);
 
 } // namespace omega
 

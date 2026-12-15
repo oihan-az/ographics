@@ -92,4 +92,37 @@ bool same_metadata(const MeshMetadata& a, const MeshMetadata& b)
            same_layout(a.vertex_input, b.vertex_input);
 }
 
+std::optional<ogfx::VertexInputStateDesc> position_vertex_layout(const ogfx::VertexInputStateDesc& layout)
+{
+    const auto attribute =
+        std::find_if(layout.attributes.begin(), layout.attributes.end(),
+                     [](const ogfx::VertexAttributeDesc& attribute) { return attribute.location == 0; });
+
+    if (attribute == layout.attributes.end())
+        return std::nullopt;
+
+    // Supported local-space position representations
+
+    if (attribute->format != ogfx::Format::RGB32_FLOAT && attribute->format != ogfx::Format::RGBA32_FLOAT)
+    {
+        return std::nullopt;
+    }
+
+    const auto binding =
+        std::find_if(layout.bindings.begin(), layout.bindings.end(),
+                     [&](const ogfx::VertexBindingDesc& binding) { return binding.binding == attribute->binding; });
+
+    if (binding == layout.bindings.end() || binding->input_rate != ogfx::VertexInputRate::Vertex)
+    {
+        return std::nullopt;
+    }
+
+    ogfx::VertexInputStateDesc result{};
+
+    result.bindings.push_back(*binding);
+    result.attributes.push_back(*attribute);
+
+    return result;
+}
+
 } // namespace omega

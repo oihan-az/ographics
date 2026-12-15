@@ -49,6 +49,10 @@ function(ogfx_compile_shaders TARGET)
         "${SHADER_DIR}/*.hlsl"
     )
 
+    file(GLOB_RECURSE SHADER_HEADERS
+        CONFIGURE_DEPENDS
+        "${SHADER_DIR}/*.hlsli"
+    )
 
     set(SHADER_OUTPUTS)
 
@@ -176,6 +180,7 @@ function(ogfx_compile_shaders TARGET)
 
             DEPENDS
                 "${SHADER_SOURCE}"
+                ${SHADER_HEADERS}
 
             COMMENT
                 "Compiling ${SHADER_TYPE} HLSL shader: ${SHADER_RELATIVE}"

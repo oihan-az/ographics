@@ -254,6 +254,7 @@ void UIPipeline::prepare(omega::AssetUsageContext& usage)
 {
     m_shadow_map_gen->prepare(usage);
     m_pbr_opaque_feature->prepare(usage);
+    m_selection_highlight_feature->prepare(usage);
 }
 
 void UIPipeline::set_viewport(const omega::RenderRegion& region)

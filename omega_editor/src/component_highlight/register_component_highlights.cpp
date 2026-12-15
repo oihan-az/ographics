@@ -3,7 +3,7 @@
 
 #include <omega_editor/component_highlight/highlights/camera_highlight.hpp>
 #include <omega_editor/component_highlight/highlights/directional_light_highlight.hpp>
-#include <omega_editor/component_highlight/highlights/pbr_opaque_renderable_highlight.hpp>
+#include <omega_editor/component_highlight/highlights/renderable_highlight.hpp>
 #include <omega_editor/component_highlight/highlights/point_light_highlight.hpp>
 #include <omega_editor/component_highlight/highlights/spot_light_highlight.hpp>
 
@@ -13,7 +13,7 @@
 
 #include <omega/camera/camera.hpp>
 
-#include <omega/renderable/pbr_opaque_renderable.hpp>
+#include <omega/renderable/renderable.hpp>
 
 namespace omega_editor
 {
@@ -30,7 +30,7 @@ void register_component_highlights(ComponentHighlightRegistry& registry)
 
     registry.register_component<omega::OrthogonalCamera>(highlight_orthogonal_camera);
 
-    registry.register_component<omega::PbrOpaqueRenderable>(highlight_pbr_opaque_renderable);
+    registry.register_derived_component<omega::Renderable>(highlight_renderable);
 }
 
 } // namespace omega_editor
