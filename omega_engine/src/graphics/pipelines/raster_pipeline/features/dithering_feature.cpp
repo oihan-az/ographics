@@ -53,6 +53,11 @@ void DitheringFeature::create_resources(orendergraph::RenderGraph& rg)
         image_desc.format = ogfx::Format::RGBA8_UNORM;
         image_desc.usage = ogfx::ImageUsage::Storage | ogfx::ImageUsage::TransferSrc;
 
+        if (m_desc.allow_color_attachment)
+        {
+            image_desc.usage |= ogfx::ImageUsage::ColorAttachment;
+        }
+
         if (!m_out_image.is_valid())
         {
             m_out_image = rg.create_resource<ogfx::Image>(image_desc);

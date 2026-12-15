@@ -1,6 +1,7 @@
 #include <omega/graphics/graphics_system.hpp>
 #include <omega_editor/rendering/ui_pipeline.hpp>
 #include <omega_editor/rendering/ui_feature.hpp>
+#include <omega_editor/rendering/selection_highlight_feature.hpp>
 
 #include <omega/graphics/pipelines/raster_pipeline/features/pbr_opaque_feature.hpp>
 #include <omega/graphics/pipelines/raster_pipeline/features/to_swapchain_feature.hpp>
@@ -213,10 +214,22 @@ void UIPipeline::setup(UIPipelineDesc& desc)
     {
         m_tone_mapping_feature->out_image(),
         m_tone_mapping_feature->out_image_view(),
-        desc.graphics
+        desc.graphics,
+        true
     };
 
     m_dithering_feature = &add_feature<omega::DitheringFeature>(dithering_desc, "Dithering");
+
+    SelectionHighlightFeatureDesc highlight_desc{.color_image = m_dithering_feature->out_image(),
+                                                 .color_image_view = m_dithering_feature->out_image_view(),
+                                                 .depth_image = m_pbr_opaque_feature->depth_image(),
+                                                 .depth_image_view = m_pbr_opaque_feature->depth_image_view(),
+                                                 .graphics = desc.graphics,
+                                                 .draw_list = desc.highlight_draw_list,
+                                                 .view = [this, &cameras = desc.cameras]()
+                                                 { return omega::make_render_view(m_camera, m_camera_type, cameras); }};
+
+    m_selection_highlight_feature = &add_feature<SelectionHighlightFeature>(highlight_desc, "Selection Highlights");
 
     omega::ToSwapchainDesc to_swapchain_desc
     {
@@ -248,6 +261,7 @@ void UIPipeline::set_viewport(const omega::RenderRegion& region)
     m_to_swapchain->set_destination_region(region);
     const ImVec4 color = ImGui::GetStyleColorVec4(ImGuiCol_MenuBarBg);
     m_to_swapchain->set_clear_color({color.x, color.y, color.z, color.w});
+    m_selection_highlight_feature->set_viewport_size(region.width, region.height);
 }
 
 void UIPipeline::set_camera(omega::Entity camera, omega::CameraType camera_type)

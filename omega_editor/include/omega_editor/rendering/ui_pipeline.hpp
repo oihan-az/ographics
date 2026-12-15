@@ -37,6 +37,8 @@ namespace omega_editor
 {
 
 class ImGuiLayer;
+class HighlightDrawList;
+class SelectionHighlightFeature;
 
 struct UIPipelineDesc
 {
@@ -52,6 +54,8 @@ struct UIPipelineDesc
     omega::CameraSystem& cameras;
     omega::PlatformSystem& platform;
     omega::GraphicsSystem& graphics;
+
+    const HighlightDrawList& highlight_draw_list;
 };
 
 class UIPipeline : public omega::AssetPreparedPipeline
@@ -82,6 +86,7 @@ class UIPipeline : public omega::AssetPreparedPipeline
     omega::LightDataFeature* m_light_data_feature = nullptr;
     omega::ShadowDataFeature* m_shadow_data_feature = nullptr;
     omega::VolumetricFogFeature* m_volumetric_fog_feature = nullptr;
+    SelectionHighlightFeature* m_selection_highlight_feature = nullptr;
 };
 
 } // namespace omega_editor

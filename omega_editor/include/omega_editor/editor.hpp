@@ -34,6 +34,9 @@
 #include <omega_editor/render_feature_editor/render_feature_editor_registry.hpp>
 #include <omega_editor/material_editor/material_editor_registry.hpp>
 
+#include <omega_editor/component_highlight/component_highlight_registry.hpp>
+#include <omega_editor/rendering/highlight_draw_list.hpp>
+
 #include <omega_editor/camera/editor_camera_controller.hpp>
 #include <omega_editor/camera/editor_camera_controls.hpp>
 #include <omega_editor/gizmos/transform_gizmo.hpp>
@@ -97,6 +100,8 @@ class Editor
     const CameraViewport& camera_viewport() const;
     bool camera_changed() const;
 
+    const HighlightDrawList& highlight_draw_list() const;
+
   private:
     omega::Engine& m_engine;
     omega::ModelSystem& m_models;
@@ -146,6 +151,10 @@ class Editor
     ComponentEditorRegistry m_component_editors;
     RenderFeatureEditorRegistry m_render_feature_editors;
     MaterialEditorRegistry m_material_editors;
+    ComponentHighlightRegistry m_component_highlights;
+
+    HighlightDrawList m_highlight_draw_list;
+    void update_selection_highlights();
 
     PanelSlot m_left_slot{PanelAnchor::Left, {{0.20f, 0.15f, 0.35f}, {}}};
     PanelSlot m_right_slot{PanelAnchor::Right, {{0.20f, 0.15f, 0.35f}, {}}};

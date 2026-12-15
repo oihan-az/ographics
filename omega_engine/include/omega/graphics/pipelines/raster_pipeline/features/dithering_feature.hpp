@@ -28,7 +28,10 @@ struct DitheringFeatureDesc
 {
     orendergraph::ResourceHandle<ogfx::Image> input_image;
     orendergraph::ResourceHandle<ogfx::ImageView> input_image_view;
+
     GraphicsSystem& graphics;
+
+    bool allow_color_attachment = false;
 };
 
 class DitheringFeature : public orenderer::IRenderFeature
@@ -42,6 +45,11 @@ class DitheringFeature : public orenderer::IRenderFeature
     orendergraph::ResourceHandle<ogfx::Image> out_image() const
     {
         return m_out_image;
+    }
+
+    orendergraph::ResourceHandle<ogfx::ImageView> out_image_view() const
+    {
+        return m_out_view;
     }
 
   private:

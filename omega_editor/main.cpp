@@ -115,14 +115,19 @@ int main()
     {
         editor.camera_viewport().camera().entity,
         editor.camera_viewport().camera().type,
+
         directional_light_entity,
+
         imgui_layer,
+
         engine.components(),
         engine.events(),
         engine.transforms(),
         engine.cameras(),
         engine.platform(),
         engine.graphics(),
+
+        editor.highlight_draw_list()
     };
 
     omega_editor::UIPipeline& pipeline = engine.graphics().renderer().create_pipeline<omega_editor::UIPipeline>();

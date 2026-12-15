@@ -21,6 +21,10 @@
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 #include <omega_editor/material_editor/material_editor_context.hpp>
 
+#include <omega_editor/component_highlight/register_component_highlights.hpp>
+#include <omega_editor/component_highlight/component_highlight_context.hpp>
+#include <omega_editor/ui/visualization_colors.hpp>
+
 #include <omega_editor/rendering/asset_consumer.hpp>
 
 #include <ogfx/command_pool.hpp>
@@ -59,6 +63,7 @@ void Editor::initialize()
     register_component_editors(m_component_editors);
     register_render_feature_editors(m_render_feature_editors, m_engine.components());
     register_material_editors(m_material_editors);
+    register_component_highlights(m_component_highlights);
 
     // Hierarchy
     m_hierarchy_panel.set_content(m_hierarchy_content);
@@ -433,6 +438,9 @@ void Editor::render()
         render_transform_gizmo();
     }
 
+    // Collect world-space selection highlights
+    update_selection_highlights();
+
     // Status bar
     if (!m_camera_viewport.is_immersive())
     {
@@ -587,6 +595,11 @@ const CameraViewport& Editor::camera_viewport() const
 bool Editor::camera_changed() const
 {
     return m_camera_changed;
+}
+
+const HighlightDrawList& Editor::highlight_draw_list() const
+{
+    return m_highlight_draw_list;
 }
 
 void Editor::process_file_drops()
@@ -769,6 +782,84 @@ bool Editor::validate_camera_selection()
     m_camera_viewport.set_camera({m_camera_entity, omega::CameraType::Perspective});
 
     return true;
+}
+
+void Editor::update_selection_highlights()
+{
+    m_highlight_draw_list.clear();
+
+    // Immersive mode should not display editor annotations
+    if (m_camera_viewport.is_immersive())
+        return;
+
+    const auto& rect = m_camera_viewport.rect();
+    if (rect.size.x <= 0.0f || rect.size.y <= 0.0f)
+        return;
+
+    // Only entity selections generate world-space highlights
+    const auto* entity = std::get_if<omega::Entity>(&m_selection.get());
+    if (!entity)
+        return;
+
+    // Don't visualize the internal editor camera
+    if (*entity == m_camera_entity)
+        return;
+
+    if (!m_engine.entities().is_alive(*entity))
+        return;
+
+    const CameraSelection camera = m_camera_viewport.camera();
+    const omega::Matrix4 entity_world = m_engine.transforms().get_world_matrix(*entity);
+    const omega::CameraData camera_data = m_engine.cameras().get_camera_data(camera.entity, camera.type);
+
+    // Use the inverse of the actual rendering view matrix
+
+    const omega::Matrix4 camera_world = omega::inverse(camera_data.view);
+    const omega::Vector3 entity_position = omega::Vector3(entity_world[3]);
+    const omega::Vector4 clip = camera_data.view_projection * omega::Vector4(entity_position, 1.0f);
+
+    omega::Vector3 pixel_right{0.0f};
+    omega::Vector3 pixel_up{0.0f};
+
+    const float viewport_width = rect.size.x;
+    const float viewport_height = rect.size.y;
+
+    const float projection_x = std::abs(camera_data.projection[0][0]);
+    const float projection_y = std::abs(camera_data.projection[1][1]);
+
+    constexpr float epsilon = 1e-6f;
+
+#if OMEGA_CLIP_DEPTH_ZERO_TO_ONE
+    const float near_clip_z = 0.0f;
+#else
+    const float near_clip_z = -clip.w;
+#endif
+
+    if (std::isfinite(clip.w) && std::isfinite(clip.z) && clip.w > epsilon && clip.z >= near_clip_z &&
+        clip.z <= clip.w && viewport_width > 0.0f && viewport_height > 0.0f && projection_x > epsilon &&
+        projection_y > epsilon)
+    {
+        const float pixel_scale_x = 2.0f * clip.w / (viewport_width * projection_x);
+        const float pixel_scale_y = 2.0f * clip.w / (viewport_height * projection_y);
+
+        pixel_right = omega::Vector3(camera_world[0]) * pixel_scale_x;
+        pixel_up = omega::Vector3(camera_world[1]) * pixel_scale_y;
+    }
+
+    const ImVec4 color = VisualizationColors::orange;
+
+    ComponentHighlightContext context{.entity = *entity,
+                                      .world_matrix = entity_world,
+                                      .view_camera = camera.entity,
+                                      .view_camera_type = camera.type,
+                                      .view_position = omega::Vector3(camera_world[3]),
+                                      .view_forward = omega::Vector3(-camera_world[2]),
+                                      .view_pixel_right = pixel_right,
+                                      .view_pixel_up = pixel_up,
+                                      .draw = m_highlight_draw_list,
+                                      .color = {color.x, color.y, color.z, color.w}};
+
+    m_component_highlights.draw(*entity, m_engine.components(), context);
 }
 
 void Editor::render_status_bar(const PanelBounds& bounds)
