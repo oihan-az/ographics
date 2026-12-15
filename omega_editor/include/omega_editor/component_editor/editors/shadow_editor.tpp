@@ -1,4 +1,10 @@
-#pragma once
+#ifndef OMEGA_EDITOR_COMMON_SHADOW_EDITOR_TPP
+#define OMEGA_EDITOR_COMMON_SHADOW_EDITOR_TPP
+
+#include <omega_editor/widgets/integer_editor.hpp>
+#include <omega_editor/widgets/resolution_editor.hpp>
+#include <omega_editor/widgets/scalar_editor.hpp>
+#include <omega_editor/widgets/segmented_control.hpp>
 
 #include <omega/shadows/shadow_filter.hpp>
 
@@ -39,31 +45,7 @@ template <typename TShadow> bool edit_shadow(TShadow& shadow, uint32_t min_resol
         {
             property("Resolution");
 
-            const std::string preview =
-                std::to_string(shadow.map.resolution) + " x " + std::to_string(shadow.map.resolution);
-
-            if (ImGui::BeginCombo("##Resolution", preview.c_str()))
-            {
-                for (uint32_t resolution = min_resolution;; resolution *= 2u)
-                {
-                    const bool selected = shadow.map.resolution == resolution;
-                    const std::string label = std::to_string(resolution) + " x " + std::to_string(resolution);
-
-                    if (ImGui::Selectable(label.c_str(), selected) && !selected)
-                    {
-                        shadow.map.resolution = resolution;
-                        changed = true;
-                    }
-
-                    if (selected)
-                        ImGui::SetItemDefaultFocus();
-
-                    if (resolution >= max_resolution)
-                        break;
-                }
-
-                ImGui::EndCombo();
-            }
+            changed |= edit_resolution("##Resolution", shadow.map.resolution, min_resolution, max_resolution);
 
             ImGui::SetItemTooltip("Base shadow map resolution. Higher resolutions improve spatial detail "
                                   "but increase shadow rendering cost and atlas usage.");
@@ -85,8 +67,7 @@ template <typename TShadow> bool edit_shadow(TShadow& shadow, uint32_t min_resol
             if (begin_properties("ShadowProjectionProperties"))
             {
                 property("Near Plane");
-                changed |= ImGui::DragFloat("##NearPlane", &shadow.near_plane, 0.001f, 0.001f, 100.0f, "%.4f",
-                                            ImGuiSliderFlags_AlwaysClamp);
+                changed |= edit_log_float("##NearPlane", shadow.near_plane, 0.001f, 100.0f, "%.4f");
 
                 ImGui::SetItemTooltip("Near clipping distance of the shadow projection. "
                                       "Increasing this value improves perspective depth precision "
@@ -108,15 +89,13 @@ template <typename TShadow> bool edit_shadow(TShadow& shadow, uint32_t min_resol
         if (begin_properties("ShadowComparisonProperties"))
         {
             property("Depth Bias");
-            changed |= ImGui::DragFloat("##DepthBias", &shadow.compare.depth_bias, 0.00001f, 0.0f, 0.1f, "%.6f",
-                                        ImGuiSliderFlags_AlwaysClamp);
+            changed |= edit_log_float("##DepthBias", shadow.compare.depth_bias, 0.0f, 0.1f, "%.6f");
 
             ImGui::SetItemTooltip("Offsets the depth comparison to reduce shadow self-intersection. "
                                   "Excessive bias can cause shadows to detach from their casters.");
 
             property("Normal Bias");
-            changed |= ImGui::DragFloat("##NormalBias", &shadow.compare.normal_bias, 0.001f, 0.0f, 1.0f, "%.4f",
-                                        ImGuiSliderFlags_AlwaysClamp);
+            changed |= edit_log_float("##NormalBias", shadow.compare.normal_bias, 0.0f, 1.0f, "%.4f");
 
             ImGui::SetItemTooltip(
                 "Offsets the receiving surface along its normal before evaluating shadow visibility.");
@@ -142,7 +121,7 @@ template <typename TShadow> bool edit_shadow(TShadow& shadow, uint32_t min_resol
             constexpr const char* modes[] = {"Hard", "PCF", "PCSS"};
             int mode = static_cast<int>(filter.mode);
 
-            if (ImGui::Combo("##FilterMode", &mode, modes, IM_ARRAYSIZE(modes)))
+            if (edit_segmented("##FilterMode", mode, modes))
             {
                 filter.mode = static_cast<omega::ShadowFilterMode>(mode);
                 changed = true;
@@ -173,13 +152,7 @@ template <typename TShadow> bool edit_shadow(TShadow& shadow, uint32_t min_resol
 
                 property("Filter Samples");
 
-                int filter_samples = static_cast<int>(filter.filter_samples);
-
-                if (ImGui::SliderInt("##FilterSamples", &filter_samples, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp))
-                {
-                    filter.filter_samples = static_cast<uint32_t>(filter_samples);
-                    changed = true;
-                }
+                changed |= edit_count("##FilterSamples", filter.filter_samples, 1u, 64u);
 
                 ImGui::SetItemTooltip("Number of shadow visibility samples. Higher sample counts improve "
                                       "filtering quality at increased GPU cost.");
@@ -222,13 +195,7 @@ template <typename TShadow> bool edit_shadow(TShadow& shadow, uint32_t min_resol
             {
                 property("Blocker Samples");
 
-                int blocker_samples = static_cast<int>(filter.blocker_samples);
-
-                if (ImGui::SliderInt("##BlockerSamples", &blocker_samples, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp))
-                {
-                    filter.blocker_samples = static_cast<uint32_t>(blocker_samples);
-                    changed = true;
-                }
+                changed |= edit_count("##BlockerSamples", filter.blocker_samples, 1u, 64u);
 
                 ImGui::SetItemTooltip("Number of depth samples used to estimate the average blocker depth. "
                                       "This estimate determines the penumbra size.");
@@ -250,3 +217,5 @@ template <typename TShadow> bool edit_shadow(TShadow& shadow, uint32_t min_resol
 }
 
 } // namespace omega_editor
+
+#endif OMEGA_EDITOR_COMMON_SHADOW_EDITOR_TPP

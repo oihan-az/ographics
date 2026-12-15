@@ -9,6 +9,10 @@
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/plot.hpp>
 #include <omega_editor/widgets/split_bar.hpp>
+#include <omega_editor/widgets/integer_editor.hpp>
+#include <omega_editor/widgets/range_editor.hpp>
+#include <omega_editor/widgets/resolution_editor.hpp>
+#include <omega_editor/widgets/scalar_editor.hpp>
 #include <omega_editor/ui/semantic_colors.hpp>
 #include <omega_editor/ui/visualization_colors.hpp>
 
@@ -79,36 +83,6 @@ ImU32 shadow_tile_color(omega::ShadowMapType type)
 }
 
 // Shadow LOD settings and previews
-
-bool edit_minimum_resolution(const char* id, uint32_t& value, uint32_t minimum, uint32_t maximum)
-{
-    bool changed = false;
-    if (ImGui::BeginCombo(id, std::to_string(value).c_str()))
-    {
-        // Guard against an invalid zero minimum and unsigned overflow.
-        for (uint32_t resolution = minimum; resolution > 0 && resolution <= maximum;)
-        {
-            const bool selected = resolution == value;
-            if (ImGui::Selectable(std::to_string(resolution).c_str(), selected) && !selected)
-            {
-                value = resolution;
-                changed = true;
-            }
-
-            if (selected)
-                ImGui::SetItemDefaultFocus();
-
-            if (resolution > maximum / 2u)
-                break;
-
-            resolution *= 2u;
-        }
-
-        ImGui::EndCombo();
-    }
-
-    return changed;
-}
 
 bool edit_frame_delay(const char* id, uint32_t& value)
 {
@@ -387,8 +361,8 @@ void edit_shadow_lod(omega::ShadowMapGen& shadows, omega::ComponentSystem& compo
     if (begin_properties("ResolutionProperties"))
     {
         property("Minimum Resolution");
-        changed |= edit_minimum_resolution("##MinimumResolution", settings.min_resolution, atlas.min_tile_resolution,
-                                           atlas.max_tile_resolution);
+        changed |= edit_resolution("##MinimumResolution", settings.min_resolution, atlas.min_tile_resolution,
+                                   atlas.max_tile_resolution);
 
         property("Resolution Scale");
         changed |= ImGui::SliderFloat("##ResolutionScale", &settings.resolution_scale, 0.1f, 2.0f, "%.2f");
@@ -424,14 +398,33 @@ void edit_shadow_lod(omega::ShadowMapGen& shadows, omega::ComponentSystem& compo
     ImGui::BeginDisabled(!settings.culling_enabled);
     if (begin_properties("CullingProperties"))
     {
-        property("Cull Threshold");
-        changed |= ImGui::DragFloat("##CullThreshold", &settings.cull_threshold, 1.0f, 0.0f, 128.0f, "%.0f px");
-        ImGui::SetItemTooltip("Remove shadow maps when the projected light extent falls below this threshold.");
+        property("Thresholds");
 
-        property("Restore Threshold");
-        changed |= ImGui::DragFloat("##RestoreThreshold", &settings.restore_threshold, 1.0f, settings.cull_threshold,
-                                    256.0f, "%.0f px");
-        ImGui::SetItemTooltip("Restore culled shadow maps when the projected light extent exceeds this threshold.");
+        RangeEditorOptions thresholds{};
+
+        thresholds.minimum = 0.0f;
+        thresholds.maximum = 256.0f;
+
+        // Preserve the original cull threshold upper bound
+        thresholds.first_maximum = 128.0f;
+
+        thresholds.first_label = "Cull";
+        thresholds.second_label = "Restore";
+
+        thresholds.first_speed = 1.0f;
+        thresholds.second_speed = 1.0f;
+
+        thresholds.first_format = "%.0f px";
+        thresholds.second_format = "%.0f px";
+
+        thresholds.show_track = true;
+
+        changed |= edit_range("##CullingThresholds", settings.cull_threshold, settings.restore_threshold, thresholds);
+
+        ImGui::SetItemTooltip("Projected light extent thresholds.\n"
+                              "Below Cull: remove shadow maps.\n"
+                              "Above Restore: restore shadow maps.\n"
+                              "Between both: retain the previous state.");
 
         property("Cull Delay");
         changed |= edit_frame_delay("##CullDelay", settings.cull_delay_frames);
@@ -753,10 +746,13 @@ void edit_shadow_atlas(omega::ShadowMapGen& shadows, omega::ComponentSystem& com
         property("Page Budget");
         if (max_pages > 0)
         {
-            int budget = static_cast<int>(shadows.page_budget());
-            if (ImGui::SliderInt("##PageBudget", &budget, 1, static_cast<int>(max_pages), "%d",
-                                 ImGuiSliderFlags_AlwaysClamp))
-                shadows.set_page_budget(static_cast<uint32_t>(budget));
+            uint32_t budget = shadows.page_budget();
+
+            if (edit_count("##PageBudget", budget, 1u, static_cast<uint32_t>(max_pages)))
+            {
+                shadows.set_page_budget(budget);
+            }
+
             ImGui::SetItemTooltip("Maximum number of physical atlas pages the allocator may create. "
                                   "Cannot be reduced below pages currently in use.");
         }

@@ -3,6 +3,9 @@
 
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/plot.hpp>
+#include <omega_editor/widgets/integer_editor.hpp>
+#include <omega_editor/widgets/scalar_editor.hpp>
+#include <omega_editor/widgets/segmented_control.hpp>
 #include <omega_editor/ui/visualization_colors.hpp>
 
 #include <omega/shadows/directional_shadow.hpp>
@@ -417,17 +420,19 @@ bool edit_shadow_cascades(omega::ShadowCascadeSettings& cascades, uint32_t base_
     {
         property("Cascade Count");
         uint32_t count = settings.count;
-        if (ImGui::InputScalar("##Count", ImGuiDataType_U32, &count))
+
+        if (edit_count("##Count", count, 1u, std::max(16u, settings.count), 1u, 4u))
         {
-            count = std::max(count, 1u);
             topology_changed = count != settings.count;
+
             changed |= topology_changed;
+
             settings.count = count;
         }
 
         property("Resolution Scale");
-        changed |= ImGui::SliderFloat("##ResolutionScale", &settings.resolution_scale, 0.01f, 1.0f, "%.2f",
-                                      ImGuiSliderFlags_AlwaysClamp);
+        changed |= edit_percentage("##ResolutionScale", settings.resolution_scale, 0.01f, 1.0f);
+
         ImGui::SetItemTooltip("Cascade i requests base resolution * scale^i.");
         property("Max Shadow Distance");
         changed |= ImGui::DragFloat("##ShadowDistance", &settings.max_shadow_distance, 1.0f, 0.01f, 10000.0f, "%.2f",
@@ -440,7 +445,7 @@ bool edit_shadow_cascades(omega::ShadowCascadeSettings& cascades, uint32_t base_
         property("Split Mode");
         constexpr const char* modes[] = {"Practical", "Manual"};
         int mode = settings.split_mode == omega::CascadeSplitMode::Manual ? 1 : 0;
-        if (ImGui::Combo("##SplitMode", &mode, modes, IM_ARRAYSIZE(modes)))
+        if (edit_segmented("##SplitMode", mode, modes))
         {
             settings.split_mode = mode == 0 ? omega::CascadeSplitMode::Practical : omega::CascadeSplitMode::Manual;
             topology_changed = true;
@@ -449,15 +454,12 @@ bool edit_shadow_cascades(omega::ShadowCascadeSettings& cascades, uint32_t base_
         if (settings.split_mode == omega::CascadeSplitMode::Practical)
         {
             property("Split Lambda");
-            changed |= ImGui::SliderFloat("##Lambda", &settings.split_lambda, 0.0f, 1.0f, "%.2f",
-                                          ImGuiSliderFlags_AlwaysClamp);
+            changed |= edit_factor("##Lambda", settings.split_lambda, 0.0f, 1.0f, "Linear", "Logarithmic");
             ImGui::SetItemTooltip("0 = linear, 1 = logarithmic, 0.5 = equal combination.");
         }
         property("Blend Fraction");
-        changed |=
-            ImGui::SliderFloat("##Blend", &settings.blend_fraction, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip(
-            "Each cascade extends into the following cascade by this fraction of its logical interval.");
+        changed |= edit_percentage("##Blend", settings.blend_fraction);
+        ImGui::SetItemTooltip("Each cascade extends into the following cascade by this fraction of its logical interval.");
         ImGui::EndTable();
     }
 

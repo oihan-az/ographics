@@ -7,6 +7,11 @@
 #include <omega_editor/widgets/plot.hpp>
 #include <omega_editor/widgets/progress_bar.hpp>
 #include <omega_editor/widgets/split_bar.hpp>
+#include <omega_editor/widgets/range_editor.hpp>
+#include <omega_editor/widgets/resolution_editor.hpp>
+#include <omega_editor/widgets/scalar_editor.hpp>
+#include <omega_editor/widgets/segmented_control.hpp>
+#include <omega_editor/widgets/vector_editor.hpp>
 
 #include <imgui.h>
 
@@ -263,25 +268,8 @@ void edit_froxel_grid(omega::VolumetricFogFeature& fog)
     if (begin_properties("GridProperties"))
     {
         property("Tile Size");
-        constexpr uint32_t tile_sizes[] = {4, 8, 16, 32, 64};
-        const std::string tile_preview =
-            std::to_string(settings.tile_size) + " x " + std::to_string(settings.tile_size);
-        if (ImGui::BeginCombo("##TileSize", tile_preview.c_str()))
-        {
-            for (uint32_t tile_size : tile_sizes)
-            {
-                const bool selected = tile_size == settings.tile_size;
-                const std::string label = std::to_string(tile_size) + " x " + std::to_string(tile_size);
-                if (ImGui::Selectable(label.c_str(), selected) && !selected)
-                {
-                    settings.tile_size = tile_size;
-                    changed = true;
-                }
-                if (selected)
-                    ImGui::SetItemDefaultFocus();
-            }
-            ImGui::EndCombo();
-        }
+
+        changed |= edit_resolution("##TileSize", settings.tile_size, 4u, 64u);
         ImGui::SetItemTooltip(
             "Screen-space size of a froxel. Smaller tiles increase spatial resolution and GPU workload.");
 
@@ -477,8 +465,7 @@ void edit_volumetric_medium(omega::VolumetricFogFeature& fog)
     if (begin_properties("OpticalProperties"))
     {
         property("Extinction");
-        changed |= ImGui::DragFloat("##Extinction", &settings.extinction, 0.001f, 0.0f, 10.0f, "%.4f",
-                                    ImGuiSliderFlags_AlwaysClamp);
+        changed |= edit_log_float("##Extinction", settings.extinction, 0.0f, 10.0f, "%.4f");
         ImGui::SetItemTooltip("Combined absorption and scattering coefficient at the base height.");
         property("Scattering Albedo");
         changed |= ImGui::ColorEdit3("##ScatteringAlbedo", &settings.scattering_albedo.x, ImGuiColorEditFlags_Float);
@@ -508,8 +495,7 @@ void edit_volumetric_medium(omega::VolumetricFogFeature& fog)
         ImGui::SetItemTooltip("World-space height at which the medium starts decreasing in density. "
                               "Density remains constant below this height.");
         property("Height Falloff");
-        changed |= ImGui::DragFloat("##HeightFalloff", &settings.height_falloff, 0.005f, 0.0f, 10.0f, "%.4f",
-                                    ImGuiSliderFlags_AlwaysClamp);
+        changed |= edit_log_float("##HeightFalloff", settings.height_falloff, 0.0f, 10.0f, "%.4f");
         ImGui::SetItemTooltip("Exponential density falloff above the base height. Zero produces a homogeneous medium.");
         ImGui::EndTable();
     }
@@ -519,8 +505,7 @@ void edit_volumetric_medium(omega::VolumetricFogFeature& fog)
     if (begin_properties("ScatteringProperties"))
     {
         property("Anisotropy");
-        changed |= ImGui::SliderFloat("##Anisotropy", &settings.anisotropy, -0.99f, 0.99f, "%.2f",
-                                      ImGuiSliderFlags_AlwaysClamp);
+        changed |= edit_factor("##Anisotropy", settings.anisotropy, -0.99f, 0.99f, "Backward", "Forward");
         ImGui::SetItemTooltip("Henyey-Greenstein phase function anisotropy. Negative values favor backward scattering, "
                               "zero is isotropic, and positive values favor forward scattering.");
         ImGui::EndTable();
@@ -583,11 +568,20 @@ void render_punctual_attenuation(float scale)
 
 bool edit_quadrature_order(const char* id, uint32_t& order)
 {
-    int value = static_cast<int>(order);
-    if (!ImGui::SliderInt(id, &value, cone_min_samples, cone_max_samples, "%d", ImGuiSliderFlags_AlwaysClamp))
-        return false;
+    constexpr const char* labels[] = {"1", "2", "3", "4", "5"};
 
-    order = static_cast<uint32_t>(value);
+    static_assert(cone_min_samples == 1);
+    static_assert(cone_max_samples == 5);
+
+    int selected = std::clamp(static_cast<int>(order), cone_min_samples, cone_max_samples) - cone_min_samples;
+
+    if (!edit_segmented(id, selected, labels))
+    {
+        return false;
+    }
+
+    order = static_cast<uint32_t>(selected + cone_min_samples);
+
     return true;
 }
 
@@ -632,17 +626,32 @@ void edit_volumetric_lighting(omega::VolumetricFogFeature& fog)
             "Reduces variance when a narrow cone is smaller than the froxel. Zero disables filtering.");
 
         ImGui::BeginDisabled(settings.spot_cone_filter_scale <= 0.0f);
-        property("Full Filter Until");
-        changed |= ImGui::SliderFloat("##ConeFilterStart", &settings.spot_cone_filter_start, 0.0f,
-                                      std::max(0.0f, settings.spot_cone_filter_end - cone_min_transition_width), "%.2f",
-                                      ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("Apply full filtering when the cone radius / sphere radius is at or below this value.");
-        property("Disable Filter At");
-        changed |= ImGui::SliderFloat("##ConeFilterEnd", &settings.spot_cone_filter_end,
-                                      settings.spot_cone_filter_start + cone_min_transition_width,
-                                      std::max(8.0f, settings.spot_cone_filter_start + cone_min_transition_width),
-                                      "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("Fade to ordinary point-sampled attenuation by this cone-to-footprint radius ratio.");
+        property("Filter Transition");
+
+        RangeEditorOptions transition{};
+
+        transition.minimum = 0.0f;
+        transition.maximum = std::max({8.0f, settings.spot_cone_filter_end, settings.spot_cone_filter_start + cone_min_transition_width});
+
+        transition.minimum_gap = cone_min_transition_width;
+
+        transition.first_label = "Full Filter";
+        transition.second_label = "Disabled";
+
+        transition.first_speed = 0.05f;
+        transition.second_speed = 0.05f;
+
+        transition.first_format = "%.2f";
+        transition.second_format = "%.2f";
+
+        transition.show_track = true;
+
+        changed |= edit_range("##ConeFilterTransition", settings.spot_cone_filter_start, settings.spot_cone_filter_end,
+                              transition);
+
+        ImGui::SetItemTooltip("Full coverage filtering is used below the first ratio.\n"
+                              "Filtering fades through the transition interval.\n"
+                              "Ordinary point-sampled attenuation is used above it.");
         property("Axial Samples");
         changed |= edit_quadrature_order("##ConeAxialSamples", settings.spot_cone_axial_samples);
         ImGui::SetItemTooltip(
@@ -1026,8 +1035,7 @@ void edit_volumetric_sampling(omega::VolumetricFogFeature& fog)
     if (begin_properties("SamplingProperties"))
     {
         property("Jitter Strength");
-        changed |= ImGui::SliderFloat("##JitterStrength", &settings.jitter_strength, 0.0f, 1.0f, "%.2f",
-                                      ImGuiSliderFlags_AlwaysClamp);
+        changed |= edit_percentage("##JitterStrength", settings.jitter_strength);
         ImGui::SetItemTooltip("Controls spatiotemporal sampling within each froxel. Zero samples the froxel center, "
                               "while one allows sampling throughout the entire froxel.");
         ImGui::EndTable();
@@ -1149,12 +1157,10 @@ bool edit_variance_clipping(omega::VolumetricTemporalSettings& settings)
         ImGui::SetItemTooltip(
             "Allowed deviation around the current neighborhood mean, in effective standard deviations.");
         property("Absolute Floor");
-        changed |= ImGui::DragFloat("##AbsoluteUncertainty", &settings.absolute_uncertainty, 0.000001f, 0.0f, 0.01f,
-                                    "%.6f", ImGuiSliderFlags_AlwaysClamp);
+        changed |= edit_log_float("##AbsoluteUncertainty", settings.absolute_uncertainty, 0.0f, 0.01f, "%.6f");
         ImGui::SetItemTooltip("Minimum uncertainty in scattering units.");
         property("Relative Floor");
-        changed |= ImGui::SliderFloat("##RelativeUncertainty", &settings.relative_uncertainty, 0.0f, 0.5f, "%.3f",
-                                      ImGuiSliderFlags_AlwaysClamp);
+        changed |= edit_percentage("##RelativeUncertainty", settings.relative_uncertainty, 0.0f, 0.5f);
         ImGui::SetItemTooltip("Minimum uncertainty relative to the neighborhood mean.");
         ImGui::EndDisabled();
         ImGui::EndTable();
@@ -1180,8 +1186,7 @@ void edit_volumetric_temporal(omega::VolumetricFogFeature& fog)
         changed |= ImGui::Checkbox("##TemporalEnabled", &settings.enabled);
         ImGui::BeginDisabled(!settings.enabled);
         property("Blend Factor");
-        changed |= ImGui::SliderFloat("##BlendFactor", &settings.blend_factor, 0.01f, 1.0f, "%.2f",
-                                      ImGuiSliderFlags_AlwaysClamp);
+        changed |= edit_percentage("##BlendFactor", settings.blend_factor, 0.01f, 1.0f);
         ImGui::SetItemTooltip(
             "Weight of the current jittered sample. Lower values reduce noise but increase temporal lag.");
         ImGui::EndDisabled();
@@ -1470,22 +1475,31 @@ void edit_volumetric_spatial_filter(omega::VolumetricFogFeature& fog)
     if (begin_properties("SpatialFilterProperties"))
     {
         property("Filter Strength");
-        changed |= ImGui::SliderFloat("##SpatialFilterStrength", &settings.strength, 0.0f, 1.0f, "%.2f",
-                                      ImGuiSliderFlags_AlwaysClamp);
+        changed |= edit_percentage("##SpatialFilterStrength", settings.strength);
         ImGui::SetItemTooltip("Controls the spatial smoothing applied during integration. "
                               "Zero disables filtering; one applies the full kernel on axes with a scale of one.");
-        property("X Scale");
-        changed |= ImGui::SliderFloat("##SpatialFilterX", &settings.axis_scale.x, 0.0f, 1.0f, "%.2f",
-                                      ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("Horizontal filter strength multiplier.");
-        property("Y Scale");
-        changed |= ImGui::SliderFloat("##SpatialFilterY", &settings.axis_scale.y, 0.0f, 1.0f, "%.2f",
-                                      ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("Vertical filter strength multiplier.");
-        property("Z Scale");
-        changed |= ImGui::SliderFloat("##SpatialFilterZ", &settings.axis_scale.z, 0.0f, 1.0f, "%.2f",
-                                      ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("Depth filter strength multiplier. Lower values preserve depth-axis detail.");
+        property("Axis Scale");
+
+        VectorEditorOptions axis_options{};
+
+        axis_options.mode = VectorEditorMode::Slider;
+
+        axis_options.min_value = 0.0f;
+        axis_options.max_value = 1.0f;
+
+        axis_options.format = "%.2f";
+
+        axis_options.flags = ImGuiSliderFlags_AlwaysClamp;
+
+        axis_options.reset_values = std::array<float, 4>{1.0f, 1.0f, 1.0f, 1.0f};
+
+        changed |= edit_vec3("##SpatialFilterAxisScale", settings.axis_scale, axis_options);
+
+        ImGui::SetItemTooltip("Per-axis spatial filter strength.\n"
+                              "X: Horizontal filtering.\n"
+                              "Y: Vertical filtering.\n"
+                              "Z: Depth filtering.\n"
+                              "Lower values preserve detail along the corresponding axis.");
         property("Filter Type");
         ImGui::TextUnformatted("Separable binomial");
         property("Kernel Dimensions");

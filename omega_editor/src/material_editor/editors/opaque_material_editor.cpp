@@ -2,6 +2,7 @@
 
 #include <omega/material/materials/opaque_material.hpp>
 #include <omega_editor/widgets/texture_reference.hpp>
+#include <omega_editor/widgets/scalar_editor.hpp>
 
 #include <imgui.h>
 
@@ -24,7 +25,7 @@ bool edit_opaque_material(omega::OpaqueMaterial& material, MaterialEditorContext
 
     ImGui::BeginDisabled(!material.alpha_mask);
 
-    changed |= ImGui::SliderFloat("Alpha Cutoff", &material.alpha_cutoff, 0.0f, 1.0f);
+    changed |= widgets::edit_percentage("Alpha Cutoff", material.alpha_cutoff);
 
     ImGui::EndDisabled();
 

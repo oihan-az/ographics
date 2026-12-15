@@ -5,6 +5,7 @@
 #include <omega_editor/layout/property_section.hpp>
 #include <omega_editor/widgets/component_header.hpp>
 #include <omega_editor/widgets/inspector.hpp>
+#include <omega_editor/widgets/scalar_editor.hpp>
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/ui/fonts.hpp>
 
@@ -29,15 +30,21 @@ void navigation_group(const char* label)
     ImGui::TextDisabled("%s", label);
 }
 
-void navigation_property(const char* label, float& value, float speed, float min, float max, const char* format)
+void navigation_property(const char* label, float& value, float minimum, float maximum, const char* format,
+                         bool logarithmic = true)
 {
     ImGui::PushID(label);
 
     omega_editor::widgets::property(label);
 
-    ImGui::SetNextItemWidth(-1.0f);
-
-    ImGui::DragFloat("##Value", &value, speed, min, max, format, ImGuiSliderFlags_AlwaysClamp);
+    if (logarithmic)
+    {
+        omega_editor::widgets::edit_log_float("##Value", value, minimum, maximum, format);
+    }
+    else
+    {
+        ImGui::SliderFloat("##Value", &value, minimum, maximum, format, ImGuiSliderFlags_AlwaysClamp);
+    }
 
     ImGui::PopID();
 }
@@ -232,9 +239,9 @@ void EditorCameraInspector::render_navigation_settings()
 
             if (widgets::begin_properties("MovementProperties"))
             {
-                navigation_property("Movement Speed", m_controls.movement_speed, 0.1f, 0.1f, 100.0f, "%.1f");
+                navigation_property("Movement Speed", m_controls.movement_speed, 0.1f, 100.0f, "%.2f");
 
-                navigation_property("Boost Multiplier", m_controls.boost_multiplier, 0.1f, 1.0f, 10.0f, "%.1fx");
+                navigation_property("Boost Multiplier", m_controls.boost_multiplier, 1.0f, 10.0f, "%.1fx", false);
 
                 ImGui::EndTable();
             }
@@ -248,9 +255,9 @@ void EditorCameraInspector::render_navigation_settings()
 
             if (widgets::begin_properties("RotationProperties"))
             {
-                navigation_property("Look Sensitivity", m_controls.look_sensitivity, 0.01f, 0.01f, 2.0f, "%.2f");
+                navigation_property("Look Sensitivity", m_controls.look_sensitivity, 0.01f, 2.0f, "%.2f");
 
-                navigation_property("Orbit Sensitivity", m_controls.orbit_sensitivity, 0.01f, 0.01f, 2.0f, "%.2f");
+                navigation_property("Orbit Sensitivity", m_controls.orbit_sensitivity, 0.01f, 2.0f, "%.2f");
 
                 ImGui::EndTable();
             }
@@ -264,9 +271,9 @@ void EditorCameraInspector::render_navigation_settings()
 
             if (widgets::begin_properties("TranslationProperties"))
             {
-                navigation_property("Pan Sensitivity", m_controls.pan_sensitivity, 0.01f, 0.01f, 10.0f, "%.2f");
+                navigation_property("Pan Sensitivity", m_controls.pan_sensitivity, 0.01f, 10.0f, "%.2f");
 
-                navigation_property("Dolly Sensitivity", m_controls.dolly_sensitivity, 0.01f, 0.01f, 10.0f, "%.2f");
+                navigation_property("Dolly Sensitivity", m_controls.dolly_sensitivity, 0.01f, 10.0f, "%.2f");
 
                 ImGui::EndTable();
             }

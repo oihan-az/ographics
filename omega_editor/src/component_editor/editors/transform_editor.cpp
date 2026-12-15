@@ -32,7 +32,7 @@ bool edit_transform(omega::Transform& transform)
 
     omega::Vector3 rotation = omega::degrees(omega::euler_angles(transform.rotation));
 
-    if (widgets::edit_vec3("Rotation", rotation, rotation_options))
+    if (widgets::edit_vec3("Rotation (deg)", rotation, rotation_options))
     {
         transform.rotation = glm::quat(omega::radians(rotation));
         changed = true;

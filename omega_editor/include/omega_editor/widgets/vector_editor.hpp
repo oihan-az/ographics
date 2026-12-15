@@ -14,6 +14,12 @@
 namespace omega_editor::widgets
 {
 
+enum class VectorEditorMode
+{
+    Drag,
+    Slider
+};
+
 struct VectorEditorOptions
 {
     float speed = 0.1f;
@@ -27,12 +33,14 @@ struct VectorEditorOptions
 
     // When provided, clicking an axis label resets that component
     std::optional<std::array<float, 4>> reset_values;
+
+    VectorEditorMode mode = VectorEditorMode::Drag;
+
+    std::array<const char*, 4> component_labels = {"X", "Y", "Z", "W"};
 };
 
 namespace
 {
-
-constexpr const char* axis_labels[] = {"X", "Y", "Z", "W"};
 
 constexpr std::array<ImVec4, 4> axis_colors = {{
     {0.851f, 0.459f, 0.459f, 1.0f}, // X
@@ -112,7 +120,7 @@ inline bool edit_vector_component(std::size_t index, float& value, float width, 
 {
     const ImGuiStyle& style = ImGui::GetStyle();
 
-    const char* axis_label = axis_labels[index];
+    const char* axis_label = options.component_labels[index];
     const ImVec4& axis_color = axis_colors[index];
 
     const float frame_height = ImGui::GetFrameHeight();
@@ -143,8 +151,22 @@ inline bool edit_vector_component(std::size_t index, float& value, float width, 
     // Numeric field
     ImGui::SetNextItemWidth(field_width);
 
-    changed |= ImGui::DragFloat("##value", &value, options.speed, options.min_value, options.max_value, options.format,
-                                options.flags);
+    switch (options.mode)
+    {
+    case VectorEditorMode::Drag:
+
+        changed |= ImGui::DragFloat("##value", &value, options.speed, options.min_value, options.max_value,
+                                    options.format, options.flags);
+
+        break;
+
+    case VectorEditorMode::Slider:
+
+        changed |=
+            ImGui::SliderFloat("##value", &value, options.min_value, options.max_value, options.format, options.flags);
+
+        break;
+    }
 
     ImGui::EndGroup();
     ImGui::PopID();

@@ -470,7 +470,7 @@ void ViewportToolbar::draw_transform_tools(TransformGizmo& gizmo)
         }
 
         float rotation = gizmo.rotation_snap();
-        if (snap_setting("Rotate", "##RotateSnap", rotation, 1.0f, 0.1f, 180.0f, "%.1f"))
+        if (snap_setting("Rotate", "##RotateSnap", rotation, 1.0f, 0.1f, 180.0f, "%.1f deg"))
         {
             gizmo.set_rotation_snap(rotation);
         }

@@ -2,6 +2,7 @@
 #include <omega_editor/material_editor/material_editor_context.hpp>
 #include <omega_editor/widgets/material_reference.hpp>
 #include <omega_editor/widgets/texture_reference.hpp>
+#include <omega_editor/widgets/scalar_editor.hpp>
 
 #include <omega/material/materials/pbr_opaque_material.hpp>
 
@@ -20,9 +21,9 @@ bool edit_pbr_opaque_material(omega::PbrOpaqueMaterial& material, MaterialEditor
 
     ImGui::SeparatorText("Surface");
 
-    changed |= ImGui::SliderFloat("Metallic", &material.metallic_factor, 0.0f, 1.0f);
+    changed |= widgets::edit_percentage("Metallic", material.metallic_factor);
 
-    changed |= ImGui::SliderFloat("Roughness", &material.roughness_factor, 0.0f, 1.0f);
+    changed |= widgets::edit_percentage("Roughness", material.roughness_factor);
 
     changed |= widgets::edit_texture_reference("Metallic Roughness Texture", material.metallic_roughness_texture, ctx);
 
@@ -34,7 +35,7 @@ bool edit_pbr_opaque_material(omega::PbrOpaqueMaterial& material, MaterialEditor
 
     ImGui::SeparatorText("Occlusion");
 
-    changed |= ImGui::SliderFloat("Occlusion Strength", &material.occlusion_strength, 0.0f, 1.0f);
+    changed |= widgets::edit_percentage("Occlusion Strength", material.occlusion_strength);
 
     changed |= widgets::edit_texture_reference("Occlusion Texture", material.occlusion_texture, ctx);
 

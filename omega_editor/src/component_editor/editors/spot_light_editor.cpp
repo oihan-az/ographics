@@ -1,6 +1,9 @@
 #include <omega_editor/component_editor/editors/spot_light_editor.hpp>
 
-#include <omega/core/math/angle.hpp>
+#include <omega_editor/widgets/angle_editor.hpp>
+#include <omega_editor/widgets/inspector.hpp>
+#include <omega_editor/widgets/scalar_editor.hpp>
+
 #include <omega/lighting/spot_light.hpp>
 
 #include <imgui.h>
@@ -10,26 +13,30 @@ namespace omega_editor
 
 bool edit_spot_light(omega::SpotLight& light)
 {
+    using namespace widgets;
+
     bool changed = false;
 
-    changed |= ImGui::ColorEdit3("Color", &light.color.x);
-    changed |= ImGui::DragFloat("Intensity", &light.intensity, 0.1f, 0.0f);
-    changed |= ImGui::DragFloat("Range", &light.range, 0.1f, 0.0f);
-
-    float inner_angle = omega::degrees(light.inner_angle);
-    float outer_angle = omega::degrees(light.outer_angle);
-
-    if (ImGui::DragFloat("Inner Angle", &inner_angle, 0.5f, 0.0f, 180.0f))
+    if (begin_properties("LightProperties"))
     {
-        light.inner_angle = omega::radians(inner_angle);
-        changed = true;
+        property("Color");
+
+        changed |= ImGui::ColorEdit3("##Color", &light.color.x);
+
+        property("Intensity");
+
+        changed |= edit_positive("##Intensity", light.intensity, 0.1f);
+
+        property("Range");
+
+        changed |= edit_positive("##Range", light.range, 0.1f);
+
+        ImGui::EndTable();
     }
 
-    if (ImGui::DragFloat("Outer Angle", &outer_angle, 0.5f, 0.0f, 180.0f))
-    {
-        light.outer_angle = omega::radians(outer_angle);
-        changed = true;
-    }
+    ImGui::SeparatorText("Cone");
+
+    changed |= edit_spot_cone("##Cone", light.inner_angle, light.outer_angle);
 
     return changed;
 }
