@@ -220,4 +220,11 @@ void TransformGizmo::toggle_operation(ImGuizmo::OPERATION operation)
     set_operation(operation);
 }
 
+void TransformGizmo::reset_snap_settings()
+{
+    m_translation_snap = default_translation_snap;
+    m_rotation_snap = default_rotation_snap;
+    m_scale_snap = default_scale_snap;
+}
+
 } // namespace omega_editor

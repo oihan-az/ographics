@@ -6,6 +6,7 @@
 #include <omega_editor/widgets/integer_editor.hpp>
 #include <omega_editor/widgets/scalar_editor.hpp>
 #include <omega_editor/widgets/segmented_control.hpp>
+#include <omega_editor/widgets/icon_button.hpp>
 #include <omega_editor/ui/visualization_colors.hpp>
 
 #include <omega/shadows/directional_shadow.hpp>
@@ -493,8 +494,14 @@ bool edit_shadow_cascades(omega::ShadowCascadeSettings& cascades, uint32_t base_
     ImGui::SeparatorText("Distribution");
     if (manual)
     {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("Practical Splits");
+
         ImGui::BeginDisabled(!valid_depth_range(range, settings.max_shadow_distance));
-        if (ImGui::Button("Reset to Practical Splits"))
+
+        if (omega_editor::widgets::reset_button_right("##ResetPracticalSplits",
+                                        "Initialize manual splits using the current practical lambda "
+                                        "and depth range."))
         {
             if (reset_manual_splits(settings, base_resolution, range))
             {
@@ -502,8 +509,8 @@ bool edit_shadow_cascades(omega::ShadowCascadeSettings& cascades, uint32_t base_
                 preview = make_cascade_preview(settings, base_resolution, range);
             }
         }
+
         ImGui::EndDisabled();
-        ImGui::SetItemTooltip("Initialize manual splits using the current practical lambda and depth range.");
     }
 
     if (preview.cascades.empty())

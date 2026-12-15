@@ -556,6 +556,27 @@ void draw_overlays(ImDrawList* draw_list, ImVec2 position, float size, ImU32 col
     draw_list->AddCircle(second, radius, color, 32, path.thickness);
 }
 
+void draw_reset(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Circular arrow
+    path.move(4.0f, 9.0f);
+
+    path.bezier(5.3f, 5.2f, 9.0f, 2.8f, 13.0f, 3.5f);
+    path.bezier(18.0f, 4.0f, 21.0f, 8.0f, 20.5f, 13.0f);
+    path.bezier(20.0f, 18.0f, 15.8f, 21.0f, 11.0f, 20.5f);
+    path.bezier(7.5f, 20.2f, 4.5f, 17.8f, 3.8f, 14.5f);
+
+    path.stroke();
+
+    // Arrow head
+    path.move(3.5f, 3.5f);
+    path.line(4.0f, 9.0f);
+    path.line(9.5f, 8.5f);
+    path.stroke();
+}
+
 void draw_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     IconPath path(draw_list, position, size, color);

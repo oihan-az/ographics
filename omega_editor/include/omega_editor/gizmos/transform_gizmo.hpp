@@ -47,6 +47,12 @@ class TransformGizmo
 
     void toggle_enabled();
     void toggle_operation(ImGuizmo::OPERATION operation);
+    
+    static constexpr float default_translation_snap = 0.5f;
+    static constexpr float default_rotation_snap = 15.0f;
+    static constexpr float default_scale_snap = 0.1f;
+
+    void reset_snap_settings();
 
   private:
     void handle_shortcuts();
@@ -58,9 +64,9 @@ class TransformGizmo
 
     bool m_snapping_enabled = false;
 
-    float m_translation_snap = 0.5f;
-    float m_rotation_snap = 15.0f;
-    float m_scale_snap = 0.1f;
+    float m_translation_snap = default_translation_snap;
+    float m_rotation_snap = default_rotation_snap;
+    float m_scale_snap = default_scale_snap;
 };
 
 } // namespace omega_editor

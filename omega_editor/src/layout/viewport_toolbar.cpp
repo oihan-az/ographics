@@ -5,6 +5,7 @@
 #include <omega_editor/widgets/bar_separator.hpp>
 #include <omega_editor/layout/viewport_overlay_settings.hpp>
 #include <omega_editor/rendering/selection_highlight_settings.hpp>
+#include <omega_editor/layout/viewport_snap_settings.hpp>
 
 #include <omega/core/component/component_system.hpp>
 #include <omega/camera/camera.hpp>
@@ -424,84 +425,37 @@ void ViewportToolbar::draw_transform_tools(TransformGizmo& gizmo)
         gizmo.set_snapping_enabled(!gizmo.snapping_enabled());
     }
 
-    // Small settings chevron
+    // Snapping configuration dropdown
+
     constexpr ImVec2 settings_size{18.0f, 24.0f};
 
     ImGui::SameLine(0.0f, 1.0f);
-    center_vertically(settings_size.y);
-    const ImVec2 position = ImGui::GetCursorScreenPos();
-    const bool clicked = ImGui::InvisibleButton("##SnapOptions", settings_size);
-    const bool hovered = ImGui::IsItemHovered();
-    ImDrawList* draw = ImGui::GetWindowDrawList();
 
-    if (hovered)
+    center_vertically(settings_size.y);
+
+    if (toolbar_icon_button("##SnapOptions", "Snapping settings", settings_size,
+                            [](ImDrawList* draw, ImVec2 center, ImU32 color)
+                            { icons::draw_chevron(draw, center, true, color); }))
     {
-        draw->AddRectFilled(position, {position.x + settings_size.x, position.y + settings_size.y},
-                            ImGui::GetColorU32(ImGuiCol_ButtonHovered), 4.0f);
+        ImGui::OpenPopup("##SnapSettings");
     }
 
-    icons::draw_chevron(draw, {position.x + 9.0f, position.y + 12.0f}, true,
-                        ImGui::GetColorU32(hovered ? ImGuiCol_Text : ImGuiCol_TextDisabled));
+    // Override inherited toolbar spacing
 
-    if (hovered)
-        ImGui::SetTooltip("Snapping settings");
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 12.0f));
 
-    if (clicked)
-        ImGui::OpenPopup("##SnapSettings");
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 6.0f));
 
-    ImGui::SetNextWindowSizeConstraints(ImVec2(235.0f, 0.0f), ImVec2(235.0f, std::numeric_limits<float>::max()));
+    ImGui::SetNextWindowSizeConstraints(ImVec2(290.0f, 0.0f), ImVec2(290.0f, std::numeric_limits<float>::max()));
 
     if (ImGui::BeginPopup("##SnapSettings"))
     {
-        ImGui::TextUnformatted("Snapping");
-        ImGui::SameLine();
-
-        ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 65.0f);
-
-        if (ImGui::SmallButton("Reset"))
-        {
-            gizmo.set_translation_snap(0.5f);
-            gizmo.set_rotation_snap(15.0f);
-            gizmo.set_scale_snap(0.1f);
-        }
-
-        ImGui::Separator();
-        ImGui::Spacing();
-
-        auto snap_setting = [](const char* label, const char* id, float& value, float speed, float minimum,
-                               float maximum, const char* format)
-        {
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(label);
-
-            ImGui::SameLine();
-
-            ImGui::SetCursorPosX(110.0f);
-            ImGui::SetNextItemWidth(105.0f);
-
-            return ImGui::DragFloat(id, &value, speed, minimum, maximum, format, ImGuiSliderFlags_AlwaysClamp);
-        };
-
-        float translation = gizmo.translation_snap();
-        if (snap_setting("Translate", "##TranslateSnap", translation, 0.05f, 0.001f, 100.0f, "%.2f"))
-        {
-            gizmo.set_translation_snap(translation);
-        }
-
-        float rotation = gizmo.rotation_snap();
-        if (snap_setting("Rotate", "##RotateSnap", rotation, 1.0f, 0.1f, 180.0f, "%.1f deg"))
-        {
-            gizmo.set_rotation_snap(rotation);
-        }
-
-        float scale = gizmo.scale_snap();
-        if (snap_setting("Scale", "##ScaleSnap", scale, 0.01f, 0.001f, 10.0f, "%.2f"))
-        {
-            gizmo.set_scale_snap(scale);
-        }
+        draw_viewport_snap_settings(gizmo);
 
         ImGui::EndPopup();
     }
+
+    ImGui::PopStyleVar(2);
 }
 
 void ViewportToolbar::draw_overlay_tools(SelectionHighlightSettings& settings)

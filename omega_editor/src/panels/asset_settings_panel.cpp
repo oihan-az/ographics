@@ -3,6 +3,7 @@
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/ui/visualization_colors.hpp>
 #include <omega_editor/widgets/progress_bar.hpp>
+#include <omega_editor/widgets/icon_button.hpp>
 
 #include <omega/graphics/assets/graphics_asset_system.hpp>
 
@@ -80,6 +81,18 @@ void AssetSettingsPanel::render()
 {
     ImGui::PushID(this);
 
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Configuration");
+
+    if (widgets::reset_button_right("##ResetAssetSettings", "Restore all default asset settings"))
+    {
+        m_assets.budget() = omega::AssetBudget{};
+        m_generate_thumbnails = true;
+    }
+
+    ImGui::Separator();
+    ImGui::Spacing();
+
     render_memory();
 
     ImGui::Spacing();
@@ -97,15 +110,6 @@ void AssetSettingsPanel::render()
     ImGui::Spacing();
 
     render_previews();
-
-    ImGui::Spacing();
-
-    if (ImGui::Button("Restore Defaults", ImVec2(-1.0f, 0.0f)))
-    {
-        m_assets.budget() = omega::AssetBudget{};
-
-        m_generate_thumbnails = true;
-    }
 
     ImGui::PopID();
 }

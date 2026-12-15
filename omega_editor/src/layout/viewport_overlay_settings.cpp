@@ -4,6 +4,7 @@
 
 #include <omega_editor/widgets/scalar_editor.hpp>
 #include <omega_editor/widgets/segmented_control.hpp>
+#include <omega_editor/widgets/icon_button.hpp>
 
 #include <imgui.h>
 
@@ -54,22 +55,14 @@ void draw_viewport_overlay_settings(SelectionHighlightSettings& settings)
     // Header
 
     ImGui::AlignTextToFramePadding();
-
     ImGui::TextUnformatted("Viewport Overlays");
 
-    ImGui::SameLine();
-
-    const float reset_width = ImGui::CalcTextSize("Reset").x + ImGui::GetStyle().FramePadding.x * 2.0f;
-
-    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - reset_width);
-
-    if (ImGui::SmallButton("Reset"))
+    if (widgets::reset_button_right("##ResetOverlays", "Restore default viewport overlay settings"))
     {
         settings = SelectionHighlightSettings{};
     }
 
     ImGui::Separator();
-
     ImGui::Spacing();
 
     // Global visibility

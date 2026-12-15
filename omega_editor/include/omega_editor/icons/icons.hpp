@@ -34,6 +34,7 @@ void draw_list(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_grid(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_info(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_overlays(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_reset(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 
 // Viewport icons
 void draw_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);

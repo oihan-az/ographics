@@ -2,6 +2,7 @@
 #define OMEGA_EDITOR_VECTOR_EDITOR_HPP
 
 #include <omega_editor/ui/fonts.hpp>
+#include <omega_editor/icons/icons.hpp>
 
 #include <imgui.h>
 
@@ -75,17 +76,46 @@ inline bool draw_axis_label(const char* label, const ImVec2& size, const ImVec4&
     // Interactive axis label
     if (reset_value)
     {
-        ImGui::PushStyleColor(ImGuiCol_Text, color);
         ImGui::PushStyleColor(ImGuiCol_Button, background);
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hovered_background);
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, active_background);
 
-        const bool pressed = ImGui::Button(label, size);
+        const bool pressed = ImGui::Button("##ResetAxis", size);
 
-        ImGui::PopStyleColor(4);
+        ImGui::PopStyleColor(3);
+
+        const bool hovered = ImGui::IsItemHovered();
+        const bool active = ImGui::IsItemActive();
+
+        if (ImGui::IsItemVisible())
+        {
+            const ImVec2 min = ImGui::GetItemRectMin();
+            const ImVec2 max = ImGui::GetItemRectMax();
+
+            ImDrawList* draw = ImGui::GetWindowDrawList();
+
+            draw->PushClipRect(min, max, true);
+
+            if (hovered || active)
+            {
+                const float icon_size = std::min(16.0f, std::min(size.x, size.y) * 0.8f);
+                const ImVec2 position{min.x + (size.x - icon_size) * 0.5f, min.y + (size.y - icon_size) * 0.5f};
+                icons::draw_reset(draw, position, icon_size, ImGui::GetColorU32(color));
+            }
+            else
+            {
+                const ImVec2 text_size = ImGui::CalcTextSize(label);
+                const ImVec2 position{min.x + (size.x - text_size.x) * 0.5f, min.y + (size.y - text_size.y) * 0.5f};
+                draw->AddText(position, ImGui::GetColorU32(color), label);
+            }
+
+            draw->PopClipRect();
+        }
 
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        {
             ImGui::SetTooltip("Reset %s to %.6g", label, *reset_value);
+        }
 
         return pressed;
     }

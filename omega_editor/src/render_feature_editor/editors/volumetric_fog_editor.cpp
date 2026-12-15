@@ -12,6 +12,7 @@
 #include <omega_editor/widgets/scalar_editor.hpp>
 #include <omega_editor/widgets/segmented_control.hpp>
 #include <omega_editor/widgets/vector_editor.hpp>
+#include <omega_editor/widgets/icon_button.hpp>
 
 #include <imgui.h>
 
@@ -959,7 +960,8 @@ void render_jitter_distribution(float strength, const omega::VolumetricTemporalS
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button("Reset"))
+
+    if (omega_editor::widgets::reset_button("##ResetJitter", "Reset jitter sequence"))
     {
         state.frame_index = 0;
         state.accumulator = 0.0f;
@@ -1217,9 +1219,14 @@ void edit_volumetric_temporal(omega::VolumetricFogFeature& fog)
         }
         ImGui::SetItemTooltip("Whether previous-frame history is available. "
                               "Individual froxels may still reject their history during reprojection.");
-        property("Reset");
-        if (ImGui::Button("Reset History", ImVec2(-1.0f, 0.0f)))
+        property("Reset History");
+
+        if (omega_editor::widgets::reset_button("##ResetHistory",
+                                  "Discard accumulated scattering history.\n"
+                                  "The next temporal reconstruction pass will use only the current sample."))
+        {
             fog.invalidate_history();
+        }
         ImGui::SetItemTooltip("Discard accumulated scattering history. The next temporal reconstruction pass will use "
                               "only the current sample.");
         ImGui::EndTable();
