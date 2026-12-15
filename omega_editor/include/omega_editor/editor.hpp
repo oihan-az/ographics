@@ -36,6 +36,7 @@
 
 #include <omega_editor/component_highlight/component_highlight_registry.hpp>
 #include <omega_editor/rendering/highlight_draw_list.hpp>
+#include <omega_editor/rendering/selection_highlight_settings.hpp>
 
 #include <omega_editor/camera/editor_camera_controller.hpp>
 #include <omega_editor/camera/editor_camera_controls.hpp>
@@ -100,6 +101,7 @@ class Editor
     const CameraViewport& camera_viewport() const;
     bool camera_changed() const;
 
+    const SelectionHighlightSettings& highlight_settings() const;
     const HighlightDrawList& highlight_draw_list() const;
 
   private:
@@ -153,6 +155,7 @@ class Editor
     MaterialEditorRegistry m_material_editors;
     ComponentHighlightRegistry m_component_highlights;
 
+    SelectionHighlightSettings m_highlight_settings;
     HighlightDrawList m_highlight_draw_list;
     void update_selection_highlights();
 

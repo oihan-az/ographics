@@ -37,6 +37,7 @@ namespace omega_editor
 {
 
 class ImGuiLayer;
+struct SelectionHighlightSettings;
 class HighlightDrawList;
 class SelectionHighlightFeature;
 
@@ -56,6 +57,7 @@ struct UIPipelineDesc
     omega::GraphicsSystem& graphics;
 
     const HighlightDrawList& highlight_draw_list;
+    const SelectionHighlightSettings& highlight_settings;
 };
 
 class UIPipeline : public omega::AssetPreparedPipeline

@@ -226,6 +226,7 @@ void UIPipeline::setup(UIPipelineDesc& desc)
                                                  .depth_image_view = m_pbr_opaque_feature->depth_image_view(),
                                                  .graphics = desc.graphics,
                                                  .draw_list = desc.highlight_draw_list,
+                                                 .settings = desc.highlight_settings,
                                                  .view = [this, &cameras = desc.cameras]()
                                                  { return omega::make_render_view(m_camera, m_camera_type, cameras); }};
 

@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_SELECTION_HIGHLIGHT_FEATURE_HPP
 #define OMEGA_EDITOR_SELECTION_HIGHLIGHT_FEATURE_HPP
 
-#include <omega_editor/rendering/highlight_depth_mode.hpp>
+#include <omega_editor/rendering/selection_highlight_settings.hpp>
 
 #include <orenderer/render_feature.hpp>
 #include <orendergraph/node_context/raster_context.hpp>
@@ -61,6 +61,7 @@ struct SelectionHighlightFeatureDesc
     omega::GraphicsSystem& graphics;
 
     const HighlightDrawList& draw_list;
+    const SelectionHighlightSettings& settings;
 
     std::function<omega::RenderView()> view;
 };
@@ -78,19 +79,6 @@ class SelectionHighlightFeature : public orenderer::IRenderFeature
 
     void prepare(omega::AssetUsageContext& usage);
 
-    void set_depth_mode(HighlightDepthMode mode);
-
-    HighlightDepthMode depth_mode() const;
-
-    void set_occluded_opacity(float opacity);
-
-    float occluded_opacity() const;
-
-    void set_occluded_dashed(bool enabled);
-    bool occluded_dashed() const;
-
-    void set_dash_pattern(float dash_length, float gap_length);
-
   private:
     struct FrameResources
     {
@@ -107,15 +95,6 @@ class SelectionHighlightFeature : public orenderer::IRenderFeature
 
     uint32_t m_viewport_width = 0;
     uint32_t m_viewport_height = 0;
-
-    float m_line_thickness = 2.0f;
-
-    bool m_occluded_dashed = true;
-
-    float m_dash_length = 6.0f;
-    float m_gap_length = 4.0f;
-
-    float m_occluded_opacity = 0.35f;
 
     orendergraph::RenderGraphNode<orendergraph::RasterContext>* m_line_node = nullptr;
 
@@ -169,8 +148,6 @@ class SelectionHighlightFeature : public orenderer::IRenderFeature
 
     omega::Vector4 m_outline_color{1.0f};
 
-    float m_outline_thickness = 2.0f;
-
     // Selection mask resources
 
     orendergraph::ResourceHandle<ogfx::Image> m_selection_mask;
@@ -205,8 +182,6 @@ class SelectionHighlightFeature : public orenderer::IRenderFeature
 
     void compose_outline(ogfx::CommandBuffer& cmd, orendergraph::ComputeContext& context,
                          const orendergraph::ComputeContext::Desc& desc);
-
-    HighlightDepthMode m_depth_mode = HighlightDepthMode::XRay;
 
     ogfx::GraphicsPipeline* m_occluded_line_pipeline = nullptr;
 

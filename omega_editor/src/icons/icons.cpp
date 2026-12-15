@@ -542,6 +542,20 @@ void draw_info(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
     path.stroke();
 }
 
+void draw_overlays(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    const float radius = 7.5f * path.scale;
+
+    const ImVec2 first = path.point(9.0f, 9.0f);
+    const ImVec2 second = path.point(15.0f, 15.0f);
+
+    draw_list->AddCircle(first, radius, color, 32, path.thickness);
+
+    draw_list->AddCircle(second, radius, color, 32, path.thickness);
+}
+
 void draw_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     IconPath path(draw_list, position, size, color);

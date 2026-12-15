@@ -371,7 +371,7 @@ void Editor::render()
     {
         const float toolbar_height = m_viewport_toolbar.height();
 
-        const ViewportToolbarAction action = m_viewport_toolbar.render(available, m_camera_viewport, m_transform_gizmo);
+        const ViewportToolbarAction action = m_viewport_toolbar.render(available, m_camera_viewport, m_transform_gizmo, m_highlight_settings);
 
         // Reserve the toolbar space.
         available.position.y += toolbar_height;
@@ -597,6 +597,11 @@ bool Editor::camera_changed() const
     return m_camera_changed;
 }
 
+const SelectionHighlightSettings& Editor::highlight_settings() const
+{
+    return m_highlight_settings;
+}
+
 const HighlightDrawList& Editor::highlight_draw_list() const
 {
     return m_highlight_draw_list;
@@ -788,6 +793,9 @@ void Editor::update_selection_highlights()
 {
     m_highlight_draw_list.clear();
 
+    if (!m_highlight_settings.enabled)
+        return;
+
     // Immersive mode should not display editor annotations
     if (m_camera_viewport.is_immersive())
         return;
@@ -859,7 +867,7 @@ void Editor::update_selection_highlights()
                                       .draw = m_highlight_draw_list,
                                       .color = {color.x, color.y, color.z, color.w}};
 
-    m_component_highlights.draw(*entity, m_engine.components(), context);
+    m_component_highlights.draw(*entity, m_engine.components(), context, m_highlight_settings);
 }
 
 void Editor::render_status_bar(const PanelBounds& bounds)

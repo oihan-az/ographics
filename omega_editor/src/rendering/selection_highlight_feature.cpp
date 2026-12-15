@@ -361,6 +361,11 @@ void SelectionHighlightFeature::prepare_lines(orendergraph::RenderGraph& rg)
 {
     m_line_vertex_count = 0;
 
+    if (!m_desc.settings.enabled || m_desc.settings.line_thickness <= 0.0f)
+    {
+        return;
+    }
+
     const uint32_t frame_index = m_desc.graphics.current_frame();
 
     // Disable accesses to buffers belonging to other frames.
@@ -430,7 +435,7 @@ void SelectionHighlightFeature::draw_lines(orendergraph::RenderGraph& rg, ogfx::
     constants.view_projection = m_desc.view().view_projection;
 
     constants.viewport_params = {static_cast<float>(m_viewport_width), static_cast<float>(m_viewport_height),
-                                 m_line_thickness, 1.0f};
+                                 m_desc.settings.line_thickness, 1.0f};
 
     ogfx::InlineConstantsInfo constants_info{};
 
@@ -477,14 +482,14 @@ void SelectionHighlightFeature::draw_lines(orendergraph::RenderGraph& rg, ogfx::
 
         constants.viewport_params.w = opacity;
 
-        constants.dash_params = {m_dash_length, m_gap_length, dashed ? 1.0f : 0.0f, 0.0f};
+        constants.dash_params = {m_desc.settings.dash_length, m_desc.settings.gap_length, dashed ? 1.0f : 0.0f, 0.0f};
 
         cmd.set_inline_constants(constants_info);
 
         cmd.draw(draw);
     };
 
-    switch (m_depth_mode)
+    switch (m_desc.settings.depth_mode)
     {
     case HighlightDepthMode::Visible:
     {
@@ -495,7 +500,7 @@ void SelectionHighlightFeature::draw_lines(orendergraph::RenderGraph& rg, ogfx::
 
     case HighlightDepthMode::XRay:
     {
-        draw_batch(m_occluded_line_pipeline, m_occluded_opacity, m_occluded_dashed);
+        draw_batch(m_occluded_line_pipeline, m_desc.settings.occluded_opacity, m_desc.settings.occluded_dashed);
 
         draw_batch(context.pipeline, 1.0f, false);
 
@@ -688,6 +693,11 @@ void SelectionHighlightFeature::set_viewport_size(uint32_t width, uint32_t heigh
 void SelectionHighlightFeature::prepare(omega::AssetUsageContext& usage)
 {
     m_prepared_meshes.clear();
+
+    if (!m_desc.settings.enabled || m_desc.settings.outline_thickness <= 0.0f)
+    {
+        return;
+    }
 
     if (m_viewport_width == 0 || m_viewport_height == 0)
     {
@@ -947,7 +957,7 @@ void SelectionHighlightFeature::draw_mask(orendergraph::RenderGraph& rg, ogfx::C
         }
     };
 
-    switch (m_depth_mode)
+    switch (m_desc.settings.depth_mode)
     {
     case HighlightDepthMode::Visible:
     {
@@ -1088,7 +1098,7 @@ void SelectionHighlightFeature::add_outline_node(orendergraph::RenderGraph& rg)
 void SelectionHighlightFeature::compose_outline(ogfx::CommandBuffer& cmd, orendergraph::ComputeContext& context,
                                                 const orendergraph::ComputeContext::Desc& desc)
 {
-    if (m_prepared_meshes.empty() || m_viewport_width == 0 || m_viewport_height == 0 || m_outline_thickness <= 0.0f)
+    if (m_prepared_meshes.empty() || m_viewport_width == 0 || m_viewport_height == 0 || m_desc.settings.outline_thickness <= 0.0f)
     {
         return;
     }
@@ -1098,9 +1108,11 @@ void SelectionHighlightFeature::compose_outline(ogfx::CommandBuffer& cmd, orende
     OutlineConstants constants{};
     constants.color = m_outline_color;
     constants.viewport_params = {static_cast<float>(m_viewport_width), static_cast<float>(m_viewport_height),
-                                 m_outline_thickness, m_occluded_opacity};
-    constants.depth_mode = static_cast<uint32_t>(m_depth_mode);
-    constants.dash_params = {m_dash_length, m_gap_length, m_occluded_dashed ? 1.0f : 0.0f, 0.0f};
+                                 m_desc.settings.outline_thickness, m_desc.settings.occluded_opacity};
+    constants.depth_mode = static_cast<uint32_t>(m_desc.settings.depth_mode);
+    constants.dash_params = {m_desc.settings.dash_length, m_desc.settings.gap_length,
+                             m_desc.settings.occluded_dashed ? 1.0f : 0.0f,
+                             0.0f};
 
     ogfx::InlineConstantsInfo push{};
 
@@ -1173,42 +1185,6 @@ void SelectionHighlightFeature::release_line_pipeline_variants(orendergraph::Ren
         rg.release_object(m_always_line_pipeline);
         m_always_line_pipeline = nullptr;
     }
-}
-
-void SelectionHighlightFeature::set_depth_mode(HighlightDepthMode mode)
-{
-    m_depth_mode = mode;
-}
-
-HighlightDepthMode SelectionHighlightFeature::depth_mode() const
-{
-    return m_depth_mode;
-}
-
-void SelectionHighlightFeature::set_occluded_opacity(float opacity)
-{
-    m_occluded_opacity = std::clamp(opacity, 0.0f, 1.0f);
-}
-
-float SelectionHighlightFeature::occluded_opacity() const
-{
-    return m_occluded_opacity;
-}
-
-void SelectionHighlightFeature::set_occluded_dashed(bool enabled)
-{
-    m_occluded_dashed = enabled;
-}
-
-bool SelectionHighlightFeature::occluded_dashed() const
-{
-    return m_occluded_dashed;
-}
-
-void SelectionHighlightFeature::set_dash_pattern(float dash_length, float gap_length)
-{
-    m_dash_length = std::clamp(dash_length, 1.0f, 64.0f);
-    m_gap_length = std::clamp(gap_length, 0.0f, 64.0f);
 }
 
 } // namespace omega_editor

@@ -127,7 +127,8 @@ int main()
         engine.platform(),
         engine.graphics(),
 
-        editor.highlight_draw_list()
+        editor.highlight_draw_list(),
+        editor.highlight_settings()
     };
 
     omega_editor::UIPipeline& pipeline = engine.graphics().renderer().create_pipeline<omega_editor::UIPipeline>();

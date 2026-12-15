@@ -3,6 +3,8 @@
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/gizmos/transform_gizmo.hpp>
 #include <omega_editor/widgets/bar_separator.hpp>
+#include <omega_editor/layout/viewport_overlay_settings.hpp>
+#include <omega_editor/rendering/selection_highlight_settings.hpp>
 
 #include <omega/core/component/component_system.hpp>
 #include <omega/camera/camera.hpp>
@@ -11,6 +13,7 @@
 
 #include <algorithm>
 #include <string>
+#include <limits>
 
 namespace
 {
@@ -141,7 +144,8 @@ float ViewportToolbar::height() const
     return ImGui::GetFrameHeight();
 }
 
-ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, CameraViewport& viewport, TransformGizmo& gizmo)
+ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, CameraViewport& viewport,
+                                              TransformGizmo& gizmo, SelectionHighlightSettings& highlights)
 {
     const float toolbar_height = height();
 
@@ -242,15 +246,30 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
         draw_transform_tools(gizmo);
 
         // Right-side controls
+
         constexpr float button_size = 24.0f;
         constexpr float spacing = 4.0f;
 
-        const float controls_width = button_size * 2.0f + spacing;
+        // Overlay button + chevron + internal spacing
+        constexpr float overlay_width = button_size + 18.0f + 1.0f;
+
+        // bar_separator() uses 8px spacing on each
+        // side of a 1px separator
+        constexpr float separator_width = 8.0f + 1.0f + 8.0f;
+
+        // Overlay controls, separator, expanded and immersive buttons
+        constexpr float controls_width = overlay_width + separator_width + button_size * 2.0f + spacing;
 
         ImGui::SameLine();
 
         ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(),
                                       ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - controls_width));
+
+        // Overlay controls
+
+        draw_overlay_tools(highlights);
+
+        widgets::bar_separator();
 
         center_vertically(button_size);
 
@@ -483,6 +502,51 @@ void ViewportToolbar::draw_transform_tools(TransformGizmo& gizmo)
 
         ImGui::EndPopup();
     }
+}
+
+void ViewportToolbar::draw_overlay_tools(SelectionHighlightSettings& settings)
+{
+    // Master visibility toggle
+
+    if (operation_button("##ToggleOverlays",
+                         settings.enabled ? "Hide selection highlights" : "Show selection highlights", settings.enabled,
+                         icons::draw_overlays))
+    {
+        settings.enabled = !settings.enabled;
+    }
+
+    // Configuration dropdown
+
+    constexpr ImVec2 settings_size{18.0f, 24.0f};
+
+    ImGui::SameLine(0.0f, 1.0f);
+
+    center_vertically(settings_size.y);
+
+    if (toolbar_icon_button("##OverlayOptions", "Viewport overlay settings", settings_size,
+                            [](ImDrawList* draw, ImVec2 center, ImU32 color)
+                            { icons::draw_chevron(draw, center, true, color); }))
+    {
+        ImGui::OpenPopup("##ViewportOverlaySettings");
+    }
+
+    // Override the toolbar's zero vertical padding and
+    // spacing for the popup content
+
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 12.0f));
+
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 6.0f));
+
+    ImGui::SetNextWindowSizeConstraints(ImVec2(290.0f, 0.0f), ImVec2(290.0f, std::numeric_limits<float>::max()));
+
+    if (ImGui::BeginPopup("##ViewportOverlaySettings"))
+    {
+        draw_viewport_overlay_settings(settings);
+
+        ImGui::EndPopup();
+    }
+
+    ImGui::PopStyleVar(2);
 }
 
 } // namespace omega_editor
