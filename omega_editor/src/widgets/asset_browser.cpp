@@ -9,6 +9,7 @@
 
 #include <string_view>
 #include <algorithm>
+#include <cmath>
 
 namespace
 {
@@ -133,6 +134,103 @@ bool contains_ignore_case(std::string_view text, std::string_view query)
     return it != text.end();
 }
 
+bool thumbnail_size_slider(const char* id, int& value, int level_count, float width)
+{
+    ImGui::SetNextItemWidth(width);
+
+    constexpr ImVec4 transparent{0.0f, 0.0f, 0.0f, 0.0f};
+
+    constexpr float grab_min_size = 8.0f;
+
+    // Keep native slider interaction, but hide its visuals.
+
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, transparent);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, transparent);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, transparent);
+    ImGui::PushStyleColor(ImGuiCol_SliderGrab, transparent);
+    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive, transparent);
+
+    ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize, grab_min_size);
+
+    const bool changed =
+        ImGui::SliderInt(id, &value, 0, level_count - 1, "", ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_NoInput);
+
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor(5);
+
+    if (!ImGui::IsItemVisible())
+        return changed;
+
+    // Slider geometry
+
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+
+    const bool hovered = ImGui::IsItemHovered();
+    const bool active = ImGui::IsItemActive();
+
+    const float center_y = (min.y + max.y) * 0.5f;
+
+    // Match ImGui's integer slider grab geometry.
+
+    constexpr float grab_padding = 2.0f;
+
+    const float slider_width = max.x - min.x - grab_padding * 2.0f;
+
+    const float grab_width =
+        std::min(slider_width, std::max(grab_min_size, slider_width / static_cast<float>(level_count)));
+
+    const float start_x = min.x + grab_padding + grab_width * 0.5f;
+
+    const float end_x = max.x - grab_padding - grab_width * 0.5f;
+
+    const float t = static_cast<float>(value) / static_cast<float>(level_count - 1);
+
+    const float handle_x = start_x + (end_x - start_x) * t;
+
+    // Colors
+
+    const ImU32 track_color = ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.35f);
+
+    const ImU32 inactive_color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+
+    const ImU32 accent_color = ImGui::GetColorU32(active || hovered ? ImGuiCol_SliderGrabActive : ImGuiCol_SliderGrab);
+
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+
+    // Background track
+
+    draw->AddLine(ImVec2(start_x, center_y), ImVec2(end_x, center_y), track_color, 2.0f);
+
+    // Filled track
+
+    draw->AddLine(ImVec2(start_x, center_y), ImVec2(handle_x, center_y), accent_color, 2.0f);
+
+    // Discrete size indicators
+
+    for (int i = 0; i < level_count; ++i)
+    {
+        const float step = static_cast<float>(i) / static_cast<float>(level_count - 1);
+
+        const float x = start_x + (end_x - start_x) * step;
+
+        draw->AddCircleFilled(ImVec2(x, center_y), 2.0f, i <= value ? accent_color : inactive_color, 12);
+    }
+
+    // Subtle handle hover indication
+
+    if (hovered || active)
+    {
+        draw->AddCircleFilled(ImVec2(handle_x, center_y), 8.0f, ImGui::GetColorU32(ImGuiCol_SliderGrab, 0.15f), 24);
+    }
+
+    // Slider handle
+
+    draw->AddCircleFilled(ImVec2(handle_x, center_y), 4.5f, accent_color, 24);
+
+    return changed;
+}
+
 } // namespace
 
 namespace omega_editor::widgets
@@ -143,7 +241,7 @@ void AssetBrowser::render_toolbar()
     ImGui::PushID(this);
 
     constexpr float search_width = 280.0f;
-    constexpr float grid_slider_width = 100.0f;
+    constexpr float thumbnail_slider_width = 104.0f;
 
     const float button_size = ImGui::GetFrameHeight();
 
@@ -173,18 +271,16 @@ void AssetBrowser::render_toolbar()
         m_view_mode = ViewMode::Grid;
     }
 
-    // Grid configuration
+    // Thumbnail size
 
     if (m_view_mode == ViewMode::Grid)
     {
-        asset_toolbar_same_line(grid_slider_width);
+        asset_toolbar_same_line(thumbnail_slider_width);
 
-        ImGui::SetNextItemWidth(grid_slider_width);
+        thumbnail_size_slider("##ThumbnailSize", m_thumbnail_size_index, static_cast<int>(thumbnail_sizes.size()),
+                              thumbnail_slider_width);
 
-        ImGui::SliderInt("##GridColumns", &m_grid_columns, min_columns, max_columns, "%d columns",
-                         ImGuiSliderFlags_AlwaysClamp);
-
-        ImGui::SetItemTooltip("Number of assets per row");
+        ImGui::SetItemTooltip("Thumbnail size: approximately %.0f px", thumbnail_sizes[m_thumbnail_size_index]);
     }
 
     ImGui::PopID();
@@ -337,18 +433,23 @@ void AssetBrowser::render_grid(const std::vector<AssetBrowserItem>& items, std::
         return;
     }
 
-    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+const float spacing = ImGui::GetStyle().ItemSpacing.x;
+
     const float text_height = ImGui::GetTextLineHeightWithSpacing();
-    const float available_width = ImGui::GetContentRegionAvail().x;
+    const float available_width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+    constexpr float preferred_padding = 6.0f;
 
-    const int column_count = std::clamp(m_grid_columns, min_columns, max_columns);
+    // Desired thumbnail and card dimensions
+    const float preferred_thumbnail_size = thumbnail_sizes[m_thumbnail_size_index];
+    const float preferred_card_width = preferred_thumbnail_size + preferred_padding * 2.0f;
 
-    const float card_width = std::max(1.0f, (available_width - spacing * (column_count - 1)) / column_count);
+    // Calculate the closest suitable number of columns
+    const int column_count = std::max(1, static_cast<int>(std::round((available_width + spacing) / (preferred_card_width + spacing))));
 
-    const float padding = std::min(6.0f, card_width * 0.1f);
-
+    // Distribute the entire available width equally
+    const float card_width = std::max(1.0f, (available_width - spacing * (column_count - 1)) / static_cast<float>(column_count));
+    const float padding = std::min(preferred_padding, card_width * 0.1f);
     const float thumbnail_size = std::max(1.0f, card_width - padding * 2.0f);
-
     const float card_height = thumbnail_size + padding * 3.0f + text_height * 3.0f;
 
     int index = 0;

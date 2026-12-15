@@ -1,6 +1,7 @@
 #ifndef OMEGA_EDITOR_ASSET_BROWSER_HPP
 #define OMEGA_EDITOR_ASSET_BROWSER_HPP
 
+
 #include <imgui.h>
 
 #include <cstdint>
@@ -10,6 +11,7 @@
 #include <string>
 #include <typeindex>
 #include <vector>
+#include <array>
 
 namespace omega_editor::widgets
 {
@@ -89,12 +91,11 @@ class AssetBrowser
         Grid
     };
 
-    static constexpr int min_columns = 4;
-    static constexpr int max_columns = 16;
+    static constexpr std::array<float, 7> thumbnail_sizes = {48.0f, 64.0f, 84.0f, 108.0f, 136.0f, 164.0f, 192.0f};
 
     ViewMode m_view_mode = ViewMode::Grid;
 
-    int m_grid_columns = 12;
+    int m_thumbnail_size_index = 2;
 
     std::string m_search_query;
 

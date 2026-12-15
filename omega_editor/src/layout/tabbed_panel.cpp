@@ -64,6 +64,7 @@ void TabbedPanel::render_content()
     const PanelContent* requested = std::exchange(m_requested_content, nullptr);
 
     const PanelContent* selected = m_selected_content;
+
     m_selected_content = nullptr;
 
     for (PanelContent* content : m_contents)
@@ -75,12 +76,47 @@ void TabbedPanel::render_content()
         {
             const Fonts::ScopedFont tab_font(selected == content ? Fonts::semibold() : Fonts::medium());
 
+            // Use the same background for selected
+            // and unselected tabs
+
+            ImGui::PushStyleColor(ImGuiCol_TabSelected, ImGui::GetStyleColorVec4(ImGuiCol_Tab));
+
+            ImGui::PushStyleColor(ImGuiCol_TabDimmedSelected, ImGui::GetStyleColorVec4(ImGuiCol_TabDimmed));
+
+            // Disable the native top selection indicator
+
+            constexpr ImVec4 transparent{0.0f, 0.0f, 0.0f, 0.0f};
+
+            ImGui::PushStyleColor(ImGuiCol_TabSelectedOverline, transparent);
+
+            ImGui::PushStyleColor(ImGuiCol_TabDimmedSelectedOverline, transparent);
+
             opened = ImGui::BeginTabItem(content->title(), nullptr, flags);
+
+            ImGui::PopStyleColor(4);
         }
 
         if (opened)
         {
             m_selected_content = content;
+
+            // Draw the active tab underline
+
+            if (ImGui::IsItemVisible())
+            {
+                const ImVec2 min = ImGui::GetItemRectMin();
+                const ImVec2 max = ImGui::GetItemRectMax();
+
+                constexpr float thickness = 2.0f;
+                constexpr float inset = 3.0f;
+
+                if (max.x - min.x > inset * 2.0f)
+                {
+                    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(min.x + inset, max.y - thickness),
+                                                              ImVec2(max.x - inset, max.y),
+                                                              ImGui::GetColorU32(ImGuiCol_TabSelectedOverline));
+                }
+            }
 
             record_file_drop_target(*content);
 
