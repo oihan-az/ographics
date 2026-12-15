@@ -1,4 +1,4 @@
-float PSMain() : SV_Target0
+float2 PSMain() : SV_Target0
 {
-    return 1.0f;
+    return float2(1.0f, 1.0f);
 }

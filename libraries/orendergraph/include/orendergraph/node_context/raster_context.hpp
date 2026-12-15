@@ -14,6 +14,7 @@
 #include <ogfx/viewport.hpp>
 #include <ogfx/depth_stencil.hpp>
 #include <ogfx/commands/render_pass_commands.hpp>
+#include <ogfx/graphics_pipeline.hpp>
 
 #include <vector>
 
@@ -79,6 +80,8 @@ struct RasterContext : public PipelineContext
     ogfx::GraphicsPipeline* pipeline = nullptr;
     ogfx::RenderPass* render_pass = nullptr;
     std::vector<ogfx::Framebuffer*> framebuffers;
+
+    ogfx::GraphicsPipelineDesc describe_pipeline(const Desc& desc) const;
 
 private:
     ogfx::Framebuffer* acquire_framebuffer(RenderGraph& graph, const ogfx::FramebufferDesc& framebuffer_desc);

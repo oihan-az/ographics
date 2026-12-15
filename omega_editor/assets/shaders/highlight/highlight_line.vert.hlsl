@@ -1,7 +1,10 @@
+#include "../math/dash_pattern.hlsli"
+
 struct HighlightConstants
 {
     float4x4 view_projection;
     float4 viewport_params;
+    float4 dash_params;
 };
 
 [[vk::push_constant]]
@@ -31,29 +34,27 @@ struct VSOutput
 
     [[vk::location(1)]]
     noperspective float edge_distance : TEXCOORD0;
+
+    [[vk::location(2)]]
+    noperspective float dash_position : TEXCOORD1;
 };
 
 // Each clip plane defines an interval in which
-// the line segment remains visible.
+// the line segment remains visible
 bool clip_plane(
     float start_distance,
     float end_distance,
     inout float t_min,
     inout float t_max)
 {
-    if (start_distance < 0.0f &&
-        end_distance < 0.0f)
+    if (start_distance < 0.0f && end_distance < 0.0f)
     {
         return false;
     }
 
-    if (start_distance < 0.0f ||
-        end_distance < 0.0f)
+    if (start_distance < 0.0f || end_distance < 0.0f)
     {
-        const float t =
-            start_distance /
-            (start_distance - end_distance);
-
+        const float t = start_distance / (start_distance - end_distance);
         if (start_distance < 0.0f)
             t_min = max(t_min, t);
         else
@@ -73,63 +74,39 @@ bool clip_segment(
     t_min = 0.0f;
     t_max = 1.0f;
 
-    // Vulkan zero-to-one clip depth.
-
+    // Vulkan zero-to-one clip depth
+    
     if (!clip_plane(a.z, b.z, t_min, t_max))
         return false;
 
-    if (!clip_plane(
-            a.w - a.z,
-            b.w - b.z,
-            t_min,
-            t_max))
+    if (!clip_plane(a.w - a.z, b.w - b.z, t_min, t_max))
     {
         return false;
     }
 
-    // Avoid perspective division near w = 0.
+    // Avoid perspective division near w = 0
 
-    if (!clip_plane(
-            a.w - 0.00001f,
-            b.w - 0.00001f,
-            t_min,
-            t_max))
+    if (!clip_plane( a.w - 0.00001f, b.w - 0.00001f,t_min, t_max))
     {
         return false;
     }
 
     // Expanded lateral clip planes preserve lines
-    // that partially overlap the viewport edges.
+    // that partially overlap the viewport edges
 
     const float x_limit = 1.0f + padding.x;
     const float y_limit = 1.0f + padding.y;
 
-    if (!clip_plane(
-            x_limit * a.w + a.x,
-            x_limit * b.w + b.x,
-            t_min,
-            t_max))
+    if (!clip_plane(x_limit * a.w + a.x, x_limit * b.w + b.x, t_min, t_max))
         return false;
 
-    if (!clip_plane(
-            x_limit * a.w - a.x,
-            x_limit * b.w - b.x,
-            t_min,
-            t_max))
+    if (!clip_plane(x_limit * a.w - a.x, x_limit * b.w - b.x, t_min, t_max))
         return false;
 
-    if (!clip_plane(
-            y_limit * a.w + a.y,
-            y_limit * b.w + b.y,
-            t_min,
-            t_max))
+    if (!clip_plane(y_limit * a.w + a.y, y_limit * b.w + b.y, t_min, t_max))
         return false;
 
-    if (!clip_plane(
-            y_limit * a.w - a.y,
-            y_limit * b.w - b.y,
-            t_min,
-            t_max))
+    if (!clip_plane(y_limit * a.w - a.y, y_limit * b.w - b.y, t_min, t_max))
         return false;
 
     return true;
@@ -141,71 +118,52 @@ VSOutput VSMain(
 {
     VSOutput output;
 
-    // Default to a degenerate triangle.
+    // Default to a degenerate triangle
     output.position = float4(0.0f, 0.0f, 0.0f, 1.0f);
     output.color = 0.0f;
     output.edge_distance = 0.0f;
+    output.dash_position = 0.0f;
 
-    const float2 viewport_size =
-        max(constants.viewport_params.xy, 1.0f);
-
-    const float thickness =
-        max(constants.viewport_params.z, 1.0f);
-
+    const float2 viewport_size = max(constants.viewport_params.xy, 1.0f);
+    const float thickness = max(constants.viewport_params.z, 1.0f);
     const float half_width = thickness * 0.5f;
 
-    // Additional geometry for the antialiasing region.
+    // Additional geometry for the antialiasing region
     const float extent = half_width + 0.5f;
 
-    const float4 original_a = mul(
-        constants.view_projection,
-        float4(input.start_position, 1.0f));
-
-    const float4 original_b = mul(
-        constants.view_projection,
-        float4(input.end_position, 1.0f));
+    const float4 original_a = mul(constants.view_projection, float4(input.start_position, 1.0f));
+    const float4 original_b = mul(constants.view_projection, float4(input.end_position, 1.0f));
 
     float t_min;
     float t_max;
 
-    if (!clip_segment(
-            original_a,
-            original_b,
-            2.0f * extent / viewport_size,
-            t_min,
-            t_max))
+    if (!clip_segment(original_a, original_b, 2.0f * extent / viewport_size, t_min, t_max))
     {
         return output;
     }
 
-    const float4 a =
-        lerp(original_a, original_b, t_min);
+    const float4 a = lerp(original_a, original_b, t_min);
+    const float4 b = lerp(original_a, original_b, t_max);
 
-    const float4 b =
-        lerp(original_a, original_b, t_max);
-
-    // Perspective division.
+    // Perspective division
 
     const float2 ndc_a = a.xy / a.w;
     const float2 ndc_b = b.xy / b.w;
 
-    // Calculate direction in displayed pixel space.
+    // Calculate direction in displayed pixel space
 
-    const float2 delta =
-        (ndc_b - ndc_a) * viewport_size * 0.5f;
+    const float2 delta = (ndc_b - ndc_a) * viewport_size * 0.5f;
 
     const float length_squared = dot(delta, delta);
 
     if (length_squared < 0.000001f)
         return output;
 
-    const float2 direction =
-        delta * rsqrt(length_squared);
+    const float2 direction = delta * rsqrt(length_squared);
 
-    const float2 perpendicular =
-        float2(-direction.y, direction.x);
+    const float2 perpendicular = float2(-direction.y, direction.x);
 
-    // Two triangles forming the line quad.
+    // Two triangles forming the line quad
     //
     // X: endpoint
     // Y: side
@@ -239,5 +197,11 @@ VSOutput VSMain(
 
     output.edge_distance = corner.y * extent;
 
+    // Convert the expanded vertex position to displayed pixels
+
+    const float2 screen_position = (clip_position.xy / clip_position.w * 0.5f + 0.5f) * viewport_size;
+
+    output.dash_position = dash_coordinate(screen_position, direction);
+    
     return output;
 }

@@ -37,13 +37,19 @@ struct HighlightConstants
 {
     omega::Matrix4 view_projection{1.0f};
 
-    // XY: displayed viewport dimensions in pixels
-    // Z: line thickness in pixels
-    // W: reserved
+    // XY: displayed viewport dimensions
+    // Z: line thickness
+    // W: opacity multiplier
     omega::Vector4 viewport_params{0.0f};
+
+    // X: dash length
+    // Y: gap length
+    // Z: enable dashing
+    // W: reserved
+    omega::Vector4 dash_params{0.0f};
 };
 
-static_assert(sizeof(HighlightConstants) == 80);
+static_assert(sizeof(HighlightConstants) == 96);
 
 struct SelectionMaskConstants
 {
@@ -51,18 +57,25 @@ struct SelectionMaskConstants
     omega::Matrix4 view_projection{1.0f};
 };
 
+static_assert(sizeof(SelectionMaskConstants) == 128);
+
 struct OutlineConstants
 {
     omega::Vector4 color{1.0f};
 
-    // XY: displayed viewport dimensions
-    // Z: outline thickness in displayed pixels
-    // W: reserved
     omega::Vector4 viewport_params{0.0f};
+
+    // X: dash length
+    // Y: gap length
+    // Z: enable occluded dashing
+    // W: reserved
+    omega::Vector4 dash_params{0.0f};
+
+    uint32_t depth_mode = 0;
+    uint32_t padding[3]{};
 };
 
-static_assert(sizeof(SelectionMaskConstants) == 128);
-static_assert(sizeof(OutlineConstants) == 32);
+static_assert(sizeof(OutlineConstants) == 64);
 
 constexpr uint32_t outline_workgroup_size = 8;
 
@@ -94,6 +107,8 @@ void SelectionHighlightFeature::build(orenderer::RenderFeatureContext& ctx)
     add_mask_node(rg);
     add_outline_node(rg);
     add_line_node(rg);
+
+    create_line_pipeline_variants(rg);
 }
 
 void SelectionHighlightFeature::create_frame_resources(orendergraph::RenderGraph& rg)
@@ -408,12 +423,14 @@ void SelectionHighlightFeature::draw_lines(orendergraph::RenderGraph& rg, ogfx::
 
     const FrameResources& frame = m_frames[frame_index];
 
-    // Camera constants
+    // Camera constants.
 
     HighlightConstants constants{};
+
     constants.view_projection = m_desc.view().view_projection;
+
     constants.viewport_params = {static_cast<float>(m_viewport_width), static_cast<float>(m_viewport_height),
-                                 m_line_thickness, 0.0f};
+                                 m_line_thickness, 1.0f};
 
     ogfx::InlineConstantsInfo constants_info{};
 
@@ -425,9 +442,7 @@ void SelectionHighlightFeature::draw_lines(orendergraph::RenderGraph& rg, ogfx::
     constants_info.size = sizeof(HighlightConstants);
     constants_info.data = &constants;
 
-    cmd.set_inline_constants(constants_info);
-
-    // Vertex buffer
+    // Bind the shared line vertex buffer.
 
     ogfx::VertexBufferBindInfo vertex_bind{};
 
@@ -438,30 +453,122 @@ void SelectionHighlightFeature::draw_lines(orendergraph::RenderGraph& rg, ogfx::
 
     cmd.bind_vertex_buffer(vertex_bind);
 
-    // Draw the complete line batch
+    // Draw parameters shared by every pipeline
 
     ogfx::DrawInfo draw{};
 
     draw.vertex_count = 6;
     draw.instance_count = m_line_vertex_count / 2;
-
     draw.first_vertex = 0;
     draw.first_instance = 0;
 
-    cmd.draw(draw);
+    // Render the line batch with a given depth mode
+    // and opacity multiplier
+
+    const auto draw_batch = [&](ogfx::GraphicsPipeline* pipeline, float opacity, bool dashed)
+    {
+        if (!pipeline || opacity <= 0.0f)
+            return;
+
+        ogfx::PipelineBindInfo bind{};
+        bind.pipeline = pipeline;
+
+        cmd.bind_pipeline(bind);
+
+        constants.viewport_params.w = opacity;
+
+        constants.dash_params = {m_dash_length, m_gap_length, dashed ? 1.0f : 0.0f, 0.0f};
+
+        cmd.set_inline_constants(constants_info);
+
+        cmd.draw(draw);
+    };
+
+    switch (m_depth_mode)
+    {
+    case HighlightDepthMode::Visible:
+    {
+        draw_batch(context.pipeline, 1.0f, false);
+
+        break;
+    }
+
+    case HighlightDepthMode::XRay:
+    {
+        draw_batch(m_occluded_line_pipeline, m_occluded_opacity, m_occluded_dashed);
+
+        draw_batch(context.pipeline, 1.0f, false);
+
+        break;
+    }
+
+    case HighlightDepthMode::Always:
+    {
+        draw_batch(m_always_line_pipeline, 1.0f, false);
+
+        break;
+    }
+    }
+}
+
+void SelectionHighlightFeature::draw_mask_mesh(ogfx::CommandBuffer& cmd, const PreparedMesh& prepared)
+{
+    const auto& mesh = prepared.mesh;
+
+    const uint32_t position_binding = prepared.vertex_input.bindings.front().binding;
+
+    const auto vertex =
+        std::find_if(mesh.vertex_bindings.begin(), mesh.vertex_bindings.end(),
+                     [position_binding](const auto& binding) { return binding.binding == position_binding; });
+
+    if (vertex == mesh.vertex_bindings.end() || !vertex->buffer)
+    {
+        return;
+    }
+
+    ogfx::VertexBufferBindInfo vertex_bind{};
+
+    vertex_bind.buffer = vertex->buffer;
+    vertex_bind.binding = vertex->binding;
+    vertex_bind.offset = vertex->offset;
+
+    cmd.bind_vertex_buffer(vertex_bind);
+
+    if (mesh.is_indexed())
+    {
+        ogfx::IndexBufferBindInfo index_bind{};
+
+        index_bind.buffer = mesh.index_buffer;
+        index_bind.offset = mesh.index_offset;
+        index_bind.index_type = mesh.index_type;
+
+        cmd.bind_index_buffer(index_bind);
+
+        ogfx::DrawIndexedInfo draw{};
+        draw.index_count = mesh.index_count;
+
+        cmd.draw_indexed(draw);
+    }
+    else
+    {
+        ogfx::DrawInfo draw{};
+        draw.vertex_count = mesh.vertex_count;
+
+        cmd.draw(draw);
+    }
 }
 
 ogfx::GraphicsPipeline* SelectionHighlightFeature::get_mask_pipeline(orendergraph::RenderGraph& rg,
-                                                                     const ogfx::VertexInputStateDesc& vertex_input)
+                                                                     const ogfx::VertexInputStateDesc& vertex_input,
+                                                                     MaskPass pass)
 {
     auto& context = m_mask_node->context();
 
     const auto& desc = m_mask_node->descriptor();
 
-    // Reuse the default raster context pipeline
-    // whenever its vertex input matches
+    // Reuse the default visible mask pipeline
 
-    if (omega::same_layout(desc.vertex_input, vertex_input))
+    if (pass == MaskPass::Visible && omega::same_layout(desc.vertex_input, vertex_input))
     {
         return context.pipeline;
     }
@@ -470,35 +577,37 @@ ogfx::GraphicsPipeline* SelectionHighlightFeature::get_mask_pipeline(orendergrap
 
     for (const MaskPipeline& variant : m_mask_pipelines)
     {
-        if (omega::same_layout(variant.vertex_input, vertex_input))
+        if (variant.pass == pass && omega::same_layout(variant.vertex_input, vertex_input))
         {
             return variant.pipeline;
         }
     }
 
-    // Create a pipeline with identical rendering state
-    // but a different vertex input layout
+    // Create a pipeline variant
 
-    ogfx::GraphicsPipelineDesc pipeline_desc{};
-
-    pipeline_desc.render_pass = context.render_pass;
-    pipeline_desc.layout = context.pipeline_layout;
-
-    pipeline_desc.vertex_shader = context.vertex_shader;
-    pipeline_desc.fragment_shader = context.fragment_shader;
+    auto pipeline_desc = context.describe_pipeline(desc);
 
     pipeline_desc.vertex_input = vertex_input;
 
-    pipeline_desc.input_assembly = desc.input_assembly;
-    pipeline_desc.viewport = desc.viewport;
-    pipeline_desc.rasterization = desc.rasterization;
-    pipeline_desc.multisampling = desc.multisampling;
-    pipeline_desc.depth_stencil = desc.depth_stencil;
-    pipeline_desc.color_blend = desc.color_blend;
+    if (pass == MaskPass::Complete)
+    {
+        // Render the complete projected geometry,
+        // ignoring scene occlusion
+
+        pipeline_desc.depth_stencil.depth_test_enable = false;
+
+        pipeline_desc.depth_stencil.depth_write_enable = false;
+
+        pipeline_desc.depth_stencil.depth_compare_op = ogfx::CompareOp::Always;
+
+        // Only modify the green channel
+
+        pipeline_desc.color_blend.attachments[0].write_mask = ogfx::ColorComponent::Green;
+    }
 
     auto* pipeline = rg.get_or_create_object<ogfx::GraphicsPipeline>(pipeline_desc);
 
-    m_mask_pipelines.push_back({.vertex_input = vertex_input, .pipeline = pipeline});
+    m_mask_pipelines.push_back({.vertex_input = vertex_input, .pass = pass, .pipeline = pipeline});
 
     return pipeline;
 }
@@ -518,6 +627,7 @@ void SelectionHighlightFeature::on_swapchain_recreated(orenderer::RenderFeatureC
     orendergraph::RenderGraph& rg = ctx.render_graph();
 
     release_mask_pipelines(rg);
+    release_line_pipeline_variants(rg);
 
     // Recreate the selection mask
 
@@ -564,6 +674,8 @@ void SelectionHighlightFeature::on_swapchain_recreated(orenderer::RenderFeatureC
 
         context.create_pipeline(rg, desc);
     }
+
+    create_line_pipeline_variants(rg);
 }
 
 void SelectionHighlightFeature::set_viewport_size(uint32_t width, uint32_t height)
@@ -619,7 +731,7 @@ void SelectionHighlightFeature::create_mask_resources(orendergraph::RenderGraph&
     ogfx::ImageDesc image_desc{};
     image_desc.width = color->width();
     image_desc.height = color->height();
-    image_desc.format = ogfx::Format::R8_UNORM;
+    image_desc.format = ogfx::Format::RG8_UNORM;
     image_desc.usage = ogfx::ImageUsage::ColorAttachment | ogfx::ImageUsage::Sampled;
 
     if (!m_selection_mask.is_valid())
@@ -743,17 +855,11 @@ void SelectionHighlightFeature::add_mask_node(orendergraph::RenderGraph& rg)
             // Mask attachment
 
             ogfx::RenderPassAttachmentDesc mask{};
-
-            mask.format = ogfx::Format::R8_UNORM;
-
+            mask.format = ogfx::Format::RG8_UNORM;
             mask.load_op = ogfx::LoadOp::Clear;
-
             mask.store_op = ogfx::StoreOp::Store;
-
             mask.initial_state = ogfx::ImageState::RenderTarget;
-
             mask.final_state = ogfx::ImageState::RenderTarget;
-
             mask.image_aspect = ogfx::ImageAspect::Color;
 
             // Depth attachment
@@ -812,79 +918,55 @@ void SelectionHighlightFeature::draw_mask(orendergraph::RenderGraph& rg, ogfx::C
     push.size = sizeof(SelectionMaskConstants);
     push.data = &constants;
 
-    // The raster execution policy already binds
-    // the default mask pipeline.
+    // The raster execution policy has already
+    // bound the default visible pipeline.
 
     const ogfx::GraphicsPipeline* bound_pipeline = context.pipeline;
 
-    for (const PreparedMesh& prepared : m_prepared_meshes)
+    const auto draw_pass = [&](MaskPass pass)
     {
-        const auto& mesh = prepared.mesh;
-
-        const auto position_binding = prepared.vertex_input.bindings.front().binding;
-
-        const auto vertex =
-            std::find_if(mesh.vertex_bindings.begin(), mesh.vertex_bindings.end(),
-                         [position_binding](const auto& binding) { return binding.binding == position_binding; });
-
-        if (vertex == mesh.vertex_bindings.end() || !vertex->buffer)
+        for (const PreparedMesh& prepared : m_prepared_meshes)
         {
-            continue;
+            auto* pipeline = get_mask_pipeline(rg, prepared.vertex_input, pass);
+
+            if (pipeline != bound_pipeline)
+            {
+                ogfx::PipelineBindInfo bind{};
+                bind.pipeline = pipeline;
+
+                cmd.bind_pipeline(bind);
+
+                bound_pipeline = pipeline;
+            }
+
+            constants.model = prepared.model;
+
+            cmd.set_inline_constants(push);
+
+            draw_mask_mesh(cmd, prepared);
         }
+    };
 
-        auto* pipeline = get_mask_pipeline(rg, prepared.vertex_input);
+    switch (m_depth_mode)
+    {
+    case HighlightDepthMode::Visible:
+    {
+        draw_pass(MaskPass::Visible);
+        break;
+    }
 
-        if (pipeline != bound_pipeline)
-        {
-            ogfx::PipelineBindInfo bind{};
+    case HighlightDepthMode::XRay:
+    {
+        draw_pass(MaskPass::Complete);
+        draw_pass(MaskPass::Visible);
+        break;
+    }
 
-            bind.pipeline = pipeline;
-
-            cmd.bind_pipeline(bind);
-
-            bound_pipeline = pipeline;
-        }
-
-        // Bind only the vertex stream containing positions
-
-        ogfx::VertexBufferBindInfo vertex_bind{};
-
-        vertex_bind.buffer = vertex->buffer;
-        vertex_bind.binding = vertex->binding;
-        vertex_bind.offset = vertex->offset;
-
-        cmd.bind_vertex_buffer(vertex_bind);
-
-        // Model transformation
-
-        constants.model = prepared.model;
-
-        cmd.set_inline_constants(push);
-
-        if (mesh.is_indexed())
-        {
-            ogfx::IndexBufferBindInfo index_bind{};
-
-            index_bind.buffer = mesh.index_buffer;
-            index_bind.offset = mesh.index_offset;
-            index_bind.index_type = mesh.index_type;
-
-            cmd.bind_index_buffer(index_bind);
-
-            ogfx::DrawIndexedInfo draw{};
-
-            draw.index_count = mesh.index_count;
-
-            cmd.draw_indexed(draw);
-        }
-        else
-        {
-            ogfx::DrawInfo draw{};
-
-            draw.vertex_count = mesh.vertex_count;
-
-            cmd.draw(draw);
-        }
+    case HighlightDepthMode::Always:
+    {
+        draw_pass(MaskPass::Complete);
+        break;
+    }
     }
 }
 
@@ -1014,11 +1096,11 @@ void SelectionHighlightFeature::compose_outline(ogfx::CommandBuffer& cmd, orende
     // Outline parameters
 
     OutlineConstants constants{};
-
     constants.color = m_outline_color;
-
     constants.viewport_params = {static_cast<float>(m_viewport_width), static_cast<float>(m_viewport_height),
-                                 m_outline_thickness, 0.0f};
+                                 m_outline_thickness, m_occluded_opacity};
+    constants.depth_mode = static_cast<uint32_t>(m_depth_mode);
+    constants.dash_params = {m_dash_length, m_gap_length, m_occluded_dashed ? 1.0f : 0.0f, 0.0f};
 
     ogfx::InlineConstantsInfo push{};
 
@@ -1043,6 +1125,90 @@ void SelectionHighlightFeature::compose_outline(ogfx::CommandBuffer& cmd, orende
     cmd.bind_resource_set(bind);
 
     cmd.dispatch({desc.group_count_x, desc.group_count_y, desc.group_count_z});
+}
+
+void SelectionHighlightFeature::create_line_pipeline_variants(orendergraph::RenderGraph& rg)
+{
+    auto& context = m_line_node->context();
+
+    const auto& desc = m_line_node->descriptor();
+
+    const auto base = context.describe_pipeline(desc);
+
+    // Occluded fragments only
+
+    {
+        auto pipeline_desc = base;
+
+        pipeline_desc.depth_stencil.depth_test_enable = true;
+        pipeline_desc.depth_stencil.depth_write_enable = false;
+
+        pipeline_desc.depth_stencil.depth_compare_op = ogfx::CompareOp::Greater;
+
+        m_occluded_line_pipeline = rg.get_or_create_object<ogfx::GraphicsPipeline>(pipeline_desc);
+    }
+
+    // Ignore scene depth completely
+
+    {
+        auto pipeline_desc = base;
+
+        pipeline_desc.depth_stencil.depth_test_enable = false;
+        pipeline_desc.depth_stencil.depth_write_enable = false;
+
+        m_always_line_pipeline = rg.get_or_create_object<ogfx::GraphicsPipeline>(pipeline_desc);
+    }
+}
+
+void SelectionHighlightFeature::release_line_pipeline_variants(orendergraph::RenderGraph& rg)
+{
+    if (m_occluded_line_pipeline)
+    {
+        rg.release_object(m_occluded_line_pipeline);
+        m_occluded_line_pipeline = nullptr;
+    }
+
+    if (m_always_line_pipeline)
+    {
+        rg.release_object(m_always_line_pipeline);
+        m_always_line_pipeline = nullptr;
+    }
+}
+
+void SelectionHighlightFeature::set_depth_mode(HighlightDepthMode mode)
+{
+    m_depth_mode = mode;
+}
+
+HighlightDepthMode SelectionHighlightFeature::depth_mode() const
+{
+    return m_depth_mode;
+}
+
+void SelectionHighlightFeature::set_occluded_opacity(float opacity)
+{
+    m_occluded_opacity = std::clamp(opacity, 0.0f, 1.0f);
+}
+
+float SelectionHighlightFeature::occluded_opacity() const
+{
+    return m_occluded_opacity;
+}
+
+void SelectionHighlightFeature::set_occluded_dashed(bool enabled)
+{
+    m_occluded_dashed = enabled;
+}
+
+bool SelectionHighlightFeature::occluded_dashed() const
+{
+    return m_occluded_dashed;
+}
+
+void SelectionHighlightFeature::set_dash_pattern(float dash_length, float gap_length)
+{
+    m_dash_length = std::clamp(dash_length, 1.0f, 64.0f);
+    m_gap_length = std::clamp(gap_length, 0.0f, 64.0f);
 }
 
 } // namespace omega_editor

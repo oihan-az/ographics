@@ -47,19 +47,7 @@ void RasterContext::create_pipeline(RenderGraph& graph, const Desc& desc)
     if (vertex_shader == nullptr)
         return;
 
-    ogfx::GraphicsPipelineDesc pipeline_desc;
-    pipeline_desc.render_pass = render_pass;
-    pipeline_desc.layout = pipeline_layout;
-    pipeline_desc.vertex_shader = vertex_shader;
-    pipeline_desc.fragment_shader = fragment_shader;
-    pipeline_desc.vertex_input = desc.vertex_input;
-    pipeline_desc.input_assembly = desc.input_assembly;
-    pipeline_desc.viewport = desc.viewport;
-    pipeline_desc.rasterization = desc.rasterization;
-    pipeline_desc.multisampling = desc.multisampling;
-    pipeline_desc.color_blend = desc.color_blend;
-    pipeline_desc.depth_stencil = desc.depth_stencil;
-    pipeline = graph.get_or_create_object<ogfx::GraphicsPipeline>(pipeline_desc);
+    pipeline = graph.get_or_create_object<ogfx::GraphicsPipeline>(describe_pipeline(desc));
 }
 
 void RasterContext::create_shaders(RenderGraph& graph, const Desc& desc)
@@ -136,6 +124,27 @@ void RasterContext::remove_framebuffer(RenderGraph& graph, Desc& desc, uint32_t 
     release_framebuffer_slot(graph, index);
 
     desc.framebuffers_desc[index] = {};
+}
+
+ogfx::GraphicsPipelineDesc RasterContext::describe_pipeline(const Desc& desc) const
+{
+    ogfx::GraphicsPipelineDesc pipeline_desc{};
+
+    pipeline_desc.render_pass = render_pass;
+    pipeline_desc.layout = pipeline_layout;
+
+    pipeline_desc.vertex_shader = vertex_shader;
+    pipeline_desc.fragment_shader = fragment_shader;
+
+    pipeline_desc.vertex_input = desc.vertex_input;
+    pipeline_desc.input_assembly = desc.input_assembly;
+    pipeline_desc.viewport = desc.viewport;
+    pipeline_desc.rasterization = desc.rasterization;
+    pipeline_desc.multisampling = desc.multisampling;
+    pipeline_desc.color_blend = desc.color_blend;
+    pipeline_desc.depth_stencil = desc.depth_stencil;
+
+    return pipeline_desc;
 }
 
 ogfx::Framebuffer* RasterContext::acquire_framebuffer(RenderGraph& graph, const ogfx::FramebufferDesc& framebuffer_desc)

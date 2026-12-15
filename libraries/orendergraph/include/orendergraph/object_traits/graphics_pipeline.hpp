@@ -34,6 +34,7 @@ struct ObjectTraits<ogfx::GraphicsPipeline>
                matches_input_assembly(lhs.input_assembly, rhs.input_assembly) &&
                matches_rasterization(lhs.rasterization, rhs.rasterization) &&
                matches_multisampling(lhs.multisampling, rhs.multisampling) &&
+               matches_depth_stencil(lhs.depth_stencil, rhs.depth_stencil) &&
                matches_color_blend(lhs.color_blend, rhs.color_blend) &&
                matches_viewport(lhs.viewport, rhs.viewport);
     }
@@ -102,6 +103,23 @@ private:
                lhs.alpha_to_one_enable == rhs.alpha_to_one_enable;
     }
     
+    static bool matches_stencil_op(const ogfx::StencilOpState& lhs, const ogfx::StencilOpState& rhs)
+    {
+        return lhs.fail_op == rhs.fail_op && lhs.pass_op == rhs.pass_op && lhs.depth_fail_op == rhs.depth_fail_op &&
+               lhs.compare_op == rhs.compare_op && lhs.compare_mask == rhs.compare_mask &&
+               lhs.write_mask == rhs.write_mask && lhs.reference == rhs.reference;
+    }
+
+    static bool matches_depth_stencil(const ogfx::DepthStencilDesc& lhs, const ogfx::DepthStencilDesc& rhs)
+    {
+        return lhs.depth_test_enable == rhs.depth_test_enable && lhs.depth_write_enable == rhs.depth_write_enable &&
+               lhs.depth_compare_op == rhs.depth_compare_op &&
+               lhs.depth_bounds_test_enable == rhs.depth_bounds_test_enable &&
+               lhs.min_depth_bounds == rhs.min_depth_bounds && lhs.max_depth_bounds == rhs.max_depth_bounds &&
+               lhs.stencil_test_enable == rhs.stencil_test_enable && matches_stencil_op(lhs.front, rhs.front) &&
+               matches_stencil_op(lhs.back, rhs.back);
+    }
+
     static bool matches_color_blend(const ogfx::ColorBlendStateDesc& lhs, const ogfx::ColorBlendStateDesc& rhs)
     {
         if (lhs.logic_op_enable != rhs.logic_op_enable ||
