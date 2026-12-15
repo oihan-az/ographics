@@ -4,6 +4,7 @@
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/model_drag_drop.hpp>
 #include <omega_editor/widgets/asset_import.hpp>
+#include <omega_editor/widgets/asset_toolbar.hpp>
 
 #include <omega/model/model_system.hpp>
 
@@ -55,19 +56,17 @@ void ModelAssetsPanel::render()
 {
     ImGui::PushID(this);
 
-    render_overview();
-
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
-
     m_browser.render_toolbar();
 
-    ImGui::Spacing();
+    widgets::asset_info_button(
+        [this]()
+        {
+            render_overview();
 
-    widgets::render_asset_import_hint(omega::AssetFileType::Model);
+            ImGui::Separator();
 
-    ImGui::Spacing();
+            widgets::render_asset_import_hint(omega::AssetFileType::Model);
+        });
 
     const auto items = collect_assets();
 
@@ -112,7 +111,6 @@ void ModelAssetsPanel::render()
 void ModelAssetsPanel::render_overview()
 {
     size_t model_count = 0;
-
     size_t primitive_count = 0;
 
     m_models.for_each(
@@ -123,18 +121,12 @@ void ModelAssetsPanel::render_overview()
             primitive_count += model.primitive_count();
         });
 
-    if (widgets::begin_overview("ModelOverview"))
-    {
-        widgets::overview_column(0, "Registered Models");
+    ImGui::TextUnformatted("Model Statistics");
 
-        ImGui::Text("%zu", model_count);
+    ImGui::Separator();
 
-        widgets::overview_column(1, "Mesh Primitives");
-
-        ImGui::Text("%zu", primitive_count);
-
-        ImGui::EndTable();
-    }
+    ImGui::Text("Registered: %zu", model_count);
+    ImGui::Text("Mesh Primitives: %zu", primitive_count);
 }
 
 std::vector<widgets::AssetBrowserItem> ModelAssetsPanel::collect_assets() const

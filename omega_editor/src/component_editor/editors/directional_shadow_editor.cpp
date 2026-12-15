@@ -3,6 +3,7 @@
 
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/plot.hpp>
+#include <omega_editor/ui/visualization_colors.hpp>
 
 #include <omega/shadows/directional_shadow.hpp>
 #include <omega/shadows/shadow_cascades.hpp>
@@ -99,12 +100,7 @@ struct DepthAxis
 
 ImVec4 cascade_color(uint32_t index)
 {
-    // Stable hues, independent of cascade count.
-    const float hue = std::fmod(0.58f + 0.61803398875f * float(index), 1.0f);
-    ImVec4 color;
-    ImGui::ColorConvertHSVtoRGB(hue, 0.56f, 0.92f, color.x, color.y, color.z);
-    color.w = 1.0f;
-    return color;
+    return omega_editor::VisualizationColors::category(index);
 }
 
 ImU32 cascade_color_u32(uint32_t index, float opacity = 1.0f)

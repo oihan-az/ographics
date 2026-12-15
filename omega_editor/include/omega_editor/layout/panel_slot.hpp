@@ -61,7 +61,7 @@ private:
     PanelBounds m_available;
     PanelBounds m_bounds;
 
-    void render_splitters(const char* title);
+    void render_splitters(const char* title, float title_height);
 };
 } // namespace omega_editor
 

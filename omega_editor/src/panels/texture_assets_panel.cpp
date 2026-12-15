@@ -10,6 +10,7 @@
 #include <omega_editor/rendering/asset_consumer.hpp>
 #include <omega_editor/widgets/asset_status.hpp>
 #include <omega_editor/widgets/asset_import.hpp>
+#include <omega_editor/widgets/asset_toolbar.hpp>
 
 #include <imgui.h>
 
@@ -48,19 +49,17 @@ void TextureAssetsPanel::render()
         m_preview_layer = 0;
     }
 
-    render_overview();
-
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
-
     render_toolbar(selected);
 
-    ImGui::Spacing();
+    widgets::asset_info_button(
+        [this]()
+        {
+            render_overview();
 
-    widgets::render_asset_import_hint(omega::AssetFileType::Texture);
+            ImGui::Separator();
 
-    ImGui::Spacing();
+            widgets::render_asset_import_hint(omega::AssetFileType::Texture);
+        });
 
     // Convert the selected texture to a browser key
     std::optional<widgets::AssetBrowserKey> selection;
@@ -101,45 +100,63 @@ void TextureAssetsPanel::render()
 
 void TextureAssetsPanel::render_overview()
 {
-    size_t count = 0, resident = 0, pending = 0;
-    m_assets.for_each_texture([&](auto, const omega::AssetInfo& info, const auto&)
-    {
-        ++count;
-        if (info.gpu_resident) ++resident;
-        else if (info.gpu_job == omega::AssetJobState::Queued || info.gpu_job == omega::AssetJobState::Uploading) ++pending;
-    });
-    if (ImGui::BeginTable("TextureOverview", 4, ImGuiTableFlags_SizingStretchSame))
-    {
-        for (auto [label, value] : std::array<std::pair<const char*, size_t>, 4>{{{"Registered", count}, {"Resident", resident},
-                                   {"Pending", pending}, {"Other", count-resident-pending}}})
+    size_t count = 0;
+    size_t resident = 0;
+    size_t pending = 0;
+
+    m_assets.for_each_texture(
+        [&](auto, const omega::AssetInfo& info, const auto&)
         {
-            ImGui::TableNextColumn(); ImGui::TextDisabled("%s", label); ImGui::Text("%zu", value);
-        }
-        ImGui::EndTable();
-    }
+            ++count;
+
+            if (info.gpu_resident)
+            {
+                ++resident;
+            }
+            else if (info.gpu_job == omega::AssetJobState::Queued || info.gpu_job == omega::AssetJobState::Uploading)
+            {
+                ++pending;
+            }
+        });
+
+    ImGui::TextUnformatted("Texture Statistics");
+
+    ImGui::Separator();
+
+    ImGui::Text("Registered: %zu", count);
+    ImGui::Text("GPU Resident: %zu", resident);
+    ImGui::Text("Pending: %zu", pending);
+    ImGui::Text("Other: %zu", count - resident - pending);
 }
 
 void TextureAssetsPanel::render_toolbar(omega::TextureHandle selected)
 {
     m_browser.render_toolbar();
 
-    ImGui::SameLine();
+    widgets::asset_toolbar_same_line(widgets::asset_filter_width);
 
     widgets::edit_asset_filter(m_filter);
 
+    // Array texture preview layer
+
     const auto* data = m_assets.metadata(selected);
+
     if (!data || data->array_layers <= 1)
         return;
+
+    constexpr float layer_width = 140.0f;
 
     const int max_layer = static_cast<int>(data->array_layers - 1);
 
     m_preview_layer = std::clamp(m_preview_layer, 0, max_layer);
 
-    ImGui::SameLine();
+    widgets::asset_toolbar_same_line(layer_width);
 
-    ImGui::SetNextItemWidth(140.0f);
+    ImGui::SetNextItemWidth(layer_width);
 
-    ImGui::SliderInt("Layer", &m_preview_layer, 0, max_layer);
+    ImGui::SliderInt("##Layer", &m_preview_layer, 0, max_layer, "Layer %d");
+
+    ImGui::SetItemTooltip("Texture array preview layer");
 }
 
 void TextureAssetsPanel::set_thumbnail_cache(TextureThumbnailCache& thumbnails)

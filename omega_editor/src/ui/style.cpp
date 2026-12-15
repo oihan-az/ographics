@@ -1,4 +1,6 @@
 #include <omega_editor/ui/style.hpp>
+#include <omega_editor/ui/semantic_colors.hpp>
+#include <omega_editor/ui/visualization_colors.hpp>
 
 #include <imgui.h>
 
@@ -37,20 +39,14 @@ namespace Colors
     inline const ImVec4 TextDisabled    = from_hex(0x626973);
 
     // Accent
-    inline const ImVec4 Accent          = from_hex(0x7299D9);
-    inline const ImVec4 AccentHovered   = from_hex(0x8AADE6);
-    inline const ImVec4 AccentActive    = from_hex(0x5D82BD);
+    inline const ImVec4 Accent          = from_hex(0xD6A653);
+    inline const ImVec4 AccentHovered   = from_hex(0xFABD49);
+    inline const ImVec4 AccentActive    = from_hex(0xB88B42);
 
     // Selection
-    inline const ImVec4 Selection       = from_hex(0x304563);
-    inline const ImVec4 SelectionActive = from_hex(0x3C5578);
-    inline const ImVec4 SelectionDimmed = from_hex(0x293647);
-
-    // Semantic colors
-    inline const ImVec4 Success         = from_hex(0x78B68B);
-    inline const ImVec4 Warning         = from_hex(0xD8AF68);
-    inline const ImVec4 Error           = from_hex(0xD97575);
-    inline const ImVec4 Information     = Accent;
+    inline const ImVec4 Selection       = from_hex(0x55432B);
+    inline const ImVec4 SelectionActive = from_hex(0x695233);
+    inline const ImVec4 SelectionDimmed = from_hex(0x463924);
 
     // Miscellaneous
     inline const ImVec4 Transparent     = from_hex(0x000000, 0.0f);
@@ -214,7 +210,7 @@ void apply(ImGuiStyle& style)
     colors[ImGuiCol_Text] = Colors::Text;
     colors[ImGuiCol_TextDisabled] = Colors::TextDisabled;
     colors[ImGuiCol_TextLink] = Colors::Accent;
-    colors[ImGuiCol_TextSelectedBg] = Colors::from_hex(0x7299D9, 0.30f);
+    colors[ImGuiCol_TextSelectedBg] = ImVec4(Colors::Accent.x, Colors::Accent.y, Colors::Accent.z, 0.30f);
 
     // Windows
     colors[ImGuiCol_WindowBg] = Colors::Panel;
@@ -284,11 +280,11 @@ void apply(ImGuiStyle& style)
     colors[ImGuiCol_TabDimmedSelected] = Colors::from_hex(0x1F2328);
     colors[ImGuiCol_TabDimmedSelectedOverline] = Colors::BorderStrong;
 
-    // Plots
-    colors[ImGuiCol_PlotLines] = Colors::Accent;
-    colors[ImGuiCol_PlotLinesHovered] = Colors::AccentHovered;
-    colors[ImGuiCol_PlotHistogram] = Colors::Accent;
-    colors[ImGuiCol_PlotHistogramHovered] = Colors::AccentHovered;
+    // Default data visualization colors
+    colors[ImGuiCol_PlotLines] = VisualizationColors::blue;
+    colors[ImGuiCol_PlotLinesHovered] = VisualizationColors::cyan;
+    colors[ImGuiCol_PlotHistogram] = VisualizationColors::blue;
+    colors[ImGuiCol_PlotHistogramHovered] = VisualizationColors::cyan;
 
     // Tables
     colors[ImGuiCol_TableHeaderBg] = Colors::Elevated;
@@ -301,7 +297,7 @@ void apply(ImGuiStyle& style)
     colors[ImGuiCol_DragDropTarget] = Colors::AccentHovered;
 
     // Unsaved documents
-    colors[ImGuiCol_UnsavedMarker] = Colors::Warning;
+    colors[ImGuiCol_UnsavedMarker] = SemanticColors::warning;
 
     // Keyboard and gamepad navigation
     colors[ImGuiCol_NavCursor] = Colors::Accent;

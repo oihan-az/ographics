@@ -192,11 +192,13 @@ void PanelSlot::end(const char* title)
 
     ImGui::PopFont();
 
+   const float title_height = ImGui::GetFrameHeight();
+
     ImGui::End();
 
     ImGui::PopFont();
 
-    render_splitters(title);
+    render_splitters(title, title_height);
 }
 
 PanelAnchor PanelSlot::anchor() const
@@ -219,7 +221,7 @@ const PanelBounds& PanelSlot::bounds() const
     return m_bounds;
 }
 
-void PanelSlot::render_splitters(const char* title)
+void PanelSlot::render_splitters(const char* title, float title_height)
 {
     const ImVec2 pivot = anchor_pivot(m_anchor);
 
@@ -232,9 +234,9 @@ void PanelSlot::render_splitters(const char* title)
         const bool anchored_left = pivot.x == 0.0f;
 
         const PanelBounds splitter_bounds{.x = anchored_left ? m_bounds.x + m_bounds.width - hit_width : m_bounds.x,
-                                          .y = m_bounds.y,
+                                          .y = m_bounds.y + title_height,
                                           .width = hit_width,
-                                          .height = m_bounds.height};
+                                          .height = std::max(0.0f, m_bounds.height - title_height)};
 
         const std::string id = std::string("##PanelSplitterX/") + title;
         const float delta = render_splitter(id.c_str(), splitter_bounds, true, anchored_left);

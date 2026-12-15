@@ -9,6 +9,8 @@
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/plot.hpp>
 #include <omega_editor/widgets/split_bar.hpp>
+#include <omega_editor/ui/semantic_colors.hpp>
+#include <omega_editor/ui/visualization_colors.hpp>
 
 #include <imgui.h>
 
@@ -21,6 +23,22 @@ namespace
 {
 
 using namespace omega_editor::widgets;
+
+namespace VC = omega_editor::VisualizationColors;
+namespace SC = omega_editor::SemanticColors;
+
+constexpr ImVec4 directional_color = VC::blue;
+constexpr ImVec4 spot_color = VC::teal;
+constexpr ImVec4 point_color = VC::violet;
+
+constexpr ImVec4 resolution_demand_color = VC::blue;
+constexpr ImVec4 reference_color = VC::neutral;
+
+constexpr ImVec4 culling_color = VC::neutral;
+constexpr ImVec4 hysteresis_color = VC::violet;
+constexpr ImVec4 restoration_color = VC::teal;
+
+constexpr ImVec4 atlas_occupancy_color = VC::cyan;
 
 // Common shadow presentation
 
@@ -48,14 +66,16 @@ ImU32 shadow_tile_color(omega::ShadowMapType type)
     switch (type)
     {
     case omega::ShadowMapType::Directional:
-        return IM_COL32(80, 126, 186, 255);
+        return VC::u32(directional_color);
+
     case omega::ShadowMapType::Spot:
-        return IM_COL32(90, 163, 135, 255);
+        return VC::u32(spot_color);
+
     case omega::ShadowMapType::Point:
-        return IM_COL32(214, 164, 94, 255);
+        return VC::u32(point_color);
     }
 
-    return IM_COL32(150, 150, 150, 255);
+    return VC::u32(VC::neutral);
 }
 
 // Shadow LOD settings and previews
@@ -114,15 +134,15 @@ void render_resolution_demand(float resolution_scale, uint32_t max_resolution)
 
     // Reference scale of one; this is continuous demand, not an allocation prediction.
     plot.draw->AddLine(plot.point(0.0f, 0.0f), plot.point(1.0f, max_extent / max_demand),
-                       ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.5f));
-    draw_plot_curve(plot, evaluate, ImGui::GetColorU32(ImGuiCol_SliderGrabActive));
+                       VC::u32(reference_color, 0.5f));
+    draw_plot_curve(plot, evaluate, VC::u32(resolution_demand_color));
     draw_plot_axes(plot, 0.0f, max_extent, 0.0f, max_demand);
 
     if (plot.hovered)
     {
         const float fraction = plot.mouse_fraction();
         const float extent = fraction * max_extent;
-        draw_plot_cursor(plot, fraction, evaluate(fraction));
+        draw_plot_cursor(plot, fraction, evaluate(fraction), VC::u32(resolution_demand_color));
         ImGui::BeginTooltip();
         ImGui::Text("Projected extent: %.1f px", extent);
         ImGui::Text("Resolution demand: %.1f px", extent * resolution_scale);
@@ -146,12 +166,11 @@ void render_culling_thresholds(float cull, float restore)
 
     // The middle region retains the previous state; frame delays are not modeled here.
     plot.draw->PushClipRect(plot.min, plot.max, true);
-    plot.draw->AddRectFilled(plot.point(0.0f, 1.0f), plot.point(cull_fraction, 0.0f),
-                             ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.35f));
+    plot.draw->AddRectFilled(plot.point(0.0f, 1.0f), plot.point(cull_fraction, 0.0f), VC::u32(culling_color, 0.25f));
     plot.draw->AddRectFilled(plot.point(cull_fraction, 1.0f), plot.point(restore_fraction, 0.0f),
-                             ImGui::GetColorU32(status_pending_color));
+                             VC::u32(hysteresis_color, 0.75f));
     plot.draw->AddRectFilled(plot.point(restore_fraction, 1.0f), plot.point(1.0f, 0.0f),
-                             ImGui::GetColorU32(status_valid_color));
+                             VC::u32(restoration_color, 0.75f));
     plot.draw->PopClipRect();
     plot.draw->AddRect(plot.min, plot.max, ImGui::GetColorU32(ImGuiCol_Border), 3.0f);
     draw_plot_axes(plot, 0.0f, max_extent, 0.0f, 1.0f, false);
@@ -169,11 +188,15 @@ void render_culling_thresholds(float cull, float restore)
         ImGui::EndTooltip();
     }
 
-    ImGui::TextDisabled("Cull");
+    ImGui::TextColored(culling_color, "Cull");
+
     ImGui::SameLine();
-    ImGui::TextColored(status_pending_color, "Hysteresis");
+
+    ImGui::TextColored(hysteresis_color, "Hysteresis");
+
     ImGui::SameLine();
-    ImGui::TextColored(status_valid_color, "Restore");
+
+    ImGui::TextColored(restoration_color, "Restore");
 }
 
 // Live LOD allocation statistics
@@ -328,9 +351,9 @@ void render_shadow_lod_statistics(omega::ShadowMapGen& shadows, omega::Component
     if (begin_overview("LodOverview", 3))
     {
         overview_column(0, "Active");
-        ImGui::TextColored(status_valid_color, "%u", stats.active_count);
+        ImGui::TextColored(SC::success, "%u", stats.active_count);
         overview_column(1, "Pending");
-        ImGui::TextColored(status_pending_color, "%zu", stats.pending.size());
+        ImGui::TextColored(SC::pending, "%zu", stats.pending.size());
         overview_column(2, "Culled");
         ImGui::TextDisabled("%zu", stats.culled.size());
         ImGui::EndTable();
@@ -525,9 +548,9 @@ void render_atlas_usage(const char* id, uint64_t used, uint64_t capacity)
 {
     const uint64_t free_pixels = capacity > used ? capacity - used : 0;
     const float occupancy = capacity > 0 ? float(double(used) / double(capacity)) : 0.0f;
-    const SplitBar bar =
-        draw_split_bar(id, occupancy, ImGui::GetFrameHeight() * 0.5f, ImGui::GetColorU32(ImGuiCol_SliderGrabActive),
-                       ImGui::GetColorU32(ImGuiCol_FrameBg));
+    const SplitBar bar = draw_split_bar(id, occupancy, ImGui::GetFrameHeight() * 0.5f,
+                                        VC::u32(used > capacity ? SC::error : atlas_occupancy_color),
+                                        ImGui::GetColorU32(ImGuiCol_FrameBg));
 
     if (bar.hovered)
     {
@@ -545,7 +568,9 @@ void render_atlas_usage(const char* id, uint64_t used, uint64_t capacity)
         ImGui::TextDisabled("No allocated capacity.");
 
     if (used > capacity)
-        ImGui::TextColored(status_pending_color, "Reported tile area exceeds capacity.");
+    {
+        ImGui::TextColored(SC::error, "Reported tile area exceeds capacity.");
+    }
 }
 
 void render_atlas_capacity(omega::ShadowMapGen& shadows, const std::vector<DebugAtlasPage>& pages)
@@ -590,7 +615,7 @@ void render_shadow_tile_tooltip(omega::ShadowMapGen& shadows, const DebugShadowT
     ImGui::Text("Allocated resolution: %u", tile.size);
 
     if (shadows.is_pending(tile.type, tile.light))
-        ImGui::TextColored(status_pending_color, "Allocation pending");
+        ImGui::TextColored(SC::pending, "Allocation pending");
 
     if (const auto* lod = shadows.lod_state(tile.type, tile.light))
     {
@@ -790,7 +815,7 @@ void render_shadow_overview(omega::ShadowMapGen& shadows)
         ImGui::Text("%u / %u", allocated_pages, shadows.page_budget());
         overview_column(1, "Adaptive Resolution");
         if (shadows.lod_settings().enabled)
-            ImGui::TextColored(status_valid_color, "Enabled");
+            ImGui::TextColored(SC::success, "Enabled");
         else
             ImGui::TextDisabled("Disabled");
         ImGui::EndTable();

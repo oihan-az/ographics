@@ -10,6 +10,7 @@
 #include <omega_editor/rendering/asset_consumer.hpp>
 #include <omega_editor/widgets/asset_status.hpp>
 #include <omega_editor/widgets/asset_import.hpp>
+#include <omega_editor/widgets/asset_toolbar.hpp>
 
 #include <imgui.h>
 
@@ -61,19 +62,17 @@ void MeshAssetsPanel::render()
 {
     ImGui::PushID(this);
 
-    render_overview();
-
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
-
     render_toolbar();
 
-    ImGui::Spacing();
+    widgets::asset_info_button(
+        [this]()
+        {
+            render_overview();
 
-    widgets::render_asset_import_hint(omega::AssetFileType::Model);
+            ImGui::Separator();
 
-    ImGui::Spacing();
+            widgets::render_asset_import_hint(omega::AssetFileType::Model);
+        });
 
     const auto items = collect_assets();
 
@@ -118,24 +117,32 @@ void MeshAssetsPanel::render()
 
 void MeshAssetsPanel::render_overview()
 {
-    size_t count = 0, resident = 0;
-    m_assets.for_each_mesh([&](auto, const omega::AssetInfo& info, const auto&)
-    { ++count; if (info.gpu_resident) ++resident; });
-    if (widgets::begin_overview("MeshOverview"))
-    {
-        widgets::overview_column(0, "Registered Meshes");
-        ImGui::Text("%zu", count);
-        widgets::overview_column(1, "GPU Resident");
-        ImGui::Text("%zu", resident);
-        ImGui::EndTable();
-    }
+    size_t count = 0;
+    size_t resident = 0;
+
+    m_assets.for_each_mesh(
+        [&](auto, const omega::AssetInfo& info, const auto&)
+        {
+            ++count;
+
+            if (info.gpu_resident)
+                ++resident;
+        });
+
+    ImGui::TextUnformatted("Mesh Statistics");
+
+    ImGui::Separator();
+
+    ImGui::Text("Registered: %zu", count);
+    ImGui::Text("GPU Resident: %zu", resident);
+    ImGui::Text("Non-resident: %zu", count - resident);
 }
 
 void MeshAssetsPanel::render_toolbar()
 {
     m_browser.render_toolbar();
 
-    ImGui::SameLine();
+    widgets::asset_toolbar_same_line(widgets::asset_filter_width);
 
     widgets::edit_asset_filter(m_filter);
 }

@@ -4,10 +4,12 @@
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 #include <omega_editor/assets/texture_thumbnail_cache.hpp>
 #include <omega_editor/widgets/inspector.hpp>
+#include <omega_editor/ui/semantic_colors.hpp>
 
 #include <omega/rendering/asset_consumer.hpp>
 #include <omega_editor/rendering/asset_consumer.hpp>
 #include <omega_editor/widgets/asset_status.hpp>
+#include <omega_editor/widgets/asset_toolbar.hpp>
 
 #include <imgui.h>
 
@@ -56,8 +58,7 @@ void MaterialAssetsPanel::render()
                 if (info.referenced)
                     ++referenced_count;
 
-                const ImVec4 color = info.referenced ? widgets::status_valid_color
-                                                 : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+                const ImVec4 color = info.referenced ? SemanticColors::success : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
 
                 widgets::AssetBrowserItem item{};
 
@@ -94,18 +95,14 @@ void MaterialAssetsPanel::render()
             });
     }
 
-    render_overview(registered_count, referenced_count);
-
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
-
     m_browser.render_toolbar();
 
-    ImGui::SameLine();
+    widgets::asset_toolbar_same_line(widgets::asset_filter_width);
+
     widgets::edit_asset_filter(m_filter, false);
 
-    ImGui::Spacing();
+    widgets::asset_info_button([this, registered_count, referenced_count]()
+                               { render_overview(registered_count, referenced_count); });
 
     std::optional<widgets::AssetBrowserKey> selection;
 
@@ -174,19 +171,13 @@ std::optional<ImTextureID> MaterialAssetsPanel::get_thumbnail(const widgets::Ass
 
 void MaterialAssetsPanel::render_overview(size_t loaded, size_t active)
 {
-    if (widgets::begin_overview("MaterialOverview", 3))
-    {
-        widgets::overview_column(0, "Registered Materials");
-        ImGui::Text("%zu", loaded);
+    ImGui::TextUnformatted("Material Statistics");
 
-        widgets::overview_column(1, "Referenced");
-        ImGui::TextColored(ImVec4(0.40f, 0.85f, 0.50f, 1.0f), "%zu", active);
+    ImGui::Separator();
 
-        widgets::overview_column(2, "Unreferenced");
-        ImGui::Text("%zu", loaded - active);
-
-        ImGui::EndTable();
-    }
+    ImGui::Text("Registered: %zu", loaded);
+    ImGui::Text("Referenced: %zu", active);
+    ImGui::Text("Unreferenced: %zu", loaded - active);
 }
 
 } // namespace omega_editor

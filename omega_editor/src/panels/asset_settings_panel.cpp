@@ -1,6 +1,8 @@
 #include <omega_editor/panels/asset_settings_panel.hpp>
 
 #include <omega_editor/widgets/inspector.hpp>
+#include <omega_editor/ui/visualization_colors.hpp>
+#include <omega_editor/widgets/progress_bar.hpp>
 
 #include <omega/graphics/assets/graphics_asset_system.hpp>
 
@@ -31,7 +33,8 @@ void render_memory_usage(const char* label, uint64_t bytes, uint64_t budget)
     std::snprintf(overlay, sizeof(overlay), "%.1f / %.1f MiB", static_cast<double>(bytes) / mib,
                   static_cast<double>(budget) / mib);
 
-    ImGui::ProgressBar(std::clamp(fraction, 0.0f, 1.0f), ImVec2(-1.0f, 0.0f), overlay);
+    const ImVec4 color = VisualizationColors::memory_utilization(fraction);
+    omega_editor::widgets::progress_bar(std::clamp(fraction, 0.0f, 1.0f), color, ImVec2(-1.0f, 0.0f), overlay);
 }
 
 void edit_memory_budget(const char* label, uint64_t& bytes)

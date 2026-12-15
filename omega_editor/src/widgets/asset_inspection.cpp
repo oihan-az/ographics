@@ -3,6 +3,9 @@
 #include <omega_editor/rendering/asset_consumer.hpp>
 #include <omega_editor/widgets/asset_status.hpp>
 #include <omega_editor/widgets/inspector.hpp>
+#include <omega_editor/ui/semantic_colors.hpp>
+#include <omega_editor/ui/visualization_colors.hpp>
+#include <omega_editor/widgets/progress_bar.hpp>
 
 #include <omega/graphics/assets/graphics_asset_system.hpp>
 #include <omega/rendering/asset_consumer.hpp>
@@ -205,15 +208,20 @@ void inspect_streaming(const omega::GraphicsAssetSystem& assets, const omega::As
 
     std::snprintf(overlay, sizeof(overlay), "%.1f%%", progress * 100.0f);
 
-    ImGui::ProgressBar(progress, ImVec2(-1.0f, 0.0f), overlay);
+    const ImVec4 upload_color = s.resident ? SemanticColors::success : 
+                                             info.gpu_job == omega::AssetJobState::Failed ? 
+                                             SemanticColors::error : 
+                                             SemanticColors::information;
+
+    progress_bar(progress, upload_color, ImVec2(-1.0f, 0.0f), overlay);
 
     if (s.resident)
     {
-        ImGui::TextDisabled("Upload complete");
+        ImGui::TextColored(SemanticColors::success, "Upload complete");
     }
     else if (info.gpu_job == omega::AssetJobState::Failed)
     {
-        ImGui::TextDisabled("Upload failed");
+        ImGui::TextColored(SemanticColors::error, "Upload failed");
     }
     else if (s.remaining_bytes() == 0 && s.has_destination)
     {
@@ -282,7 +290,7 @@ void inspect_streaming(const omega::GraphicsAssetSystem& assets, const omega::As
                 ? static_cast<float>(static_cast<double>(s.ready_bytes) / static_cast<double>(s.read_ahead_bytes))
                 : 0.0f;
 
-        ImGui::ProgressBar(std::clamp(ready_fraction, 0.0f, 1.0f), ImVec2(-1.0f, 0.0f), "Read-ahead readiness");
+        progress_bar(std::clamp(ready_fraction, 0.0f, 1.0f), VisualizationColors::teal, ImVec2(-1.0f, 0.0f), "Read-ahead readiness");
     }
 }
 

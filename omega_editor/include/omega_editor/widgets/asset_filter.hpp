@@ -20,12 +20,14 @@ enum class AssetFilter
     Failed
 };
 
+inline constexpr float asset_filter_width = 150.0f;
+
 inline void edit_asset_filter(AssetFilter& filter, bool supports_gpu_residency = true)
 {
     const char* names[] = {"All assets",   "Scene requested", "Scene unused", "Referenced",
                            "Unreferenced", "GPU resident",    "Failed"};
 
-    ImGui::SetNextItemWidth(150.0f);
+    ImGui::SetNextItemWidth(asset_filter_width);
 
     if (ImGui::BeginCombo("##AssetFilter", names[static_cast<int>(filter)]))
     {

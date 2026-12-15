@@ -34,6 +34,21 @@ namespace
 
 constexpr const char* axis_labels[] = {"X", "Y", "Z", "W"};
 
+constexpr std::array<ImVec4, 4> axis_colors = {{
+    {0.851f, 0.459f, 0.459f, 1.0f}, // X
+    {0.471f, 0.714f, 0.545f, 1.0f}, // Y
+    {0.447f, 0.600f, 0.851f, 1.0f}, // Z
+    {0.667f, 0.553f, 0.847f, 1.0f}  // W
+}};
+
+inline ImVec4 axis_background(const ImVec4& color, float strength)
+{
+    const ImVec4 base = ImGui::GetStyleColorVec4(ImGuiCol_FrameBg);
+
+    return {base.x + (color.x - base.x) * strength, base.y + (color.y - base.y) * strength,
+            base.z + (color.z - base.z) * strength, base.w};
+}
+
 inline float preferred_axis_width()
 {
     const Fonts::ScopedFont font(Fonts::medium());
@@ -41,18 +56,25 @@ inline float preferred_axis_width()
     return std::max(ImGui::GetFrameHeight(), ImGui::CalcTextSize("W").x + ImGui::GetStyle().FramePadding.x);
 }
 
-inline bool draw_axis_label(const char* label, const ImVec2& size, const float* reset_value)
+inline bool draw_axis_label(const char* label, const ImVec2& size, const ImVec4& color, const float* reset_value)
 {
+    const Fonts::ScopedFont font(Fonts::medium());
+
+    const ImVec4 background = axis_background(color, 0.14f);
+    const ImVec4 hovered_background = axis_background(color, 0.25f);
+    const ImVec4 active_background = axis_background(color, 0.35f);
+
     // Interactive axis label
     if (reset_value)
     {
-        bool pressed = false;
+        ImGui::PushStyleColor(ImGuiCol_Text, color);
+        ImGui::PushStyleColor(ImGuiCol_Button, background);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hovered_background);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, active_background);
 
-        {
-            const Fonts::ScopedFont font(Fonts::medium());
+        const bool pressed = ImGui::Button(label, size);
 
-            pressed = ImGui::Button(label, size);
-        }
+        ImGui::PopStyleColor(4);
 
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
             ImGui::SetTooltip("Reset %s to %.6g", label, *reset_value);
@@ -70,14 +92,16 @@ inline bool draw_axis_label(const char* label, const ImVec2& size, const float* 
 
         const ImVec2 text_size = ImGui::CalcTextSize(label);
 
-        const ImVec2 text_position(min.x + (size.x - text_size.x) * 0.5f, min.y + (size.y - text_size.y) * 0.5f);
+        const ImVec2 text_position{min.x + (size.x - text_size.x) * 0.5f, min.y + (size.y - text_size.y) * 0.5f};
 
         ImDrawList* draw_list = ImGui::GetWindowDrawList();
 
-        draw_list->AddRectFilled(min, max, ImGui::GetColorU32(ImGuiCol_Button), ImGui::GetStyle().FrameRounding);
+        draw_list->AddRectFilled(min, max, ImGui::GetColorU32(background), ImGui::GetStyle().FrameRounding);
 
         draw_list->PushClipRect(min, max, true);
-        draw_list->AddText(text_position, ImGui::GetColorU32(ImGuiCol_Text), label);
+
+        draw_list->AddText(text_position, ImGui::GetColorU32(color), label);
+
         draw_list->PopClipRect();
     }
 
@@ -89,6 +113,7 @@ inline bool edit_vector_component(std::size_t index, float& value, float width, 
     const ImGuiStyle& style = ImGui::GetStyle();
 
     const char* axis_label = axis_labels[index];
+    const ImVec4& axis_color = axis_colors[index];
 
     const float frame_height = ImGui::GetFrameHeight();
     const float axis_width = std::min(preferred_axis_width(), std::max(1.0f, width * 0.4f));
@@ -104,7 +129,7 @@ inline bool edit_vector_component(std::size_t index, float& value, float width, 
     ImGui::BeginGroup();
 
     // Axis label and optional reset button
-    if (draw_axis_label(axis_label, ImVec2(axis_width, frame_height), reset_value))
+    if (draw_axis_label(axis_label, ImVec2(axis_width, frame_height), axis_color, reset_value))
     {
         if (reset_value && value != *reset_value)
         {

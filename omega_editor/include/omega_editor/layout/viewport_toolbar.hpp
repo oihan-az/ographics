@@ -28,9 +28,9 @@ class ViewportToolbar
   public:
     ViewportToolbar(omega::ComponentSystem& components, const omega::Entity& editor_camera);
 
-    float height() const;
-
     ViewportToolbarAction render(const ViewportRect& available, CameraViewport& viewport, TransformGizmo& gizmo);
+
+    float height() const;
 
   private:
     omega::ComponentSystem& m_components;

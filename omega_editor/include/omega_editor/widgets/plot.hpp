@@ -117,11 +117,11 @@ template <typename F> void draw_plot_curve(const PlotArea& plot, F&& evaluate, I
     plot.draw->PopClipRect();
 }
 
-inline void draw_plot_cursor(const PlotArea& plot, float fraction, float value)
+inline void draw_plot_cursor(const PlotArea& plot, float fraction, float value, ImU32 sample_color)
 {
     const ImU32 color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
     plot.draw->AddLine(plot.point(fraction, 0.0f), plot.point(fraction, 1.0f), color);
-    plot.draw->AddCircleFilled(plot.point(fraction, std::clamp(value, 0.0f, 1.0f)), 3.5f, ImGui::GetColorU32(ImGuiCol_SliderGrabActive));
+    plot.draw->AddCircleFilled(plot.point(fraction, std::clamp(value, 0.0f, 1.0f)), 3.5f, sample_color);
 }
 
 } // namespace omega_editor::widgets

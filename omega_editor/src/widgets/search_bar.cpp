@@ -9,7 +9,7 @@
 namespace omega_editor::widgets
 {
 
-bool search_bar(const char* id, const char* hint, std::string& query)
+bool search_bar(const char* id, const char* hint, std::string& query, float width)
 {
     ImGui::PushID(id);
 
@@ -18,7 +18,9 @@ bool search_bar(const char* id, const char* hint, std::string& query)
     const float height = ImGui::GetFrameHeight();
     const float icon_size = height * 0.60f;
 
-    const float available_width = ImGui::GetContentRegionAvail().x;
+    const float content_width = ImGui::GetContentRegionAvail().x;
+
+    const float available_width = width > 0.0f ? std::min(width, content_width) : content_width;
 
     const float input_width = std::max(1.0f, available_width - icon_size - height - style.ItemSpacing.x * 2.0f);
 

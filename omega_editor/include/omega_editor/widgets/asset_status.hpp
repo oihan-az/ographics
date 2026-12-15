@@ -3,6 +3,7 @@
 
 #include <omega/graphics/assets/core/asset_info.hpp>
 #include <omega_editor/widgets/inspector.hpp>
+#include <omega_editor/ui/semantic_colors.hpp>
 #include <omega/graphics/assets/acquisition/asset_consumer_usage.hpp>
 #include <omega/graphics/assets/upload/asset_streaming_info.hpp>
 
@@ -34,12 +35,22 @@ inline const char* gpu_asset_state(const omega::AssetInfo& info)
 inline ImVec4 gpu_asset_color(const omega::AssetInfo& info)
 {
     if (info.gpu_resident)
-        return status_valid_color;
+        return SemanticColors::success;
 
-    if (info.gpu_job != omega::AssetJobState::Idle)
-        return ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram);
+    switch (info.gpu_job)
+    {
+    case omega::AssetJobState::Failed:
+        return SemanticColors::error;
 
-    return ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+    case omega::AssetJobState::Uploading:
+        return SemanticColors::information;
+
+    case omega::AssetJobState::Queued:
+        return SemanticColors::pending;
+
+    default:
+        return ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+    }
 }
 
 inline const char* cpu_asset_state(const omega::AssetInfo& info)
@@ -82,9 +93,12 @@ inline ImVec4 acquisition_color(const omega::AssetAcquisitionStats& stats)
     }
 
     if (stats.fully_ready())
-        return status_valid_color;
+        return SemanticColors::success;
 
-    return ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram);
+    if (stats.usable != 0)
+        return SemanticColors::information;
+
+    return SemanticColors::pending;
 }
 
 inline std::string gpu_asset_status(const omega::AssetInfo& info,

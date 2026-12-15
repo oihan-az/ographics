@@ -1,6 +1,7 @@
 #include <omega_editor/widgets/asset_browser.hpp>
 #include <omega_editor/widgets/asset_thumbnail.hpp>
 #include <omega_editor/widgets/search_bar.hpp>
+#include <omega_editor/widgets/asset_toolbar.hpp>
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/icons/icons.hpp>
 
@@ -141,17 +142,31 @@ void AssetBrowser::render_toolbar()
 {
     ImGui::PushID(this);
 
-    search_bar("AssetSearch", "Search assets...", m_search_query);
+    constexpr float search_width = 280.0f;
+    constexpr float grid_slider_width = 100.0f;
 
-    ImGui::Spacing();
+    const float button_size = ImGui::GetFrameHeight();
 
-    // View mode
+    // Search
+
+    ImGui::BeginGroup();
+
+    search_bar("AssetSearch", "Search assets...", m_search_query, search_width);
+
+    ImGui::EndGroup();
+
+    // List view
+
+    asset_toolbar_same_line(button_size);
+
     if (view_mode_button("##ListView", "List view", icons::draw_list, m_view_mode == ViewMode::List))
     {
         m_view_mode = ViewMode::List;
     }
 
-    ImGui::SameLine(0.0f, 2.0f);
+    // Grid view
+
+    asset_toolbar_same_line(button_size, 2.0f);
 
     if (view_mode_button("##GridView", "Grid view", icons::draw_grid, m_view_mode == ViewMode::Grid))
     {
@@ -159,11 +174,12 @@ void AssetBrowser::render_toolbar()
     }
 
     // Grid configuration
+
     if (m_view_mode == ViewMode::Grid)
     {
-        ImGui::SameLine();
+        asset_toolbar_same_line(grid_slider_width);
 
-        ImGui::SetNextItemWidth(100.0f);
+        ImGui::SetNextItemWidth(grid_slider_width);
 
         ImGui::SliderInt("##GridColumns", &m_grid_columns, min_columns, max_columns, "%d columns",
                          ImGuiSliderFlags_AlwaysClamp);

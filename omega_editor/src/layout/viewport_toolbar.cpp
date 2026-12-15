@@ -15,6 +15,11 @@
 namespace
 {
 
+void center_vertically(float item_height)
+{
+    ImGui::SetCursorPosY((ImGui::GetWindowHeight() - item_height) * 0.5f);
+}
+
 bool flat_picker_button(const char* id, const char* label)
 {
     constexpr float padding_x = 8.0f;
@@ -57,9 +62,7 @@ bool operation_button(const char* id, const char* tooltip, bool selected, IconDr
     constexpr float button_size = 24.0f;
     constexpr float icon_size = 16.0f;
 
-    const float toolbar_height = 30.0f;
-
-    ImGui::SetCursorPosY((toolbar_height - button_size) * 0.5f);
+    center_vertically(button_size);
 
     const ImVec2 position = ImGui::GetCursorScreenPos();
 
@@ -71,13 +74,16 @@ bool operation_button(const char* id, const char* tooltip, bool selected, IconDr
 
     if (selected || hovered)
     {
-        const ImU32 background = selected ? IM_COL32(65, 85, 110, 180) : ImGui::GetColorU32(ImGuiCol_ButtonHovered);
+        const ImU32 background = selected ? ImGui::GetColorU32(ImGuiCol_HeaderActive, 0.70f) : 
+                                            ImGui::GetColorU32(ImGuiCol_ButtonHovered);
 
-        draw_list->AddRectFilled(position, ImVec2(position.x + button_size, position.y + button_size), background,
-                                 4.0f);
+        draw_list->AddRectFilled(position, ImVec2(position.x + button_size, position.y + button_size), background, 4.0f);
     }
 
-    const ImU32 color = selected ? IM_COL32(190, 215, 245, 255) : ImGui::GetColorU32(hovered ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+    const ImU32 color = ImGui::GetColorU32(selected ? ImGuiCol_CheckMark : 
+                                                      hovered ? 
+                                                      ImGuiCol_Text : 
+                                                      ImGuiCol_TextDisabled);
 
     const ImVec2 icon_position{position.x + (button_size - icon_size) * 0.5f,
                                position.y + (button_size - icon_size) * 0.5f};
@@ -132,7 +138,7 @@ ViewportToolbar::ViewportToolbar(omega::ComponentSystem& components, const omega
 
 float ViewportToolbar::height() const
 {
-    return 30.0f;
+    return ImGui::GetFrameHeight();
 }
 
 ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, CameraViewport& viewport, TransformGizmo& gizmo)
@@ -169,10 +175,10 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
         ImDrawList* draw = ImGui::GetWindowDrawList();
 
         // Camera selection
-        ImGui::SetCursorPosY((toolbar_height - button_height) * 0.5f);
+        center_vertically(button_height);
 
         constexpr float icon_size = 16.0f;
-        ImGui::SetCursorPosY((toolbar_height - icon_size) * 0.5f);
+        center_vertically(icon_size);
         const ImVec2 icon_position = ImGui::GetCursorScreenPos();
         ImGui::Dummy(ImVec2(icon_size, icon_size));
         icons::draw_camera(ImGui::GetWindowDrawList(), icon_position, icon_size,
@@ -182,9 +188,9 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
 
         draw_camera_picker(viewport, camera_changed);
 
-            ImGui::SameLine(0.0f, 6.0f);
+        ImGui::SameLine(0.0f, 6.0f);
 
-        ImGui::SetCursorPosY((toolbar_height - button_height) * 0.5f);
+        center_vertically(button_height);
 
         const bool supports_auto = viewport.camera().entity == m_editor_camera;
         const bool auto_enabled = supports_auto && viewport.auto_aspect_ratio();
@@ -246,7 +252,7 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
         ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(),
                                       ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - controls_width));
 
-        ImGui::SetCursorPosY((toolbar_height - button_size) * 0.5f);
+        center_vertically(button_size);
 
         // Expanded viewport
         if (toolbar_icon_button("##ExpandedViewport",
@@ -259,7 +265,7 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
 
         ImGui::SameLine(0.0f, spacing);
 
-        ImGui::SetCursorPosY((toolbar_height - button_size) * 0.5f);
+        center_vertically(button_size);
 
         // Immersive viewport
         if (toolbar_icon_button("##ImmersiveViewport", "Immersive View (Shift + F11)\nPress Esc to return",
@@ -304,7 +310,7 @@ void ViewportToolbar::draw_camera_picker(CameraViewport& viewport, bool& changed
 
     const std::string label = editor_selected ? editor_camera_label(active) : camera_label(active);
 
-    ImGui::SetCursorPosY((30.0f - 24.0f) * 0.5f);
+    center_vertically(24.0f);
 
     if (flat_picker_button("##CameraPicker", label.c_str()))
         ImGui::OpenPopup("##CameraSelection");
@@ -400,10 +406,10 @@ void ViewportToolbar::draw_transform_tools(TransformGizmo& gizmo)
     }
 
     // Small settings chevron
-    ImGui::SameLine(0.0f, 1.0f);
-    ImGui::SetCursorPosY((30.0f - 24.0f) * 0.5f);
-
     constexpr ImVec2 settings_size{18.0f, 24.0f};
+
+    ImGui::SameLine(0.0f, 1.0f);
+    center_vertically(settings_size.y);
     const ImVec2 position = ImGui::GetCursorScreenPos();
     const bool clicked = ImGui::InvisibleButton("##SnapOptions", settings_size);
     const bool hovered = ImGui::IsItemHovered();

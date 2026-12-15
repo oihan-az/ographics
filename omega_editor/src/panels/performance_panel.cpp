@@ -3,6 +3,8 @@
 
 #include <omega_editor/layout/property_section.hpp>
 #include <omega_editor/ui/fonts.hpp>
+#include <omega_editor/ui/semantic_colors.hpp>
+#include <omega_editor/ui/visualization_colors.hpp>
 #include <omega_editor/widgets/component_header.hpp>
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/plot.hpp>
@@ -33,6 +35,16 @@ constexpr float history_plot_height = 130.0f;
 constexpr ImGuiTableFlags profiler_table_flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
                                                  ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_Resizable;
 constexpr ImGuiTreeNodeFlags profiler_node_flags = ImGuiTreeNodeFlags_SpanAvailWidth;
+
+// Visualization color
+
+namespace VC = omega_editor::VisualizationColors;
+namespace SC = omega_editor::SemanticColors;
+
+constexpr ImVec4 cpu_color = VC::blue;
+constexpr ImVec4 gpu_color = VC::teal;
+constexpr ImVec4 memory_usage_color = VC::cyan;
+constexpr ImVec4 budget_reference_color = VC::neutral;
 
 // Common visualization helpers
 
@@ -86,7 +98,7 @@ void render_utilization_bar(double fraction, ImU32 color, float height = 6.0f)
 }
 
 void render_metric_card(const char* id, const char* label, const char* value, const char* unit, const char* description,
-                        std::optional<double> fraction = std::nullopt)
+                        const ImVec4& series_color, std::optional<double> fraction = std::nullopt)
 {
     const ImGuiStyle& style = ImGui::GetStyle();
     const float font_size = ImGui::GetFontSize();
@@ -120,7 +132,7 @@ void render_metric_card(const char* id, const char* label, const char* value, co
 
         if (fraction)
         {
-            const ImGuiCol color = *fraction > 1.0 ? ImGuiCol_PlotHistogram : ImGuiCol_SliderGrabActive;
+            const ImVec4 color = *fraction > 1.0 ? SC::error : series_color;
 
             ImGui::PushStyleColor(ImGuiCol_FrameBg, ImGui::GetStyleColorVec4(ImGuiCol_WindowBg));
             render_utilization_bar(*fraction, ImGui::GetColorU32(color), 4.0f);
@@ -154,7 +166,7 @@ void render_time_cell(double time_ms, double reference_ms, bool executed = true,
     right_aligned_text(value, executed ? ImGuiCol_Text : ImGuiCol_TextDisabled);
 
     if (bar_color == 0)
-        bar_color = ImGui::GetColorU32(ImGuiCol_SliderGrabActive);
+        bar_color = VC::u32(cpu_color);
 
     render_utilization_bar(executed ? fraction : 0.0, bar_color, 3.0f);
 
@@ -175,23 +187,33 @@ void render_time_cell(double time_ms, double reference_ms, bool executed = true,
 }
 
 void draw_dashed_line(ImDrawList& draw, ImVec2 from, ImVec2 to, ImU32 color, float dash_length = 5.0f,
-                      float gap_length = 4.0f, float thickness = 1.0f)
+                      float gap_length = 4.0f, float thickness = 1.0f, float offset = 0.0f)
 {
     const float dx = to.x - from.x;
     const float dy = to.y - from.y;
     const float length = std::sqrt(dx * dx + dy * dy);
 
     if (length <= 0.0f || dash_length <= 0.0f || gap_length < 0.0f)
+    {
         return;
+    }
 
     const float nx = dx / length;
     const float ny = dy / length;
 
-    for (float distance = 0.0f; distance < length; distance += dash_length + gap_length)
+    const float period = dash_length + gap_length;
+    const float phase = std::fmod(std::max(0.0f, offset), period);
+
+    for (float distance = -phase; distance < length; distance += period)
     {
+        const float start = std::max(0.0f, distance);
         const float end = std::min(distance + dash_length, length);
-        draw.AddLine(ImVec2(from.x + nx * distance, from.y + ny * distance),
-                     ImVec2(from.x + nx * end, from.y + ny * end), color, thickness);
+
+        if (end <= start)
+            continue;
+
+        draw.AddLine(ImVec2(from.x + nx * start, from.y + ny * start), ImVec2(from.x + nx * end, from.y + ny * end),
+                     color, thickness);
     }
 }
 
@@ -226,7 +248,7 @@ void render_plot_legend(const char* label, ImU32 color, bool dashed = false)
     ImGui::TextDisabled("%s", label);
 }
 
-void render_history_plot(const char* id, const float* values, std::size_t count)
+void render_history_plot(const char* id, const float* values, std::size_t count, const ImVec4& series_color)
 {
     if (count == 0)
     {
@@ -243,9 +265,9 @@ void render_history_plot(const char* id, const float* values, std::size_t count)
     const float x_max = float(std::max<std::size_t>(count - 1, 1));
     const PlotArea plot = begin_plot(id, history_plot_height);
 
-    const ImU32 curve_color = ImGui::GetColorU32(ImGuiCol_SliderGrabActive);
-    const ImU32 fill_color = ImGui::GetColorU32(ImGuiCol_SliderGrabActive, 0.14f);
-    const ImU32 budget_color = ImGui::GetColorU32(ImGuiCol_PlotHistogram, 0.85f);
+    const ImU32 curve_color = VC::u32(series_color);
+    const ImU32 fill_color = VC::u32(series_color, 0.14f);
+    const ImU32 budget_color = VC::u32(budget_reference_color, 0.85f);
 
     const auto sample_point = [&](std::size_t index)
     { return plot.point(float(index) / x_max, std::clamp(values[index] / graph_max, 0.0f, 1.0f)); };
@@ -274,7 +296,7 @@ void render_history_plot(const char* id, const float* values, std::size_t count)
         const float x = float(index) / x_max;
         const float y = std::clamp(values[index] / graph_max, 0.0f, 1.0f);
 
-        draw_plot_cursor(plot, x, y);
+        draw_plot_cursor(plot, x, y, curve_color);
 
         ImGui::BeginTooltip();
         {
@@ -418,23 +440,7 @@ constexpr float timeline_max_zoom = 32.0f;
 
 ImU32 timeline_feature_color(std::size_t feature_index)
 {
-    const ImVec4 accent = ImGui::GetStyleColorVec4(ImGuiCol_SliderGrabActive);
-    float hue = 0.0f;
-    float saturation = 0.0f;
-    float value = 0.0f;
-
-    ImGui::ColorConvertRGBtoHSV(accent.x, accent.y, accent.z, hue, saturation, value);
-
-    constexpr float golden_ratio_conjugate = 0.61803398875f;
-    hue = std::fmod(hue + float(feature_index) * golden_ratio_conjugate, 1.0f);
-    saturation = std::clamp(saturation, 0.40f, 0.75f);
-    value = std::clamp(value, 0.65f, 0.95f);
-
-    ImVec4 color{};
-    ImGui::ColorConvertHSVtoRGB(hue, saturation, value, color.x, color.y, color.z);
-    color.w = 1.0f;
-
-    return ImGui::GetColorU32(color);
+    return VC::u32(VC::category(feature_index));
 }
 
 std::vector<std::size_t> make_timeline_feature_indices(const orenderer::RenderPipelineTimings& timings)
@@ -497,9 +503,6 @@ constexpr double bytes_per_kib = 1024.0;
 constexpr double bytes_per_mib = 1024.0 * bytes_per_kib;
 constexpr double bytes_per_gib = 1024.0 * bytes_per_mib;
 
-const ImVec4 memory_warning_color(0.90f, 0.68f, 0.35f, 1.0f);
-const ImVec4 memory_critical_color(0.90f, 0.35f, 0.35f, 1.0f);
-
 std::string format_memory(uint64_t bytes)
 {
     char buffer[64]{};
@@ -535,12 +538,7 @@ void render_memory_bar(uint64_t usage, uint64_t budget, const char* limit_label 
     }
 
     const double fraction = double(usage) / double(budget);
-    ImVec4 color = ImGui::GetStyleColorVec4(ImGuiCol_SliderGrabActive);
-
-    if (fraction >= 0.95)
-        color = memory_critical_color;
-    else if (fraction >= 0.80)
-        color = memory_warning_color;
+    const ImVec4 color = VC::memory_utilization(fraction);
 
     {
         const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::semibold());
@@ -565,7 +563,7 @@ void render_memory_bar(uint64_t usage, uint64_t budget, const char* limit_label 
 
     if (usage > budget)
     {
-        ImGui::TextColored(memory_critical_color, "%s over %s", format_memory(usage - budget).c_str(), limit_label);
+        ImGui::TextColored(SC::error, "%s over %s", format_memory(usage - budget).c_str(), limit_label);
     }
 
     ImGui::Spacing();
@@ -609,30 +607,51 @@ void render_memory_history(const char* id, const THistory& history, TUsageAt usa
     const float x_max = float(std::max<std::size_t>(history.size() - 1, 1));
     const PlotArea plot = begin_plot(id, 140.0f);
 
-    const ImU32 usage_color = ImGui::GetColorU32(ImGuiCol_SliderGrabActive);
-    const ImU32 budget_color = ImGui::GetColorU32(memory_warning_color);
-    const ImU32 fill_color = ImGui::GetColorU32(ImGuiCol_SliderGrabActive, 0.14f);
+    const ImU32 usage_color = VC::u32(memory_usage_color);
+    const ImU32 budget_color = VC::u32(budget_reference_color);
+    const ImU32 fill_color = VC::u32(memory_usage_color, 0.14f);
 
     const auto point = [&](std::size_t index, uint64_t bytes)
     { return plot.point(float(index) / x_max, float(double(bytes) / graph_max)); };
 
-    const auto draw_series = [&](const auto& value_at, ImU32 color)
+    const auto draw_series = [&](const auto& value_at, ImU32 color, bool dashed = false)
     {
+        float distance_offset = 0.0f;
+
         for (std::size_t i = 0; i < history.size(); ++i)
         {
             const auto current = value_at(history[i]);
+
             if (!current)
+            {
+                distance_offset = 0.0f;
                 continue;
+            }
 
             if (i > 0)
             {
                 const auto previous = value_at(history[i - 1]);
+
                 if (previous)
                 {
-                    plot.draw->AddLine(point(i - 1, *previous), point(i, *current), color, 1.5f);
+                    const ImVec2 from = point(i - 1, *previous);
+                    const ImVec2 to = point(i, *current);
+
+                    if (dashed)
+                    {
+                        draw_dashed_line(*plot.draw, from, to, color, 5.0f, 4.0f, 1.5f, distance_offset);
+                        distance_offset += std::hypot(to.x - from.x, to.y - from.y);
+                    }
+                    else
+                    {
+                        plot.draw->AddLine(from, to, color, 1.5f);
+                    }
+
                     continue;
                 }
             }
+
+            distance_offset = 0.0f;
 
             plot.draw->AddCircleFilled(point(i, *current), 2.0f, color);
         }
@@ -651,7 +670,7 @@ void render_memory_history(const char* id, const THistory& history, TUsageAt usa
     }
 
     if (show_budget)
-        draw_series(budget_at, budget_color);
+        draw_series(budget_at, budget_color, true);
 
     draw_series(usage_at, usage_color);
 
@@ -670,7 +689,9 @@ void render_memory_history(const char* id, const THistory& history, TUsageAt usa
         const auto usage = usage_at(sample);
 
         if (usage)
-            draw_plot_cursor(plot, float(index) / x_max, float(double(*usage) / graph_max));
+        {
+            draw_plot_cursor(plot, float(index) / x_max, float(double(*usage) / graph_max), usage_color);
+        }
 
         ImGui::BeginTooltip();
         if (usage)
@@ -695,8 +716,9 @@ void render_memory_history(const char* id, const THistory& history, TUsageAt usa
     }
 
     render_plot_legend("Usage", usage_color);
+
     if (show_budget)
-        render_plot_legend("Budget", budget_color);
+        render_plot_legend("Budget", budget_color, true);
 
     ImGui::TextDisabled("%zu samples | GiB", history.size());
 }
@@ -707,7 +729,8 @@ namespace omega_editor
 {
 
 PerformancePanel::PerformancePanel(const omega::PerformanceSystem& performance, const orenderer::Renderer& renderer,
-                                   const omega::GpuMemoryMonitor& gpu_memory_monitor, const omega::GraphicsAssetSystem& assets)
+                                   const omega::GpuMemoryMonitor& gpu_memory_monitor,
+                                   const omega::GraphicsAssetSystem& assets)
     : m_performance(performance), m_renderer(renderer), m_gpu_memory_monitor(gpu_memory_monitor), m_assets(assets)
 {
 }
@@ -793,12 +816,14 @@ void PerformancePanel::render_overview(const orenderer::RenderPipelineTimings* t
 
     const auto render_frame_card = [&]()
     {
-        render_metric_card("FrameRateCard", "Frame Rate", fps, "FPS", frame_description,
+        render_metric_card("FrameRateCard", "Frame Rate", fps, "FPS", frame_description, cpu_color,
                            metrics.cpu.frame_ms / frame_budget_ms);
     };
 
     const auto render_gpu_card = [&]()
-    { render_metric_card("GpuPipelineCard", "GPU Pipeline", gpu_time, "ms", gpu_description, gpu_fraction); };
+    {
+        render_metric_card("GpuPipelineCard", "GPU Pipeline", gpu_time, "ms", gpu_description, gpu_color, gpu_fraction);
+    };
 
     const bool narrow = ImGui::GetContentRegionAvail().x < ImGui::GetFontSize() * 22.0f;
 
@@ -848,7 +873,7 @@ void PerformancePanel::render_frame_metrics()
 
     const double frame_ms = metrics.cpu.frame_ms;
     const double fraction = std::max(0.0, frame_ms / frame_budget_ms);
-    const ImU32 color = ImGui::GetColorU32(fraction > 1.0 ? ImGuiCol_PlotHistogram : ImGuiCol_SliderGrabActive);
+    const ImU32 color = VC::u32(fraction > 1.0 ? SC::error : cpu_color);
 
     {
         const Fonts::ScopedFont font(Fonts::semibold());
@@ -864,8 +889,7 @@ void PerformancePanel::render_frame_metrics()
 
     if (fraction > 1.0)
     {
-        ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_PlotHistogram), "%.2f ms over budget",
-                           frame_ms - frame_budget_ms);
+        ImGui::TextColored(SC::error, "%.2f ms over budget", frame_ms - frame_budget_ms);
     }
 }
 
@@ -878,7 +902,7 @@ void PerformancePanel::render_frame_history()
     for (std::size_t i = 0; i < count; ++i)
         m_frame_history[i] = static_cast<float>(m_performance.frame_history_at(i));
 
-    render_history_plot("##FrameHistory", m_frame_history.data(), count);
+    render_history_plot("##FrameHistory", m_frame_history.data(), count, cpu_color);
 }
 
 void PerformancePanel::render_cpu_metrics()
@@ -996,7 +1020,7 @@ void PerformancePanel::update_gpu_history(const orenderer::RenderPipelineTimings
 void PerformancePanel::render_gpu_history()
 {
     performance_heading("Pipeline Time History");
-    render_history_plot("##GpuHistory", m_gpu_history.data(), m_gpu_history_size);
+    render_history_plot("##GpuHistory", m_gpu_history.data(), m_gpu_history_size, gpu_color);
 }
 
 void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTimings& timings)
@@ -1346,7 +1370,7 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
             {
                 property("Status");
                 if (selected->executed)
-                    ImGui::TextColored(status_valid_color, "Executed");
+                    ImGui::TextColored(SC::success, "Executed");
                 else
                     ImGui::TextDisabled("Skipped");
 
@@ -1640,13 +1664,20 @@ void PerformancePanel::render_asset_memory_metrics()
     const auto& budget = m_assets.budget();
     if (widgets::begin_properties("AssetMemory"))
     {
-        widgets::property("CPU Payloads"); memory_text(stats.cpu_payload_bytes);
-        widgets::property("CPU Loading Reserved"); memory_text(stats.cpu_loading_reserved_bytes);
-        widgets::property("CPU Budget"); memory_text(budget.cpu_bytes);
-        widgets::property("GPU Mesh Pages"); memory_text(stats.mesh_page_bytes);
-        widgets::property("GPU Textures"); memory_text(stats.texture_bytes);
-        widgets::property("GPU Asset Budget"); memory_text(budget.gpu_bytes);
-        widgets::property("Staging Allocations"); memory_text(stats.staging_bytes);
+        widgets::property("CPU Payloads");
+        memory_text(stats.cpu_payload_bytes);
+        widgets::property("CPU Loading Reserved");
+        memory_text(stats.cpu_loading_reserved_bytes);
+        widgets::property("CPU Budget");
+        memory_text(budget.cpu_bytes);
+        widgets::property("GPU Mesh Pages");
+        memory_text(stats.mesh_page_bytes);
+        widgets::property("GPU Textures");
+        memory_text(stats.texture_bytes);
+        widgets::property("GPU Asset Budget");
+        memory_text(budget.gpu_bytes);
+        widgets::property("Staging Allocations");
+        memory_text(stats.staging_bytes);
         ImGui::EndTable();
     }
 }

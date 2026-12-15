@@ -9,8 +9,6 @@ namespace omega_editor::widgets
 {
 
 inline constexpr ImGuiTreeNodeFlags section_flags = ImGuiTreeNodeFlags_SpanAvailWidth;
-inline const ImVec4 status_valid_color(0.45f, 0.75f, 0.55f, 1.0f);
-inline const ImVec4 status_pending_color(0.90f, 0.65f, 0.35f, 1.0f);
 
 inline bool begin_properties(const char* id)
 {

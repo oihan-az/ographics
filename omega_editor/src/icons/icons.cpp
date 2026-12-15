@@ -526,6 +526,22 @@ void draw_grid(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
     }
 }
 
+void draw_info(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Circular outline
+    draw_list->AddCircle(path.point(12.0f, 12.0f), 9.0f * path.scale, color, 32, path.thickness);
+
+    // Information dot
+    draw_list->AddCircleFilled(path.point(12.0f, 7.5f), 1.2f * path.scale, color, 12);
+
+    // Information stem
+    path.move(12.0f, 11.0f);
+    path.line(12.0f, 16.5f);
+    path.stroke();
+}
+
 void draw_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     IconPath path(draw_list, position, size, color);
