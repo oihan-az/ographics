@@ -1,0 +1,163 @@
+name: Code Quality
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  code-style:
+    name: Code Style
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install development tools
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Validate formatting and coding conventions
+        run: pre-commit run --all-files --show-diff-on-failure
+
+      - name: Run development tooling tests
+        run: python -m unittest discover -s scripts/tests -v
+
+  static-analysis:
+    name: Static Analysis
+    runs-on: windows-2022
+    timeout-minutes: 120
+
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install development tools
+        run: |
+          python -m pip install -r requirements-dev.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $scripts = python -c "import sysconfig; print(sysconfig.get_path('scripts'))"
+          $scripts | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Initialize MSVC environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+        with:
+          arch: x64
+
+      - name: Configure vcpkg environment
+        id: vcpkg
+        run: |
+          $root = $env:VCPKG_INSTALLATION_ROOT
+
+          if (-not (Test-Path "$root/scripts/buildsystems/vcpkg.cmake")) {
+            throw "vcpkg installation not found"
+          }
+
+          $cache = Join-Path $env:RUNNER_TEMP "vcpkg-cache"
+          New-Item -ItemType Directory -Force -Path $cache | Out-Null
+
+          "VCPKG_ROOT=$root" |
+            Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+          "VCPKG_BINARY_SOURCES=clear;files,$cache,readwrite" |
+            Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+          $revision = git -C $root rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          "revision=$revision" |
+            Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+          "compiler=$($env:VCToolsVersion)" |
+            Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Restore vcpkg binary cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/vcpkg-cache
+          key: vcpkg-windows-2022-x64-${{ steps.vcpkg.outputs.compiler }}-${{ steps.vcpkg.outputs.revision }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          restore-keys: |
+            vcpkg-windows-2022-x64-${{ steps.vcpkg.outputs.compiler }}-
+            vcpkg-windows-2022-x64-
+
+      - name: Verify development tools
+        run: |
+          python --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          clang-tidy --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          ninja --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          cmake --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          where.exe cl.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Validate clang-tidy configuration
+        run: clang-tidy --verify-config
+
+      - name: Generate compilation database
+        run: cmake --preset windows-analysis
+
+      - name: Save vcpkg binary cache
+        if: steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/vcpkg-cache
+          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+
+      - name: Run static analysis
+        run: |
+          python scripts/run_clang_tidy.py `
+            --jobs 4 `
+            --raw-log build/analysis/clang-tidy-raw.log |
+            Tee-Object -FilePath build/analysis/clang-tidy.log
+
+          exit $LASTEXITCODE
+
+      - name: Upload static analysis reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: clang-tidy-reports
+          path: |
+            build/analysis/clang-tidy.log
+            build/analysis/clang-tidy-raw.log
+          if-no-files-found: ignore
+          retention-days: 14

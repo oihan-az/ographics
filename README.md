@@ -4,6 +4,7 @@
 ![Vulkan](https://img.shields.io/badge/Graphics-Vulkan-D6A653?style=flat-square&labelColor=141619)
 ![CMake](https://img.shields.io/badge/Build-CMake-D6A653?style=flat-square&labelColor=141619)
 ![Development](https://img.shields.io/badge/Status-In_Development-D6A653?style=flat-square&labelColor=141619)
+[![Code Quality](https://github.com/oihan-az/ographics/actions/workflows/code_quality.yml/badge.svg)](https://github.com/oihan-az/ographics/actions/workflows/code_quality.yml)
 
 *A modular C++ framework for real-time rendering, graphics programming and engine development.*
 

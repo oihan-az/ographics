@@ -1292,3 +1292,56 @@ Review all automatically generated changes before committing.
 
 Violations that require an understanding of code semantics must be
 corrected manually.
+
+### Repository-wide Static Analysis
+
+Static analysis requires a compilation database containing the compiler
+arguments, include directories and definitions used by the project.
+
+Initialize an x64 Visual Studio developer environment and install the
+development tools:
+
+```powershell
+python -m pip install -r requirements-dev.txt
+```
+
+Generate the compilation database using the dedicated analysis preset:
+
+```powershell
+cmake --preset windows-analysis
+```
+
+Run static analysis across all configured first-party translation units:
+
+```powershell
+python scripts/run_clang_tidy.py
+```
+
+Analysis can also be restricted to individual files or directories:
+
+```powershell
+python scripts/run_clang_tidy.py libraries/ogfx
+python scripts/run_clang_tidy.py omega_editor
+```
+
+The runner analyzes translation units in parallel, deduplicates diagnostics
+and preserves the complete analysis output.
+
+### Continuous Integration
+
+GitHub Actions automatically validates the repository on pushes and pull
+requests.
+
+The Code Quality workflow provides two independent validation jobs:
+
+| Job | Responsibility |
+| :--- | :--- |
+| Code Style | Formatting, coding conventions and development tooling tests |
+| Static Analysis | Compiler diagnostics and configured clang-tidy checks |
+
+Static analysis uses the same development dependencies, CMake preset
+and analysis runner as local development.
+
+Complete static analysis reports are available as workflow artifacts.
+
+All configured validation checks should pass before changes are merged.
