@@ -4,6 +4,8 @@
 #include <omega/graphics/assets/rendering/asset_prepared_pipeline.hpp>
 #include <omega/graphics/pipelines/scene_pipeline.hpp>
 
+#include <omega_editor/rendering/debug_visualization_registry.hpp>
+
 #include <memory>
 
 namespace omega
@@ -42,9 +44,11 @@ class EditorPipeline : public omega::AssetPreparedPipeline
     void prepare(omega::AssetUsageContext& usage) override;
     void update(const omega::SceneFrameContext& frame);
     void set_viewport(const omega::RenderRegion& region);
+    DebugVisualizationRegistry& debug_visualizations() { return m_debug_visualizations; }
 
   private:
     std::unique_ptr<omega::IScenePipeline> m_scene_pipeline;
+    DebugVisualizationRegistry m_debug_visualizations;
 
     omega::Entity m_camera{};
     omega::CameraType m_camera_type{};

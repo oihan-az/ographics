@@ -79,6 +79,7 @@ namespace omega_editor
 
 class ImGuiLayer;
 class PreviewPipeline;
+class EditorPipeline;
 class RenderedThumbnailCache;
 class TextureThumbnailCache;
 
@@ -94,7 +95,7 @@ class Editor
     void render_previews();
     void update_texture_thumbnails();
 
-    void set_pipeline(orenderer::RenderPipeline& pipeline);
+    void set_pipeline(EditorPipeline& pipeline);
 
     std::string_view active_scene_pipeline() const;
     void set_active_scene_pipeline(std::string id);
@@ -114,6 +115,7 @@ class Editor
     omega::Engine& m_engine;
     omega::ModelSystem& m_models;
 
+    EditorPipeline* m_pipeline = nullptr;
     std::string m_active_scene_pipeline;
     std::optional<std::string> m_requested_scene_pipeline;
 

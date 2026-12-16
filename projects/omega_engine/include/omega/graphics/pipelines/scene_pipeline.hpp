@@ -3,6 +3,7 @@
 
 #include <omega/core/entity/entity.hpp>
 #include <omega/camera/camera_type.hpp>
+#include <omega/graphics/pipelines/render_debug_resources.hpp>
 
 #include <orendergraph/resource_handle.hpp>
 
@@ -79,6 +80,14 @@ class IScenePipeline
     virtual void prepare(AssetUsageContext& usage) = 0;
     virtual void update(const SceneFrameContext& frame) = 0;
     virtual ScenePipelineOutput output() const = 0;
+
+    const RenderDebugResources& debug_resources() const { return m_debug_resources; }
+
+  protected:
+    template <typename T> void publish_debug_resources(T resources) { m_debug_resources.publish(std::move(resources)); }
+
+  private:
+    RenderDebugResources m_debug_resources;
 };
 
 } // namespace omega

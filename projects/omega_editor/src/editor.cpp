@@ -17,6 +17,7 @@
 #include <omega/model/model_system.hpp>
 
 #include <omega_editor/rendering/preview_pipeline.hpp>
+#include <omega_editor/rendering/editor_pipeline.hpp>
 #include <omega_editor/assets/texture_thumbnail_cache.hpp>
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 #include <omega_editor/material_editor/material_editor_context.hpp>
@@ -360,9 +361,10 @@ void Editor::render()
         const float toolbar_height = m_viewport_toolbar.height();
 
         std::optional<std::string> requested_pipeline;
-        const ViewportToolbarAction action = m_viewport_toolbar.render(
-            available, m_camera_viewport, m_transform_gizmo, m_highlight_settings,
-            m_engine.graphics().scene_pipelines(), active_scene_pipeline(), requested_pipeline);
+        const ViewportToolbarAction action =
+            m_viewport_toolbar.render(available, m_camera_viewport, m_transform_gizmo, m_highlight_settings,
+                                      m_engine.graphics().scene_pipelines(), active_scene_pipeline(),
+                                      requested_pipeline, m_pipeline ? &m_pipeline->debug_visualizations() : nullptr);
 
         if (requested_pipeline)
             request_scene_pipeline(*requested_pipeline);
@@ -497,8 +499,9 @@ void Editor::update_texture_thumbnails()
         m_texture_thumbnails->update();
 }
 
-void Editor::set_pipeline(orenderer::RenderPipeline& pipeline)
+void Editor::set_pipeline(EditorPipeline& pipeline)
 {
+    m_pipeline = &pipeline;
     m_render_features_content.set_pipeline(pipeline);
 }
 

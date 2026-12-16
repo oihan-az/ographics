@@ -15,6 +15,7 @@
 #include <omega/graphics/features/shadows/shadow_map_gen.hpp>
 #include <omega/graphics/features/lighting/light_data_feature.hpp>
 #include <omega/graphics/features/shadows/shadow_data_feature.hpp>
+#include <omega/graphics/resources/shadow_debug_resources.hpp>
 #include <omega/graphics/features/volumetric/volumetric_fog_feature.hpp>
 
 #include <omega/core/component/component_system.hpp>
@@ -69,6 +70,9 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
     LightDataFeatureDesc light_data_desc{desc.components, desc.events, desc.transforms, desc.graphics};
 
     auto* light_data_feature = &pipeline.add_feature<LightDataFeature>(light_data_desc, "Light Data Sync");
+
+    publish_debug_resources(ShadowDebugResources{shadow_data_feature, light_data_feature, shadow_data_feature->node(),
+                                                 light_data_feature->node()});
 
     PbrOpaqueRenderFeatureDesc pbr_opaque_desc{
         irradiance_map_gen->irradiance_map(),

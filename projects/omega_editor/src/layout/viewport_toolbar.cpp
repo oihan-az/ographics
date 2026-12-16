@@ -1,5 +1,6 @@
 #include <omega_editor/layout/camera_viewport.hpp>
 #include <omega_editor/layout/viewport_toolbar.hpp>
+#include <omega_editor/rendering/debug_visualization_registry.hpp>
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/gizmos/transform_gizmo.hpp>
 #include <omega_editor/widgets/bar_separator.hpp>
@@ -166,7 +167,8 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
                                               TransformGizmo& gizmo, SelectionHighlightSettings& highlights,
                                               const omega::ScenePipelineRegistry& pipelines,
                                               std::string_view active_pipeline,
-                                              std::optional<std::string>& requested_pipeline)
+                                              std::optional<std::string>& requested_pipeline,
+                                              DebugVisualizationRegistry* visualizations)
 {
     const float toolbar_height = height();
 
@@ -279,8 +281,12 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
 
         // Scene pipeline picker, overlays, separator, expanded and immersive buttons
         const float pipeline_picker_width = flat_picker_width(scene_pipeline_label(pipelines, active_pipeline));
-        const float controls_width =
-            pipeline_picker_width + spacing + overlay_width + separator_width + button_size * 2.0f + spacing;
+        const bool has_debug = visualizations && !visualizations->entries().empty();
+        const auto* active_debug = has_debug ? visualizations->active() : nullptr;
+        const char* debug_label = active_debug ? active_debug->name.c_str() : "Debug: None";
+        const float debug_width = has_debug ? flat_picker_width(debug_label) + spacing : 0.0f;
+        const float controls_width = pipeline_picker_width + spacing + debug_width + overlay_width + separator_width +
+                                     button_size * 2.0f + spacing;
 
         ImGui::SameLine();
 
@@ -291,6 +297,47 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
         draw_scene_pipeline_picker(pipelines, active_pipeline, requested_pipeline);
 
         ImGui::SameLine(0.0f, spacing);
+
+        if (has_debug)
+        {
+            center_vertically(button_height);
+            if (flat_picker_button("##DebugVisualization", debug_label))
+                ImGui::OpenPopup("##DebugVisualizationOptions");
+
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 10.0f));
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 5.0f));
+            if (ImGui::BeginPopup("##DebugVisualizationOptions"))
+            {
+                if (ImGui::Selectable("None", visualizations->active_id().empty(),
+                                      ImGuiSelectableFlags_NoAutoClosePopups))
+                    visualizations->select({});
+
+                std::string_view category;
+                for (const auto& entry : visualizations->entries())
+                {
+                    if (entry.category != category)
+                    {
+                        ImGui::Separator();
+                        ImGui::TextDisabled("%s", entry.category.c_str());
+                        category = entry.category;
+                    }
+                    ImGui::PushID(entry.id.c_str());
+                    if (ImGui::Selectable(entry.name.c_str(), visualizations->active_id() == entry.id,
+                                          ImGuiSelectableFlags_NoAutoClosePopups))
+                        visualizations->select(entry.id);
+                    ImGui::PopID();
+                }
+                const auto* selected = visualizations->active();
+                if (selected && selected->draw_settings)
+                {
+                    ImGui::Separator();
+                    selected->draw_settings();
+                }
+                ImGui::EndPopup();
+            }
+            ImGui::PopStyleVar(2);
+            ImGui::SameLine(0.0f, spacing);
+        }
 
         // Overlay controls
         draw_overlay_tools(highlights);

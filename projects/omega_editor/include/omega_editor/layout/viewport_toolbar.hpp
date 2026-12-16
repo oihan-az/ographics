@@ -19,6 +19,7 @@ namespace omega_editor
 {
 
 class CameraViewport;
+class DebugVisualizationRegistry;
 class TransformGizmo;
 struct ViewportRect;
 struct SelectionHighlightSettings;
@@ -38,7 +39,8 @@ class ViewportToolbar
 
     ViewportToolbarAction render(const ViewportRect& available, CameraViewport& viewport, TransformGizmo& gizmo,
                                  SelectionHighlightSettings& highlights, const omega::ScenePipelineRegistry& pipelines,
-                                 std::string_view active_pipeline, std::optional<std::string>& requested_pipeline);
+                                 std::string_view active_pipeline, std::optional<std::string>& requested_pipeline,
+                                 DebugVisualizationRegistry* visualizations);
 
     float height() const;
 
