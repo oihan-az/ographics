@@ -3,285 +3,131 @@
 ![C++20](https://img.shields.io/badge/C%2B%2B-20-D6A653?style=flat-square&labelColor=141619)
 ![Vulkan](https://img.shields.io/badge/Graphics-Vulkan-D6A653?style=flat-square&labelColor=141619)
 ![CMake](https://img.shields.io/badge/Build-CMake-D6A653?style=flat-square&labelColor=141619)
-![Development](https://img.shields.io/badge/Status-In_Development-D6A653?style=flat-square&labelColor=141619)
 [![Code Quality](https://github.com/oihan-az/ographics/actions/workflows/code_quality.yml/badge.svg)](https://github.com/oihan-az/ographics/actions/workflows/code_quality.yml)
 
-*A modular C++ framework for real-time rendering, graphics programming and engine development.*
-
----
+*A modular, API-agnostic C++ framework for real-time rendering, general-purpose GPU workloads and engine development.*
 
 ## Overview
 
-OGraphics is a collection of graphics and engine-development libraries built with the goal of creating **Omega Engine**, a game and graphics engine developed from the ground up.
+OGraphics is a collection of reusable graphics and engine libraries that form the foundation of **Omega Engine** and **Omega Editor**.
 
-The project focuses on building independent, reusable libraries that provide clearly defined layers of functionality, ranging from low-level GPU resource management to higher-level rendering systems and engine architecture.
+The framework separates platform integration, GPU resource management, workload scheduling and rendering architecture into distinct layers. Each layer has a clearly defined responsibility and can be used without depending on the higher-level engine or editor.
 
-Rather than developing the engine as a single monolithic application, OGraphics establishes a modular foundation on which increasingly complex systems can be built.
-
-The ultimate goal is to create a flexible environment for exploring modern graphics techniques, rendering architectures and real-time engine development.
+The project emphasizes explicit resource management, modular rendering pipelines, data-oriented design and extensibility.
 
 ## Architecture
 
-OGraphics follows a layered architecture in which higher-level systems build upon lower-level libraries.
-
 ```mermaid
 flowchart BT
-    Platform["oplatform"]
-    RHI["ogfx"]
-    RG["orendergraph"]
-    Renderer["orenderer"]
-    Core["omega_engine_core"]
-    Engine["Omega Engine"]
-    Editor["Omega Editor"]
-
-    RHI --> Platform
-    RHI --> RG
-    RHI --> Renderer
-    RG --> Renderer
-
-    Platform --> Engine
+    GFX["ogfx"] --> Platform["oplatform"]
+    GFX --> Graph["orendergraph"]
+    GFX --> Renderer["orenderer"]
+    Graph --> Renderer
+    Platform --> Engine["Omega Engine"]
     Renderer --> Engine
-    Core --> Engine
-
-    Engine --> Editor
+    Core["omega_engine_core"] --> Engine
+    Engine --> Editor["Omega Editor"]
 
     classDef library fill:#23262B,stroke:#363B43,color:#E1E4E9
     classDef engine fill:#1B1E22,stroke:#D6A653,color:#D6A653,stroke-width:2px
     classDef editor fill:#D6A653,stroke:#FABD49,color:#141619,stroke-width:2px
 
-    class Platform,RHI,RG,Renderer,Core library
+    class GFX,Platform,Graph,Renderer,Core library
     class Engine engine
     class Editor editor
 
     linkStyle default stroke:#D6A653,stroke-width:1.5px
 ```
 
-Arrows represent the direction in which functionality is provided, from lower-level libraries to higher-level systems. The diagram highlights the primary architectural relationships rather than every direct build dependency.
-
-### Libraries
+Arrows indicate the direction in which functionality is provided, from foundational libraries to higher-level systems. The diagram represents the architectural layers rather than every direct build dependency.
 
 | Library | Responsibility |
 | :--- | :--- |
-| [`oplatform`](libraries/oplatform) | Platform abstraction, window management and application events |
-| [`ogfx`](libraries/ogfx) | Render Hardware Interface and GPU resource management |
-| [`orendergraph`](libraries/orendergraph) | Dependency-driven render graph, resource transitions and synchronization |
-| [`orenderer`](libraries/orenderer) | Rendering pipelines and modular rendering features |
-| [`omega_engine_core`](libraries/omega_engine_core) | Core engine systems, mathematical utilities, ECS and shared infrastructure |
+| [`ogfx`](libraries/ogfx) | Render hardware interface for GPU resources, command submission, graphics and compute pipelines, synchronization and hardware ray tracing. |
+| [`oplatform`](libraries/oplatform) | Platform abstraction, window management, application events and graphics surface integration. |
+| [`orendergraph`](libraries/orendergraph) | Dependency-driven GPU workload scheduling, resource transitions, synchronization and profiling. |
+| [`orenderer`](libraries/orenderer) | Modular rendering pipelines and composable rendering features. |
+| [`omega_engine_core`](libraries/omega_engine_core) | Data-oriented entity and component systems, hierarchy management, mathematics, events and core engine infrastructure. |
 
-Each library provides a well-defined layer of functionality and avoids dependencies on higher-level engine systems.
+The graphics abstraction separates the public interface from API-specific implementations. Vulkan is the supported graphics backend.
 
 ## Omega Engine
 
-Omega Engine integrates the underlying libraries into a graphics-focused engine built around modular systems and data-oriented design.
+[Omega Engine](omega_engine) integrates the foundational libraries into a graphics-focused engine built around modular systems and data-oriented architecture.
 
-Its current development focuses on:
-
-- Entity-component architecture and hierarchical transformations
-- Camera and scene management
-- CPU and GPU asset management
-- Asynchronous asset loading and GPU uploads
-- Material systems
-- Real-time rendering techniques
-- Modular rendering pipelines
-- Performance monitoring and profiling
+- Entity-component systems and hierarchical transformations.
+- Camera, model and scene management.
+- CPU and GPU asset management, asynchronous loading and GPU uploads.
+- Materials and modular rendering pipelines.
+- CPU and GPU performance and memory monitoring.
 
 ### Rendering
 
-The rendering architecture is designed around independent rendering features connected through a dependency-driven render graph.
+Rendering pipelines are composed of independent rendering features that express their GPU workloads through a dependency-driven render graph.
 
-Current rendering systems include:
-
-| Feature | Description |
+| Technique | Description |
 | :--- | :--- |
-| Physically Based Rendering | Metallic-roughness materials and physically based lighting |
-| Image-Based Lighting | Environment maps, irradiance maps and environment prefiltering |
-| Atmospheric Rendering | Atmosphere and sky rendering |
-| Shadow Mapping | Directional, point and spot light shadows with atlas-based resource management |
-| Volumetric Fog | Volume-based lighting and participating media |
-| Automatic Exposure | Histogram-based exposure adaptation |
-| Tone Mapping | HDR to display-referred color conversion |
-| Hardware Ray Tracing | Acceleration structure and ray tracing support within the graphics abstraction and render graph |
+| Physically based rendering | Metallic-roughness materials and physically based lighting. |
+| Image-based lighting | Irradiance maps, prefiltered environment maps and BRDF integration. |
+| Atmospheric rendering | Atmospheric lighting and sky rendering. |
+| Shadow mapping | Directional, point and spot light shadows with atlas-based resource management. |
+| Volumetric fog | Volume-based lighting and participating media. |
+| Automatic exposure | Histogram-based exposure adaptation. |
+| Tone mapping | HDR to display-referred color conversion. |
+
+The underlying graphics abstraction and render graph also support hardware ray tracing and acceleration structure construction.
 
 ## Omega Editor
 
-Omega Editor provides a graphical environment for interacting with the engine, inspecting resources and developing rendering systems.
+[Omega Editor](omega_editor) is a graphical environment for interacting with the engine, inspecting resources and developing rendering systems.
 
-The editor currently includes:
+- Scene hierarchy, entity inspection and component editing.
+- Viewport navigation and transform gizmos.
+- Asset browsing, material editing and resource previews.
+- Rendering feature configuration and visualization.
+- CPU and GPU performance profiling and memory monitoring.
 
-- Scene hierarchy and entity inspection
-- Component editing
-- Material and texture inspection
-- Model and mesh asset browsing
-- Editor camera controls
-- Transform gizmos
-- Entity selection highlights
-- Rendering feature configuration
-- CPU and GPU performance monitoring
-- Asynchronous startup with an image-based splash screen
+The editor uses the engine's rendering and resource management infrastructure and provides extensible interfaces for editing components, materials and rendering features.
 
-The editor is built on top of Omega Engine and uses the same rendering and resource management infrastructure.
-
-## Repository Structure
-
-```text
-ographics/
-├── libraries/
-│   ├── oplatform/
-│   ├── ogfx/
-│   ├── orendergraph/
-│   ├── orenderer/
-│   └── omega_engine_core/
-│
-├── omega_engine/
-├── omega_editor/
-├── examples/
-├── docs/
-├── cmake/
-│
-├── .clang-format
-├── .clang-tidy
-├── CODE_STYLE.md
-├── CMakeLists.txt
-├── CMakePresets.json
-└── vcpkg.json
-```
-
-The project currently uses a monorepo structure to simplify development, integration and experimentation while the libraries and their interfaces continue to evolve.
-
-## Getting Started
+## Building
 
 ### Requirements
 
-The currently provided build configuration targets Windows with the Vulkan backend.
+The Windows x64 build uses the following toolchain:
 
-- C++20-compatible compiler
-- Visual Studio 2022
-- CMake 3.25 or newer
-- Vulkan SDK and a compatible graphics driver
-- vcpkg
+- Visual Studio 2022 with the Desktop development with C++ workload.
+- CMake 3.25 or newer.
+- A Vulkan-compatible graphics driver.
+- vcpkg.
 
-The `VCPKG_ROOT` environment variable must point to the local vcpkg installation.
+Set the `VCPKG_ROOT` environment variable to the location of your vcpkg installation. Dependencies are resolved through the repository's [vcpkg manifest](vcpkg.json), including the shader compiler and Vulkan development libraries.
 
-Project dependencies are managed through the vcpkg manifest.
+### Configure and build
 
-### Building
-
-Configure the project:
+From the repository root:
 
 ```powershell
 cmake --preset windows-x64
-```
-
-Build the project in Debug mode:
-
-```powershell
-cmake --build --preset windows-debug
-```
-
-Or build the Release configuration:
-
-```powershell
 cmake --build --preset windows-release
 ```
 
-A Release with Debug Information configuration is also available:
+Additional build configurations are available:
 
 ```powershell
+cmake --build --preset windows-debug
 cmake --build --preset windows-relwithdebinfo
 ```
 
-### Demonstration Assets
-
-The current editor startup sequence loads the Sponza demonstration scene.
-
-The scene must be available at:
-
-```text
-omega_editor/assets/models/sponza_glTF/Sponza.gltf
-```
-
-Large demonstration assets are intentionally excluded from the repository.
-
-Application resources, including editor fonts, icons and branding, are maintained separately from demonstration and project content.
-
-## Documentation
-
-Technical documentation focuses on the mathematical foundations, architectural decisions and implementation of rendering and engine systems.
-
-The interactive documentation is available through the [Omega Engine website](https://oihan-az.github.io/omega_engine/).
-
-### Rendering Features
-
-| Topic | Documentation |
-| :--- | :--- |
-| Shadow Map Generation | [Documentation](docs/graphics/features/shadow_map_generation.md) |
-| Volumetric Fog | [Documentation](docs/graphics/features/volumetric_fog.md) |
-
-### Engine Systems
-
-| Topic | Documentation |
-| :--- | :--- |
-| Graphics Asset Management | [Documentation](docs/graphics/systems/graphics_asset_management.md) |
+HLSL shader compilation is integrated into the CMake build and produces SPIR-V for the Vulkan backend.
 
 ## Development Standards
 
-All first-party C++ code follows the project's [C++ Coding Style](CODE_STYLE.md).
+The project uses a consistent [C++ coding style](CODE_STYLE.md), enforced through automated formatting and static analysis.
 
-The repository provides two complementary development tools:
-
-| Tool | Responsibility |
-| :--- | :--- |
-| `.clang-format` | Source formatting, indentation, spacing and line wrapping |
-| `.clang-tidy` | Identifier naming conventions and automated code analysis |
-
-The written coding standard also defines conventions that cannot be reliably enforced by automated tools, including comment quality and logical code organization.
-
-## Future Repository Structure
-
-The current monorepo is a deliberate development decision.
-
-As the libraries and their interfaces become more stable, individual libraries may evolve into independent repositories with their own documentation, examples and tests.
-
-```mermaid
-flowchart TB
-    subgraph Libraries["Independent Libraries"]
-        Platform["oplatform"]
-        RHI["ogfx"]
-        RG["orendergraph"]
-        Renderer["orenderer"]
-        Core["omega_engine_core"]
-    end
-
-    subgraph Application["Omega Engine"]
-        Engine["Engine"]
-        Editor["Editor"]
-    end
-
-    Platform --> Engine
-    RHI --> Engine
-    RG --> Engine
-    Renderer --> Engine
-    Core --> Engine
-    Engine --> Editor
-
-    classDef library fill:#23262B,stroke:#363B43,color:#E1E4E9
-    classDef engine fill:#1B1E22,stroke:#D6A653,color:#D6A653,stroke-width:2px
-    classDef editor fill:#D6A653,stroke:#FABD49,color:#141619,stroke-width:2px
-
-    class Platform,RHI,RG,Renderer,Core library
-    class Engine engine
-    class Editor editor
-
-    style Libraries fill:#141619,stroke:#363B43,color:#E1E4E9
-    style Application fill:#141619,stroke:#D6A653,color:#E1E4E9
-
-    linkStyle default stroke:#D6A653,stroke-width:1.5px
-```
-
-This separation reflects an important architectural principle: lower-level libraries should remain independently usable without depending on the applications built on top of them.
+- `clang-format` for source formatting.
+- `clang-tidy` for naming conventions and static analysis.
+- GitHub Actions for automated code quality checks.
 
 ---
-
-**OGraphics / Omega Engine**
 
 Developed by Oihan Abruña.
