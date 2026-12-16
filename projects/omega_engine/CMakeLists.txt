@@ -74,7 +74,7 @@ target_sources(
 
         src/renderable/register_renderables.cpp
 
-        src/graphics/pipelines/raster_pipeline/raster_pipeline.cpp
+        src/graphics/pipelines/scene_presentation_pipeline.cpp
         src/graphics/pipelines/pbr_pipeline/pbr_pipeline.cpp
         src/graphics/features/geometry/pbr_opaque_feature.cpp
         src/graphics/features/presentation/to_swapchain_feature.cpp
