@@ -323,60 +323,60 @@ template <typename T> void ComponentSystem::register_component_type()
     register_dependencies<T>(typename ComponentTraits<T>::Dependencies{});
 }
 
-template <typename T, typename Dependency> void ComponentSystem::register_dependency()
+template <typename T, typename TDependency> void ComponentSystem::register_dependency()
 {
-    if constexpr (IsAnyDerived<Dependency>::value)
+    if constexpr (IsAnyDerived<TDependency>::value)
     {
-        using Base = typename IsAnyDerived<Dependency>::Base;
+        using Base = typename IsAnyDerived<TDependency>::Base;
         register_alternative<Base>();
     }
     else
     {
-        get_storage<Dependency>();
+        get_storage<TDependency>();
     }
 
-    m_dependency_graph.add_dependency(std::type_index(typeid(T)), std::type_index(typeid(Dependency)));
+    m_dependency_graph.add_dependency(std::type_index(typeid(T)), std::type_index(typeid(TDependency)));
 }
 
-template <typename T, typename... Deps> void ComponentSystem::register_dependencies(TypeList<Deps...>)
+template <typename T, typename... TDependencies> void ComponentSystem::register_dependencies(TypeList<TDependencies...>)
 {
-    (register_dependency<T, Deps>(), ...);
+    (register_dependency<T, TDependencies>(), ...);
 }
 
-template <typename Base> void ComponentSystem::register_alternative()
+template <typename TBase> void ComponentSystem::register_alternative()
 {
-    const std::type_index type = typeid(AnyDerived<Base>);
+    const std::type_index type = typeid(AnyDerived<TBase>);
     if (m_dependency_graph.is_registered(type))
         return;
 
     m_dependency_graph.register_type(type, {}, true);
 }
 
-template <typename T, typename Base> void ComponentSystem::register_base()
+template <typename T, typename TBase> void ComponentSystem::register_base()
 {
-    static_assert(std::is_base_of_v<Base, T>);
-    static_assert(!std::is_same_v<Base, T>);
-    static_assert(std::is_convertible_v<T*, Base*>);
+    static_assert(std::is_base_of_v<TBase, T>);
+    static_assert(!std::is_same_v<TBase, T>);
+    static_assert(std::is_convertible_v<T*, TBase*>);
 
-    register_alternative<Base>();
+    register_alternative<TBase>();
 
-    m_dependency_graph.add_dependency(std::type_index(typeid(AnyDerived<Base>)), std::type_index(typeid(T)));
+    m_dependency_graph.add_dependency(std::type_index(typeid(AnyDerived<TBase>)), std::type_index(typeid(T)));
 
     DerivedComponentAccess access{std::type_index(typeid(T)),
 
-                                  [this](Entity entity) -> void* { return static_cast<Base*>(get<T>(entity)); },
+                                  [this](Entity entity) -> void* { return static_cast<TBase*>(get<T>(entity)); },
 
                                   [this](Entity entity) -> const void*
                                   {
-                                      return static_cast<const Base*>(std::as_const(*this).get<T>(entity));
+                                      return static_cast<const TBase*>(std::as_const(*this).get<T>(entity));
                                   }};
 
-    m_derived_components[std::type_index(typeid(Base))].push_back(std::move(access));
+    m_derived_components[std::type_index(typeid(TBase))].push_back(std::move(access));
 }
 
-template <typename T, typename... Bases> void ComponentSystem::register_bases(TypeList<Bases...>)
+template <typename T, typename... TBases> void ComponentSystem::register_bases(TypeList<TBases...>)
 {
-    (register_base<T, Bases>(), ...);
+    (register_base<T, TBases>(), ...);
 }
 
 } // namespace omega

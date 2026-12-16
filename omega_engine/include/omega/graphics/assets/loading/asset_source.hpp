@@ -18,9 +18,9 @@ template <typename T> class AssetSource
 
     AssetSource() = default;
 
-    template <typename F>
-        requires std::is_invocable_r_v<T, F&>
-    AssetSource(F loader) : m_loader(std::move(loader))
+    template <typename TLoader>
+        requires std::is_invocable_r_v<T, TLoader&>
+    AssetSource(TLoader loader) : m_loader(std::move(loader))
     {
     }
 
@@ -43,7 +43,8 @@ template <typename T> class AssetSource
     std::shared_ptr<const AssetRangeSource> m_ranges;
 };
 
-template <typename M, typename P> void validate_asset_source(const M& metadata, const AssetSource<P>& source)
+template <typename TMetadata, typename TPayload>
+void validate_asset_source(const TMetadata& metadata, const AssetSource<TPayload>& source)
 {
     if (!source.supports_ranges())
         return;

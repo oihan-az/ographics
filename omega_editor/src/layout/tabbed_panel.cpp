@@ -57,7 +57,7 @@ void TabbedPanel::render_content()
 {
     clear_file_drop_target();
 
-    const Fonts::ScopedFont font(Fonts::medium());
+    const fonts::ScopedFont font(fonts::medium());
 
     if (!ImGui::BeginTabBar("##PanelTabs"))
         return;
@@ -75,7 +75,7 @@ void TabbedPanel::render_content()
         bool opened = false;
 
         {
-            const Fonts::ScopedFont tab_font(selected == content ? Fonts::semibold() : Fonts::medium());
+            const fonts::ScopedFont tab_font(selected == content ? fonts::semibold() : fonts::medium());
 
             // Use the same background for selected
             // and unselected tabs
@@ -119,7 +119,7 @@ void TabbedPanel::render_content()
             record_file_drop_target(*content);
 
             {
-                const Fonts::ScopedFont content_font(Fonts::regular());
+                const fonts::ScopedFont content_font(fonts::regular());
 
                 content->render();
             }

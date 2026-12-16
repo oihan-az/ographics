@@ -6,7 +6,7 @@
 namespace omega
 {
 
-template <typename T, typename Visitor> void GraphicsAssetUsageSystem::register_component(Visitor visitor)
+template <typename T, typename TVisitor> void GraphicsAssetUsageSystem::register_component(TVisitor visitor)
 {
     if (m_trackers.contains(typeid(T)))
         return;

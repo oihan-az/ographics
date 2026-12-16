@@ -24,7 +24,7 @@ void render_branding()
     ImGui::SameLine();
 
     {
-        const Fonts::ScopedFont font(Fonts::semibold());
+        const fonts::ScopedFont font(fonts::semibold());
 
         ImGui::TextUnformatted("Omega Engine");
     }
@@ -32,7 +32,7 @@ void render_branding()
 
 bool render_editor_camera_button(bool selected)
 {
-    const Fonts::ScopedFont font(Fonts::medium());
+    const fonts::ScopedFont font(fonts::medium());
 
     const ImGuiStyle& style = ImGui::GetStyle();
 

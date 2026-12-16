@@ -176,11 +176,11 @@ bool PanelSlot::begin(const char* title, const PanelBounds& available)
     constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
                                        ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoBringToFrontOnFocus;
 
-    ImGui::PushFont(Fonts::semibold(), 0.0f);
+    ImGui::PushFont(fonts::semibold(), 0.0f);
 
     const bool visible = ImGui::Begin(title, nullptr, flags);
 
-    ImGui::PushFont(Fonts::regular(), 0.0f);
+    ImGui::PushFont(fonts::regular(), 0.0f);
 
     return visible;
 }

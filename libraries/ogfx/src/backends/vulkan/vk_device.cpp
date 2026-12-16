@@ -120,8 +120,8 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
     VkPhysicalDevice vk_physical_device = vulkan::VulkanAccess::physical_device(physical_device);
     m_impl->m_physical_device = vk_physical_device;
 
-    ogfx::QueueFamilyIndices indices = physical_device.FindQueueFamilies(surface);
-    std::set<uint32_t> uniqueQueueFamilies;
+    ogfx::QueueFamilyIndices indices = physical_device.find_queue_families(surface);
+    std::set<uint32_t> unique_queue_families;
 
     const bool request_graphics = ogfx::has_flag(desc.queues, ogfx::DeviceQueue::Graphics);
     const bool request_compute = ogfx::has_flag(desc.queues, ogfx::DeviceQueue::Compute);
@@ -133,7 +133,7 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
         if (!indices.graphics_family.has_value())
             throw std::runtime_error("Graphics queue requested but not available");
 
-        uniqueQueueFamilies.insert(indices.graphics_family.value());
+        unique_queue_families.insert(indices.graphics_family.value());
     }
 
     if (request_compute)
@@ -141,7 +141,7 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
         if (!indices.compute_family.has_value())
             throw std::runtime_error("Compute queue requested but not available");
 
-        uniqueQueueFamilies.insert(indices.compute_family.value());
+        unique_queue_families.insert(indices.compute_family.value());
     }
 
     if (request_transfer)
@@ -149,7 +149,7 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
         if (!indices.transfer_family.has_value())
             throw std::runtime_error("Transfer queue requested but not available");
 
-        uniqueQueueFamilies.insert(indices.transfer_family.value());
+        unique_queue_families.insert(indices.transfer_family.value());
     }
 
     if (request_present)
@@ -157,22 +157,22 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
         if (!indices.present_family.has_value())
             throw std::runtime_error("Present queue requested but not available");
 
-        uniqueQueueFamilies.insert(indices.present_family.value());
+        unique_queue_families.insert(indices.present_family.value());
     }
 
     // Queues
-    std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
-    float queuePriority = 1.0f;
-    for (uint32_t queueFamily : uniqueQueueFamilies)
+    std::vector<VkDeviceQueueCreateInfo> queue_create_infos;
+    float queue_priority = 1.0f;
+    for (uint32_t queue_family : unique_queue_families)
     {
-        VkDeviceQueueCreateInfo queueCreateInfo{};
-        queueCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+        VkDeviceQueueCreateInfo queue_create_info{};
+        queue_create_info.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
 
-        queueCreateInfo.queueFamilyIndex = queueFamily;
-        queueCreateInfo.queueCount = 1;
-        queueCreateInfo.pQueuePriorities = &queuePriority;
+        queue_create_info.queueFamilyIndex = queue_family;
+        queue_create_info.queueCount = 1;
+        queue_create_info.pQueuePriorities = &queue_priority;
 
-        queueCreateInfos.push_back(queueCreateInfo);
+        queue_create_infos.push_back(queue_create_info);
     }
 
     // Requested features
@@ -271,21 +271,21 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
     }
 
     // Logical device
-    VkDeviceCreateInfo createInfo{};
-    createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    VkDeviceCreateInfo create_info{};
+    create_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
 
-    createInfo.pQueueCreateInfos = queueCreateInfos.data();
-    createInfo.queueCreateInfoCount = static_cast<uint32_t>(queueCreateInfos.size());
+    create_info.pQueueCreateInfos = queue_create_infos.data();
+    create_info.queueCreateInfoCount = static_cast<uint32_t>(queue_create_infos.size());
 
-    createInfo.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
+    create_info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
 
-    createInfo.ppEnabledExtensionNames = extensions.data();
-    createInfo.enabledLayerCount = 0;
+    create_info.ppEnabledExtensionNames = extensions.data();
+    create_info.enabledLayerCount = 0;
 
-    createInfo.pEnabledFeatures = nullptr;
-    createInfo.pNext = &enabled_features;
+    create_info.pEnabledFeatures = nullptr;
+    create_info.pNext = &enabled_features;
 
-    if (vkCreateDevice(vk_physical_device, &createInfo, nullptr, &m_impl->m_device) != VK_SUCCESS)
+    if (vkCreateDevice(vk_physical_device, &create_info, nullptr, &m_impl->m_device) != VK_SUCCESS)
     {
         OGFX_LOG_ERROR("Failed to create logical device");
         throw std::runtime_error("Failed to create logical device!");

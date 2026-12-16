@@ -57,7 +57,7 @@ void RenderFeaturesPanel::render()
 
     // Pipeline overview
     {
-        const Fonts::ScopedFont font(Fonts::semibold());
+        const fonts::ScopedFont font(fonts::semibold());
 
         ImGui::TextUnformatted("Render Pipeline");
     }
@@ -69,7 +69,7 @@ void RenderFeaturesPanel::render()
         widgets::overview_column(0, "Render Features");
 
         {
-            const Fonts::ScopedFont font(Fonts::semibold());
+            const fonts::ScopedFont font(fonts::semibold());
 
             ImGui::Text("%zu", feature_count);
         }
@@ -77,7 +77,7 @@ void RenderFeaturesPanel::render()
         widgets::overview_column(1, "Configurable");
 
         {
-            const Fonts::ScopedFont font(Fonts::semibold());
+            const fonts::ScopedFont font(fonts::semibold());
 
             ImGui::Text("%zu", editable_count);
         }
@@ -102,7 +102,7 @@ void RenderFeaturesPanel::render()
 
     // Render feature configuration
     {
-        const Fonts::ScopedFont font(Fonts::medium());
+        const fonts::ScopedFont font(fonts::medium());
 
         ImGui::TextDisabled("Feature Configuration");
     }

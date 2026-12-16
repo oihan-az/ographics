@@ -243,6 +243,38 @@ Use SCREAMING_SNAKE_CASE for macros and include guards.
 
 Externally defined names and required standard-library interfaces must retain their original naming conventions.
 
+### Established Technical Conventions
+
+Established technical identifiers may retain their original naming
+conventions when changing them would reduce clarity, interoperability
+or consistency with an external specification.
+
+Examples include:
+
+- Standardized data format identifiers
+- Mathematical notation
+- Protocol identifiers
+- Native API entry points
+- Externally defined interfaces
+
+Exceptions must be explicitly justified and restricted to the affected
+declarations.
+
+```cpp
+// Preserve standardized data format identifiers
+// NOLINTBEGIN(readability-identifier-naming)
+enum class DataFormat
+{
+    UTF_8,
+    UTF_16,
+    UTF_32
+};
+// NOLINTEND(readability-identifier-naming)
+```
+
+Do not disable a naming convention globally to accommodate a localized
+technical exception.
+
 ## 3. Formatting
 
 ### 3.1 Indentation

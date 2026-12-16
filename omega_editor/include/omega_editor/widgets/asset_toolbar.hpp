@@ -23,7 +23,7 @@ inline void asset_toolbar_same_line(float item_width, float spacing = -1.0f)
         ImGui::SameLine(0.0f, spacing);
 }
 
-template <typename F> void asset_info_button(F&& render_info)
+template <typename TCallback> void asset_info_button(TCallback&& render_info)
 {
     const float button_size = ImGui::GetFrameHeight();
     const float icon_size = button_size * 0.72f;

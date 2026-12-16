@@ -42,7 +42,7 @@ class Instance
     [[nodiscard]] NativeInstanceHandle native_handle() const;
 
     [[nodiscard]] std::vector<PhysicalDevice> enumerate_physical_devices() const;
-    [[nodiscard]] PhysicalDevice pick_physical_device(const std::vector<PhysicalDevice>& physicalDevice) const;
+    [[nodiscard]] PhysicalDevice pick_physical_device(const std::vector<PhysicalDevice>& physical_devices) const;
 
   private:
     friend class vulkan::VulkanAccess;

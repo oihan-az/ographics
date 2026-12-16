@@ -8,7 +8,7 @@ struct ImFont;
 namespace omega_editor
 {
 
-namespace Fonts
+namespace fonts
 {
 
 inline constexpr float default_size = 18.0f;
@@ -33,7 +33,7 @@ class ScopedFont
     ScopedFont& operator=(ScopedFont&&) = delete;
 };
 
-} // namespace Fonts
+} // namespace fonts
 
 } // namespace omega_editor
 

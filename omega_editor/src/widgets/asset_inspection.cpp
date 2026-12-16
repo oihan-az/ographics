@@ -208,19 +208,19 @@ void inspect_streaming(const omega::GraphicsAssetSystem& assets, const omega::As
 
     std::snprintf(overlay, sizeof(overlay), "%.1f%%", progress * 100.0f);
 
-    const ImVec4 upload_color = s.resident                                     ? SemanticColors::success
-                                : info.gpu_job == omega::AssetJobState::Failed ? SemanticColors::error
-                                                                               : SemanticColors::information;
+    const ImVec4 upload_color = s.resident                                     ? semantic_colors::success
+                                : info.gpu_job == omega::AssetJobState::Failed ? semantic_colors::error
+                                                                               : semantic_colors::information;
 
     progress_bar(progress, upload_color, ImVec2(-1.0f, 0.0f), overlay);
 
     if (s.resident)
     {
-        ImGui::TextColored(SemanticColors::success, "Upload complete");
+        ImGui::TextColored(semantic_colors::success, "Upload complete");
     }
     else if (info.gpu_job == omega::AssetJobState::Failed)
     {
-        ImGui::TextColored(SemanticColors::error, "Upload failed");
+        ImGui::TextColored(semantic_colors::error, "Upload failed");
     }
     else if (s.remaining_bytes() == 0 && s.has_destination)
     {
@@ -289,7 +289,7 @@ void inspect_streaming(const omega::GraphicsAssetSystem& assets, const omega::As
                 ? static_cast<float>(static_cast<double>(s.ready_bytes) / static_cast<double>(s.read_ahead_bytes))
                 : 0.0f;
 
-        progress_bar(std::clamp(ready_fraction, 0.0f, 1.0f), VisualizationColors::teal, ImVec2(-1.0f, 0.0f),
+        progress_bar(std::clamp(ready_fraction, 0.0f, 1.0f), visualization_colors::teal, ImVec2(-1.0f, 0.0f),
                      "Read-ahead readiness");
     }
 }

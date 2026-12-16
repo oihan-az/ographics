@@ -104,7 +104,7 @@ struct DepthAxis
 
 ImVec4 cascade_color(uint32_t index)
 {
-    return omega_editor::VisualizationColors::category(index);
+    return omega_editor::visualization_colors::category(index);
 }
 
 ImU32 cascade_color_u32(uint32_t index, float opacity = 1.0f)

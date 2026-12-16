@@ -16,8 +16,6 @@ inline constexpr float radians_per_degree = std::numbers::pi_v<float> / 180.0f;
 
 inline void draw_angle_preview(float outer_degrees, float inner_degrees = -1.0f)
 {
-    namespace VC = VisualizationColors;
-
     const float width = ImGui::GetContentRegionAvail().x;
 
     if (width < 55.0f)
@@ -58,26 +56,27 @@ inline void draw_angle_preview(float outer_degrees, float inner_degrees = -1.0f)
 
         draw->PathArcTo(origin, radius, start, end, 32);
 
-        draw->PathFillConvex(VC::u32(color, opacity));
+        draw->PathFillConvex(visualization_colors::u32(color, opacity));
 
         // Sector outline
         draw->PathLineTo(origin);
 
         draw->PathArcTo(origin, radius, start, end, 32);
 
-        draw->PathStroke(VC::u32(color), ImDrawFlags_Closed, 1.5f);
+        draw->PathStroke(visualization_colors::u32(color), ImDrawFlags_Closed, 1.5f);
     };
 
     draw->PushClipRect(min, max, true);
 
     // Central direction
-    draw->AddLine(origin, ImVec2(origin.x, origin.y + radius), VC::u32(VC::neutral, 0.4f));
+    draw->AddLine(origin, ImVec2(origin.x, origin.y + radius),
+                  visualization_colors::u32(visualization_colors::neutral, 0.4f));
 
-    draw_sector(outer_degrees, VC::blue, 0.15f);
+    draw_sector(outer_degrees, visualization_colors::blue, 0.15f);
 
     if (inner_degrees >= 0.0f)
     {
-        draw_sector(inner_degrees, VC::teal, 0.30f);
+        draw_sector(inner_degrees, visualization_colors::teal, 0.30f);
     }
 
     draw->AddCircleFilled(origin, 3.0f, ImGui::GetColorU32(ImGuiCol_Text));

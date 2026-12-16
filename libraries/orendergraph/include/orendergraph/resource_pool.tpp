@@ -22,7 +22,7 @@ template <typename T> void ResourcePool<T>::reset()
     m_slots.clear();
 }
 
-template <typename T> typename ResourceHandle<T> ResourcePool<T>::add_slot(T* resource, bool is_imported)
+template <typename T> ResourceHandle<T> ResourcePool<T>::add_slot(T* resource, bool is_imported)
 {
     uint32_t assigned_id = static_cast<uint32_t>(m_slots.size());
     m_slots.push_back({resource, is_imported});
@@ -53,7 +53,7 @@ template <typename T> bool ResourcePool<T>::remove_slot(ResourceHandle<T> handle
     return true;
 }
 
-template <typename T> bool ResourcePool<T>::replace_resource(typename ResourceHandle<T> handle, T* new_resource)
+template <typename T> bool ResourcePool<T>::replace_resource(ResourceHandle<T> handle, T* new_resource)
 {
     if (!handle.is_valid())
         return false;

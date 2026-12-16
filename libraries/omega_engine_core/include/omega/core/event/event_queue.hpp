@@ -14,18 +14,18 @@ class IEventQueue
     virtual void swap_buffers() = 0;
 };
 
-template <typename Event> class EventQueue : public IEventQueue
+template <typename TEvent> class EventQueue : public IEventQueue
 {
   public:
     void swap_buffers() override;
 
-    void push(Event&& event);
-    void push_current(Event&& event);
-    const std::vector<Event>& get_events() const;
+    void push(TEvent&& event);
+    void push_current(TEvent&& event);
+    const std::vector<TEvent>& get_events() const;
 
   private:
-    std::vector<Event> buffer_incoming;
-    std::vector<Event> buffer_processing;
+    std::vector<TEvent> m_buffer_incoming;
+    std::vector<TEvent> m_buffer_processing;
 };
 
 } // namespace omega

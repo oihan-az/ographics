@@ -20,16 +20,16 @@ class IPool
     virtual bool erase(AssetId) = 0;
 };
 
-template <typename H, typename R> class Pool final : public IPool
+template <typename THandle, typename TRecord> class Pool final : public IPool
 {
     struct Slot
     {
         uint32_t generation = 0;
-        std::unique_ptr<R> record;
+        std::unique_ptr<TRecord> record;
     };
 
   public:
-    H insert(std::unique_ptr<R> record)
+    THandle insert(std::unique_ptr<TRecord> record)
     {
         uint32_t index;
         if (m_free.empty())
@@ -47,15 +47,15 @@ template <typename H, typename R> class Pool final : public IPool
         }
 
         auto& slot = m_slots[index];
-        H handle{index, slot.generation};
+        THandle handle{index, slot.generation};
         record->info.id = AssetId::from(handle);
         slot.record = std::move(record);
         return handle;
     }
 
-    R* get(H handle) { return const_cast<R*>(std::as_const(*this).get(handle)); }
+    TRecord* get(THandle handle) { return const_cast<TRecord*>(std::as_const(*this).get(handle)); }
 
-    const R* get(H handle) const
+    const TRecord* get(THandle handle) const
     {
         if (!handle.is_valid() || handle.index >= m_slots.size())
             return nullptr;
@@ -64,11 +64,14 @@ template <typename H, typename R> class Pool final : public IPool
         return slot.generation == handle.generation ? slot.record.get() : nullptr;
     }
 
-    Record* find(AssetId id) override { return id.type == typeid(H) ? get(H{id.index, id.generation}) : nullptr; }
+    Record* find(AssetId id) override
+    {
+        return id.type == typeid(THandle) ? get(THandle{id.index, id.generation}) : nullptr;
+    }
 
     const Record* find(AssetId id) const override
     {
-        return id.type == typeid(H) ? get(H{id.index, id.generation}) : nullptr;
+        return id.type == typeid(THandle) ? get(THandle{id.index, id.generation}) : nullptr;
     }
 
     bool erase(AssetId id) override
@@ -88,14 +91,14 @@ template <typename H, typename R> class Pool final : public IPool
         return true;
     }
 
-    template <typename F> void for_each(F&& f)
+    template <typename TCallback> void for_each(TCallback&& f)
     {
         for (auto& slot : m_slots)
             if (slot.record)
                 f(*slot.record);
     }
 
-    template <typename F> void for_each(F&& f) const
+    template <typename TCallback> void for_each(TCallback&& f) const
     {
         for (const auto& slot : m_slots)
             if (slot.record)

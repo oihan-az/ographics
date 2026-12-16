@@ -3,7 +3,7 @@
 
 #include <imgui.h>
 
-namespace omega_editor::SemanticColors
+namespace omega_editor::semantic_colors
 {
 
 inline constexpr ImVec4 success{0.45f, 0.75f, 0.55f, 1.0f};
@@ -16,6 +16,6 @@ inline constexpr ImVec4 error{0.90f, 0.35f, 0.35f, 1.0f};
 
 inline constexpr ImVec4 pending{0.70f, 0.62f, 0.88f, 1.0f};
 
-} // namespace omega_editor::SemanticColors
+} // namespace omega_editor::semantic_colors
 
 #endif // OMEGA_EDITOR_SEMANTIC_COLORS_HPP

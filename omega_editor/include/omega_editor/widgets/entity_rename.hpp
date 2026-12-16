@@ -43,7 +43,7 @@ class EntityRename
         if (!m_entity)
             return false;
 
-        const Fonts::ScopedFont font(Fonts::medium());
+        const fonts::ScopedFont font(fonts::medium());
 
         if (std::exchange(m_focus_requested, false))
             ImGui::SetKeyboardFocusHere();

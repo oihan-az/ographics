@@ -38,18 +38,18 @@ class GraphicsAssetSystem
 {
     using Record = asset_detail::Record;
 
-    template <typename P, typename M, typename G, typename U> struct StreamRecord : Record
+    template <typename TPayload, typename TMetadata, typename TGpu, typename TUpload> struct StreamRecord : Record
     {
-        using Payload = P;
+        using Payload = TPayload;
 
-        M metadata;
+        TMetadata metadata;
 
-        AssetSource<P> source;
+        AssetSource<TPayload> source;
 
-        std::shared_ptr<const P> cpu;
-        std::shared_ptr<G> gpu;
+        std::shared_ptr<const TPayload> cpu;
+        std::shared_ptr<TGpu> gpu;
 
-        std::optional<U> uploading;
+        std::optional<TUpload> uploading;
 
         GpuSubmissionTracker::Token upload_token;
 
@@ -82,19 +82,22 @@ class GraphicsAssetSystem
     bool release(AssetId id, AssetReferenceKind kind = AssetReferenceKind::External);
     bool set_policy(AssetId, ResidencyPolicy);
     bool retry(AssetId);
-    template <typename H> bool destroy(H h) { return destroy(AssetId::from(h)); }
-    template <typename H> bool retain(H h, AssetReferenceKind kind = AssetReferenceKind::External)
+    template <typename THandle> bool destroy(THandle h) { return destroy(AssetId::from(h)); }
+    template <typename THandle> bool retain(THandle h, AssetReferenceKind kind = AssetReferenceKind::External)
     {
         return retain(AssetId::from(h));
     }
-    template <typename H> bool release(H h, AssetReferenceKind kind = AssetReferenceKind::External)
+    template <typename THandle> bool release(THandle h, AssetReferenceKind kind = AssetReferenceKind::External)
     {
         return release(AssetId::from(h));
     }
-    template <typename H> bool set_policy(H h, ResidencyPolicy p) { return set_policy(AssetId::from(h), p); }
+    template <typename THandle> bool set_policy(THandle h, ResidencyPolicy p)
+    {
+        return set_policy(AssetId::from(h), p);
+    }
     const AssetInfo* inspect(AssetId id) const;
     uint64_t dependency_revision(AssetId id) const;
-    template <typename H> const AssetInfo* inspect(H h) const { return inspect(AssetId::from(h)); }
+    template <typename THandle> const AssetInfo* inspect(THandle h) const { return inspect(AssetId::from(h)); }
     const MeshMetadata* metadata(MeshHandle) const;
     const TextureMetadata* metadata(TextureHandle) const;
     template <typename T> const T* get(MaterialHandle<T>) const;
@@ -102,9 +105,9 @@ class GraphicsAssetSystem
     bool replace(MeshHandle, MeshAsset, AssetSource<MeshAsset> = {});
     bool replace(TextureHandle, TextureAsset, AssetSource<TextureAsset> = {});
 
-    template <typename F> void for_each_mesh(F&& f) const;
-    template <typename F> void for_each_texture(F&& f) const;
-    template <typename T, typename F> void for_each_material(F&& f) const;
+    template <typename TCallback> void for_each_mesh(TCallback&& f) const;
+    template <typename TCallback> void for_each_texture(TCallback&& f) const;
+    template <typename T, typename TCallback> void for_each_material(TCallback&& f) const;
 
     AssetAcquisition<GpuMeshDrawData> acquire(MeshHandle, AssetUsageContext&, AssetRequest = {});
     AssetAcquisition<GpuTextureView> acquire(TextureHandle, AssetUsageContext&, AssetRequest = {},
@@ -118,14 +121,14 @@ class GraphicsAssetSystem
     template <typename T> void set_default_material(MaterialHandle<T>);
 
     AssetConsumerUsage consumer_usage(AssetId id, AssetConsumer consumer) const;
-    template <typename H> AssetConsumerUsage consumer_usage(H handle, AssetConsumer consumer) const
+    template <typename THandle> AssetConsumerUsage consumer_usage(THandle handle, AssetConsumer consumer) const
     {
         return consumer_usage(AssetId::from(handle), consumer);
     }
 
     std::optional<AssetStreamingInfo> streaming_info(AssetId id) const;
 
-    template <typename H> std::optional<AssetStreamingInfo> streaming_info(H handle) const
+    template <typename THandle> std::optional<AssetStreamingInfo> streaming_info(THandle handle) const
     {
         return streaming_info(AssetId::from(handle));
     }
@@ -149,15 +152,17 @@ class GraphicsAssetSystem
         std::weak_ptr<const void> payload;
         uint64_t bytes;
     };
-    template <typename F> void for_each_stream(F&& f);
-    template <typename F> void for_each_stream(F&& f) const;
-    template <typename R, typename P> void install_cpu(R&, P&&);
-    template <typename R> bool start_load(R&);
-    template <typename R> void publish_upload(R&);
-    template <typename R> void demand_cpu(R&, AssetRequest);
-    template <typename R> void demand_gpu(R&, AssetRequest);
-    template <typename R> AssetCpuAcquisition<typename R::Payload> acquire_cpu_record(R*, AssetRequest);
-    template <typename R, typename H, typename P> bool replace_stream(H, asset_detail::Pool<H, R>&, P, AssetSource<P>);
+    template <typename TCallback> void for_each_stream(TCallback&& f);
+    template <typename TCallback> void for_each_stream(TCallback&& f) const;
+    template <typename TRecord, typename TPayload> void install_cpu(TRecord&, TPayload&&);
+    template <typename TRecord> bool start_load(TRecord&);
+    template <typename TRecord> void publish_upload(TRecord&);
+    template <typename TRecord> void demand_cpu(TRecord&, AssetRequest);
+    template <typename TRecord> void demand_gpu(TRecord&, AssetRequest);
+    template <typename TRecord>
+    AssetCpuAcquisition<typename TRecord::Payload> acquire_cpu_record(TRecord*, AssetRequest);
+    template <typename TRecord, typename THandle, typename TPayload>
+    bool replace_stream(THandle, asset_detail::Pool<THandle, TRecord>&, TPayload, AssetSource<TPayload>);
     template <typename T> MaterialPool<T>& material_pool();
     template <typename T> const MaterialPool<T>* find_material_pool() const;
     template <typename T> std::vector<AssetId> dependencies(const T&) const;
@@ -178,11 +183,11 @@ class GraphicsAssetSystem
     uint64_t committed_gpu_bytes() const;
     uint64_t committed_cpu_bytes() const;
     uint64_t reserved_cpu_bytes() const;
-    template <typename R> static AssetAvailability availability(const R&);
+    template <typename TRecord> static AssetAvailability availability(const TRecord&);
 
     template <typename T> T track_acquisition(AssetId id, AssetConsumer consumer, T result, bool cpu = false);
 
-    template <typename R> static AssetStreamingInfo describe_streaming(const R& record);
+    template <typename TRecord> static AssetStreamingInfo describe_streaming(const TRecord& record);
 
     GpuSubmissionTracker& m_tracker;
     AssetBudget m_budget;
@@ -209,20 +214,21 @@ class GraphicsAssetSystem
     AssetUsageMap m_current_usage;
     AssetUsageMap m_previous_usage;
 
-    template <typename R> void ensure_upload(R& record);
+    template <typename TRecord> void ensure_upload(TRecord& record);
 
-    template <typename R>
-    static asset_detail::UploadChunk plan_upload(const R& record, asset_detail::UploadCursor cursor, uint64_t limit);
+    template <typename TRecord>
+    static asset_detail::UploadChunk plan_upload(const TRecord& record, asset_detail::UploadCursor cursor,
+                                                 uint64_t limit);
 
-    template <typename R>
-    void record_upload(R& record, const asset_detail::UploadChunk& chunk, std::span<const std::byte> bytes,
+    template <typename TRecord>
+    void record_upload(TRecord& record, const asset_detail::UploadChunk& chunk, std::span<const std::byte> bytes,
                        GpuUploadManager::Batch& batch);
 
-    template <typename R> bool queue_stream_read(R& record);
+    template <typename TRecord> bool queue_stream_read(TRecord& record);
 
-    template <typename R> static void clear_stream_reads(R& record);
+    template <typename TRecord> static void clear_stream_reads(TRecord& record);
 
-    template <typename R> static void abort_upload(R& record);
+    template <typename TRecord> static void abort_upload(TRecord& record);
 
     void schedule_stream_reads();
 

@@ -25,7 +25,7 @@ namespace
 
 void navigation_group(const char* label)
 {
-    const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::medium());
+    const omega_editor::fonts::ScopedFont font(omega_editor::fonts::medium());
 
     ImGui::TextDisabled("%s", label);
 }
@@ -51,7 +51,7 @@ void navigation_property(const char* label, float& value, float minimum, float m
 
 void draw_keycap(const char* label)
 {
-    const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::medium());
+    const omega_editor::fonts::ScopedFont font(omega_editor::fonts::medium());
 
     const ImGuiStyle& style = ImGui::GetStyle();
 
@@ -120,7 +120,7 @@ void binding_row(const char* action, std::initializer_list<const char*> keys)
 bool begin_binding_group(const char* label, const char* id)
 {
     {
-        const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::medium());
+        const omega_editor::fonts::ScopedFont font(omega_editor::fonts::medium());
 
         ImGui::TextDisabled("%s", label);
     }
@@ -163,7 +163,7 @@ void EditorCameraInspector::render(omega::Entity entity)
     ImGui::Spacing();
 
     {
-        const Fonts::ScopedFont font(Fonts::medium());
+        const fonts::ScopedFont font(fonts::medium());
 
         ImGui::TextDisabled("Camera Components");
     }
@@ -202,7 +202,7 @@ void EditorCameraInspector::render_header(omega::Entity entity)
     ImGui::BeginGroup();
 
     {
-        const Fonts::ScopedFont font(Fonts::semibold());
+        const fonts::ScopedFont font(fonts::semibold());
 
         ImGui::TextUnformatted("Editor Camera");
     }

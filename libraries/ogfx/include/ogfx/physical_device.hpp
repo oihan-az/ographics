@@ -46,7 +46,7 @@ class PhysicalDevice
     PhysicalDevice& operator=(PhysicalDevice&&) noexcept;
 
     const PhysicalDeviceDesc& desc() const;
-    QueueFamilyIndices FindQueueFamilies(const Surface* surface = nullptr) const;
+    QueueFamilyIndices find_queue_families(const Surface* surface = nullptr) const;
 
     TimestampProperties timestamp_properties(uint32_t queue_family_index) const;
 

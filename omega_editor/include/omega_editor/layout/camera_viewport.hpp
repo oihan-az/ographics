@@ -21,13 +21,13 @@ namespace omega_editor
 
 enum class AspectRatioPreset
 {
-    Ratio16_9,
-    Ratio16_10,
-    Ratio4_3,
-    Ratio21_9,
-    Ratio32_9,
-    Ratio1_1,
-    Ratio9_16
+    Ratio16To9,
+    Ratio16To10,
+    Ratio4To3,
+    Ratio21To9,
+    Ratio32To9,
+    Ratio1To1,
+    Ratio9To16
 };
 
 struct AspectRatioPresetInfo
@@ -38,13 +38,13 @@ struct AspectRatioPresetInfo
 };
 
 inline constexpr std::array<omega_editor::AspectRatioPresetInfo, 7> aspect_ratio_presets{
-    {{omega_editor::AspectRatioPreset::Ratio16_9, "16:9", 16.0f / 9.0f},
-     {omega_editor::AspectRatioPreset::Ratio16_10, "16:10", 16.0f / 10.0f},
-     {omega_editor::AspectRatioPreset::Ratio4_3, "4:3", 4.0f / 3.0f},
-     {omega_editor::AspectRatioPreset::Ratio21_9, "21:9", 21.0f / 9.0f},
-     {omega_editor::AspectRatioPreset::Ratio32_9, "32:9", 32.0f / 9.0f},
-     {omega_editor::AspectRatioPreset::Ratio1_1, "1:1", 1.0f},
-     {omega_editor::AspectRatioPreset::Ratio9_16, "9:16", 9.0f / 16.0f}}};
+    {{omega_editor::AspectRatioPreset::Ratio16To9, "16:9", 16.0f / 9.0f},
+     {omega_editor::AspectRatioPreset::Ratio16To10, "16:10", 16.0f / 10.0f},
+     {omega_editor::AspectRatioPreset::Ratio4To3, "4:3", 4.0f / 3.0f},
+     {omega_editor::AspectRatioPreset::Ratio21To9, "21:9", 21.0f / 9.0f},
+     {omega_editor::AspectRatioPreset::Ratio32To9, "32:9", 32.0f / 9.0f},
+     {omega_editor::AspectRatioPreset::Ratio1To1, "1:1", 1.0f},
+     {omega_editor::AspectRatioPreset::Ratio9To16, "9:16", 9.0f / 16.0f}}};
 
 struct ViewportRect
 {

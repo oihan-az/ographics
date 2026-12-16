@@ -7,13 +7,13 @@
 namespace omega_editor
 {
 
-template <typename Key, typename Hash>
-ThumbnailCache<Key, Hash>::ThumbnailCache(uint32_t frame_count, uint32_t max_thumbnails, uint64_t max_unused_frames)
+template <typename TKey, typename THash>
+ThumbnailCache<TKey, THash>::ThumbnailCache(uint32_t frame_count, uint32_t max_thumbnails, uint64_t max_unused_frames)
     : m_frame_count(frame_count), m_max_thumbnails(max_thumbnails), m_max_unused_frames(max_unused_frames)
 {
 }
 
-template <typename Key, typename Hash> void ThumbnailCache<Key, Hash>::begin_frame(uint32_t frame_index)
+template <typename TKey, typename THash> void ThumbnailCache<TKey, THash>::begin_frame(uint32_t frame_index)
 {
     assert(frame_index < m_frame_count);
 
@@ -34,8 +34,8 @@ template <typename Key, typename Hash> void ThumbnailCache<Key, Hash>::begin_fra
     collect_retired();
 }
 
-template <typename Key, typename Hash>
-std::optional<ImTextureID> ThumbnailCache<Key, Hash>::get_thumbnail(const Key& key, uint64_t revision)
+template <typename TKey, typename THash>
+std::optional<ImTextureID> ThumbnailCache<TKey, THash>::get_thumbnail(const TKey& key, uint64_t revision)
 {
     Entry& entry = m_entries.try_emplace(key).first->second;
 
@@ -55,9 +55,9 @@ std::optional<ImTextureID> ThumbnailCache<Key, Hash>::get_thumbnail(const Key& k
     return entry.image->texture_id;
 }
 
-template <typename Key, typename Hash> std::vector<Key> ThumbnailCache<Key, Hash>::pending_requests() const
+template <typename TKey, typename THash> std::vector<TKey> ThumbnailCache<TKey, THash>::pending_requests() const
 {
-    std::vector<Key> requests;
+    std::vector<TKey> requests;
 
     for (const auto& [key, entry] : m_entries)
     {
@@ -73,14 +73,14 @@ template <typename Key, typename Hash> std::vector<Key> ThumbnailCache<Key, Hash
     return requests;
 }
 
-template <typename Key, typename Hash> void ThumbnailCache<Key, Hash>::mark_unsupported(const Key& key)
+template <typename TKey, typename THash> void ThumbnailCache<TKey, THash>::mark_unsupported(const TKey& key)
 {
     const auto it = m_entries.find(key);
     if (it != m_entries.end())
         it->second.unsupported = true;
 }
 
-template <typename Key, typename Hash> bool ThumbnailCache<Key, Hash>::can_evict(const Entry& entry) const
+template <typename TKey, typename THash> bool ThumbnailCache<TKey, THash>::can_evict(const Entry& entry) const
 {
     if (entry.last_requested == m_frame)
         return false;
@@ -88,7 +88,7 @@ template <typename Key, typename Hash> bool ThumbnailCache<Key, Hash>::can_evict
     return !entry.image || !entry.image->is_in_flight();
 }
 
-template <typename Key, typename Hash> bool ThumbnailCache<Key, Hash>::evict_one(const Key& protected_key)
+template <typename TKey, typename THash> bool ThumbnailCache<TKey, THash>::evict_one(const TKey& protected_key)
 {
     auto candidate = m_entries.end();
 
@@ -118,7 +118,7 @@ template <typename Key, typename Hash> bool ThumbnailCache<Key, Hash>::evict_one
     return true;
 }
 
-template <typename Key, typename Hash> bool ThumbnailCache<Key, Hash>::make_room(const Key& protected_key)
+template <typename TKey, typename THash> bool ThumbnailCache<TKey, THash>::make_room(const TKey& protected_key)
 {
     while (m_thumbnail_count >= m_max_thumbnails)
     {
@@ -129,9 +129,9 @@ template <typename Key, typename Hash> bool ThumbnailCache<Key, Hash>::make_room
     return true;
 }
 
-template <typename Key, typename Hash>
-bool ThumbnailCache<Key, Hash>::publish(const Key& key, std::unique_ptr<ThumbnailImage>& image,
-                                        bool used_in_current_frame, uint64_t revision)
+template <typename TKey, typename THash>
+bool ThumbnailCache<TKey, THash>::publish(const TKey& key, std::unique_ptr<ThumbnailImage>& image,
+                                          bool used_in_current_frame, uint64_t revision)
 {
     if (!image || !image->texture_id)
         return false;
@@ -184,7 +184,7 @@ bool ThumbnailCache<Key, Hash>::publish(const Key& key, std::unique_ptr<Thumbnai
     return true;
 }
 
-template <typename Key, typename Hash> void ThumbnailCache<Key, Hash>::collect_retired()
+template <typename TKey, typename THash> void ThumbnailCache<TKey, THash>::collect_retired()
 {
     for (auto it = m_retired.begin(); it != m_retired.end();)
     {
@@ -200,9 +200,9 @@ template <typename Key, typename Hash> void ThumbnailCache<Key, Hash>::collect_r
     }
 }
 
-template <typename Key, typename Hash>
-template <typename IsValid>
-void ThumbnailCache<Key, Hash>::collect_unused(IsValid&& is_valid)
+template <typename TKey, typename THash>
+template <typename TIsValid>
+void ThumbnailCache<TKey, THash>::collect_unused(TIsValid&& is_valid)
 {
     for (auto it = m_entries.begin(); it != m_entries.end();)
     {
@@ -226,7 +226,7 @@ void ThumbnailCache<Key, Hash>::collect_unused(IsValid&& is_valid)
     }
 }
 
-template <typename Key, typename Hash> void ThumbnailCache<Key, Hash>::clear()
+template <typename TKey, typename THash> void ThumbnailCache<TKey, THash>::clear()
 {
     m_entries.clear();
     m_retired.clear();

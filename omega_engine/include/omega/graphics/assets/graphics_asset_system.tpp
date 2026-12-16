@@ -9,30 +9,30 @@
 
 namespace omega
 {
-template <typename F> void GraphicsAssetSystem::for_each_stream(F&& f)
+template <typename TCallback> void GraphicsAssetSystem::for_each_stream(TCallback&& f)
 {
     m_meshes.for_each(f);
     m_textures.for_each(f);
 }
 
-template <typename F> void GraphicsAssetSystem::for_each_stream(F&& f) const
+template <typename TCallback> void GraphicsAssetSystem::for_each_stream(TCallback&& f) const
 {
     m_meshes.for_each(f);
     m_textures.for_each(f);
 }
 
-template <typename F> void GraphicsAssetSystem::for_each_mesh(F&& f) const
+template <typename TCallback> void GraphicsAssetSystem::for_each_mesh(TCallback&& f) const
 {
     m_meshes.for_each([&](const MeshRecord& r)
                       { f(MeshHandle{r.info.id.index, r.info.id.generation}, r.info, r.metadata); });
 }
-template <typename F> void GraphicsAssetSystem::for_each_texture(F&& f) const
+template <typename TCallback> void GraphicsAssetSystem::for_each_texture(TCallback&& f) const
 {
     m_textures.for_each([&](const TextureRecord& r)
                         { f(TextureHandle{r.info.id.index, r.info.id.generation}, r.info, r.metadata); });
 }
 
-template <typename T, typename F> void GraphicsAssetSystem::for_each_material(F&& f) const
+template <typename T, typename TCallback> void GraphicsAssetSystem::for_each_material(TCallback&& f) const
 {
     if (const auto* pool = find_material_pool<T>())
     {
@@ -87,7 +87,7 @@ template <typename T> std::vector<AssetId> GraphicsAssetSystem::dependencies(con
     return result;
 }
 
-template <typename R> AssetAvailability GraphicsAssetSystem::availability(const R& r)
+template <typename TRecord> AssetAvailability GraphicsAssetSystem::availability(const TRecord& r)
 {
     if (r.info.gpu_resident)
         return AssetAvailability::Ready;
@@ -115,7 +115,7 @@ template <typename T> T GraphicsAssetSystem::track_acquisition(AssetId id, Asset
     return result;
 }
 
-template <typename R> AssetStreamingInfo GraphicsAssetSystem::describe_streaming(const R& r)
+template <typename TRecord> AssetStreamingInfo GraphicsAssetSystem::describe_streaming(const TRecord& r)
 {
     AssetStreamingInfo result;
     result.payload_bytes = r.metadata.payload_bytes;
@@ -140,7 +140,7 @@ template <typename R> AssetStreamingInfo GraphicsAssetSystem::describe_streaming
         // already been submitted
         for (size_t i = 0; i < cursor.region; ++i)
         {
-            if constexpr (std::is_same_v<typename R::Payload, MeshAsset>)
+            if constexpr (std::is_same_v<typename TRecord::Payload, MeshAsset>)
             {
                 result.submitted_bytes += r.metadata.region_size(i);
             }
@@ -342,9 +342,9 @@ ResolvedMaterial GraphicsAssetSystem::resolve_material_impl(MaterialHandle<T> ha
     return result;
 }
 
-template <typename R, typename P> void GraphicsAssetSystem::install_cpu(R& r, P&& payload)
+template <typename TRecord, typename TPayload> void GraphicsAssetSystem::install_cpu(TRecord& r, TPayload&& payload)
 {
-    auto ptr = std::make_shared<const typename R::Payload>(std::forward<P>(payload));
+    auto ptr = std::make_shared<const typename TRecord::Payload>(std::forward<TPayload>(payload));
     m_cpu_allocations.push_back({ptr, r.metadata.payload_bytes});
     r.cpu = std::move(ptr);
     r.info.cpu_bytes = r.metadata.payload_bytes;
@@ -352,7 +352,7 @@ template <typename R, typename P> void GraphicsAssetSystem::install_cpu(R& r, P&
     r.info.cpu_job = AssetJobState::Idle;
 }
 
-template <typename R> void GraphicsAssetSystem::demand_cpu(R& r, AssetRequest request)
+template <typename TRecord> void GraphicsAssetSystem::demand_cpu(TRecord& r, AssetRequest request)
 {
     auto now = AssetClock::now();
     if (r.cpu_epoch != m_epoch)
@@ -371,7 +371,7 @@ template <typename R> void GraphicsAssetSystem::demand_cpu(R& r, AssetRequest re
         r.info.cpu_job = AssetJobState::Queued;
 }
 
-template <typename R> void GraphicsAssetSystem::demand_gpu(R& r, AssetRequest request)
+template <typename TRecord> void GraphicsAssetSystem::demand_gpu(TRecord& r, AssetRequest request)
 {
     auto now = AssetClock::now();
     if (r.gpu_epoch != m_epoch)
@@ -399,8 +399,9 @@ template <typename R> void GraphicsAssetSystem::demand_gpu(R& r, AssetRequest re
         }
     }
 }
-template <typename R>
-auto GraphicsAssetSystem::acquire_cpu_record(R* r, AssetRequest req) -> AssetCpuAcquisition<typename R::Payload>
+template <typename TRecord>
+auto GraphicsAssetSystem::acquire_cpu_record(TRecord* r, AssetRequest req)
+    -> AssetCpuAcquisition<typename TRecord::Payload>
 {
     if (!r)
         return {};
@@ -413,9 +414,9 @@ auto GraphicsAssetSystem::acquire_cpu_record(R* r, AssetRequest req) -> AssetCpu
     return {r->info.cpu_job == AssetJobState::Failed ? AssetAvailability::Failed : AssetAvailability::Pending, {}};
 }
 
-template <typename R> bool GraphicsAssetSystem::start_load(R& r)
+template <typename TRecord> bool GraphicsAssetSystem::start_load(TRecord& r)
 {
-    using P = typename R::Payload;
+    using PayloadType = typename TRecord::Payload;
     if (!r.source)
     {
         r.info.cpu_job = AssetJobState::Failed;
@@ -426,8 +427,8 @@ template <typename R> bool GraphicsAssetSystem::start_load(R& r)
     auto source = r.source;
     const auto id = r.info.id;
     const auto revision = r.info.revision;
-    auto task = std::make_shared<std::packaged_task<P()>>([source = std::move(source)] { return source(); });
-    auto future = std::make_shared<std::future<P>>(task->get_future());
+    auto task = std::make_shared<std::packaged_task<PayloadType()>>([source = std::move(source)] { return source(); });
+    auto future = std::make_shared<std::future<PayloadType>>(task->get_future());
     CpuJob job;
     job.reserved = r.metadata.payload_bytes;
     job.collect = [this, future, id, revision]() mutable
@@ -436,15 +437,15 @@ template <typename R> bool GraphicsAssetSystem::start_load(R& r)
             return false;
 
         auto* base = find(id);
-        auto* record = base && base->info.revision == revision ? static_cast<R*>(base) : nullptr;
+        auto* record = base && base->info.revision == revision ? static_cast<TRecord*>(base) : nullptr;
         try
         {
-            P payload = future->get();
+            PayloadType payload = future->get();
             if (record)
             {
                 auto metadata = [&]
                 {
-                    if constexpr (std::is_same_v<P, MeshAsset>)
+                    if constexpr (std::is_same_v<PayloadType, MeshAsset>)
                         return describe_mesh(payload);
                     else
                         return describe_texture(payload);
@@ -503,7 +504,7 @@ template <typename R> bool GraphicsAssetSystem::start_load(R& r)
     return true;
 }
 
-template <typename R> void GraphicsAssetSystem::publish_upload(R& r)
+template <typename TRecord> void GraphicsAssetSystem::publish_upload(TRecord& r)
 {
     if (!r.uploading || !r.uploading->cursor.finished || !r.upload_token.complete())
     {
@@ -522,8 +523,9 @@ template <typename R> void GraphicsAssetSystem::publish_upload(R& r)
         r.info.error.clear();
 }
 
-template <typename R, typename H, typename P>
-bool GraphicsAssetSystem::replace_stream(H handle, asset_detail::Pool<H, R>& pool, P payload, AssetSource<P> source)
+template <typename TRecord, typename THandle, typename TPayload>
+bool GraphicsAssetSystem::replace_stream(THandle handle, asset_detail::Pool<THandle, TRecord>& pool, TPayload payload,
+                                         AssetSource<TPayload> source)
 {
     auto* r = pool.get(handle);
     if (!r)
@@ -531,7 +533,7 @@ bool GraphicsAssetSystem::replace_stream(H handle, asset_detail::Pool<H, R>& poo
 
     auto meta = [&]
     {
-        if constexpr (std::is_same_v<P, MeshAsset>)
+        if constexpr (std::is_same_v<TPayload, MeshAsset>)
             return describe_mesh(payload);
         else
             return describe_texture(payload);
@@ -539,7 +541,7 @@ bool GraphicsAssetSystem::replace_stream(H handle, asset_detail::Pool<H, R>& poo
 
     // Replacing a payload is explicit; existing recording contexts own their
     // old physical representations. Old async work is invalidated by revision
-    auto ptr = std::make_shared<const P>(std::move(payload));
+    auto ptr = std::make_shared<const TPayload>(std::move(payload));
     validate_asset_source(meta, source);
     m_cpu_allocations.push_back({ptr, meta.payload_bytes});
     r->metadata = std::move(meta);
@@ -559,7 +561,7 @@ bool GraphicsAssetSystem::replace_stream(H handle, asset_detail::Pool<H, R>& poo
     return true;
 }
 
-template <typename R> void GraphicsAssetSystem::ensure_upload(R& r)
+template <typename TRecord> void GraphicsAssetSystem::ensure_upload(TRecord& r)
 {
     if (r.uploading)
         return;
@@ -568,7 +570,7 @@ template <typename R> void GraphicsAssetSystem::ensure_upload(R& r)
 
     const uint64_t budget = used < m_budget.gpu_bytes ? m_budget.gpu_bytes - used : 0;
 
-    if constexpr (std::is_same_v<typename R::Payload, MeshAsset>)
+    if constexpr (std::is_same_v<typename TRecord::Payload, MeshAsset>)
     {
         r.uploading.emplace(m_mesh_backend.begin_upload(r.metadata, m_next_version++, budget));
     }
@@ -578,11 +580,11 @@ template <typename R> void GraphicsAssetSystem::ensure_upload(R& r)
     }
 }
 
-template <typename R>
-asset_detail::UploadChunk GraphicsAssetSystem::plan_upload(const R& r, asset_detail::UploadCursor cursor,
+template <typename TRecord>
+asset_detail::UploadChunk GraphicsAssetSystem::plan_upload(const TRecord& r, asset_detail::UploadCursor cursor,
                                                            uint64_t limit)
 {
-    if constexpr (std::is_same_v<typename R::Payload, MeshAsset>)
+    if constexpr (std::is_same_v<typename TRecord::Payload, MeshAsset>)
     {
         return asset_detail::MeshBackend::plan_chunk(r.metadata, cursor, limit);
     }
@@ -592,13 +594,13 @@ asset_detail::UploadChunk GraphicsAssetSystem::plan_upload(const R& r, asset_det
     }
 }
 
-template <typename R>
-void GraphicsAssetSystem::record_upload(R& r, const asset_detail::UploadChunk& chunk, std::span<const std::byte> bytes,
-                                        GpuUploadManager::Batch& batch)
+template <typename TRecord>
+void GraphicsAssetSystem::record_upload(TRecord& r, const asset_detail::UploadChunk& chunk,
+                                        std::span<const std::byte> bytes, GpuUploadManager::Batch& batch)
 {
     ensure_upload(r);
 
-    if constexpr (std::is_same_v<typename R::Payload, MeshAsset>)
+    if constexpr (std::is_same_v<typename TRecord::Payload, MeshAsset>)
     {
         m_mesh_backend.record_chunk(*r.uploading, chunk, bytes, batch);
     }
@@ -608,7 +610,7 @@ void GraphicsAssetSystem::record_upload(R& r, const asset_detail::UploadChunk& c
     }
 }
 
-template <typename R> void GraphicsAssetSystem::clear_stream_reads(R& r)
+template <typename TRecord> void GraphicsAssetSystem::clear_stream_reads(TRecord& r)
 {
     for (const auto& chunk : r.reads)
     {
@@ -618,7 +620,7 @@ template <typename R> void GraphicsAssetSystem::clear_stream_reads(R& r)
     r.reads.clear();
 }
 
-template <typename R> void GraphicsAssetSystem::abort_upload(R& r)
+template <typename TRecord> void GraphicsAssetSystem::abort_upload(TRecord& r)
 {
     clear_stream_reads(r);
 
@@ -627,7 +629,7 @@ template <typename R> void GraphicsAssetSystem::abort_upload(R& r)
     r.upload_token = {};
 }
 
-template <typename R> bool GraphicsAssetSystem::queue_stream_read(R& r)
+template <typename TRecord> bool GraphicsAssetSystem::queue_stream_read(TRecord& r)
 {
     using namespace asset_detail;
 

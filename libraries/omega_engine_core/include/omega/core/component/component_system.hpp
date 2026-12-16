@@ -53,8 +53,8 @@ class ComponentSystem
     std::unordered_map<std::type_index, std::unique_ptr<IComponentStorage>> m_storages;
 
     template <typename T> void register_component_type();
-    template <typename T, typename Dependency> void register_dependency();
-    template <typename T, typename... Deps> void register_dependencies(TypeList<Deps...>);
+    template <typename T, typename TDependency> void register_dependency();
+    template <typename T, typename... TDependencies> void register_dependencies(TypeList<TDependencies...>);
     ComponentDependencyGraph m_dependency_graph;
 
     struct DerivedComponentAccess
@@ -66,9 +66,9 @@ class ComponentSystem
     };
 
     std::unordered_map<std::type_index, std::vector<DerivedComponentAccess>> m_derived_components;
-    template <typename T, typename... Bases> void register_bases(TypeList<Bases...>);
-    template <typename T, typename Base> void register_base();
-    template <typename Base> void register_alternative();
+    template <typename T, typename... TBases> void register_bases(TypeList<TBases...>);
+    template <typename T, typename TBase> void register_base();
+    template <typename TBase> void register_alternative();
 
     EventSystem& m_events;
     EntitySystem& m_entities;

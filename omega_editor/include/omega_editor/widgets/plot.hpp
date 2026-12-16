@@ -91,7 +91,7 @@ inline void draw_plot_axes(const PlotArea& plot, float x_min, float x_max, float
     }
 }
 
-template <typename F> void draw_plot_curve(const PlotArea& plot, F&& evaluate, ImU32 color)
+template <typename TEvaluator> void draw_plot_curve(const PlotArea& plot, TEvaluator&& evaluate, ImU32 color)
 {
     std::array<ImVec2, plot_sample_count + 1> points{};
     for (uint32_t i = 0; i <= plot_sample_count; ++i)

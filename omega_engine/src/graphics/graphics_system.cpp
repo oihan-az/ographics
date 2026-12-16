@@ -180,12 +180,13 @@ void GraphicsSystem::render()
     {
         ScopedCpuTimer timer(m_performance, "Graphics Submission");
 
-        ogfx::SubmitDesc submitDesc;
-        submitDesc.command_buffers.push_back(frame.command_buffer.get());
-        submitDesc.wait_semaphores.push_back({frame.image_available.get(), ogfx::PipelineStage::ColorAttachmentOutput});
-        submitDesc.signal_semaphores.push_back(m_render_finished[m_current_image_index].get());
+        ogfx::SubmitDesc submit_desc;
+        submit_desc.command_buffers.push_back(frame.command_buffer.get());
+        submit_desc.wait_semaphores.push_back(
+            {frame.image_available.get(), ogfx::PipelineStage::ColorAttachmentOutput});
+        submit_desc.signal_semaphores.push_back(m_render_finished[m_current_image_index].get());
         frame.in_flight =
-            m_submissions.submit(m_device.queue(ogfx::QueueType::Graphics), std::move(submitDesc), std::move(usage));
+            m_submissions.submit(m_device.queue(ogfx::QueueType::Graphics), std::move(submit_desc), std::move(usage));
 
         ++m_frame_index;
     }

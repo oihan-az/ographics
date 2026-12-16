@@ -56,9 +56,9 @@ CheckOptions:
   readability-identifier-naming.ClassConstantCase: lower_case
 
   # Allow uppercase sentinel constants
-  readability-identifier-naming.ConstantIgnoredRegexp: '^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$'
-  readability-identifier-naming.ConstexprVariableIgnoredRegexp: '^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$'
-  readability-identifier-naming.ClassConstantIgnoredRegexp: '^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$'
+  readability-identifier-naming.ConstantIgnoredRegexp: '^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$'
+  readability-identifier-naming.ConstexprVariableIgnoredRegexp: '^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$'
+  readability-identifier-naming.ClassConstantIgnoredRegexp: '^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$'
 
   # Template parameters
   readability-identifier-naming.TypeTemplateParameterCase: CamelCase

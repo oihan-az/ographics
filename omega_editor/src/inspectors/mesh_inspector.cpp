@@ -70,7 +70,7 @@ void MeshInspector::render(omega::MeshHandle handle)
 
     // Asset identity
     {
-        const Fonts::ScopedFont font(Fonts::semibold());
+        const fonts::ScopedFont font(fonts::semibold());
 
         ImGui::Text("Mesh %u", handle.index);
     }

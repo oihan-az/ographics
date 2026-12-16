@@ -6,6 +6,8 @@
 namespace ogfx
 {
 
+// Preserve native API names for dynamically loaded entry points
+// NOLINTBEGIN(readability-identifier-naming)
 extern PFN_vkGetBufferDeviceAddressKHR vkGetBufferDeviceAddressKHR;
 extern PFN_vkGetAccelerationStructureDeviceAddressKHR vkGetAccelerationStructureDeviceAddressKHR;
 extern PFN_vkCreateAccelerationStructureKHR vkCreateAccelerationStructureKHR;
@@ -15,6 +17,7 @@ extern PFN_vkCmdBuildAccelerationStructuresKHR vkCmdBuildAccelerationStructuresK
 extern PFN_vkCreateRayTracingPipelinesKHR vkCreateRayTracingPipelinesKHR;
 extern PFN_vkCmdTraceRaysKHR vkCmdTraceRaysKHR;
 extern PFN_vkGetRayTracingShaderGroupHandlesKHR vkGetRayTracingShaderGroupHandlesKHR;
+// NOLINTEND(readability-identifier-naming)
 
 } // namespace ogfx
 

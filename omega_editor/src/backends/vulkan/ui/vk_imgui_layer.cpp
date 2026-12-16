@@ -39,10 +39,10 @@ void ImGuiLayer::initialize(omega::PlatformSystem& platform, omega::GraphicsSyst
     ImGui::CreateContext();
 
     // Apply style
-    Style::apply(ImGui::GetStyle());
+    style::apply(ImGui::GetStyle());
     const std::filesystem::path asset_dir = OMEGA_ASSET_DIR;
     const std::filesystem::path fonts_path = asset_dir / "fonts";
-    Fonts::initialize(fonts_path);
+    fonts::initialize(fonts_path);
 
     // Initialize GLFW backend
     ImGui_ImplGlfw_InitForVulkan(oplatform::glfw::GLFWAccess::window_handle(platform.window()), true);
@@ -66,7 +66,7 @@ void ImGuiLayer::initialize(omega::PlatformSystem& platform, omega::GraphicsSyst
     init_info.MinImageCount = 2;
     init_info.ImageCount = graphics.swapchain().image_count();
 
-    auto node = ui_render_feature.GetNode();
+    auto node = ui_render_feature.get_node();
 
     init_info.PipelineInfoMain.RenderPass = ogfx::vulkan::VulkanAccess::render_pass(*node->context().render_pass);
     init_info.PipelineInfoMain.Subpass = 0;

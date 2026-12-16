@@ -1,2 +1,4 @@
 clang-format==19.1.7
+clang-tidy==19.1.0.1
+ninja==1.13.0
 pre-commit==4.2.0

@@ -128,7 +128,7 @@ void InspectorPanel::render()
 
 void InspectorPanel::render_empty_state() const
 {
-    const Fonts::ScopedFont font(Fonts::medium());
+    const fonts::ScopedFont font(fonts::medium());
 
     const char* message = "No object selected";
 

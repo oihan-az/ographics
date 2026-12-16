@@ -10,6 +10,8 @@ enum class Format
 {
     Undefined,
 
+    // Preserve conventional graphics format notation
+    // NOLINTBEGIN(readability-identifier-naming)
     R8_UNORM,
     RG8_UNORM,
     RGB8_UNORM,
@@ -36,6 +38,7 @@ enum class Format
     D24_UNORM_S8_UINT,
     D32_FLOAT,
     D32_FLOAT_S8_UINT,
+    // NOLINTEND(readability-identifier-naming)
 };
 
 struct FormatInfo

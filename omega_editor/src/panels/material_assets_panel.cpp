@@ -59,7 +59,7 @@ void MaterialAssetsPanel::render()
                     ++referenced_count;
 
                 const ImVec4 color =
-                    info.referenced ? SemanticColors::success : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+                    info.referenced ? semantic_colors::success : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
 
                 widgets::AssetBrowserItem item{};
 

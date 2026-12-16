@@ -19,7 +19,8 @@ float full_screen_extent(const ShadowLodCamera& camera)
     return static_cast<float>(std::max(camera.width, camera.height));
 }
 
-template <size_t N> float projected_extent(const ShadowLodCamera& camera, const std::array<Vector3, N>& view_points)
+template <size_t point_count>
+float projected_extent(const ShadowLodCamera& camera, const std::array<Vector3, point_count>& view_points)
 {
     const float full_extent = full_screen_extent(camera);
 
@@ -74,12 +75,12 @@ template <size_t N> float projected_extent(const ShadowLodCamera& camera, const 
     // Assume convex volumes, so any segment between their vertices remains inside the bounding volume
     // By checking every pair, we include all actual edges and some harmless internal diagonals
     const std::array<float, 2> planes = {near_plane, far_plane};
-    for (size_t i = 0; i < N; ++i)
+    for (size_t i = 0; i < point_count; ++i)
     {
         const Vector3& a = view_points[i];
         const float depth_a = -a.z;
 
-        for (size_t j = i + 1; j < N; ++j)
+        for (size_t j = i + 1; j < point_count; ++j)
         {
             const Vector3& b = view_points[j];
             const float depth_b = -b.z;

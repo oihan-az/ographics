@@ -73,7 +73,7 @@ class ModelSystem
 
     bool instantiate(ModelHandle model, Entity& root, Entity parent = {});
 
-    template <typename F> void for_each(F&& callback) const
+    template <typename TCallback> void for_each(TCallback&& callback) const
     {
         for (size_t i = 0; i < m_models.size(); ++i)
         {

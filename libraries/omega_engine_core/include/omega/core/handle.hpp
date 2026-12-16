@@ -9,7 +9,7 @@
 namespace omega
 {
 
-template <typename Tag> struct Handle
+template <typename TTag> struct Handle
 {
     static constexpr uint32_t invalid_index = std::numeric_limits<uint32_t>::max();
 
@@ -22,9 +22,9 @@ template <typename Tag> struct Handle
     constexpr bool operator==(const Handle&) const = default;
 };
 
-template <typename Tag> struct HandleHash
+template <typename TTag> struct HandleHash
 {
-    uint64_t operator()(const Handle<Tag>& handle) const noexcept
+    uint64_t operator()(const Handle<TTag>& handle) const noexcept
     {
         return (static_cast<uint64_t>(handle.generation) << 32) | handle.index;
     }

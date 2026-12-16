@@ -8,11 +8,11 @@ struct ImGuiStyle;
 namespace omega_editor
 {
 
-namespace Style
+namespace style
 {
 void apply(ImGuiStyle& style);
 
-} //  namespace Style
+} //  namespace style
 
 } // namespace omega_editor
 

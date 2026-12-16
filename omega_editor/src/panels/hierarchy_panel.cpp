@@ -180,7 +180,7 @@ void HierarchyPanel::render_toolbar()
     const float button_size = ImGui::GetFrameHeight();
 
     {
-        const Fonts::ScopedFont font(Fonts::medium());
+        const fonts::ScopedFont font(fonts::medium());
 
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted("Entities");
@@ -450,7 +450,7 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
         // Entity name
         if (!renaming)
         {
-            const Fonts::ScopedFont font(selected ? Fonts::semibold() : Fonts::medium());
+            const fonts::ScopedFont font(selected ? fonts::semibold() : fonts::medium());
 
             const std::string name = entity_display_name(entity, m_engine.components());
 
@@ -499,7 +499,7 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
             ImGui::SetDragDropPayload("ENTITY", &entity, sizeof(omega::Entity));
 
             {
-                const Fonts::ScopedFont font(Fonts::medium());
+                const fonts::ScopedFont font(fonts::medium());
 
                 const float preview_icon_size = ImGui::GetTextLineHeight();
 
@@ -631,7 +631,7 @@ void HierarchyPanel::render_empty_space(bool has_entities, bool show_root_hint)
 
         if (message)
         {
-            const Fonts::ScopedFont font(Fonts::medium());
+            const fonts::ScopedFont font(fonts::medium());
 
             const ImVec2 text_size = ImGui::CalcTextSize(message);
 

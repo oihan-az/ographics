@@ -16,7 +16,10 @@ struct AssetId
     uint32_t generation = 0;
     bool operator==(const AssetId&) const = default;
 
-    template <typename H> static AssetId from(H handle) { return {typeid(H), handle.index, handle.generation}; }
+    template <typename THandle> static AssetId from(THandle handle)
+    {
+        return {typeid(THandle), handle.index, handle.generation};
+    }
 };
 
 struct AssetIdHash

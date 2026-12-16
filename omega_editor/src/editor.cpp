@@ -848,7 +848,7 @@ void Editor::update_selection_highlights()
         pixel_up = omega::Vector3(camera_world[1]) * pixel_scale_y;
     }
 
-    const ImVec4 color = VisualizationColors::orange;
+    const ImVec4 color = visualization_colors::orange;
 
     ComponentHighlightContext context{.entity = *entity,
                                       .world_matrix = entity_world,

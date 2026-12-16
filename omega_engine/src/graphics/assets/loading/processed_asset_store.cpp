@@ -24,18 +24,18 @@ struct FileRange
 
 class Writer
 {
-    std::ofstream out;
+    std::ofstream m_output;
 
   public:
-    explicit Writer(const std::filesystem::path& p) : out(p, std::ios::binary | std::ios::trunc)
+    explicit Writer(const std::filesystem::path& p) : m_output(p, std::ios::binary | std::ios::trunc)
     {
-        out.exceptions(std::ios::badbit | std::ios::failbit);
+        m_output.exceptions(std::ios::badbit | std::ios::failbit);
     }
 
     template <typename T> void scalar(T v)
     {
         static_assert(std::is_arithmetic_v<T> || std::is_enum_v<T>);
-        out.write(reinterpret_cast<const char*>(&v), sizeof(v));
+        m_output.write(reinterpret_cast<const char*>(&v), sizeof(v));
     }
 
     template <typename T> FileRange blob(const std::vector<T>& v)
@@ -44,7 +44,7 @@ class Writer
 
         scalar<uint64_t>(v.size());
 
-        const auto position = static_cast<std::streamoff>(out.tellp());
+        const auto position = static_cast<std::streamoff>(m_output.tellp());
         if (position < 0)
         {
             throw std::runtime_error("Invalid processed asset position");
@@ -58,35 +58,36 @@ class Writer
 
         if (bytes)
         {
-            out.write(reinterpret_cast<const char*>(v.data()), static_cast<std::streamsize>(bytes));
+            m_output.write(reinterpret_cast<const char*>(v.data()), static_cast<std::streamsize>(bytes));
         }
 
         return {static_cast<uint64_t>(position), bytes};
     }
 
-    void finish() { out.close(); }
+    void finish() { m_output.close(); }
 };
 
 class Reader
 {
-    std::ifstream in;
-    uint64_t remaining;
+    std::ifstream m_input;
+    uint64_t m_remaining;
 
   public:
-    explicit Reader(const std::filesystem::path& p) : in(p, std::ios::binary), remaining(std::filesystem::file_size(p))
+    explicit Reader(const std::filesystem::path& p)
+        : m_input(p, std::ios::binary), m_remaining(std::filesystem::file_size(p))
     {
-        in.exceptions(std::ios::badbit | std::ios::failbit);
+        m_input.exceptions(std::ios::badbit | std::ios::failbit);
     }
 
     void bytes(char* p, uint64_t count)
     {
-        if (count > remaining || count > uint64_t(std::numeric_limits<std::streamsize>::max()))
+        if (count > m_remaining || count > uint64_t(std::numeric_limits<std::streamsize>::max()))
             throw std::runtime_error("Invalid processed payload size");
 
         if (count)
-            in.read(p, static_cast<std::streamsize>(count));
+            m_input.read(p, static_cast<std::streamsize>(count));
 
-        remaining -= count;
+        m_remaining -= count;
     }
 
     template <typename T> T scalar()
@@ -99,7 +100,7 @@ class Reader
     template <typename T> std::vector<T> blob()
     {
         auto count = scalar<uint64_t>();
-        if (count > remaining / sizeof(T) || count > std::vector<T>().max_size())
+        if (count > m_remaining / sizeof(T) || count > std::vector<T>().max_size())
             throw std::runtime_error("Invalid processed blob size");
 
         std::vector<T> result(static_cast<size_t>(count));
@@ -116,7 +117,7 @@ class Reader
     uint32_t count(uint64_t minimum_bytes)
     {
         auto n = scalar<uint32_t>();
-        if (n > remaining / minimum_bytes)
+        if (n > m_remaining / minimum_bytes)
             throw std::runtime_error("Invalid record count");
 
         return n;
@@ -124,7 +125,7 @@ class Reader
 
     void finish()
     {
-        if (remaining)
+        if (m_remaining)
             throw std::runtime_error("Unexpected trailing asset data");
     }
 };
@@ -182,8 +183,8 @@ TextureAsset load_texture(const std::filesystem::path& p)
     return t;
 }
 
-template <typename File>
-std::shared_ptr<const AssetRangeSource> make_range_source(std::shared_ptr<File> file, std::vector<FileRange> ranges)
+template <typename TFile>
+std::shared_ptr<const AssetRangeSource> make_range_source(std::shared_ptr<TFile> file, std::vector<FileRange> ranges)
 {
     std::vector<uint64_t> sizes;
 

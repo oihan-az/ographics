@@ -83,7 +83,7 @@ bool edit_asset_reference(const char* label, THandle& handle, const AssetReferen
     const float text_y = min.y + (height - content_height) * 0.5f;
 
     // Asset name
-    draw.AddText(Fonts::medium(), ImGui::GetFontSize(), ImVec2(text_x, text_y), ImGui::GetColorU32(ImGuiCol_Text),
+    draw.AddText(fonts::medium(), ImGui::GetFontSize(), ImVec2(text_x, text_y), ImGui::GetColorU32(ImGuiCol_Text),
                  presentation.name.c_str());
 
     // Asset detail

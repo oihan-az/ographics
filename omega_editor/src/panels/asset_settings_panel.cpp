@@ -34,7 +34,7 @@ void render_memory_usage(const char* label, uint64_t bytes, uint64_t budget)
     std::snprintf(overlay, sizeof(overlay), "%.1f / %.1f MiB", static_cast<double>(bytes) / mib,
                   static_cast<double>(budget) / mib);
 
-    const ImVec4 color = VisualizationColors::memory_utilization(fraction);
+    const ImVec4 color = visualization_colors::memory_utilization(fraction);
     omega_editor::widgets::progress_bar(std::clamp(fraction, 0.0f, 1.0f), color, ImVec2(-1.0f, 0.0f), overlay);
 }
 

@@ -37,13 +37,10 @@ constexpr ImGuiTableFlags profiler_table_flags = ImGuiTableFlags_RowBg | ImGuiTa
 constexpr ImGuiTreeNodeFlags profiler_node_flags = ImGuiTreeNodeFlags_SpanAvailWidth;
 
 // Visualization color
-namespace VC = omega_editor::VisualizationColors;
-namespace SC = omega_editor::SemanticColors;
-
-constexpr ImVec4 cpu_color = VC::blue;
-constexpr ImVec4 gpu_color = VC::teal;
-constexpr ImVec4 memory_usage_color = VC::cyan;
-constexpr ImVec4 budget_reference_color = VC::neutral;
+constexpr ImVec4 cpu_color = omega_editor::visualization_colors::blue;
+constexpr ImVec4 gpu_color = omega_editor::visualization_colors::teal;
+constexpr ImVec4 memory_usage_color = omega_editor::visualization_colors::cyan;
+constexpr ImVec4 budget_reference_color = omega_editor::visualization_colors::neutral;
 
 // Common visualization helpers
 void performance_heading(const char* label)
@@ -51,7 +48,7 @@ void performance_heading(const char* label)
     ImGui::Spacing();
 
     {
-        const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::semibold());
+        const omega_editor::fonts::ScopedFont font(omega_editor::fonts::semibold());
         ImGui::TextUnformatted(label);
     }
 
@@ -110,13 +107,13 @@ void render_metric_card(const char* id, const char* label, const char* value, co
                           ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
     {
         {
-            const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::medium());
+            const omega_editor::fonts::ScopedFont font(omega_editor::fonts::medium());
             ImGui::TextDisabled("%s", label);
         }
 
         ImGui::BeginGroup();
 
-        ImGui::PushFont(omega_editor::Fonts::semibold(), font_size * 1.45f);
+        ImGui::PushFont(omega_editor::fonts::semibold(), font_size * 1.45f);
         ImGui::TextUnformatted(value);
         ImGui::PopFont();
 
@@ -130,7 +127,7 @@ void render_metric_card(const char* id, const char* label, const char* value, co
 
         if (fraction)
         {
-            const ImVec4 color = *fraction > 1.0 ? SC::error : series_color;
+            const ImVec4 color = *fraction > 1.0 ? omega_editor::semantic_colors::error : series_color;
 
             ImGui::PushStyleColor(ImGuiCol_FrameBg, ImGui::GetStyleColorVec4(ImGuiCol_WindowBg));
             render_utilization_bar(*fraction, ImGui::GetColorU32(color), 4.0f);
@@ -164,7 +161,7 @@ void render_time_cell(double time_ms, double reference_ms, bool executed = true,
     right_aligned_text(value, executed ? ImGuiCol_Text : ImGuiCol_TextDisabled);
 
     if (bar_color == 0)
-        bar_color = VC::u32(cpu_color);
+        bar_color = omega_editor::visualization_colors::u32(cpu_color);
 
     render_utilization_bar(executed ? fraction : 0.0, bar_color, 3.0f);
 
@@ -263,9 +260,9 @@ void render_history_plot(const char* id, const float* values, std::size_t count,
     const float x_max = float(std::max<std::size_t>(count - 1, 1));
     const PlotArea plot = begin_plot(id, history_plot_height);
 
-    const ImU32 curve_color = VC::u32(series_color);
-    const ImU32 fill_color = VC::u32(series_color, 0.14f);
-    const ImU32 budget_color = VC::u32(budget_reference_color, 0.85f);
+    const ImU32 curve_color = omega_editor::visualization_colors::u32(series_color);
+    const ImU32 fill_color = omega_editor::visualization_colors::u32(series_color, 0.14f);
+    const ImU32 budget_color = omega_editor::visualization_colors::u32(budget_reference_color, 0.85f);
 
     const auto sample_point = [&](std::size_t index)
     {
@@ -300,7 +297,7 @@ void render_history_plot(const char* id, const float* values, std::size_t count,
 
         ImGui::BeginTooltip();
         {
-            const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::semibold());
+            const omega_editor::fonts::ScopedFont font(omega_editor::fonts::semibold());
             ImGui::Text("%.3f ms", values[index]);
         }
         ImGui::Separator();
@@ -337,8 +334,8 @@ void render_cpu_scope(omega::CpuScopeId id, const std::vector<omega::CpuMetric>&
     bool opened = false;
 
     {
-        const omega_editor::Fonts::ScopedFont font(has_children ? omega_editor::Fonts::medium()
-                                                                : omega_editor::Fonts::regular());
+        const omega_editor::fonts::ScopedFont font(has_children ? omega_editor::fonts::medium()
+                                                                : omega_editor::fonts::regular());
         opened = ImGui::TreeNodeEx("##Scope", flags, "%.*s", static_cast<int>(scope.name.size()), scope.name.data());
     }
 
@@ -410,7 +407,7 @@ void render_gpu_group(const char* name, double time_ms, const std::vector<uint32
 
     bool opened = false;
     {
-        const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::medium());
+        const omega_editor::fonts::ScopedFont font(omega_editor::fonts::medium());
         opened = ImGui::TreeNodeEx("##Group", flags, "%s", name);
     }
 
@@ -437,7 +434,7 @@ constexpr float timeline_max_zoom = 32.0f;
 
 ImU32 timeline_feature_color(std::size_t feature_index)
 {
-    return VC::u32(VC::category(feature_index));
+    return omega_editor::visualization_colors::u32(omega_editor::visualization_colors::category(feature_index));
 }
 
 std::vector<std::size_t> make_timeline_feature_indices(const orenderer::RenderPipelineTimings& timings)
@@ -473,7 +470,7 @@ void render_timeline_node_tooltip(const orendergraph::RenderGraphNodeTiming& nod
 {
     ImGui::BeginTooltip();
     {
-        const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::semibold());
+        const omega_editor::fonts::ScopedFont font(omega_editor::fonts::semibold());
         ImGui::TextUnformatted(node.name.c_str());
     }
     ImGui::TextDisabled("%s", feature_name.c_str());
@@ -526,7 +523,7 @@ void render_memory_bar(uint64_t usage, uint64_t budget, const char* limit_label 
     if (budget == 0)
     {
         {
-            const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::semibold());
+            const omega_editor::fonts::ScopedFont font(omega_editor::fonts::semibold());
             ImGui::TextUnformatted(format_memory(usage).c_str());
         }
         ImGui::TextDisabled("%s unavailable.", limit_label);
@@ -534,10 +531,10 @@ void render_memory_bar(uint64_t usage, uint64_t budget, const char* limit_label 
     }
 
     const double fraction = double(usage) / double(budget);
-    const ImVec4 color = VC::memory_utilization(fraction);
+    const ImVec4 color = omega_editor::visualization_colors::memory_utilization(fraction);
 
     {
-        const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::semibold());
+        const omega_editor::fonts::ScopedFont font(omega_editor::fonts::semibold());
         ImGui::TextUnformatted(format_memory(usage).c_str());
     }
 
@@ -559,7 +556,8 @@ void render_memory_bar(uint64_t usage, uint64_t budget, const char* limit_label 
 
     if (usage > budget)
     {
-        ImGui::TextColored(SC::error, "%s over %s", format_memory(usage - budget).c_str(), limit_label);
+        ImGui::TextColored(omega_editor::semantic_colors::error, "%s over %s", format_memory(usage - budget).c_str(),
+                           limit_label);
     }
 
     ImGui::Spacing();
@@ -603,9 +601,9 @@ void render_memory_history(const char* id, const THistory& history, TUsageAt usa
     const float x_max = float(std::max<std::size_t>(history.size() - 1, 1));
     const PlotArea plot = begin_plot(id, 140.0f);
 
-    const ImU32 usage_color = VC::u32(memory_usage_color);
-    const ImU32 budget_color = VC::u32(budget_reference_color);
-    const ImU32 fill_color = VC::u32(memory_usage_color, 0.14f);
+    const ImU32 usage_color = omega_editor::visualization_colors::u32(memory_usage_color);
+    const ImU32 budget_color = omega_editor::visualization_colors::u32(budget_reference_color);
+    const ImU32 fill_color = omega_editor::visualization_colors::u32(memory_usage_color, 0.14f);
 
     const auto point = [&](std::size_t index, uint64_t bytes)
     {
@@ -694,7 +692,7 @@ void render_memory_history(const char* id, const THistory& history, TUsageAt usa
         ImGui::BeginTooltip();
         if (usage)
         {
-            const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::semibold());
+            const omega_editor::fonts::ScopedFont font(omega_editor::fonts::semibold());
             ImGui::Text("Usage: %s", format_memory(*usage).c_str());
         }
         else
@@ -757,7 +755,7 @@ void PerformancePanel::render()
         {
             bool opened = false;
             {
-                const Fonts::ScopedFont font(Fonts::medium());
+                const fonts::ScopedFont font(fonts::medium());
                 opened = ImGui::BeginTabItem(title);
             }
 
@@ -871,10 +869,11 @@ void PerformancePanel::render_frame_metrics()
 
     const double frame_ms = metrics.cpu.frame_ms;
     const double fraction = std::max(0.0, frame_ms / frame_budget_ms);
-    const ImU32 color = VC::u32(fraction > 1.0 ? SC::error : cpu_color);
+    const ImU32 color =
+        omega_editor::visualization_colors::u32(fraction > 1.0 ? omega_editor::semantic_colors::error : cpu_color);
 
     {
-        const Fonts::ScopedFont font(Fonts::semibold());
+        const fonts::ScopedFont font(fonts::semibold());
         ImGui::Text("%.2f ms", frame_ms);
     }
 
@@ -887,7 +886,7 @@ void PerformancePanel::render_frame_metrics()
 
     if (fraction > 1.0)
     {
-        ImGui::TextColored(SC::error, "%.2f ms over budget", frame_ms - frame_budget_ms);
+        ImGui::TextColored(omega_editor::semantic_colors::error, "%.2f ms over budget", frame_ms - frame_budget_ms);
     }
 }
 
@@ -960,7 +959,7 @@ void PerformancePanel::render_cpu_metrics()
         ImGui::TableSetupColumn("Self (ms)", ImGuiTableColumnFlags_WidthFixed, time_width);
 
         {
-            const Fonts::ScopedFont font(Fonts::medium());
+            const fonts::ScopedFont font(fonts::medium());
             ImGui::TableHeadersRow();
         }
 
@@ -1180,7 +1179,7 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
     tick_positions.reserve(static_cast<std::size_t>(tick_count + 1));
 
     {
-        const Fonts::ScopedFont font(Fonts::medium());
+        const fonts::ScopedFont font(fonts::medium());
 
         draw->PushClipRect(origin, ImVec2(timeline_left - 3.0f, rows_top), true);
         draw->AddText(ImVec2(origin.x + 8.0f, header_text_y), disabled_color, "Graph Node");
@@ -1277,7 +1276,7 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
                             node.executed ? feature_color : disabled_color, 1.5f);
 
         {
-            const Fonts::ScopedFont font(selected ? Fonts::medium() : Fonts::regular());
+            const fonts::ScopedFont font(selected ? fonts::medium() : fonts::regular());
             draw->AddText(ImVec2(origin.x + 20.0f, text_y), node.executed ? text_color : disabled_color,
                           node.name.c_str());
         }
@@ -1357,7 +1356,7 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
             performance_heading("Selected Node");
 
             {
-                const Fonts::ScopedFont font(Fonts::semibold());
+                const fonts::ScopedFont font(fonts::semibold());
                 ImGui::TextWrapped("%s", selected->name.c_str());
             }
 
@@ -1368,7 +1367,7 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
             {
                 property("Status");
                 if (selected->executed)
-                    ImGui::TextColored(SC::success, "Executed");
+                    ImGui::TextColored(omega_editor::semantic_colors::success, "Executed");
                 else
                     ImGui::TextDisabled("Skipped");
 
@@ -1479,7 +1478,7 @@ void PerformancePanel::render_gpu_metrics(const orenderer::RenderPipelineTimings
         ImGui::TableSetupColumn("GPU (ms)", ImGuiTableColumnFlags_WidthFixed, time_width);
 
         {
-            const Fonts::ScopedFont font(Fonts::medium());
+            const fonts::ScopedFont font(fonts::medium());
             ImGui::TableHeadersRow();
         }
 
@@ -1623,7 +1622,7 @@ void PerformancePanel::render_gpu_memory_metrics()
 
         bool opened = false;
         {
-            const Fonts::ScopedFont font(Fonts::medium());
+            const fonts::ScopedFont font(fonts::medium());
             opened = ImGui::TreeNodeEx("##MemoryHeap", section_flags, "Heap %u - %s", heap.index,
                                        heap.device_local ? "Device Local" : "Non-device Local");
         }
@@ -1692,7 +1691,7 @@ void PerformancePanel::render_memory_metrics()
         if (ram.process_available)
         {
             {
-                const Fonts::ScopedFont font(Fonts::semibold());
+                const fonts::ScopedFont font(fonts::semibold());
                 memory_text(ram.working_set);
             }
             ImGui::TextDisabled("Peak: %s", format_memory(ram.peak_working_set).c_str());
@@ -1705,7 +1704,7 @@ void PerformancePanel::render_memory_metrics()
         overview_column(1, "Device Local");
 
         {
-            const Fonts::ScopedFont font(Fonts::semibold());
+            const fonts::ScopedFont font(fonts::semibold());
             memory_text(gpu.device_local.usage);
         }
 

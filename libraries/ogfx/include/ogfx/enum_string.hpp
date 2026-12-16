@@ -5,32 +5,30 @@
 #include <magic_enum/magic_enum_flags.hpp>
 
 #include <string>
+#include <type_traits>
 
 namespace ogfx
 {
 
-template <typename E> std::string to_string_enum(E value)
+template <typename TEnum> std::string to_string_enum(TEnum value)
 {
-    static_assert(std::is_enum_v<E>, "E must be an enum type");
+    static_assert(std::is_enum_v<TEnum>, "Expected an enum type");
 
     const auto name = magic_enum::enum_name(value);
-
     if (name.empty())
-    {
         return "Unknown";
-    }
 
     return std::string(name);
 }
 
-template <typename E> std::string to_string_bitmask(E value)
+template <typename TEnum> std::string to_string_bitmask(TEnum value)
 {
-    static_assert(std::is_enum_v<E>, "E must be an enum type");
+    static_assert(std::is_enum_v<TEnum>, "Expected an enum type");
 
-    auto name = magic_enum::enum_flags_name<E>(value);
+    auto name = magic_enum::enum_flags_name<TEnum>(value);
     if (name.empty())
     {
-        using Underlying = std::underlying_type_t<E>;
+        using Underlying = std::underlying_type_t<TEnum>;
         return "Unknown(" + std::to_string(static_cast<Underlying>(value)) + ")";
     }
 

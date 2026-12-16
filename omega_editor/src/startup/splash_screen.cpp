@@ -270,7 +270,7 @@ void SplashScreen::render_branding(ImDrawList& draw, const ImVec2& min, const Im
     }
 
     // Fallback branding when the image is unavailable
-    const Fonts::ScopedFont font(Fonts::semibold(), 32.0f);
+    const fonts::ScopedFont font(fonts::semibold(), 32.0f);
 
     constexpr const char* title = "OMEGA ENGINE";
 
@@ -368,7 +368,7 @@ void SplashScreen::render_loading(ImDrawList& draw, const ImVec2& min, const ImV
 
     std::snprintf(percentage, sizeof(percentage), "%d%%", static_cast<int>(progress * 100.0f));
 
-    const Fonts::ScopedFont font(Fonts::regular());
+    const fonts::ScopedFont font(fonts::regular());
 
     const ImVec2 percentage_size = ImGui::CalcTextSize(percentage);
 

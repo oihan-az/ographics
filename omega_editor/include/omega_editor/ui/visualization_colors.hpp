@@ -8,7 +8,7 @@
 #include <array>
 #include <cstddef>
 
-namespace omega_editor::VisualizationColors
+namespace omega_editor::visualization_colors
 {
 
 constexpr ImVec4 from_hex(unsigned int hex)
@@ -43,14 +43,14 @@ inline ImVec4 category(std::size_t index)
 inline ImVec4 memory_utilization(double fraction)
 {
     if (fraction >= 0.95)
-        return SemanticColors::error;
+        return semantic_colors::error;
 
     if (fraction >= 0.80)
-        return SemanticColors::warning;
+        return semantic_colors::warning;
 
     return cyan;
 }
 
-} // namespace omega_editor::VisualizationColors
+} // namespace omega_editor::visualization_colors
 
 #endif // OMEGA_EDITOR_VISUALIZATION_COLORS_HPP

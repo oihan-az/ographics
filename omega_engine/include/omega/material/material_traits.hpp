@@ -31,7 +31,7 @@ template <typename T> struct MaterialTraits
 {
     static constexpr MaterialTextureFallback fallback_texture() { return {}; }
     static auto texture_slots(const T&) { return std::array<MaterialTextureSlot, 0>{}; }
-    template <typename Visitor> static void visit_materials(const T&, Visitor&&) {}
+    template <typename TVisitor> static void visit_materials(const T&, TVisitor&&) {}
 };
 
 } // namespace omega

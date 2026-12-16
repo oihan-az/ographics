@@ -34,9 +34,9 @@ template <typename T, typename TGpu> bool ComponentGpuBuffer<T, TGpu>::create(or
 }
 
 template <typename T, typename TGpu>
-template <typename Mapper>
+template <typename TMapper>
 bool ComponentGpuBuffer<T, TGpu>::process_frame(orendergraph::RenderGraph& rg,
-                                                const std::vector<ComponentEvent<T>>& events, Mapper&& mapper,
+                                                const std::vector<ComponentEvent<T>>& events, TMapper&& mapper,
                                                 bool force_upload_all)
 {
     auto& storage = m_components.get_storage<T>();
@@ -57,8 +57,8 @@ bool ComponentGpuBuffer<T, TGpu>::process_frame(orendergraph::RenderGraph& rg,
 }
 
 template <typename T, typename TGpu>
-template <typename Mapper>
-void ComponentGpuBuffer<T, TGpu>::upload_all(orendergraph::RenderGraph& rg, Mapper&& mapper)
+template <typename TMapper>
+void ComponentGpuBuffer<T, TGpu>::upload_all(orendergraph::RenderGraph& rg, TMapper&& mapper)
 {
     const auto& storage = m_components.get_storage<T>();
     m_size = static_cast<uint32_t>(storage.size());
@@ -86,8 +86,8 @@ void ComponentGpuBuffer<T, TGpu>::upload_all(orendergraph::RenderGraph& rg, Mapp
 }
 
 template <typename T, typename TGpu>
-template <typename Mapper>
-void ComponentGpuBuffer<T, TGpu>::write_component(Entity entity, orendergraph::RenderGraph& rg, Mapper&& mapper)
+template <typename TMapper>
+void ComponentGpuBuffer<T, TGpu>::write_component(Entity entity, orendergraph::RenderGraph& rg, TMapper&& mapper)
 {
     const auto& storage = m_components.get_storage<T>();
     const T* component = storage.get(entity);
@@ -107,9 +107,9 @@ void ComponentGpuBuffer<T, TGpu>::write_component(Entity entity, orendergraph::R
 }
 
 template <typename T, typename TGpu>
-template <typename Mapper>
+template <typename TMapper>
 void ComponentGpuBuffer<T, TGpu>::process_events(orendergraph::RenderGraph& rg,
-                                                 const std::vector<ComponentEvent<T>>& events, Mapper&& mapper)
+                                                 const std::vector<ComponentEvent<T>>& events, TMapper&& mapper)
 {
     const auto& storage = m_components.get_storage<T>();
 

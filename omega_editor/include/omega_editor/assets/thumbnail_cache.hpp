@@ -13,25 +13,25 @@
 namespace omega_editor
 {
 
-template <typename Key, typename Hash = std::hash<Key>> class ThumbnailCache
+template <typename TKey, typename THash = std::hash<TKey>> class ThumbnailCache
 {
   public:
     ThumbnailCache(uint32_t frame_count, uint32_t max_thumbnails, uint64_t max_unused_frames);
 
     void begin_frame(uint32_t frame_index);
 
-    std::optional<ImTextureID> get_thumbnail(const Key& key, uint64_t revision = 0);
+    std::optional<ImTextureID> get_thumbnail(const TKey& key, uint64_t revision = 0);
 
-    std::vector<Key> pending_requests() const;
+    std::vector<TKey> pending_requests() const;
 
-    void mark_unsupported(const Key& key);
+    void mark_unsupported(const TKey& key);
 
-    bool make_room(const Key& protected_key);
+    bool make_room(const TKey& protected_key);
 
-    bool publish(const Key& key, std::unique_ptr<ThumbnailImage>& image, bool used_in_current_frame = false,
+    bool publish(const TKey& key, std::unique_ptr<ThumbnailImage>& image, bool used_in_current_frame = false,
                  uint64_t revision = 0);
 
-    template <typename IsValid> void collect_unused(IsValid&& is_valid);
+    template <typename TIsValid> void collect_unused(TIsValid&& is_valid);
 
     void clear();
 
@@ -58,12 +58,12 @@ template <typename Key, typename Hash = std::hash<Key>> class ThumbnailCache
 
     uint32_t m_thumbnail_count = 0;
 
-    std::unordered_map<Key, Entry, Hash> m_entries;
+    std::unordered_map<TKey, Entry, THash> m_entries;
 
     std::vector<std::unique_ptr<ThumbnailImage>> m_retired;
 
     bool can_evict(const Entry& entry) const;
-    bool evict_one(const Key& protected_key);
+    bool evict_one(const TKey& protected_key);
 
     void collect_retired();
 };

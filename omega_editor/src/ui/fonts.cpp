@@ -29,7 +29,7 @@ ImFont* load_font(const std::filesystem::path& path, float size)
 
 } // namespace
 
-namespace Fonts
+namespace fonts
 {
 
 void initialize(const std::filesystem::path& fonts_directory)
@@ -86,6 +86,6 @@ ScopedFont::~ScopedFont()
     ImGui::PopFont();
 }
 
-} // namespace Fonts
+} // namespace fonts
 
 } // namespace omega_editor

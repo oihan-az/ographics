@@ -9,7 +9,7 @@ namespace omega
 
 class EventSystem;
 
-template <typename Event> class FrameEventQueue
+template <typename TEvent> class FrameEventQueue
 {
   public:
     FrameEventQueue(uint32_t frames_in_flight);
@@ -17,10 +17,10 @@ template <typename Event> class FrameEventQueue
     void capture(EventSystem& event_system);
     void clear(uint32_t frame_index);
 
-    const std::vector<Event>& get_events(uint32_t frame_index) const;
+    const std::vector<TEvent>& get_events(uint32_t frame_index) const;
 
   private:
-    std::vector<std::vector<Event>> m_frame_events;
+    std::vector<std::vector<TEvent>> m_frame_events;
 };
 
 } // namespace omega

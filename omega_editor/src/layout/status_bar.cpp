@@ -40,7 +40,7 @@ float item_width(const StatusItem& item)
         width += text_width(item.label) + spacing;
 
     {
-        const Fonts::ScopedFont font(Fonts::medium());
+        const fonts::ScopedFont font(fonts::medium());
 
         width += text_width(item.value);
     }
@@ -88,7 +88,7 @@ void draw_item(ImDrawList& draw, const StatusItem& item, float x, float center_y
 
     // Primary value
     {
-        const Fonts::ScopedFont font(Fonts::medium());
+        const fonts::ScopedFont font(fonts::medium());
 
         draw_text(draw, x, center_y, item.value, value_color);
     }
@@ -136,7 +136,7 @@ void StatusBar::render(const PanelBounds& bounds, const StatusBarData& data) con
 
     ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(ImGuiCol_MenuBarBg));
 
-    const Fonts::ScopedFont font(Fonts::regular());
+    const fonts::ScopedFont font(fonts::regular());
 
     if (ImGui::Begin("##EditorStatusBar", nullptr, flags))
     {

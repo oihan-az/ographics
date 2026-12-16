@@ -44,7 +44,7 @@ void ModelInspector::render(omega::ModelHandle handle)
 
     // Model identity
     {
-        const Fonts::ScopedFont font(Fonts::semibold());
+        const fonts::ScopedFont font(fonts::semibold());
 
         if (model->name.empty())
             ImGui::Text("Model %u", handle.index);

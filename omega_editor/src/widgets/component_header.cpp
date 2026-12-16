@@ -10,7 +10,7 @@ namespace omega_editor::widgets
 
 ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon, bool force_open, bool removable)
 {
-    const Fonts::ScopedFont font(Fonts::semibold());
+    const fonts::ScopedFont font(fonts::semibold());
 
     ImGui::PushID(label);
 

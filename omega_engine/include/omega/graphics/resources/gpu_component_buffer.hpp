@@ -35,13 +35,13 @@ template <typename T, typename TGpu = GpuComponentData<T>> class ComponentGpuBuf
 
     bool create(orendergraph::RenderGraph& rg);
 
-    template <typename Mapper>
-    bool process_frame(orendergraph::RenderGraph& rg, const std::vector<ComponentEvent<T>>& events, Mapper&& mapper,
+    template <typename TMapper>
+    bool process_frame(orendergraph::RenderGraph& rg, const std::vector<ComponentEvent<T>>& events, TMapper&& mapper,
                        bool force_upload_all = false);
 
-    template <typename Mapper> void upload_all(orendergraph::RenderGraph& rg, Mapper&& mapper);
+    template <typename TMapper> void upload_all(orendergraph::RenderGraph& rg, TMapper&& mapper);
 
-    template <typename Mapper> void write_component(Entity entity, orendergraph::RenderGraph& rg, Mapper&& mapper);
+    template <typename TMapper> void write_component(Entity entity, orendergraph::RenderGraph& rg, TMapper&& mapper);
 
     uint32_t size() const;
 
@@ -54,8 +54,8 @@ template <typename T, typename TGpu = GpuComponentData<T>> class ComponentGpuBuf
 
     uint32_t m_size = 0;
 
-    template <typename Mapper>
-    void process_events(orendergraph::RenderGraph& rg, const std::vector<ComponentEvent<T>>& events, Mapper&& mapper);
+    template <typename TMapper>
+    void process_events(orendergraph::RenderGraph& rg, const std::vector<ComponentEvent<T>>& events, TMapper&& mapper);
 };
 
 } // namespace omega

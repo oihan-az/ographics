@@ -60,14 +60,14 @@ inline ImVec4 axis_background(const ImVec4& color, float strength)
 
 inline float preferred_axis_width()
 {
-    const Fonts::ScopedFont font(Fonts::medium());
+    const fonts::ScopedFont font(fonts::medium());
 
     return std::max(ImGui::GetFrameHeight(), ImGui::CalcTextSize("W").x + ImGui::GetStyle().FramePadding.x);
 }
 
 inline bool draw_axis_label(const char* label, const ImVec2& size, const ImVec4& color, const float* reset_value)
 {
-    const Fonts::ScopedFont font(Fonts::medium());
+    const fonts::ScopedFont font(fonts::medium());
 
     const ImVec4 background = axis_background(color, 0.14f);
     const ImVec4 hovered_background = axis_background(color, 0.25f);

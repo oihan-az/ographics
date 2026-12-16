@@ -31,8 +31,8 @@ struct GpuAtlasShadowHeader
     GpuShadowFilter filter{};
 };
 
-template <typename Shadow>
-GpuAtlasShadowHeader make_shadow_header(const Shadow& shadow, uint32_t first_view, uint32_t count)
+template <typename TShadow>
+GpuAtlasShadowHeader make_shadow_header(const TShadow& shadow, uint32_t first_view, uint32_t count)
 {
     GpuAtlasShadowHeader gpu{};
     gpu.view_range = {first_view, count, 0u, 0u};

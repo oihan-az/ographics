@@ -569,7 +569,7 @@ void EntityInspector::render(omega::Entity entity)
             }
             else
             {
-                const Fonts::ScopedFont font(Fonts::semibold());
+                const fonts::ScopedFont font(fonts::semibold());
 
                 const std::string name = entity_display_name(entity, components);
 

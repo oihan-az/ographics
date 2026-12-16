@@ -14,77 +14,78 @@
 namespace
 {
 
-VKAPI_ATTR VkBool32 VKAPI_CALL DebugCallback(VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
-                                             VkDebugUtilsMessageTypeFlagsEXT messageType,
-                                             const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData, void* pUserData)
+VKAPI_ATTR VkBool32 VKAPI_CALL debug_callback(VkDebugUtilsMessageSeverityFlagBitsEXT message_severity,
+                                              VkDebugUtilsMessageTypeFlagsEXT message_type,
+                                              const VkDebugUtilsMessengerCallbackDataEXT* callback_data,
+                                              void* user_data)
 {
-    if (messageSeverity < VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT)
+    if (message_severity < VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT)
         return VK_FALSE;
 
-    const char* typeStr = "[General]";
-    if (messageType & VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT)
+    const char* type_string = "[General]";
+    if (message_type & VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT)
     {
-        typeStr = "[Validation]";
+        type_string = "[Validation]";
     }
-    else if (messageType & VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT)
+    else if (message_type & VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT)
     {
-        typeStr = "[Performance]";
+        type_string = "[Performance]";
     }
 
-    if (messageSeverity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT)
+    if (message_severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT)
     {
-        std::cerr << "[VK ERROR] " << typeStr << " " << pCallbackData->pMessage << '\n';
+        std::cerr << "[VK ERROR] " << type_string << " " << callback_data->pMessage << '\n';
     }
-    else if (messageSeverity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT)
+    else if (message_severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT)
     {
-        std::cerr << "[VK WARNING] " << typeStr << " " << pCallbackData->pMessage << '\n';
+        std::cerr << "[VK WARNING] " << type_string << " " << callback_data->pMessage << '\n';
     }
-    else if (messageSeverity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT)
+    else if (message_severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT)
     {
-        std::cout << "[VK INFO] " << typeStr << " " << pCallbackData->pMessage << '\n';
+        std::cout << "[VK INFO] " << type_string << " " << callback_data->pMessage << '\n';
     }
     else
     {
-        std::cout << "[VK VERBOSE] " << typeStr << " " << pCallbackData->pMessage << '\n';
+        std::cout << "[VK VERBOSE] " << type_string << " " << callback_data->pMessage << '\n';
     }
 
     return VK_FALSE;
 }
 
-VkResult CreateDebugUtilsMessengerEXT(VkInstance instance, const VkDebugUtilsMessengerCreateInfoEXT* pCreateInfo,
-                                      const VkAllocationCallbacks* pAllocator,
-                                      VkDebugUtilsMessengerEXT* pDebugMessenger)
+VkResult create_debug_utils_messenger_ext(VkInstance instance, const VkDebugUtilsMessengerCreateInfoEXT* create_info,
+                                          const VkAllocationCallbacks* allocator,
+                                          VkDebugUtilsMessengerEXT* debug_messenger)
 {
     auto func = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
         vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT"));
     if (func != nullptr)
     {
-        return func(instance, pCreateInfo, pAllocator, pDebugMessenger);
+        return func(instance, create_info, allocator, debug_messenger);
     }
     return VK_ERROR_EXTENSION_NOT_PRESENT;
 }
 
-void DestroyDebugUtilsMessengerEXT(VkInstance instance, VkDebugUtilsMessengerEXT debugMessenger,
-                                   const VkAllocationCallbacks* pAllocator)
+void destroy_debug_utils_messenger_ext(VkInstance instance, VkDebugUtilsMessengerEXT debug_messenger,
+                                       const VkAllocationCallbacks* allocator)
 {
     auto func = reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(
         vkGetInstanceProcAddr(instance, "vkDestroyDebugUtilsMessengerEXT"));
     if (func != nullptr)
     {
-        func(instance, debugMessenger, pAllocator);
+        func(instance, debug_messenger, allocator);
     }
 }
 
-void PopulateDebugMessengerCreateInfo(VkDebugUtilsMessengerCreateInfoEXT& createInfo)
+void populate_debug_messenger_create_info(VkDebugUtilsMessengerCreateInfoEXT& create_info)
 {
-    createInfo = {};
-    createInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
-    createInfo.messageSeverity =
+    create_info = {};
+    create_info.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
+    create_info.messageSeverity =
         VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
-    createInfo.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT |
-                             VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT |
-                             VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
-    createInfo.pfnUserCallback = DebugCallback;
+    create_info.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT |
+                              VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT |
+                              VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
+    create_info.pfnUserCallback = debug_callback;
 }
 
 } // namespace
@@ -96,71 +97,71 @@ Instance::Instance(const InstanceDesc& desc) : m_impl(std::make_unique<Impl>())
 {
     OGFX_LOG(std::string("Creating Vulkan instance for app \"") + desc.application_name + "\"");
 
-    VkApplicationInfo appInfo{};
-    appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-    appInfo.pApplicationName = desc.application_name;
-    appInfo.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
-    appInfo.pEngineName = desc.engine_name;
-    appInfo.engineVersion = VK_MAKE_VERSION(1, 0, 0);
-    appInfo.apiVersion = VK_API_VERSION_1_3;
+    VkApplicationInfo app_info{};
+    app_info.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+    app_info.pApplicationName = desc.application_name;
+    app_info.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
+    app_info.pEngineName = desc.engine_name;
+    app_info.engineVersion = VK_MAKE_VERSION(1, 0, 0);
+    app_info.apiVersion = VK_API_VERSION_1_3;
 
-    VkInstanceCreateInfo createInfo{};
-    createInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
-    createInfo.pApplicationInfo = &appInfo;
+    VkInstanceCreateInfo create_info{};
+    create_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    create_info.pApplicationInfo = &app_info;
 
     // Extensions
     std::vector<const char*> extensions = to_vk_instance_extensions(desc.extensions);
     OGFX_LOG(std::string("Enabling Vulkan instance extensions: ") + to_string_bitmask(desc.extensions));
     const bool debug_enabled = has_flag(desc.extensions, InstanceExtension::DebugUtils);
-    createInfo.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
-    createInfo.ppEnabledExtensionNames = extensions.data();
+    create_info.enabledExtensionCount = static_cast<uint32_t>(extensions.size());
+    create_info.ppEnabledExtensionNames = extensions.data();
 
     // Validation layers
-    const std::vector<const char*> validationLayers = {"VK_LAYER_KHRONOS_validation"};
-    VkDebugUtilsMessengerCreateInfoEXT debugCreateInfo{};
+    const std::vector<const char*> validation_layers = {"VK_LAYER_KHRONOS_validation"};
+    VkDebugUtilsMessengerCreateInfoEXT debug_create_info{};
     if (debug_enabled)
     {
         {
             // Get available validation layers
-            uint32_t layerCount;
-            vkEnumerateInstanceLayerProperties(&layerCount, nullptr);
-            std::vector<VkLayerProperties> availableLayers(layerCount);
-            vkEnumerateInstanceLayerProperties(&layerCount, availableLayers.data());
+            uint32_t layer_count;
+            vkEnumerateInstanceLayerProperties(&layer_count, nullptr);
+            std::vector<VkLayerProperties> available_layers(layer_count);
+            vkEnumerateInstanceLayerProperties(&layer_count, available_layers.data());
 
             // Check validation layer support
-            for (const char* layerName : validationLayers)
+            for (const char* layer_name : validation_layers)
             {
-                bool layerFound = false;
+                bool layer_found = false;
 
-                for (const auto& layerProperties : availableLayers)
+                for (const auto& layer_properties : available_layers)
                 {
-                    if (strcmp(layerName, layerProperties.layerName) == 0)
+                    if (strcmp(layer_name, layer_properties.layerName) == 0)
                     {
-                        layerFound = true;
+                        layer_found = true;
                         break;
                     }
                 }
 
-                if (!layerFound)
+                if (!layer_found)
                 {
                     throw std::runtime_error("Validation layers requested, but not available!");
                 }
             }
         }
 
-        createInfo.enabledLayerCount = static_cast<uint32_t>(validationLayers.size());
-        createInfo.ppEnabledLayerNames = validationLayers.data();
+        create_info.enabledLayerCount = static_cast<uint32_t>(validation_layers.size());
+        create_info.ppEnabledLayerNames = validation_layers.data();
 
-        PopulateDebugMessengerCreateInfo(debugCreateInfo);
-        createInfo.pNext = &debugCreateInfo;
+        populate_debug_messenger_create_info(debug_create_info);
+        create_info.pNext = &debug_create_info;
     }
     else
     {
-        createInfo.enabledLayerCount = 0;
-        createInfo.pNext = nullptr;
+        create_info.enabledLayerCount = 0;
+        create_info.pNext = nullptr;
     }
 
-    if (vkCreateInstance(&createInfo, nullptr, &m_impl->m_instance) != VK_SUCCESS)
+    if (vkCreateInstance(&create_info, nullptr, &m_impl->m_instance) != VK_SUCCESS)
     {
         OGFX_LOG_ERROR("Failed to create Vulkan instance");
         throw std::runtime_error("Failed to create instance!");
@@ -169,8 +170,8 @@ Instance::Instance(const InstanceDesc& desc) : m_impl(std::make_unique<Impl>())
     // Create the persistent debug messenger
     if (debug_enabled)
     {
-        if (CreateDebugUtilsMessengerEXT(m_impl->m_instance, &debugCreateInfo, nullptr, &m_impl->m_debug_messenger) !=
-            VK_SUCCESS)
+        if (create_debug_utils_messenger_ext(m_impl->m_instance, &debug_create_info, nullptr,
+                                             &m_impl->m_debug_messenger) != VK_SUCCESS)
         {
             OGFX_LOG_ERROR("Failed to set up debug messenger");
             throw std::runtime_error("Failed to set up debug messenger!");
@@ -186,7 +187,7 @@ Instance::~Instance()
     {
         if (m_impl->m_debug_messenger != VK_NULL_HANDLE)
         {
-            DestroyDebugUtilsMessengerEXT(m_impl->m_instance, m_impl->m_debug_messenger, nullptr);
+            destroy_debug_utils_messenger_ext(m_impl->m_instance, m_impl->m_debug_messenger, nullptr);
         }
 
         vkDestroyInstance(m_impl->m_instance, nullptr);
@@ -206,16 +207,16 @@ Instance& Instance::operator=(Instance&&) noexcept = default;
 
 std::vector<PhysicalDevice> Instance::enumerate_physical_devices() const
 {
-    uint32_t deviceCount = 0;
-    vkEnumeratePhysicalDevices(m_impl->m_instance, &deviceCount, nullptr);
+    uint32_t device_count = 0;
+    vkEnumeratePhysicalDevices(m_impl->m_instance, &device_count, nullptr);
 
-    std::vector<VkPhysicalDevice> vk_devices(deviceCount);
-    vkEnumeratePhysicalDevices(m_impl->m_instance, &deviceCount, vk_devices.data());
+    std::vector<VkPhysicalDevice> vk_devices(device_count);
+    vkEnumeratePhysicalDevices(m_impl->m_instance, &device_count, vk_devices.data());
 
-    OGFX_LOG("Found " + std::to_string(deviceCount) + " physical device(s)");
+    OGFX_LOG("Found " + std::to_string(device_count) + " physical device(s)");
 
     std::vector<PhysicalDevice> devices;
-    devices.reserve(deviceCount);
+    devices.reserve(device_count);
     for (VkPhysicalDevice& vk_device : vk_devices)
     {
         VkPhysicalDeviceProperties properties{};
@@ -240,23 +241,23 @@ std::vector<PhysicalDevice> Instance::enumerate_physical_devices() const
     return devices;
 }
 
-PhysicalDevice Instance::pick_physical_device(const std::vector<PhysicalDevice>& physicalDevice) const
+PhysicalDevice Instance::pick_physical_device(const std::vector<PhysicalDevice>& physical_devices) const
 {
-    if (physicalDevice.empty())
+    if (physical_devices.empty())
     {
         OGFX_LOG_ERROR("Cannot select a physical device: none available");
         throw std::runtime_error("No physical devices available.");
     }
 
     // TODO: Pick based on requirements
-    const PhysicalDevice& selectedDevice = physicalDevice.front();
+    const PhysicalDevice& selected_device = physical_devices.front();
 
-    OGFX_LOG("Selected physical device: " + selectedDevice.m_desc.name);
+    OGFX_LOG("Selected physical device: " + selected_device.m_desc.name);
 
     auto impl = vulkan::VulkanAccess::create_physical_device();
-    impl->m_physical_device = vulkan::VulkanAccess::physical_device(selectedDevice);
+    impl->m_physical_device = vulkan::VulkanAccess::physical_device(selected_device);
 
-    return PhysicalDevice(selectedDevice.desc(), std::move(impl));
+    return PhysicalDevice(selected_device.desc(), std::move(impl));
 }
 
 } // namespace ogfx

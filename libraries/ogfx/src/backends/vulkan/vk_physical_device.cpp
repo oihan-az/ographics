@@ -65,21 +65,21 @@ const PhysicalDeviceDesc& PhysicalDevice::desc() const
     return m_desc;
 }
 
-QueueFamilyIndices PhysicalDevice::FindQueueFamilies(const Surface* surface) const
+QueueFamilyIndices PhysicalDevice::find_queue_families(const Surface* surface) const
 {
     QueueFamilyIndices indices;
 
-    uint32_t queueFamilyCount = 0;
-    vkGetPhysicalDeviceQueueFamilyProperties(m_impl->m_physical_device, &queueFamilyCount, nullptr);
+    uint32_t queue_family_count = 0;
+    vkGetPhysicalDeviceQueueFamilyProperties(m_impl->m_physical_device, &queue_family_count, nullptr);
 
-    std::vector<VkQueueFamilyProperties> queueFamilies(queueFamilyCount);
-    vkGetPhysicalDeviceQueueFamilyProperties(m_impl->m_physical_device, &queueFamilyCount, queueFamilies.data());
+    std::vector<VkQueueFamilyProperties> queue_families(queue_family_count);
+    vkGetPhysicalDeviceQueueFamilyProperties(m_impl->m_physical_device, &queue_family_count, queue_families.data());
 
     // Get queue family indeces
     // Prefer dedicated over shared queues
-    for (uint32_t i = 0; i < queueFamilyCount; ++i)
+    for (uint32_t i = 0; i < queue_family_count; ++i)
     {
-        const VkQueueFlags flags = queueFamilies[i].queueFlags;
+        const VkQueueFlags flags = queue_families[i].queueFlags;
         const bool graphics = (flags & VK_QUEUE_GRAPHICS_BIT) != 0;
         const bool compute = (flags & VK_QUEUE_COMPUTE_BIT) != 0;
         const bool transfer = (flags & VK_QUEUE_TRANSFER_BIT) != 0;

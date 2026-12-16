@@ -6,25 +6,25 @@
 namespace omega
 {
 
-template <typename Event> void EventQueue<Event>::swap_buffers()
+template <typename TEvent> void EventQueue<TEvent>::swap_buffers()
 {
-    buffer_processing.clear();
-    std::swap(buffer_incoming, buffer_processing);
+    m_buffer_processing.clear();
+    std::swap(m_buffer_incoming, m_buffer_processing);
 }
 
-template <typename Event> void EventQueue<Event>::push(Event&& event)
+template <typename TEvent> void EventQueue<TEvent>::push(TEvent&& event)
 {
-    buffer_incoming.push_back(std::forward<Event>(event));
+    m_buffer_incoming.push_back(std::forward<TEvent>(event));
 }
 
-template <typename Event> void EventQueue<Event>::push_current(Event&& event)
+template <typename TEvent> void EventQueue<TEvent>::push_current(TEvent&& event)
 {
-    buffer_processing.push_back(std::forward<Event>(event));
+    m_buffer_processing.push_back(std::forward<TEvent>(event));
 }
 
-template <typename Event> const std::vector<Event>& EventQueue<Event>::get_events() const
+template <typename TEvent> const std::vector<TEvent>& EventQueue<TEvent>::get_events() const
 {
-    return buffer_processing;
+    return m_buffer_processing;
 }
 
 } // namespace omega

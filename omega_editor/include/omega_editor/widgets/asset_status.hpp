@@ -35,18 +35,18 @@ inline const char* gpu_asset_state(const omega::AssetInfo& info)
 inline ImVec4 gpu_asset_color(const omega::AssetInfo& info)
 {
     if (info.gpu_resident)
-        return SemanticColors::success;
+        return semantic_colors::success;
 
     switch (info.gpu_job)
     {
     case omega::AssetJobState::Failed:
-        return SemanticColors::error;
+        return semantic_colors::error;
 
     case omega::AssetJobState::Uploading:
-        return SemanticColors::information;
+        return semantic_colors::information;
 
     case omega::AssetJobState::Queued:
-        return SemanticColors::pending;
+        return semantic_colors::pending;
 
     default:
         return ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
@@ -93,12 +93,12 @@ inline ImVec4 acquisition_color(const omega::AssetAcquisitionStats& stats)
     }
 
     if (stats.fully_ready())
-        return SemanticColors::success;
+        return semantic_colors::success;
 
     if (stats.usable != 0)
-        return SemanticColors::information;
+        return semantic_colors::information;
 
-    return SemanticColors::pending;
+    return semantic_colors::pending;
 }
 
 inline std::string gpu_asset_status(const omega::AssetInfo& info,

@@ -9,9 +9,10 @@
 namespace omega_editor::widgets
 {
 
-template <std::size_t N> bool edit_segmented(const char* id, int& selected, const char* const (&labels)[N])
+template <std::size_t label_count>
+bool edit_segmented(const char* id, int& selected, const char* const (&labels)[label_count])
 {
-    static_assert(N > 0);
+    static_assert(label_count > 0);
 
     bool changed = false;
 
@@ -31,19 +32,19 @@ template <std::size_t N> bool edit_segmented(const char* id, int& selected, cons
 
     const float minimum_button_width = largest_label + ImGui::GetStyle().FramePadding.x * 2.0f;
 
-    const float required_width = minimum_button_width * float(N) + spacing * float(N - 1);
+    const float required_width = minimum_button_width * float(label_count) + spacing * float(label_count - 1);
 
     if (width < required_width)
     {
         ImGui::SetNextItemWidth(width);
 
-        changed = ImGui::Combo("##Selection", &selected, labels, static_cast<int>(N));
+        changed = ImGui::Combo("##Selection", &selected, labels, static_cast<int>(label_count));
     }
     else
     {
-        const float button_width = (width - spacing * float(N - 1)) / float(N);
+        const float button_width = (width - spacing * float(label_count - 1)) / float(label_count);
 
-        for (std::size_t i = 0; i < N; ++i)
+        for (std::size_t i = 0; i < label_count; ++i)
         {
             if (i > 0)
                 ImGui::SameLine(0.0f, spacing);

@@ -54,7 +54,7 @@ void render_asset_tooltip(const AssetBrowserItem& item, std::initializer_list<co
     ImGui::BeginTooltip();
 
     {
-        const omega_editor::Fonts::ScopedFont font(omega_editor::Fonts::semibold());
+        const omega_editor::fonts::ScopedFont font(omega_editor::fonts::semibold());
 
         ImGui::TextUnformatted(item.name.c_str());
     }
@@ -345,7 +345,7 @@ void AssetBrowser::render_list(const std::vector<AssetBrowserItem>& items, std::
     ImGui::TableSetupScrollFreeze(0, 1);
 
     {
-        const Fonts::ScopedFont font(Fonts::medium());
+        const fonts::ScopedFont font(fonts::medium());
 
         ImGui::TableHeadersRow();
     }
@@ -375,7 +375,7 @@ void AssetBrowser::render_list(const std::vector<AssetBrowserItem>& items, std::
             const bool selected = selection && *selection == item.key;
 
             {
-                const Fonts::ScopedFont font(Fonts::medium());
+                const fonts::ScopedFont font(fonts::medium());
 
                 if (ImGui::Selectable(item.name.c_str(), selected, ImGuiSelectableFlags_None,
                                       ImVec2(0.0f, preview_size)))
@@ -510,7 +510,7 @@ void AssetBrowser::render_grid(const std::vector<AssetBrowserItem>& items, std::
             draw->PushClipRect(min, max, true);
 
             // Asset name
-            draw->AddText(Fonts::medium(), ImGui::GetFontSize(), text_pos, ImGui::GetColorU32(ImGuiCol_Text),
+            draw->AddText(fonts::medium(), ImGui::GetFontSize(), text_pos, ImGui::GetColorU32(ImGuiCol_Text),
                           item.name.c_str());
 
             // Asset subtitle

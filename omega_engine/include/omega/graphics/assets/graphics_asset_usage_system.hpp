@@ -18,7 +18,7 @@ class GraphicsAssetUsageSystem
     {
     }
     ~GraphicsAssetUsageSystem();
-    template <typename T, typename Visitor> void register_component(Visitor visitor);
+    template <typename T, typename TVisitor> void register_component(TVisitor visitor);
     void update();
     void clear();
     void hold_until_update(AssetId);
