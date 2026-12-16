@@ -38,6 +38,8 @@ class Renderer
 
     uint32_t pipeline_count() const;
 
+    void clear_pipelines();
+
     orendergraph::ResourcePoolRegistry& resource_registry();
 
     template <typename TPipeline, typename TDesc> void setup(TDesc& desc);

@@ -247,7 +247,7 @@ bool install_custom_title_bar(GLFWwindow* window, WindowChromeState& state)
     }
 
     // Force Windows to recalculate the non-client area.
-    // Preserve the original client dimensions.
+    // Preserve the original client dimensions
     if (!SetWindowPos(handle, nullptr, 0, 0, client_rect.right - client_rect.left, client_rect.bottom - client_rect.top,
                       SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED))
     {
@@ -258,6 +258,35 @@ bool install_custom_title_bar(GLFWwindow* window, WindowChromeState& state)
 
     // Request native rounded window corners
     const DWM_WINDOW_CORNER_PREFERENCE corner_preference = DWMWCP_ROUND;
+    DwmSetWindowAttribute(handle, DWMWA_WINDOW_CORNER_PREFERENCE, &corner_preference, sizeof(corner_preference));
+
+    return true;
+}
+
+bool uninstall_custom_title_bar(GLFWwindow* window, WindowChromeState& state)
+{
+    const HWND handle = glfwGetWin32Window(window);
+
+    if (!handle)
+        return false;
+
+    if (state.maximize_pressed && GetCapture() == handle)
+    {
+        ReleaseCapture();
+    }
+
+    if (!RemoveWindowSubclass(handle, window_proc, subclass_id))
+    {
+        return false;
+    }
+
+    state = {};
+
+    // Restore the standard non-client area
+    SetWindowPos(handle, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+
+    // Restore the system's default corner preference
+    const DWM_WINDOW_CORNER_PREFERENCE corner_preference = DWMWCP_DEFAULT;
     DwmSetWindowAttribute(handle, DWMWA_WINDOW_CORNER_PREFERENCE, &corner_preference, sizeof(corner_preference));
 
     return true;

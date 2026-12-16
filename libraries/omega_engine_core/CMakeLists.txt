@@ -59,7 +59,12 @@ target_sources(
         "src/performance/performance_system.cpp"
         "src/performance/process_memory_info.cpp"
         "src/performance/memory_monitor.cpp"
- "src/name/entity_name.cpp")
+
+        "src/name/entity_name.cpp" 
+
+        "src/loading/loading_context.cpp"
+        "src/loading/loading_executor.cpp"
+)
 
 find_package(glm CONFIG REQUIRED)
 target_link_libraries(omega_engine_core PUBLIC glm::glm)

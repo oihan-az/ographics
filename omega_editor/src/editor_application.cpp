@@ -1,0 +1,558 @@
+#include <omega_editor/editor_application.hpp>
+
+#include <omega_editor/editor.hpp>
+
+#include <omega_editor/rendering/splash_pipeline.hpp>
+#include <omega_editor/rendering/ui_pipeline.hpp>
+
+#include <omega/core/loading/loading_executor.hpp>
+
+#include <omega/transform/transform.hpp>
+
+#include <omega/lighting/directional_light.hpp>
+#include <omega/lighting/point_light.hpp>
+#include <omega/lighting/spot_light.hpp>
+
+#include <omega/atmosphere/atmosphere.hpp>
+
+#include <omega/shadows/directional_shadow.hpp>
+#include <omega/shadows/point_shadow.hpp>
+#include <omega/shadows/spot_shadow.hpp>
+
+#include <omega/graphics/pipelines/raster_pipeline/features/auto_exposure_feature.hpp>
+#include <omega/graphics/pipelines/raster_pipeline/features/to_swapchain_feature.hpp>
+
+#include <ImGuizmo.h>
+#include <imgui.h>
+
+#include <chrono>
+#include <cstdlib>
+#include <iostream>
+#include <stdexcept>
+#include <thread>
+#include <utility>
+
+namespace omega_editor
+{
+
+// ============================================================
+// Application lifetime
+// ============================================================
+
+EditorApplication::EditorApplication()
+    : m_engine(make_engine_desc()),
+      m_models(m_engine.entities(), m_engine.hierarchy(), m_engine.components(), m_engine.graphics(), m_importer),
+      m_splash(m_engine.graphics(), m_imgui_layer), m_asset_directory(OMEGA_ASSET_DIR)
+{
+}
+
+EditorApplication::~EditorApplication() = default;
+
+omega::EngineDesc EditorApplication::make_engine_desc()
+{
+    omega::EngineDesc desc;
+
+    desc.application_name = "Omega Editor";
+
+    desc.window = {.width = 720,
+                   .height = 405,
+
+                   .title = "Omega Engine",
+
+                   .resizable = false,
+                   .fullscreen = false,
+                   .custom_title_bar = false,
+
+                   .decorated = false,
+                   .floating = true,
+                   .visible = false,
+                   .centered = true};
+
+    desc.max_frames_in_flight = 2;
+
+    return desc;
+}
+
+int EditorApplication::run()
+{
+    initialize_splash();
+
+    if (!run_loading())
+    {
+        m_engine.wait();
+
+        return EXIT_SUCCESS;
+    }
+
+    m_engine.platform().window().show();
+
+    run_editor();
+
+    m_engine.wait();
+
+    return EXIT_SUCCESS;
+}
+
+// ============================================================
+// Splash initialization
+// ============================================================
+
+void EditorApplication::initialize_splash()
+{
+    auto& graphics = m_engine.graphics();
+
+    auto& renderer = graphics.renderer();
+
+    SplashPipelineDesc desc{.imgui_layer = m_imgui_layer,
+
+                            .platform = m_engine.platform(),
+                            .graphics = graphics};
+
+    renderer.create_pipeline<SplashPipeline>();
+
+    renderer.set_active_pipeline(0);
+
+    renderer.setup<SplashPipeline>(desc);
+
+    renderer.compile();
+
+    // Load branding.
+
+    const auto image_path = m_asset_directory / "branding" / "splash.png";
+
+    if (!m_splash.initialize(image_path))
+    {
+        std::cerr << "Splash image unavailable. "
+                  << "Using fallback branding.\n";
+    }
+
+    m_splash_active = true;
+
+    m_engine.platform().window().show();
+}
+
+// ============================================================
+// Loading sequence
+// ============================================================
+
+omega::LoadingSequence EditorApplication::make_loading_sequence()
+{
+    omega::LoadingSequence sequence;
+
+    sequence.add_stage({.name = "Initializing engine resources...",
+                        .weight = 1.0f,
+
+                        .thread = omega::LoadingThread::Main,
+
+                        .execute = [this](omega::LoadingContext&) { initialize_engine(); }});
+
+    sequence.add_stage({.name = "Importing scene assets...",
+                        .weight = 6.0f,
+
+                        .thread = omega::LoadingThread::Worker,
+
+                        .execute = [this](omega::LoadingContext& context) { prepare_initial_scene(context); }});
+
+    sequence.add_stage({.name = "Creating scene...",
+                        .weight = 1.0f,
+
+                        .thread = omega::LoadingThread::Main,
+
+                        .execute = [this](omega::LoadingContext&) { create_initial_scene(); }});
+
+    sequence.add_stage({.name = "Initializing editor...",
+                        .weight = 2.0f,
+
+                        .thread = omega::LoadingThread::Main,
+
+                        .execute = [this](omega::LoadingContext&) { initialize_editor(); }});
+
+    // This must remain the final loading stage.
+    //
+    // It stops splash rendering and replaces its pipeline
+    // with the normal editor rendering pipeline.
+
+    sequence.add_stage({.name = "Preparing rendering pipelines...",
+                        .weight = 3.0f,
+
+                        .thread = omega::LoadingThread::Main,
+
+                        .execute = [this](omega::LoadingContext&) { transition_to_editor(); }});
+
+    return sequence;
+}
+
+bool EditorApplication::run_loading()
+{
+    using namespace std::chrono_literals;
+
+    omega::LoadingExecutor executor;
+
+    executor.start(make_loading_sequence());
+
+    while (executor.is_running() && m_splash_active && !m_engine.should_close())
+    {
+        // Render the current loading state before
+        // dispatching potentially blocking main-thread work.
+
+        render_splash(executor.snapshot());
+
+        if (m_engine.should_close())
+            break;
+
+        executor.update();
+
+        std::this_thread::sleep_for(8ms);
+    }
+
+    if (m_engine.should_close())
+    {
+        executor.request_cancellation();
+    }
+
+    // The worker must finish before the application
+    // proceeds or destroys any resources.
+
+    executor.wait();
+
+    executor.rethrow_if_failed();
+
+    return executor.is_completed() && !m_engine.should_close();
+}
+
+void EditorApplication::render_splash(const omega::LoadingSnapshot& loading)
+{
+    if (!m_engine.start_frame())
+        return;
+
+    m_imgui_layer.begin_frame();
+
+    m_splash.render(loading);
+
+    m_imgui_layer.end_frame();
+
+    m_engine.render();
+
+    m_engine.end_frame();
+}
+
+// ============================================================
+// Engine initialization
+// ============================================================
+
+void EditorApplication::initialize_engine()
+{
+    m_engine.initialize();
+}
+
+// ============================================================
+// Scene preparation
+// ============================================================
+
+void EditorApplication::prepare_initial_scene(omega::LoadingContext& context)
+{
+    const auto model_path = m_asset_directory / "models/sponza_glTF/Sponza.gltf";
+
+    context.set_status("Importing scene geometry and textures...");
+
+    omega::ImportedModel imported = m_importer.import(model_path);
+
+    context.check_cancellation();
+
+    context.set_progress(0.65f);
+
+    context.set_status("Preparing processed assets...");
+
+    context.set_indeterminate(true);
+
+    m_prepared_model.emplace(m_models.prepare(std::move(imported)));
+
+    context.check_cancellation();
+
+    context.set_progress(1.0f);
+}
+
+// ============================================================
+// Scene creation
+// ============================================================
+
+void EditorApplication::create_initial_scene()
+{
+    if (!m_prepared_model)
+    {
+        throw std::logic_error("Initial scene has not been prepared");
+    }
+
+    const omega::ModelHandle model = m_models.register_model(std::move(*m_prepared_model));
+
+    m_prepared_model.reset();
+
+    omega::Entity sponza;
+
+    if (!m_models.instantiate(model, sponza))
+    {
+        throw std::runtime_error("Failed to instantiate initial scene");
+    }
+
+    create_scene_lights();
+}
+
+void EditorApplication::create_scene_lights()
+{
+    auto& entities = m_engine.entities();
+
+    auto& components = m_engine.components();
+
+    // Directional light.
+
+    m_directional_light = entities.create_entity();
+
+    {
+        omega::Transform transform;
+
+        transform.rotation = omega::Quaternion{0.70710678f, -0.70710678f, 0.0f, 0.0f};
+
+        components.add(m_directional_light, transform);
+
+        omega::DirectionalLight light;
+
+        light.color = {0.9f, 0.85f, 0.8f};
+        light.intensity = 2.0f;
+
+        components.add(m_directional_light, light);
+
+        components.add(m_directional_light, omega::Atmosphere{});
+
+        components.add(m_directional_light, omega::DirectionalShadow{});
+    }
+
+    // Point light.
+
+    const omega::Entity point_light = entities.create_entity();
+
+    {
+        omega::Transform transform;
+
+        transform.position = {6.0f, 1.0f, 0.0f};
+
+        components.add(point_light, transform);
+
+        omega::PointLight light;
+
+        light.color = {1.0f, 0.2f, 0.2f};
+        light.intensity = 5.0f;
+        light.range = 8.0f;
+
+        components.add(point_light, light);
+
+        components.add(point_light, omega::PointShadow{});
+    }
+
+    // Spot light.
+
+    const omega::Entity spot_light = entities.create_entity();
+
+    {
+        omega::Transform transform;
+
+        transform.position = {5.0f, 1.4f, 0.0f};
+
+        transform.rotation = omega::Quaternion{1.0f, 0.0f, 0.0f, 0.0f};
+
+        components.add(spot_light, transform);
+
+        omega::SpotLight light;
+
+        light.color = {0.2f, 1.0f, 0.2f};
+
+        light.intensity = 30.0f;
+        light.range = 6.0f;
+
+        light.inner_angle = omega::radians(20.0f);
+        light.outer_angle = omega::radians(35.0f);
+
+        components.add(spot_light, light);
+
+        components.add(spot_light, omega::SpotShadow{});
+    }
+}
+
+// ============================================================
+// Editor initialization
+// ============================================================
+
+void EditorApplication::initialize_editor()
+{
+    m_editor = std::make_unique<Editor>(m_engine, m_models);
+
+    m_editor->initialize();
+}
+
+void EditorApplication::initialize_editor_pipeline()
+{
+    auto& graphics = m_engine.graphics();
+
+    auto& renderer = graphics.renderer();
+
+    UIPipelineDesc desc{m_editor->camera_viewport().camera().entity,
+                        m_editor->camera_viewport().camera().type,
+
+                        m_directional_light,
+
+                        m_imgui_layer,
+
+                        m_engine.components(),
+                        m_engine.events(),
+                        m_engine.transforms(),
+                        m_engine.cameras(),
+                        m_engine.platform(),
+                        graphics,
+
+                        m_editor->highlight_draw_list(),
+                        m_editor->highlight_settings()};
+
+    m_pipeline = &renderer.create_pipeline<UIPipeline>();
+
+    renderer.set_active_pipeline(0);
+
+    renderer.setup<UIPipeline>(desc);
+
+    renderer.compile();
+
+    m_editor->set_pipeline(*m_pipeline);
+
+    m_editor->set_imgui_layer(m_imgui_layer);
+}
+
+// ============================================================
+// Splash -> Editor transition
+// ============================================================
+
+void EditorApplication::transition_to_editor()
+{
+    // Prevent any additional splash frames, including
+    // if initialization throws during the transition.
+
+    m_splash_active = false;
+
+    auto& window = m_engine.platform().window();
+
+    auto& graphics = m_engine.graphics();
+
+    auto& renderer = graphics.renderer();
+
+    // Complete all outstanding rendering operations.
+
+    m_engine.wait();
+
+    // Release splash image resources before shutting
+    // down the ImGui renderer backend.
+
+    m_splash.shutdown();
+
+    m_imgui_layer.shutdown();
+
+    // Release the splash pipeline and its swapchain
+    // framebuffers before recreating the swapchain.
+
+    renderer.clear_pipelines();
+
+    // Hide the window while changing its native chrome
+    // and recreating rendering resources.
+
+    window.hide();
+
+    window.configure({.width = 1280,
+                      .height = 720,
+
+                      .title = "Omega Editor",
+
+                      .resizable = true,
+                      .decorated = true,
+                      .floating = false,
+
+                      .custom_title_bar = true});
+
+    window.center();
+
+    window.poll_events();
+
+    if (window.width() == 0 || window.height() == 0)
+    {
+        throw std::runtime_error("Invalid editor window dimensions");
+    }
+
+    // Recreate the swapchain at the final resolution.
+    // No rendering pipeline is currently active.
+
+    graphics.recreate_swapchain(window.width(), window.height());
+
+    // Create the actual editor rendering pipeline.
+
+    initialize_editor_pipeline();
+}
+
+// ============================================================
+// Editor rendering loop
+// ============================================================
+
+void EditorApplication::run_editor()
+{
+    using Clock = std::chrono::steady_clock;
+
+    auto previous_frame_time = Clock::now();
+
+    while (!m_engine.should_close())
+    {
+        if (!m_engine.start_frame())
+            continue;
+
+        const auto current_frame_time = Clock::now();
+
+        const float delta_time = std::chrono::duration<float>(current_frame_time - previous_frame_time).count();
+
+        previous_frame_time = current_frame_time;
+
+        m_pipeline->m_auto_exposure_feature->set_delta_time(delta_time);
+
+        m_engine.update();
+
+        {
+            omega::ScopedCpuTimer timer(m_engine.performance(), "Editor");
+
+            m_imgui_layer.begin_frame();
+
+            ImGuizmo::BeginFrame();
+
+            m_editor->render();
+
+            if (m_editor->camera_changed())
+            {
+                const auto& camera = m_editor->camera_viewport().camera();
+
+                m_pipeline->set_camera(camera.entity, camera.type);
+            }
+
+            m_imgui_layer.end_frame();
+
+            const ViewportRect& rect = m_editor->camera_viewport().rect();
+
+            const omega::RenderRegion region{static_cast<uint32_t>(rect.position.x),
+                                             static_cast<uint32_t>(rect.position.y),
+
+                                             static_cast<uint32_t>(rect.size.x), static_cast<uint32_t>(rect.size.y)};
+
+            m_pipeline->set_viewport(region);
+        }
+
+        m_editor->render_previews();
+
+        m_editor->update_texture_thumbnails();
+
+        m_engine.render();
+
+        m_engine.end_frame();
+    }
+}
+
+} // namespace omega_editor

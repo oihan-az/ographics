@@ -29,9 +29,6 @@ class GLFWAccess;
 
 } // namespace glfw;
 
-/**
- * @brief Describes the properties of a window.
- */
 struct WindowDesc
 {
     uint32_t width = 1280;
@@ -41,6 +38,25 @@ struct WindowDesc
 
     bool resizable = true;
     bool fullscreen = false;
+
+    bool custom_title_bar = false;
+
+    bool decorated = true;
+    bool floating = false;
+    bool visible = true;
+    bool centered = false;
+};
+
+struct WindowConfig
+{
+    uint32_t width = 1280;
+    uint32_t height = 720;
+
+    std::string title = "ographics";
+
+    bool resizable = true;
+    bool decorated = true;
+    bool floating = false;
 
     bool custom_title_bar = false;
 };
@@ -115,11 +131,26 @@ class Window
     void set_title_bar_regions(const TitleBarRegions& regions);
     [[nodiscard]] TitleBarButtonState title_bar_maximize_button_state() const;
 
+    // Runtime configuration
+
+    void configure(const WindowConfig& config);
+
+    void center();
+
+    void show();
+    void hide();
+
+    [[nodiscard]] bool is_visible() const;
+
   private:
     friend class glfw::GLFWAccess;
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;
+
+    void update_size();
+
+    void set_custom_title_bar(bool enabled);
 };
 
 } // namespace oplatform

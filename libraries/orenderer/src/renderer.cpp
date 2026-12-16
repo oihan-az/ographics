@@ -67,6 +67,13 @@ uint32_t Renderer::pipeline_count() const
     return static_cast<uint32_t>(m_pipelines.size());
 }
 
+void Renderer::clear_pipelines()
+{
+    m_active_pipeline_index = INVALID_PIPELINE_INDEX;
+
+    m_pipelines.clear();
+}
+
 orendergraph::ResourcePoolRegistry& Renderer::resource_registry()
 {
     return m_registry;
@@ -107,13 +114,12 @@ void Renderer::collect_timings(uint32_t frame_slot)
         pipeline->collect_timings(frame_slot);
 }
 
-void Renderer::on_swapchain_recreated() 
+void Renderer::on_swapchain_recreated()
 {
-    auto* pipeline = active_pipeline();
-    if (!pipeline)
-        throw std::runtime_error("No active render pipeline.");
-
-    pipeline->on_swapchain_recreated();
+    if (auto* pipeline = active_pipeline())
+    {
+        pipeline->on_swapchain_recreated();
+    }
 }
 
 } // namespace orenderer

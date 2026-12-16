@@ -9,6 +9,7 @@
 #include <omega/graphics/assets/loading/processed_asset_store.hpp>
 #include <omega/material/material_handle.hpp>
 #include <omega/material/materials/pbr_opaque_material.hpp>
+#include <omega/model/prepared_model.hpp>
 
 #include <filesystem>
 
@@ -60,6 +61,9 @@ class ModelSystem
     ~ModelSystem();
 
     ModelHandle load(const std::filesystem::path& path);
+    PreparedModel prepare(ImportedModel imported);
+    ModelHandle register_model(PreparedModel prepared);
+
     bool unload(ModelHandle model);
 
     bool is_valid(ModelHandle model) const;

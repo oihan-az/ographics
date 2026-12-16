@@ -16,6 +16,7 @@
 #include <vector>
 #include <stdexcept>
 #include <limits>
+#include <utility>
 
 namespace omega
 {
@@ -37,45 +38,110 @@ ModelSystem::~ModelSystem()
 
 ModelHandle ModelSystem::load(const std::filesystem::path& path)
 {
-    auto imported = m_importer.import(path);
-    auto& assets = m_graphics.assets();
-    LoadedModel model;
-    model.name = std::move(imported.name);
-    model.nodes = std::move(imported.nodes);
-    model.root_nodes = std::move(imported.root_nodes);
+    return register_model(prepare(m_importer.import(path)));
+}
 
-    size_t count = imported.textures.size() + 2 * imported.materials.size();
-    for (const auto& mesh : imported.meshes) count += mesh.primitives.size();
+PreparedModel ModelSystem::prepare(ImportedModel imported)
+{
+    PreparedModel prepared;
+
+    prepared.name = std::move(imported.name);
+
+    prepared.nodes = std::move(imported.nodes);
+    prepared.root_nodes = std::move(imported.root_nodes);
+
+    prepared.materials = std::move(imported.materials);
+
+    // Prepare texture assets
+    prepared.textures.reserve(imported.textures.size());
+    for (auto& texture : imported.textures)
+    {
+        prepared.textures.push_back({.metadata = describe_texture(texture.texture), .source = m_store.store(texture.texture)});
+
+        // Release the original CPU payload as soon as
+        // the processed asset source has been created
+
+        texture.texture = {};
+    }
+
+    // Prepare mesh assets
+    prepared.meshes.reserve(imported.meshes.size());
+    for (auto& mesh : imported.meshes)
+    {
+        PreparedMesh result;
+        result.name = std::move(mesh.name);
+        result.primitives.reserve(mesh.primitives.size());
+
+        for (auto& primitive : mesh.primitives)
+        {
+            result.primitives.push_back({.metadata = describe_mesh(primitive.mesh),
+                                         .source = m_store.store(primitive.mesh),
+                                         .material = primitive.material});
+
+            primitive.mesh = {};
+        }
+
+        prepared.meshes.push_back(std::move(result));
+    }
+
+    return prepared;
+}
+
+ModelHandle ModelSystem::register_model(PreparedModel prepared)
+{
+    auto& assets = m_graphics.assets();
+
+    LoadedModel model;
+    model.name = std::move(prepared.name);
+    model.nodes = std::move(prepared.nodes);
+    model.root_nodes = std::move(prepared.root_nodes);
+
+    size_t count = prepared.textures.size() + 2 * prepared.materials.size();
+
+    for (const auto& mesh : prepared.meshes)
+    {
+        count += mesh.primitives.size();
+    }
+
     model.references.reserve(count);
+
     auto own = [&](auto handle)
     {
-        if (!assets.retain(handle)) throw std::runtime_error("Failed to retain model asset");
+        if (!assets.retain(handle))
+        {
+            throw std::runtime_error("Failed to retain model asset");
+        }
+
         model.references.push_back(AssetId::from(handle));
+
         return handle;
     };
+
     try
     {
+        // Register textures
         std::vector<TextureHandle> textures;
-        textures.reserve(imported.textures.size());
-        for (auto& texture : imported.textures)
+        textures.reserve(prepared.textures.size());
+        for (auto& texture : prepared.textures)
         {
-            textures.push_back(own(assets.create(describe_texture(texture.texture),
-                                                 m_store.store(texture.texture))));
-            texture.texture = {};
+            textures.push_back(own(assets.create(std::move(texture.metadata), std::move(texture.source))));
         }
+
         auto resolve_texture = [&](uint32_t index)
-        {
-            return index == invalid_imported_index ? TextureHandle{} : textures.at(index);
-        };
+        { return index == invalid_imported_index ? TextureHandle{} : textures.at(index); };
+
+        // Register materials
         std::vector<MaterialHandle<PbrOpaqueMaterial>> materials;
-        materials.reserve(imported.materials.size());
-        for (const auto& source : imported.materials)
+        materials.reserve(prepared.materials.size());
+        for (const auto& source : prepared.materials)
         {
             OpaqueMaterial opaque{};
             opaque.base_color_factor = source.base_color_factor;
             opaque.base_color_texture = resolve_texture(source.base_color_texture);
+
             opaque.alpha_mask = source.alpha_mask;
             opaque.alpha_cutoff = source.alpha_cutoff;
+
             PbrOpaqueMaterial material{};
             material.opaque_material = own(assets.create(opaque));
             material.metallic_factor = source.metallic_factor;
@@ -87,40 +153,62 @@ ModelHandle ModelSystem::load(const std::filesystem::path& path)
             material.normal_texture = resolve_texture(source.normal_texture);
             material.occlusion_texture = resolve_texture(source.occlusion_texture);
             material.emissive_texture = resolve_texture(source.emissive_texture);
+
             materials.push_back(own(assets.create(material)));
         }
-        model.meshes.reserve(imported.meshes.size());
-        for (auto& mesh : imported.meshes)
+
+        // Register meshes
+
+        model.meshes.reserve(prepared.meshes.size());
+
+        for (auto& mesh : prepared.meshes)
         {
             LoadedMesh loaded;
+
             loaded.name = std::move(mesh.name);
+
             loaded.primitives.reserve(mesh.primitives.size());
+
             for (auto& primitive : mesh.primitives)
             {
-                auto material = materials.at(primitive.material);
-                auto handle = own(assets.create(describe_mesh(primitive.mesh),
-                                                m_store.store(primitive.mesh), {loaded.name}));
+                const auto material = materials.at(primitive.material);
+
+                const auto handle =
+                    own(assets.create(std::move(primitive.metadata), std::move(primitive.source), {loaded.name}));
+
                 loaded.primitives.push_back({handle, material});
-                primitive.mesh = {};
             }
+
             model.meshes.push_back(std::move(loaded));
         }
+
+        // Register the loaded model
+
         uint32_t index;
+
         if (!m_free_indices.empty())
         {
             index = m_free_indices.back();
+
             m_free_indices.pop_back();
         }
         else
         {
             if (m_models.size() >= std::numeric_limits<uint32_t>::max())
+            {
                 throw std::overflow_error("Model registry exhausted");
+            }
+
             index = static_cast<uint32_t>(m_models.size());
+
             m_models.emplace_back();
         }
+
         auto& slot = m_models[index];
+
         slot.model = std::move(model);
         slot.occupied = true;
+
         return {index, slot.generation};
     }
     catch (...)
@@ -130,6 +218,7 @@ ModelHandle ModelSystem::load(const std::filesystem::path& path)
             assets.release(*it);
             assets.destroy(*it);
         }
+
         throw;
     }
 }

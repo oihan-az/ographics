@@ -12,6 +12,8 @@
 #include <GLFW/glfw3.h>
 
 #include <stdexcept>
+#include <algorithm>
+#include <limits>
 
 #ifdef _WIN32
 #include "backends/win32/window_chrome.hpp"
@@ -22,11 +24,34 @@ namespace oplatform
 
 Window::Window(const WindowDesc& desc) : m_impl(std::make_unique<Impl>())
 {
-    // Don't create OpenGL context
+    if (desc.width == 0 || desc.height == 0 || desc.width > static_cast<uint32_t>(std::numeric_limits<int>::max()) ||
+        desc.height > static_cast<uint32_t>(std::numeric_limits<int>::max()))
+    {
+        throw std::invalid_argument("Invalid window dimensions");
+    }
+
+    if (desc.custom_title_bar && !desc.decorated && !desc.fullscreen)
+    {
+        throw std::invalid_argument("Custom title bar requires a decorated window");
+    }
+
+    // Window hints persist between GLFW window creations
+
+    glfwDefaultWindowHints();
+
+    // Don't create an OpenGL context
+
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_RESIZABLE, desc.resizable ? GLFW_TRUE : GLFW_FALSE);
+    glfwWindowHint(GLFW_DECORATED, desc.decorated ? GLFW_TRUE : GLFW_FALSE);
+    glfwWindowHint(GLFW_FLOATING, desc.floating ? GLFW_TRUE : GLFW_FALSE);
+
+    // Configure the window before making it visible
+
+    glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
 
     GLFWmonitor* monitor = nullptr;
+
     if (desc.fullscreen)
     {
         monitor = glfwGetPrimaryMonitor();
@@ -34,34 +59,34 @@ Window::Window(const WindowDesc& desc) : m_impl(std::make_unique<Impl>())
 
     OPLATFORM_LOG("Creating GLFW window");
 
-    // Create the GLFW window
     m_impl->m_handle = glfwCreateWindow(static_cast<int>(desc.width), static_cast<int>(desc.height), desc.title.c_str(),
-                                       monitor, nullptr);
+                                        monitor, nullptr);
 
-    // Check window creation
     if (!m_impl->m_handle)
     {
         OPLATFORM_LOG_ERROR("Failed to create GLFW window");
+
         throw std::runtime_error("Failed to create window.");
     }
 
-#ifdef _WIN32
-    if (desc.custom_title_bar && !desc.fullscreen)
+    if (!desc.fullscreen)
     {
-        m_impl->m_custom_title_bar = win32::install_custom_title_bar(m_impl->m_handle, m_impl->m_chrome);
+        set_custom_title_bar(desc.custom_title_bar);
 
-        if (!m_impl->m_custom_title_bar)
+        if (desc.centered)
         {
-            OPLATFORM_LOG_ERROR("Failed to install custom title bar");
+            center();
+        }
+
+        if (desc.visible)
+        {
+            show();
         }
     }
-#endif
+
+    update_size();
 
     OPLATFORM_LOG("GLFW window created");
-
-    // Save window data
-    m_impl->m_width = desc.width;
-    m_impl->m_height = desc.height;
 }
 
 Window::~Window()
@@ -83,12 +108,7 @@ void Window::poll_events()
 {
     glfwPollEvents();
 
-    // Update the window size
-    int width = 0;
-    int height = 0;
-    glfwGetWindowSize(m_impl->m_handle, &width, &height);
-    m_impl->m_width = static_cast<uint32_t>(width);
-    m_impl->m_height = static_cast<uint32_t>(height);
+    update_size();
 }
 
 bool Window::should_close() const
@@ -155,6 +175,155 @@ TitleBarButtonState Window::title_bar_maximize_button_state() const
 #endif
 
     return TitleBarButtonState::Normal;
+}
+
+void Window::set_custom_title_bar(bool enabled)
+{
+#ifdef _WIN32
+
+    if (m_impl->m_custom_title_bar == enabled)
+        return;
+
+    if (enabled)
+    {
+        m_impl->m_chrome = {};
+
+        m_impl->m_custom_title_bar = win32::install_custom_title_bar(m_impl->m_handle, m_impl->m_chrome);
+
+        if (!m_impl->m_custom_title_bar)
+        {
+            OPLATFORM_LOG_ERROR("Failed to install custom title bar");
+        }
+    }
+    else
+    {
+        if (win32::uninstall_custom_title_bar(m_impl->m_handle, m_impl->m_chrome))
+        {
+            m_impl->m_custom_title_bar = false;
+        }
+        else
+        {
+            OPLATFORM_LOG_ERROR("Failed to uninstall custom title bar");
+        }
+    }
+
+#else
+
+    (void)enabled;
+
+#endif
+}
+
+void Window::update_size()
+{
+    int width = 0;
+    int height = 0;
+    glfwGetWindowSize(m_impl->m_handle, &width, &height);
+
+    m_impl->m_width = static_cast<uint32_t>(std::max(0, width));
+    m_impl->m_height = static_cast<uint32_t>(std::max(0, height));
+}
+
+void Window::configure(const WindowConfig& config)
+{
+    if (glfwGetWindowMonitor(m_impl->m_handle))
+    {
+        throw std::logic_error("Runtime configuration requires a windowed window");
+    }
+
+    if (config.width == 0 || config.height == 0 ||
+        config.width > static_cast<uint32_t>(std::numeric_limits<int>::max()) ||
+        config.height > static_cast<uint32_t>(std::numeric_limits<int>::max()))
+    {
+        throw std::invalid_argument("Invalid window dimensions");
+    }
+
+    if (config.custom_title_bar && !config.decorated)
+    {
+        throw std::invalid_argument("Custom title bar requires a decorated window");
+    }
+
+    GLFWwindow* window = m_impl->m_handle;
+
+    // Restore the window before changing its dimensions
+
+    if (glfwGetWindowAttrib(window, GLFW_MAXIMIZED) || glfwGetWindowAttrib(window, GLFW_ICONIFIED))
+    {
+        glfwRestoreWindow(window);
+    }
+
+    // Remove custom chrome while modifying native
+    // window decorations and dimensions
+
+    set_custom_title_bar(false);
+
+    if (m_impl->m_custom_title_bar)
+    {
+        throw std::runtime_error("Failed to remove existing custom title bar");
+    }
+
+    // Window properties
+
+    glfwSetWindowTitle(window, config.title.c_str());
+
+    glfwSetWindowAttrib(window, GLFW_DECORATED, config.decorated ? GLFW_TRUE : GLFW_FALSE);
+
+    glfwSetWindowAttrib(window, GLFW_RESIZABLE, config.resizable ? GLFW_TRUE : GLFW_FALSE);
+
+    glfwSetWindowAttrib(window, GLFW_FLOATING, config.floating ? GLFW_TRUE : GLFW_FALSE);
+
+    // Set the client dimensions before installing
+    // the custom native window chrome
+
+    glfwSetWindowSize(window, static_cast<int>(config.width), static_cast<int>(config.height));
+
+    set_custom_title_bar(config.custom_title_bar);
+
+    update_size();
+}
+
+void Window::center()
+{
+    if (glfwGetWindowMonitor(m_impl->m_handle))
+        return;
+
+    GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+    if (!monitor)
+        return;
+
+    int monitor_x = 0;
+    int monitor_y = 0;
+
+    int monitor_width = 0;
+    int monitor_height = 0;
+
+    glfwGetMonitorWorkarea(monitor, &monitor_x, &monitor_y, &monitor_width, &monitor_height);
+
+    int window_width = 0;
+    int window_height = 0;
+
+    glfwGetWindowSize(m_impl->m_handle, &window_width, &window_height);
+
+    const int x = monitor_x + (monitor_width - window_width) / 2;
+
+    const int y = monitor_y + (monitor_height - window_height) / 2;
+
+    glfwSetWindowPos(m_impl->m_handle, x, y);
+}
+
+void Window::show()
+{
+    glfwShowWindow(m_impl->m_handle);
+}
+
+void Window::hide()
+{
+    glfwHideWindow(m_impl->m_handle);
+}
+
+bool Window::is_visible() const
+{
+    return glfwGetWindowAttrib(m_impl->m_handle, GLFW_VISIBLE) == GLFW_TRUE;
 }
 
 } // namespace oplatform
