@@ -122,3 +122,22 @@ include(
 ogfx_compile_shaders(
     omega_editor
 )
+
+target_precompile_headers(
+    omega_editor
+    PRIVATE
+        <imgui.h>
+
+        <cstdint>
+        <vector>
+        <array>
+        <memory>
+        <string>
+        <string_view>
+        <unordered_map>
+        <functional>
+        <optional>
+        <algorithm>
+        <cmath>
+        <utility>
+)

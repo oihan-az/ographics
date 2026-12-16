@@ -11,6 +11,29 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Compilation performance
+option(
+    OGRAPHICS_ENABLE_PARALLEL_COMPILATION
+    "Enable parallel compilation for Visual Studio builds"
+    ON
+)
+
+if(OGRAPHICS_ENABLE_PARALLEL_COMPILATION)
+    if(MSVC AND CMAKE_GENERATOR MATCHES "^Visual Studio")
+        add_compile_options(/MP)
+    endif()
+endif()
+
+option(
+    OGRAPHICS_ENABLE_PCH
+    "Enable precompiled headers"
+    ON
+)
+
+if(NOT OGRAPHICS_ENABLE_PCH)
+    set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
+endif()
+
 # Graphics API backend
 set(OGRAPHICS_API "VULKAN" CACHE STRING "Graphics API backend")
 

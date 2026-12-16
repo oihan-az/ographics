@@ -105,3 +105,15 @@ target_link_libraries(
     PRIVATE
         Vulkan::Vulkan
 )
+
+target_precompile_headers(
+    ogfx
+    PRIVATE
+        <vulkan/vulkan.h>
+
+        <cstdint>
+        <vector>
+        <string>
+        <memory>
+        <stdexcept>
+)

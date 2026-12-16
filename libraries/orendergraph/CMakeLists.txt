@@ -45,3 +45,18 @@ target_link_libraries(
     PUBLIC
         ogfx
 )
+
+target_precompile_headers(
+    orendergraph
+    PRIVATE
+        <cstdint>
+        <vector>
+        <memory>
+        <string>
+        <unordered_map>
+        <unordered_set>
+        <functional>
+        <optional>
+        <type_traits>
+        <algorithm>
+)

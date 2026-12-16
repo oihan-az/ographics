@@ -109,3 +109,22 @@ include(
 ogfx_compile_shaders(
     omega_engine
 )
+
+target_precompile_headers(
+    omega_engine
+    PRIVATE
+        <cstdint>
+        <vector>
+        <array>
+        <memory>
+        <string>
+        <unordered_map>
+        <unordered_set>
+        <functional>
+        <optional>
+        <algorithm>
+        <cmath>
+        <utility>
+        <type_traits>
+        <mutex>
+)

@@ -49,11 +49,6 @@ function(ogfx_compile_shaders TARGET)
         "${SHADER_DIR}/*.hlsl"
     )
 
-    file(GLOB_RECURSE SHADER_HEADERS
-        CONFIGURE_DEPENDS
-        "${SHADER_DIR}/*.hlsli"
-    )
-
     set(SHADER_OUTPUTS)
 
 
@@ -162,14 +157,26 @@ function(ogfx_compile_shaders TARGET)
             set(DXC_ENTRY_POINT_ARGS -E "${SHADER_ENTRY_POINT}")
         endif()
 
+        set(SHADER_DEPFILE "${SHADER_OUTPUT}.d")
+
         add_custom_command(
             OUTPUT
                 "${SHADER_OUTPUT}"
-
+        
             COMMAND
                 ${CMAKE_COMMAND} -E make_directory
                 "${SHADER_OUTPUT_DIR_ABSOLUTE}"
-
+        
+            COMMAND
+                "${DXC_EXECUTABLE}"
+                ${DXC_ARGUMENTS}
+                -T "${SHADER_PROFILE}"
+                ${DXC_ENTRY_POINT_ARGS}
+                -M
+                -MF "${SHADER_DEPFILE}"
+                -Fo "${SHADER_OUTPUT}"
+                "${SHADER_SOURCE}"
+        
             COMMAND
                 "${DXC_EXECUTABLE}"
                 ${DXC_ARGUMENTS}
@@ -177,14 +184,17 @@ function(ogfx_compile_shaders TARGET)
                 ${DXC_ENTRY_POINT_ARGS}
                 -Fo "${SHADER_OUTPUT}"
                 "${SHADER_SOURCE}"
-
+        
             DEPENDS
                 "${SHADER_SOURCE}"
-                ${SHADER_HEADERS}
-
+                "${DXC_EXECUTABLE}"
+        
+            DEPFILE
+                "${SHADER_DEPFILE}"
+        
             COMMENT
                 "Compiling ${SHADER_TYPE} HLSL shader: ${SHADER_RELATIVE}"
-
+        
             VERBATIM
         )
 
