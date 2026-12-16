@@ -28,6 +28,12 @@ enum class FrontFace
     Clockwise
 };
 
+enum class LineRasterizationMode
+{
+    Default,
+    RectangularSmooth
+};
+
 struct RasterizationStateDesc
 {
     bool depth_clamp_enable = false;
@@ -43,6 +49,7 @@ struct RasterizationStateDesc
     float depth_bias_slope_factor = 0.0f;
 
     float line_width = 1.0f;
+    LineRasterizationMode line_rasterization_mode = LineRasterizationMode::Default;
 };
 
 } // namespace ogfx

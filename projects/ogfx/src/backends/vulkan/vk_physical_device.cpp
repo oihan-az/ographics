@@ -2,6 +2,7 @@
 #include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_physical_device.hpp"
+#include "vk_line_rasterization.hpp"
 
 #include <cstring>
 #include <stdexcept>
@@ -158,6 +159,11 @@ bool PhysicalDevice::supports_non_solid_fill() const
     VkPhysicalDeviceFeatures features{};
     vkGetPhysicalDeviceFeatures(m_impl->m_physical_device, &features);
     return features.fillModeNonSolid == VK_TRUE;
+}
+
+bool PhysicalDevice::supports_smooth_lines() const
+{
+    return smooth_line_extension(m_impl->m_physical_device) != nullptr;
 }
 
 MemoryInfo PhysicalDevice::memory_info() const

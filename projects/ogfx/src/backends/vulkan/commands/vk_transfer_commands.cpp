@@ -264,7 +264,8 @@ void CommandBuffer::blit_image(const ImageBlitInfo& info)
 
     vkCmdBlitImage(m_impl->m_command_buffer, vulkan::VulkanAccess::image(*info.src_image),
                    VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, vulkan::VulkanAccess::image(*info.dst_image),
-                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, VK_FILTER_NEAREST);
+                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region,
+                   info.filter == BlitFilter::Linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
 
     OGFX_LOG("Recorded Vulkan image-to-image blit:");
 

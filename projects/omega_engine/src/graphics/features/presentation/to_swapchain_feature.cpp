@@ -120,6 +120,7 @@ void ToSwapchain::add_blit_node(orendergraph::RenderGraph& rg)
             desc.dst_height = swapchain.height();
             desc.depth = 1;
             desc.array_layer_count = 1;
+            desc.filter = ogfx::BlitFilter::Linear;
 
             rg.read(m_desc.image, ogfx::ImageState::TransferSrc);
             for (const auto& image : m_swapchain_images)

@@ -36,6 +36,7 @@ template <> struct NodeExecute<BlitContext>
 
         info.depth = desc.depth;
         info.array_layer_count = desc.array_layer_count;
+        info.filter = desc.filter;
 
         cmd.blit_image(info);
     }

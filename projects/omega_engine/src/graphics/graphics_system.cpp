@@ -27,6 +27,8 @@ ogfx::DeviceFeature scene_device_features(const ogfx::PhysicalDevice& physical_d
     auto features = ogfx::DeviceFeature::DescriptorIndexing;
     if (physical_device.supports_non_solid_fill())
         features |= ogfx::DeviceFeature::NonSolidFill;
+    if (physical_device.supports_smooth_lines())
+        features |= ogfx::DeviceFeature::SmoothLines;
     return features;
 }
 

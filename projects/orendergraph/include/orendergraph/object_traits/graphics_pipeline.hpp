@@ -74,7 +74,8 @@ template <> struct ObjectTraits<ogfx::GraphicsPipeline>
                lhs.depth_bias_enable == rhs.depth_bias_enable &&
                lhs.depth_bias_constant_factor == rhs.depth_bias_constant_factor &&
                lhs.depth_bias_clamp == rhs.depth_bias_clamp &&
-               lhs.depth_bias_slope_factor == rhs.depth_bias_slope_factor && lhs.line_width == rhs.line_width;
+               lhs.depth_bias_slope_factor == rhs.depth_bias_slope_factor && lhs.line_width == rhs.line_width &&
+               lhs.line_rasterization_mode == rhs.line_rasterization_mode;
     }
 
     static bool matches_multisampling(const ogfx::MultisampleStateDesc& lhs, const ogfx::MultisampleStateDesc& rhs)

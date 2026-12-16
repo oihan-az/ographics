@@ -64,6 +64,12 @@ struct ImageToImageCopyInfo
     uint32_t array_layer_count = 1;
 };
 
+enum class BlitFilter
+{
+    Nearest,
+    Linear
+};
+
 struct ImageBlitInfo
 {
     const Image* src_image = nullptr;
@@ -91,6 +97,7 @@ struct ImageBlitInfo
 
     uint32_t depth = 1;
     uint32_t array_layer_count = 1;
+    BlitFilter filter = BlitFilter::Nearest;
 };
 
 struct ImageClearInfo

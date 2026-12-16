@@ -1,5 +1,6 @@
 #include <debug.hpp>
 #include <ogfx/enum_string.hpp>
+#include <ogfx/device.hpp>
 #include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_graphics_pipeline.hpp"
@@ -193,6 +194,16 @@ GraphicsPipeline::GraphicsPipeline(const Device& device, const GraphicsPipelineD
     rasterization.depthBiasSlopeFactor = desc.rasterization.depth_bias_slope_factor;
 
     rasterization.lineWidth = desc.rasterization.line_width;
+
+    VkPipelineRasterizationLineStateCreateInfoEXT line_state{};
+    if (desc.rasterization.line_rasterization_mode == LineRasterizationMode::RectangularSmooth)
+    {
+        if (!has_flag(device.enabled_features(), DeviceFeature::SmoothLines))
+            throw std::invalid_argument("Smooth line rasterization is not enabled");
+        line_state.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_LINE_STATE_CREATE_INFO_EXT;
+        line_state.lineRasterizationMode = VK_LINE_RASTERIZATION_MODE_RECTANGULAR_SMOOTH_EXT;
+        rasterization.pNext = &line_state;
+    }
 
     // Multisample
     OGFX_LOG("Creating multisampling state:");

@@ -4,6 +4,7 @@
 #include <orendergraph/resource_handle.hpp>
 
 #include <ogfx/image.hpp>
+#include <ogfx/commands/transfer_commands.hpp>
 
 #include <cstdint>
 #include <vector>
@@ -37,6 +38,7 @@ struct BlitContext
 
         uint32_t depth = 1;
         uint32_t array_layer_count = 1;
+        ogfx::BlitFilter filter = ogfx::BlitFilter::Nearest;
     };
 
     void create(RenderGraph& graph, const Desc& desc);

@@ -2,6 +2,7 @@
 #include <ogfx/backends/vulkan/vulkan_access.hpp>
 
 #include "vk_device.hpp"
+#include "vk_line_rasterization.hpp"
 #include "vk_device_functions.hpp"
 
 #include <stdexcept>
@@ -251,6 +252,15 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
         ray_tracing_features.pNext = &acceleration_structure_features;
     }
 
+    const bool request_smooth_lines = has_flag(desc.features, DeviceFeature::SmoothLines);
+    const char* line_extension = request_smooth_lines ? smooth_line_extension(vk_physical_device) : nullptr;
+    if (request_smooth_lines && !line_extension)
+        throw std::runtime_error("Smooth line rasterization is not supported");
+
+    VkPhysicalDeviceLineRasterizationFeaturesEXT line_features{};
+    line_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_LINE_RASTERIZATION_FEATURES_EXT;
+    line_features.smoothLines = request_smooth_lines ? VK_TRUE : VK_FALSE;
+
     // Main feature chain
     VkPhysicalDeviceFeatures2 enabled_features{};
     enabled_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
@@ -262,8 +272,16 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
         enabled_features.pNext = &enabled12;
     }
 
+    if (request_smooth_lines)
+    {
+        line_features.pNext = enabled_features.pNext;
+        enabled_features.pNext = &line_features;
+    }
+
     // Extensions
     std::vector<const char*> extensions;
+    if (line_extension)
+        extensions.push_back(line_extension);
 
     if (request_present)
     {

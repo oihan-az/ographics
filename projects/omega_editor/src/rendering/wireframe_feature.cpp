@@ -272,6 +272,19 @@ ogfx::GraphicsPipeline* WireframeRenderFeature::get_pipeline(orendergraph::Rende
         pipeline_desc.depth_stencil.depth_write_enable = false;
         pipeline_desc.depth_stencil.depth_compare_op = ogfx::CompareOp::LessOrEqual;
         pipeline_desc.color_blend.attachments[0].write_mask = ogfx::ColorComponent::All;
+
+        if (ogfx::has_flag(m_desc.graphics.device().enabled_features(), ogfx::DeviceFeature::SmoothLines))
+        {
+            pipeline_desc.rasterization.line_rasterization_mode = ogfx::LineRasterizationMode::RectangularSmooth;
+            auto& blend = pipeline_desc.color_blend.attachments[0];
+            blend.blend_enable = true;
+            blend.source_color_factor = ogfx::BlendFactor::SourceAlpha;
+            blend.destination_color_factor = ogfx::BlendFactor::OneMinusSourceAlpha;
+            blend.color_op = ogfx::BlendOp::Add;
+            blend.source_alpha_factor = ogfx::BlendFactor::Zero;
+            blend.destination_alpha_factor = ogfx::BlendFactor::One;
+            blend.alpha_op = ogfx::BlendOp::Add;
+        }
     }
     auto* pipeline = rg.get_or_create_object<ogfx::GraphicsPipeline>(pipeline_desc);
     m_variants.push_back({input, wireframe, pipeline});

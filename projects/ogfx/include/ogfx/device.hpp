@@ -44,7 +44,8 @@ OGFX_BITMASK_ENUM(DeviceQueue, uint32_t, None = 0, Transfer = 1 << 0, Graphics =
                   Present = 1 << 3);
 
 OGFX_BITMASK_ENUM(DeviceFeature, uint32_t, None = 0, MultiDrawIndirect = 1 << 0, DrawIndirectFirstInstance = 1 << 1,
-                  SamplerAnisotropy = 1 << 2, RayTracing = 1 << 3, DescriptorIndexing = 1 << 4, NonSolidFill = 1 << 5);
+                  SamplerAnisotropy = 1 << 2, RayTracing = 1 << 3, DescriptorIndexing = 1 << 4, NonSolidFill = 1 << 5,
+                  SmoothLines = 1 << 6);
 
 struct DeviceDesc
 {
