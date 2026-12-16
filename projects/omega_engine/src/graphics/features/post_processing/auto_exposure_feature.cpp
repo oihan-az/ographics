@@ -1,4 +1,4 @@
-#include <omega/graphics/pipelines/raster_pipeline/features/auto_exposure_feature.hpp>
+#include <omega/graphics/features/post_processing/auto_exposure_feature.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/render_graph.hpp>

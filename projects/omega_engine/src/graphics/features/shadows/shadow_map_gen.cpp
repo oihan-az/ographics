@@ -1,4 +1,4 @@
-#include <omega/graphics/pipelines/raster_pipeline/features/shadow_map_gen.hpp>
+#include <omega/graphics/features/shadows/shadow_map_gen.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/node_context/raster_context.hpp>

@@ -1,4 +1,4 @@
-#include <omega/graphics/pipelines/raster_pipeline/features/skybox_feature.hpp>
+#include <omega/graphics/features/environment/skybox_feature.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/render_graph.hpp>

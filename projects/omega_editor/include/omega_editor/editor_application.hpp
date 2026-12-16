@@ -19,7 +19,7 @@ namespace omega_editor
 {
 
 class Editor;
-class UIPipeline;
+class EditorPipeline;
 
 class EditorApplication
 {
@@ -44,7 +44,7 @@ class EditorApplication
 
     std::unique_ptr<Editor> m_editor;
 
-    UIPipeline* m_pipeline = nullptr;
+    EditorPipeline* m_pipeline = nullptr;
 
     // Startup resources
     std::filesystem::path m_asset_directory;

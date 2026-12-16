@@ -1,0 +1,58 @@
+#ifndef OMEGA_EDITOR_EDITOR_PIPELINE_HPP
+#define OMEGA_EDITOR_EDITOR_PIPELINE_HPP
+
+#include <omega/graphics/assets/rendering/asset_prepared_pipeline.hpp>
+#include <omega/graphics/pipelines/scene_pipeline.hpp>
+
+#include <memory>
+
+namespace omega
+{
+class PlatformSystem;
+class ToSwapchain;
+struct RenderRegion;
+} // namespace omega
+
+namespace omega_editor
+{
+
+class ImGuiLayer;
+struct SelectionHighlightSettings;
+class HighlightDrawList;
+class SelectionHighlightFeature;
+
+struct EditorPipelineDesc
+{
+    omega::ScenePipelineDesc scene;
+    std::unique_ptr<omega::IScenePipeline> scene_pipeline;
+
+    ImGuiLayer& imgui_layer;
+    omega::PlatformSystem& platform;
+
+    const HighlightDrawList& highlight_draw_list;
+    const SelectionHighlightSettings& highlight_settings;
+};
+
+class EditorPipeline : public omega::AssetPreparedPipeline
+{
+  public:
+    using omega::AssetPreparedPipeline::AssetPreparedPipeline;
+
+    void setup(EditorPipelineDesc& desc);
+    void prepare(omega::AssetUsageContext& usage) override;
+    void update(const omega::SceneFrameContext& frame);
+    void set_viewport(const omega::RenderRegion& region);
+
+  private:
+    std::unique_ptr<omega::IScenePipeline> m_scene_pipeline;
+
+    omega::Entity m_camera{};
+    omega::CameraType m_camera_type{};
+
+    omega::ToSwapchain* m_to_swapchain = nullptr;
+    SelectionHighlightFeature* m_selection_highlight_feature = nullptr;
+};
+
+} // namespace omega_editor
+
+#endif // OMEGA_EDITOR_EDITOR_PIPELINE_HPP

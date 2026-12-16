@@ -6,8 +6,8 @@
 #include <omega_editor/rendering/static_light_data_feature.hpp>
 #include <omega_editor/rendering/empty_shadow_data_feature.hpp>
 #include <omega_editor/rendering/constant_cubemap_feature.hpp>
-#include <omega/graphics/pipelines/raster_pipeline/features/brdf_lut_gen.hpp>
-#include <omega/graphics/pipelines/raster_pipeline/features/pbr_opaque_feature.hpp>
+#include <omega/graphics/features/environment/brdf_lut_gen.hpp>
+#include <omega/graphics/features/geometry/pbr_opaque_feature.hpp>
 
 #include <omega/graphics/render_extent.hpp>
 #include <omega/graphics/render_view.hpp>

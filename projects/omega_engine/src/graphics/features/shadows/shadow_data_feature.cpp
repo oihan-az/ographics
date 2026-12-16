@@ -1,5 +1,5 @@
-#include <omega/graphics/pipelines/raster_pipeline/features/shadow_data_feature.hpp>
-#include <omega/graphics/pipelines/raster_pipeline/features/shadow_map_gen.hpp>
+#include <omega/graphics/features/shadows/shadow_data_feature.hpp>
+#include <omega/graphics/features/shadows/shadow_map_gen.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/render_graph.hpp>

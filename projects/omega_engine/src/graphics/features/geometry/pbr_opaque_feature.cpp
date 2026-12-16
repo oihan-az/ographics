@@ -1,4 +1,4 @@
-#include <omega/graphics/pipelines/raster_pipeline/features/pbr_opaque_feature.hpp>
+#include <omega/graphics/features/geometry/pbr_opaque_feature.hpp>
 
 #include <omega/graphics/resources/shadow_data_provider.hpp>
 #include <omega/graphics/resources/light_data_provider.hpp>

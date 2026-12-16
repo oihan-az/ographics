@@ -38,7 +38,7 @@ target_sources(
     PRIVATE
         "main.cpp"
         "src/editor.cpp"
-        "src/rendering/ui_pipeline.cpp"
+        "src/rendering/editor_pipeline.cpp"
         "src/rendering/ui_feature.cpp"
 
         "src/rendering/preview_pipeline.cpp"

@@ -1,4 +1,4 @@
-#include <omega/graphics/pipelines/raster_pipeline/features/light_data_feature.hpp>
+#include <omega/graphics/features/lighting/light_data_feature.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/render_graph.hpp>

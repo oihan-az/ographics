@@ -1,4 +1,4 @@
-#include <omega/graphics/pipelines/raster_pipeline/features/volumetric_fog_feature.hpp>
+#include <omega/graphics/features/volumetric/volumetric_fog_feature.hpp>
 #include <omega_editor/render_feature_editor/editors/volumetric_fog_editor.hpp>
 
 #include <omega_editor/ui/semantic_colors.hpp>

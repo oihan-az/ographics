@@ -3,7 +3,7 @@
 #include <omega_editor/editor.hpp>
 
 #include <omega_editor/rendering/splash_pipeline.hpp>
-#include <omega_editor/rendering/ui_pipeline.hpp>
+#include <omega_editor/rendering/editor_pipeline.hpp>
 
 #include <omega/core/loading/loading_executor.hpp>
 
@@ -19,8 +19,8 @@
 #include <omega/shadows/point_shadow.hpp>
 #include <omega/shadows/spot_shadow.hpp>
 
-#include <omega/graphics/pipelines/raster_pipeline/features/auto_exposure_feature.hpp>
-#include <omega/graphics/pipelines/raster_pipeline/features/to_swapchain_feature.hpp>
+#include <omega/graphics/pipelines/pbr_pipeline/pbr_pipeline.hpp>
+#include <omega/graphics/features/presentation/to_swapchain_feature.hpp>
 
 #include <ImGuizmo.h>
 #include <imgui.h>
@@ -396,28 +396,25 @@ void EditorApplication::initialize_editor_pipeline()
 
     auto& renderer = graphics.renderer();
 
-    UIPipelineDesc desc{m_editor->camera_viewport().camera().entity,
-                        m_editor->camera_viewport().camera().type,
+    EditorPipelineDesc desc{.scene = {.camera = m_editor->camera_viewport().camera().entity,
+                                      .camera_type = m_editor->camera_viewport().camera().type,
+                                      .atmosphere = m_directional_light,
+                                      .components = m_engine.components(),
+                                      .events = m_engine.events(),
+                                      .transforms = m_engine.transforms(),
+                                      .cameras = m_engine.cameras(),
+                                      .graphics = graphics},
+                            .scene_pipeline = std::make_unique<omega::PbrPipeline>(),
+                            .imgui_layer = m_imgui_layer,
+                            .platform = m_engine.platform(),
+                            .highlight_draw_list = m_editor->highlight_draw_list(),
+                            .highlight_settings = m_editor->highlight_settings()};
 
-                        m_directional_light,
-
-                        m_imgui_layer,
-
-                        m_engine.components(),
-                        m_engine.events(),
-                        m_engine.transforms(),
-                        m_engine.cameras(),
-                        m_engine.platform(),
-                        graphics,
-
-                        m_editor->highlight_draw_list(),
-                        m_editor->highlight_settings()};
-
-    m_pipeline = &renderer.create_pipeline<UIPipeline>();
+    m_pipeline = &renderer.create_pipeline<EditorPipeline>();
 
     renderer.set_active_pipeline(0);
 
-    renderer.setup<UIPipeline>(desc);
+    renderer.setup<EditorPipeline>(desc);
 
     renderer.compile();
 
@@ -506,8 +503,6 @@ void EditorApplication::run_editor()
 
         previous_frame_time = current_frame_time;
 
-        m_pipeline->m_auto_exposure_feature->set_delta_time(delta_time);
-
         m_engine.update();
 
         {
@@ -519,12 +514,8 @@ void EditorApplication::run_editor()
 
             m_editor->render();
 
-            if (m_editor->camera_changed())
-            {
-                const auto& camera = m_editor->camera_viewport().camera();
-
-                m_pipeline->set_camera(camera.entity, camera.type);
-            }
+            const auto& camera = m_editor->camera_viewport().camera();
+            m_pipeline->update({camera.entity, camera.type, delta_time});
 
             m_imgui_layer.end_frame();
 

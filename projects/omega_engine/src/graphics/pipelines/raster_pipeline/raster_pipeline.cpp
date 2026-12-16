@@ -1,6 +1,6 @@
 #include <omega/graphics/pipelines/raster_pipeline/raster_pipeline.hpp>
-#include <omega/graphics/pipelines/raster_pipeline/features/pbr_opaque_feature.hpp>
-#include <omega/graphics/pipelines/raster_pipeline/features/to_swapchain_feature.hpp>
+#include <omega/graphics/features/geometry/pbr_opaque_feature.hpp>
+#include <omega/graphics/features/presentation/to_swapchain_feature.hpp>
 #include <omega/graphics/graphics_system.hpp>
 
 namespace omega

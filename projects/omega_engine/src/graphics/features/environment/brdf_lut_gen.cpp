@@ -1,4 +1,4 @@
-#include <omega/graphics/pipelines/raster_pipeline/features/brdf_lut_gen.hpp>
+#include <omega/graphics/features/environment/brdf_lut_gen.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/render_graph.hpp>

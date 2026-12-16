@@ -1,4 +1,4 @@
-#include <omega/graphics/pipelines/raster_pipeline/features/tone_mapping_feature.hpp>
+#include <omega/graphics/features/post_processing/tone_mapping_feature.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/render_graph.hpp>

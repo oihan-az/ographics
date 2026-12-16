@@ -1,7 +1,7 @@
 #include <omega_editor/render_feature_editor/editors/shadow_map_gen_editor.hpp>
 
 #include <omega/core/component/component_system.hpp>
-#include <omega/graphics/pipelines/raster_pipeline/features/shadow_map_gen.hpp>
+#include <omega/graphics/features/shadows/shadow_map_gen.hpp>
 #include <omega/shadows/directional_shadow.hpp>
 #include <omega/shadows/point_shadow.hpp>
 #include <omega/shadows/spot_shadow.hpp>

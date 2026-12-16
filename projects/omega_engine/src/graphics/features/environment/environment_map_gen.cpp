@@ -1,4 +1,4 @@
-#include <omega/graphics/pipelines/raster_pipeline/features/environment_map_gen.hpp>
+#include <omega/graphics/features/environment/environment_map_gen.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/render_graph.hpp>

@@ -75,20 +75,21 @@ target_sources(
         src/renderable/register_renderables.cpp
 
         src/graphics/pipelines/raster_pipeline/raster_pipeline.cpp
-        src/graphics/pipelines/raster_pipeline/features/pbr_opaque_feature.cpp
-        src/graphics/pipelines/raster_pipeline/features/to_swapchain_feature.cpp
-        src/graphics/pipelines/raster_pipeline/features/environment_map_gen.cpp
-        src/graphics/pipelines/raster_pipeline/features/skybox_feature.cpp
-        src/graphics/pipelines/raster_pipeline/features/dithering_feature.cpp
-        src/graphics/pipelines/raster_pipeline/features/environment_prefilter_feature.cpp
-        src/graphics/pipelines/raster_pipeline/features/brdf_lut_gen.cpp
-        src/graphics/pipelines/raster_pipeline/features/irradiance_map_gen.cpp
-        src/graphics/pipelines/raster_pipeline/features/tone_mapping_feature.cpp
-        src/graphics/pipelines/raster_pipeline/features/auto_exposure_feature.cpp
-        src/graphics/pipelines/raster_pipeline/features/shadow_map_gen.cpp
-        src/graphics/pipelines/raster_pipeline/features/light_data_feature.cpp
-        src/graphics/pipelines/raster_pipeline/features/shadow_data_feature.cpp
-        src/graphics/pipelines/raster_pipeline/features/volumetric_fog_feature.cpp
+        src/graphics/pipelines/pbr_pipeline/pbr_pipeline.cpp
+        src/graphics/features/geometry/pbr_opaque_feature.cpp
+        src/graphics/features/presentation/to_swapchain_feature.cpp
+        src/graphics/features/environment/environment_map_gen.cpp
+        src/graphics/features/environment/skybox_feature.cpp
+        src/graphics/features/post_processing/dithering_feature.cpp
+        src/graphics/features/environment/environment_prefilter_feature.cpp
+        src/graphics/features/environment/brdf_lut_gen.cpp
+        src/graphics/features/environment/irradiance_map_gen.cpp
+        src/graphics/features/post_processing/tone_mapping_feature.cpp
+        src/graphics/features/post_processing/auto_exposure_feature.cpp
+        src/graphics/features/shadows/shadow_map_gen.cpp
+        src/graphics/features/lighting/light_data_feature.cpp
+        src/graphics/features/shadows/shadow_data_feature.cpp
+        src/graphics/features/volumetric/volumetric_fog_feature.cpp
 
         src/graphics/resources/gpu_dynamic_buffer.cpp
 
