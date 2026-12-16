@@ -33,6 +33,6 @@ void log(LogLevel level, std::string_view message, std::string_view file, int li
 #define OPLATFORM_LOG_WARNING(message) ((void)0)
 #define OPLATFORM_LOG_ERROR(message) ((void)0)
 
-#endif
+#endif // OPLATFORM_ENABLE_LOGS
 
 #endif // OPLATFORM_DEBUG_HPP

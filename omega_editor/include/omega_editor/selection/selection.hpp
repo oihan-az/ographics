@@ -21,31 +21,17 @@ struct MaterialSelection
     bool operator==(const MaterialSelection&) const = default;
 };
 
-using Selection = std::variant<
-    std::monostate,
-    omega::Entity,
-    omega::TextureHandle,
-    MaterialSelection,
-    omega::MeshHandle,
-    omega::ModelHandle>;
+using Selection = std::variant<std::monostate, omega::Entity, omega::TextureHandle, MaterialSelection,
+                               omega::MeshHandle, omega::ModelHandle>;
 
 class EditorSelection
 {
   public:
-    const Selection& get() const
-    {
-        return m_selection;
-    }
+    const Selection& get() const { return m_selection; }
 
-    void set(Selection selection)
-    {
-        m_selection = std::move(selection);
-    }
+    void set(Selection selection) { m_selection = std::move(selection); }
 
-    void clear()
-    {
-        m_selection = std::monostate{};
-    }
+    void clear() { m_selection = std::monostate{}; }
 
   private:
     Selection m_selection;

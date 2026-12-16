@@ -138,7 +138,6 @@ void TextureAssetsPanel::render_toolbar(omega::TextureHandle selected)
     widgets::edit_asset_filter(m_filter);
 
     // Array texture preview layer
-
     const auto* data = m_assets.metadata(selected);
 
     if (!data || data->array_layers <= 1)
@@ -170,7 +169,7 @@ bool TextureAssetsPanel::select(omega::TextureHandle handle)
         return false;
 
     m_filter = widgets::AssetFilter::All;
-    
+
     m_browser.clear_search();
 
     m_selection.set(handle);
@@ -222,22 +221,19 @@ std::vector<widgets::AssetBrowserItem> TextureAssetsPanel::collect_assets() cons
 
             item.visible = widgets::matches_asset_filter(m_filter, info, scene);
 
-            item.cells = 
-            {
-                {dimensions},
+            item.cells = {{dimensions},
 
-                {std::to_string(asset.mip_levels)},
+                          {std::to_string(asset.mip_levels)},
 
-                {widgets::acquisition_state(scene.gpu), widgets::acquisition_color(scene.gpu)},
+                          {widgets::acquisition_state(scene.gpu), widgets::acquisition_color(scene.gpu)},
 
-                {widgets::gpu_asset_status(info, streaming), widgets::gpu_asset_color(info)},
+                          {widgets::gpu_asset_status(info, streaming), widgets::gpu_asset_color(info)},
 
-                {widgets::cpu_asset_state(info)},
+                          {widgets::cpu_asset_state(info)},
 
-                {editor.was_requested() ? "Yes" : "No"},
+                          {editor.was_requested() ? "Yes" : "No"},
 
-                {std::to_string(info.references)}
-            };
+                          {std::to_string(info.references)}};
 
             items.push_back(std::move(item));
         });

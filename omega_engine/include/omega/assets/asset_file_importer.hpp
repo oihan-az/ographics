@@ -54,4 +54,4 @@ class AssetFileImporter
 
 } // namespace omega
 
-#endif
+#endif // OMEGA_ASSET_FILE_IMPORTER_HPP

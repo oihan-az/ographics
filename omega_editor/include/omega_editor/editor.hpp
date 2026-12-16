@@ -185,8 +185,10 @@ class Editor
     MaterialInspector m_material_inspector{m_engine.graphics().assets()};
     ModelInspector m_model_inspector{m_models};
     EditorCameraInspector m_camera_inspector{m_engine, m_editor_camera_controls, m_component_editors};
-    InspectorPanel m_inspector_content{m_selection,      m_camera_entity,     m_entity_inspector,   m_camera_inspector, m_mesh_inspector, m_texture_inspector, m_material_inspector, m_model_inspector};
-    PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(), m_engine.graphics().gpu_memory_monitor(), m_engine.graphics().assets()};
+    InspectorPanel m_inspector_content{m_selection,      m_camera_entity,     m_entity_inspector,   m_camera_inspector,
+                                       m_mesh_inspector, m_texture_inspector, m_material_inspector, m_model_inspector};
+    PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(),
+                                           m_engine.graphics().gpu_memory_monitor(), m_engine.graphics().assets()};
     RenderFeaturesPanel m_render_features_content{m_render_feature_editors};
     MeshAssetsPanel m_mesh_assets_content{m_engine.graphics().assets(), m_selection};
     TextureAssetsPanel m_texture_assets_content{m_engine.graphics().assets(), m_selection};

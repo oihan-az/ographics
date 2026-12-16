@@ -55,7 +55,8 @@ VkResult CreateDebugUtilsMessengerEXT(VkInstance instance, const VkDebugUtilsMes
                                       const VkAllocationCallbacks* pAllocator,
                                       VkDebugUtilsMessengerEXT* pDebugMessenger)
 {
-    auto func = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT"));
+    auto func = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
+        vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT"));
     if (func != nullptr)
     {
         return func(instance, pCreateInfo, pAllocator, pDebugMessenger);
@@ -66,7 +67,8 @@ VkResult CreateDebugUtilsMessengerEXT(VkInstance instance, const VkDebugUtilsMes
 void DestroyDebugUtilsMessengerEXT(VkInstance instance, VkDebugUtilsMessengerEXT debugMessenger,
                                    const VkAllocationCallbacks* pAllocator)
 {
-    auto func = reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(vkGetInstanceProcAddr(instance, "vkDestroyDebugUtilsMessengerEXT"));
+    auto func = reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(
+        vkGetInstanceProcAddr(instance, "vkDestroyDebugUtilsMessengerEXT"));
     if (func != nullptr)
     {
         func(instance, debugMessenger, pAllocator);
@@ -77,8 +79,8 @@ void PopulateDebugMessengerCreateInfo(VkDebugUtilsMessengerCreateInfoEXT& create
 {
     createInfo = {};
     createInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
-    createInfo.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | 
-                                 VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
+    createInfo.messageSeverity =
+        VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
     createInfo.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT |
                              VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT |
                              VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
@@ -86,7 +88,6 @@ void PopulateDebugMessengerCreateInfo(VkDebugUtilsMessengerCreateInfoEXT& create
 }
 
 } // namespace
-
 
 namespace ogfx
 {
@@ -168,7 +169,8 @@ Instance::Instance(const InstanceDesc& desc) : m_impl(std::make_unique<Impl>())
     // Create the persistent debug messenger
     if (debug_enabled)
     {
-        if (CreateDebugUtilsMessengerEXT(m_impl->m_instance, &debugCreateInfo, nullptr, &m_impl->m_debug_messenger) != VK_SUCCESS)
+        if (CreateDebugUtilsMessengerEXT(m_impl->m_instance, &debugCreateInfo, nullptr, &m_impl->m_debug_messenger) !=
+            VK_SUCCESS)
         {
             OGFX_LOG_ERROR("Failed to set up debug messenger");
             throw std::runtime_error("Failed to set up debug messenger!");
@@ -202,7 +204,7 @@ Instance& Instance::operator=(Instance&&) noexcept = default;
     return reinterpret_cast<void*>(m_impl->m_instance);
 }
 
-std::vector<PhysicalDevice> Instance::enumerate_physical_devices() const 
+std::vector<PhysicalDevice> Instance::enumerate_physical_devices() const
 {
     uint32_t deviceCount = 0;
     vkEnumeratePhysicalDevices(m_impl->m_instance, &deviceCount, nullptr);
@@ -251,7 +253,7 @@ PhysicalDevice Instance::pick_physical_device(const std::vector<PhysicalDevice>&
 
     OGFX_LOG("Selected physical device: " + selectedDevice.m_desc.name);
 
-   auto impl = vulkan::VulkanAccess::create_physical_device();
+    auto impl = vulkan::VulkanAccess::create_physical_device();
     impl->m_physical_device = vulkan::VulkanAccess::physical_device(selectedDevice);
 
     return PhysicalDevice(selectedDevice.desc(), std::move(impl));

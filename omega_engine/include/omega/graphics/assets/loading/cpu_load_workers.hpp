@@ -36,10 +36,10 @@ class CpuLoadWorkers
     std::queue<std::function<void()>> m_jobs;
 
     // Keep this last so threads are joined before
-    // synchronization objects are destroyed.
+    // synchronization objects are destroyed
     std::vector<std::jthread> m_workers;
 };
 
 } // namespace omega::asset_detail
 
-#endif
+#endif // OMEGA_GRAPHICS_CPU_LOAD_WORKERS_HPP

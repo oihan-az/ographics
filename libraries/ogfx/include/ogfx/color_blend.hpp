@@ -44,14 +44,8 @@ enum class BlendOp
     Max
 };
 
-OGFX_BITMASK_ENUM(ColorComponent, uint32_t,
-    None = 0,
-    Red = 1u << 0,
-    Green = 1u << 1,
-    Blue = 1u << 2,
-    Alpha = 1u << 3,
-    All = Red | Green | Blue | Alpha
-);
+OGFX_BITMASK_ENUM(ColorComponent, uint32_t, None = 0, Red = 1u << 0, Green = 1u << 1, Blue = 1u << 2, Alpha = 1u << 3,
+                  All = Red | Green | Blue | Alpha);
 
 struct ColorBlendAttachmentDesc
 {

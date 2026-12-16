@@ -176,7 +176,8 @@ int main()
             pipeline_desc.to_swapchain_feature_desc.swapchain_images.resize(swapchain.image_count());
             for (uint32_t i = 0; i < swapchain.image_count(); i++)
             {
-                pipeline_desc.to_swapchain_feature_desc.swapchain_images[i] = registry.import_resource(&swapchain.image(i));
+                pipeline_desc.to_swapchain_feature_desc.swapchain_images[i] =
+                    registry.import_resource(&swapchain.image(i));
             }
 
             renderer.setup<RasterPipeline>(pipeline_desc);
@@ -203,13 +204,15 @@ int main()
         {
             ogfx::SubmitDesc submitDesc;
             submitDesc.command_buffers.push_back(&cmd);
-            submitDesc.wait_semaphores.push_back({frame.image_available.get(), ogfx::PipelineStage::ColorAttachmentOutput});
+            submitDesc.wait_semaphores.push_back(
+                {frame.image_available.get(), ogfx::PipelineStage::ColorAttachmentOutput});
             submitDesc.signal_semaphores.push_back(render_finished[acq_result.image_index].get());
             submitDesc.fence = frame.in_flight.get();
 
             graphicsQueue.submit(submitDesc);
 
-            ogfx::PresentResult presentResult = presentQueue.present(swapchain, acq_result.image_index, *render_finished[acq_result.image_index]);
+            ogfx::PresentResult presentResult =
+                presentQueue.present(swapchain, acq_result.image_index, *render_finished[acq_result.image_index]);
 
             current_frame = (current_frame + 1) % MAX_FRAMES_IN_FLIGHT;
         }

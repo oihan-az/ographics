@@ -128,7 +128,7 @@ VkDescriptorSetLayout& VulkanAccess::descriptor_set_layout(const ResourceSetLayo
     return resource_set_layout.m_impl->m_descriptor_set_layout;
 }
 
-VkDescriptorSet& VulkanAccess::descriptor_set(const ResourceSet& resource_set) 
+VkDescriptorSet& VulkanAccess::descriptor_set(const ResourceSet& resource_set)
 {
     return resource_set.m_impl->m_descriptor_set;
 }

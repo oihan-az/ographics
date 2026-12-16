@@ -37,16 +37,10 @@ struct Vertex
     float uv[2];
 };
 
-const std::vector<Vertex> vertices =
-{
-    {{ -1.0f, -1.0f, 0.0f }, { 0.0f, 1.0f }},
-    {{ -1.0f,  1.0f, 0.0f }, { 0.0f, 0.0f }},
-    {{  1.0f,  1.0f, 0.0f }, { 1.0f, 0.0f }},
+const std::vector<Vertex> vertices = {
+    {{-1.0f, -1.0f, 0.0f}, {0.0f, 1.0f}}, {{-1.0f, 1.0f, 0.0f}, {0.0f, 0.0f}}, {{1.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},
 
-    {{ -1.0f, -1.0f, 0.0f }, { 0.0f, 1.0f }},
-    {{  1.0f,  1.0f, 0.0f }, { 1.0f, 0.0f }},
-    {{  1.0f, -1.0f, 0.0f }, { 1.0f, 1.0f }}
-};
+    {{-1.0f, -1.0f, 0.0f}, {0.0f, 1.0f}}, {{1.0f, 1.0f, 0.0f}, {1.0f, 0.0f}},  {{1.0f, -1.0f, 0.0f}, {1.0f, 1.0f}}};
 
 std::vector<uint8_t> load_shader(const std::filesystem::path& path)
 {
@@ -133,11 +127,7 @@ int main()
 
     ogfx::Device device(physicalDevice, deviceDesc, &surface);
 
-
-
     std::array<Frame, MAX_FRAMES_IN_FLIGHT> frames;
-
-
 
     ogfx::SwapchainDesc swapchainDesc;
     swapchainDesc.width = window.width();
@@ -148,13 +138,7 @@ int main()
 
     ogfx::Swapchain swapchain(physicalDevice, device, surface, swapchainDesc);
 
-
-
-
     ogfx::ResourceAllocator resource_allocator(device);
-
-
-
 
     orendergraph::RenderGraph graph(physicalDevice, device, resource_allocator);
 
@@ -185,9 +169,6 @@ int main()
     sampler_desc.max_lod = 0.0f;
     auto sampler = graph.create_resource<ogfx::Sampler>(sampler_desc);
 
-
-
-
     ogfx::BufferDesc vertex_buffer_desc;
     vertex_buffer_desc.size = sizeof(Vertex) * vertices.size();
     vertex_buffer_desc.usage = ogfx::BufferUsage::Vertex;
@@ -204,9 +185,6 @@ int main()
 
     vertex_buffer.write(write_info);
 
-
-
-
     ogfx::DescriptorPoolDesc pool_desc;
     pool_desc.max_sets = 2;
     pool_desc.sizes = {{ogfx::ResourceType::StorageTexture, 1},
@@ -214,9 +192,6 @@ int main()
                        {ogfx::ResourceType::Sampler, 1}};
 
     resource_allocator.create_pool(pool_desc);
-
-
-
 
     const std::filesystem::path shader_dir = "shaders/";
     const std::filesystem::path compute_shader_path = shader_dir / ("texture_compute.comp." OGRAPHICS_SHADER_FORMAT);
@@ -241,9 +216,6 @@ int main()
     fragment_shader_desc.stage = ogfx::ShaderStage::Fragment;
     fragment_shader_desc.entry_point = "PSMain";
     fragment_shader_desc.bytecode = fragment_bytecode;
-
-
-
 
     ogfx::Queue& graphicsQueue = device.queue(ogfx::QueueType::Graphics);
     ogfx::Queue& presentQueue = device.queue(ogfx::QueueType::Present);
@@ -271,9 +243,6 @@ int main()
         render_finished.push_back(std::make_unique<ogfx::Semaphore>(device));
     }
 
-
-
-
     const auto start_time = std::chrono::steady_clock::now();
 
     constexpr uint32_t workgroup_size_x = 8;
@@ -282,8 +251,7 @@ int main()
     ogfx::AcquireResult acq_result;
     acq_result.image_index = 0;
 
-    auto compute_node = graph.add_node<orendergraph::ComputeContext>
-    (
+    auto compute_node = graph.add_node<orendergraph::ComputeContext>(
         "Generate texture",
         [&](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
         {
@@ -337,45 +305,44 @@ int main()
             desc.group_count_x = (texture_width + workgroup_size_x - 1) / workgroup_size_x;
             desc.group_count_y = (texture_height + workgroup_size_y - 1) / workgroup_size_y;
             desc.group_count_z = 1;
-        }
-    );
+        });
 
     compute_node->set_execute(
-    [&](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
-    {
-        orendergraph::ComputeContext& ctx = node.context();
-        orendergraph::ComputeContext::Desc& desc = node.descriptor();
+        [&](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
+            orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
+        {
+            orendergraph::ComputeContext& ctx = node.context();
+            orendergraph::ComputeContext::Desc& desc = node.descriptor();
 
-        const auto now = std::chrono::steady_clock::now();
-        const float elapsed_seconds = std::chrono::duration<float>(now - start_time).count();
+            const auto now = std::chrono::steady_clock::now();
+            const float elapsed_seconds = std::chrono::duration<float>(now - start_time).count();
 
-        ogfx::ResourceSetBindInfo compute_bind_info;
-        compute_bind_info.layout = ctx.pipeline_layout;
-        compute_bind_info.resource_set = ctx.resource_sets[0];
-        compute_bind_info.set_index = 0;
-        compute_bind_info.pipeline_type = ogfx::PipelineType::Compute;
+            ogfx::ResourceSetBindInfo compute_bind_info;
+            compute_bind_info.layout = ctx.pipeline_layout;
+            compute_bind_info.resource_set = ctx.resource_sets[0];
+            compute_bind_info.set_index = 0;
+            compute_bind_info.pipeline_type = ogfx::PipelineType::Compute;
 
-        cmd.bind_resource_set(compute_bind_info);
+            cmd.bind_resource_set(compute_bind_info);
 
-        ComputeConstants compute_constants;
-        compute_constants.width = texture_width;
-        compute_constants.height = texture_height;
-        compute_constants.t = elapsed_seconds;
+            ComputeConstants compute_constants;
+            compute_constants.width = texture_width;
+            compute_constants.height = texture_height;
+            compute_constants.t = elapsed_seconds;
 
-        ogfx::InlineConstantsInfo constants_info;
-        constants_info.layout = ctx.pipeline_layout;
-        constants_info.stages = ogfx::ShaderStageFlags::Compute;
-        constants_info.offset = 0;
-        constants_info.size = sizeof(ComputeConstants);
-        constants_info.data = &compute_constants;
+            ogfx::InlineConstantsInfo constants_info;
+            constants_info.layout = ctx.pipeline_layout;
+            constants_info.stages = ogfx::ShaderStageFlags::Compute;
+            constants_info.offset = 0;
+            constants_info.size = sizeof(ComputeConstants);
+            constants_info.data = &compute_constants;
 
-        cmd.set_inline_constants(constants_info);
+            cmd.set_inline_constants(constants_info);
 
-        cmd.dispatch({desc.group_count_x, desc.group_count_y, desc.group_count_z});
-    });
+            cmd.dispatch({desc.group_count_x, desc.group_count_y, desc.group_count_z});
+        });
 
-    auto raster_node = graph.add_node<orendergraph::RasterContext>
-    (
+    auto raster_node = graph.add_node<orendergraph::RasterContext>(
         "Textured",
         [&](orendergraph::RenderGraph& rg, orendergraph::RasterContext::Desc& desc)
         {
@@ -522,42 +489,43 @@ int main()
             desc.width = swapchainDesc.width;
             desc.height = swapchainDesc.height;
             desc.clear_values = {{.type = ogfx::ClearValueType::Color, .color = {0.0f, 0.0f, 0.0f, 1.0f}}};
-        }
-    );
+        });
 
     raster_node->set_pre_execute(
-    [&](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, orendergraph::RenderGraphNode<orendergraph::RasterContext>& node)
-    {
-        orendergraph::RasterContext::Desc& desc = node.descriptor();
-        desc.framebuffer_index = acq_result.image_index;
+        [&](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
+            orendergraph::RenderGraphNode<orendergraph::RasterContext>& node)
+        {
+            orendergraph::RasterContext::Desc& desc = node.descriptor();
+            desc.framebuffer_index = acq_result.image_index;
 
-        orendergraph::NodePreExecute<orendergraph::RasterContext>::execute(graph, cmd, *raster_node);
-    });
+            orendergraph::NodePreExecute<orendergraph::RasterContext>::execute(graph, cmd, *raster_node);
+        });
 
     raster_node->set_execute(
-    [&](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, orendergraph::RenderGraphNode<orendergraph::RasterContext>& node)
-    {
-        orendergraph::RasterContext& ctx = node.context();
+        [&](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
+            orendergraph::RenderGraphNode<orendergraph::RasterContext>& node)
+        {
+            orendergraph::RasterContext& ctx = node.context();
 
-        ogfx::ResourceSetBindInfo bind_info;
-        bind_info.layout = ctx.pipeline_layout;
-        bind_info.resource_set = ctx.resource_sets[0];
-        bind_info.set_index = 0;
-        bind_info.pipeline_type = ogfx::PipelineType::Graphics;
+            ogfx::ResourceSetBindInfo bind_info;
+            bind_info.layout = ctx.pipeline_layout;
+            bind_info.resource_set = ctx.resource_sets[0];
+            bind_info.set_index = 0;
+            bind_info.pipeline_type = ogfx::PipelineType::Graphics;
 
-        cmd.bind_resource_set(bind_info);
+            cmd.bind_resource_set(bind_info);
 
-        ogfx::VertexBufferBindInfo vertex_buffer_bind_info;
-        vertex_buffer_bind_info.buffer = &vertex_buffer;
-        vertex_buffer_bind_info.binding = 0;
-        vertex_buffer_bind_info.offset = 0;
-        cmd.bind_vertex_buffer(vertex_buffer_bind_info);
+            ogfx::VertexBufferBindInfo vertex_buffer_bind_info;
+            vertex_buffer_bind_info.buffer = &vertex_buffer;
+            vertex_buffer_bind_info.binding = 0;
+            vertex_buffer_bind_info.offset = 0;
+            cmd.bind_vertex_buffer(vertex_buffer_bind_info);
 
-        ogfx::DrawInfo draw_info;
-        draw_info.vertex_count = static_cast<uint32_t>(vertices.size());
-        cmd.draw(draw_info);
-    });
-    
+            ogfx::DrawInfo draw_info;
+            draw_info.vertex_count = static_cast<uint32_t>(vertices.size());
+            cmd.draw(draw_info);
+        });
+
     graph.compile();
 
     while (!window.should_close())
@@ -578,13 +546,15 @@ int main()
         {
             ogfx::SubmitDesc submitDesc;
             submitDesc.command_buffers.push_back(&cmd);
-            submitDesc.wait_semaphores.push_back({frame.image_available.get(), ogfx::PipelineStage::ColorAttachmentOutput});
+            submitDesc.wait_semaphores.push_back(
+                {frame.image_available.get(), ogfx::PipelineStage::ColorAttachmentOutput});
             submitDesc.signal_semaphores.push_back(render_finished[acq_result.image_index].get());
             submitDesc.fence = frame.in_flight.get();
 
             graphicsQueue.submit(submitDesc);
 
-            ogfx::PresentResult presentResult = presentQueue.present(swapchain, acq_result.image_index, *render_finished[acq_result.image_index]);
+            ogfx::PresentResult presentResult =
+                presentQueue.present(swapchain, acq_result.image_index, *render_finished[acq_result.image_index]);
 
             current_frame = (current_frame + 1) % MAX_FRAMES_IN_FLIGHT;
         }

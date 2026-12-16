@@ -17,7 +17,7 @@
 
 #ifdef _WIN32
 #include "backends/win32/window_chrome.hpp"
-#endif
+#endif // _WIN32
 
 namespace oplatform
 {
@@ -36,18 +36,15 @@ Window::Window(const WindowDesc& desc) : m_impl(std::make_unique<Impl>())
     }
 
     // Window hints persist between GLFW window creations
-
     glfwDefaultWindowHints();
 
     // Don't create an OpenGL context
-
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_RESIZABLE, desc.resizable ? GLFW_TRUE : GLFW_FALSE);
     glfwWindowHint(GLFW_DECORATED, desc.decorated ? GLFW_TRUE : GLFW_FALSE);
     glfwWindowHint(GLFW_FLOATING, desc.floating ? GLFW_TRUE : GLFW_FALSE);
 
     // Configure the window before making it visible
-
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
 
     GLFWmonitor* monitor = nullptr;
@@ -162,7 +159,7 @@ void Window::set_title_bar_regions(const TitleBarRegions& regions)
     m_impl->m_chrome.regions = regions;
 #else
     (void)regions;
-#endif
+#endif // _WIN32
 }
 
 TitleBarButtonState Window::title_bar_maximize_button_state() const
@@ -172,7 +169,7 @@ TitleBarButtonState Window::title_bar_maximize_button_state() const
     {
         return win32::maximize_button_state(m_impl->m_handle, m_impl->m_chrome);
     }
-#endif
+#endif // _WIN32
 
     return TitleBarButtonState::Normal;
 }
@@ -211,7 +208,7 @@ void Window::set_custom_title_bar(bool enabled)
 
     (void)enabled;
 
-#endif
+#endif // _WIN32
 }
 
 void Window::update_size()
@@ -246,7 +243,6 @@ void Window::configure(const WindowConfig& config)
     GLFWwindow* window = m_impl->m_handle;
 
     // Restore the window before changing its dimensions
-
     if (glfwGetWindowAttrib(window, GLFW_MAXIMIZED) || glfwGetWindowAttrib(window, GLFW_ICONIFIED))
     {
         glfwRestoreWindow(window);
@@ -254,7 +250,6 @@ void Window::configure(const WindowConfig& config)
 
     // Remove custom chrome while modifying native
     // window decorations and dimensions
-
     set_custom_title_bar(false);
 
     if (m_impl->m_custom_title_bar)
@@ -263,7 +258,6 @@ void Window::configure(const WindowConfig& config)
     }
 
     // Window properties
-
     glfwSetWindowTitle(window, config.title.c_str());
 
     glfwSetWindowAttrib(window, GLFW_DECORATED, config.decorated ? GLFW_TRUE : GLFW_FALSE);
@@ -274,7 +268,6 @@ void Window::configure(const WindowConfig& config)
 
     // Set the client dimensions before installing
     // the custom native window chrome
-
     glfwSetWindowSize(window, static_cast<int>(config.width), static_cast<int>(config.height));
 
     set_custom_title_bar(config.custom_title_bar);

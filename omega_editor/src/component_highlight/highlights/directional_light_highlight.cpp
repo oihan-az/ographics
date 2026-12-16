@@ -15,7 +15,6 @@ namespace omega_editor
 void highlight_directional_light(const omega::DirectionalLight&, ComponentHighlightContext& context)
 {
     // All dimensions are expressed in displayed pixels
-
     constexpr float sun_radius = 9.0f;
 
     constexpr float ray_start = 13.0f;
@@ -46,11 +45,9 @@ void highlight_directional_light(const omega::DirectionalLight&, ComponentHighli
     //
     // The axes represent one displayed pixel,
     // so the radius is expressed directly in pixels
-
     context.draw.circle(origin, pixel_right, pixel_up, sun_radius, context.color, 48);
 
     // Radial sun rays
-
     constexpr float tau = 2.0f * std::numbers::pi_v<float>;
 
     for (uint32_t i = 0; i < ray_count; ++i)
@@ -63,7 +60,6 @@ void highlight_directional_light(const omega::DirectionalLight&, ComponentHighli
     }
 
     // Actual world-space direction
-
     const omega::Vector3 direction = context.forward();
 
     const float direction_length_squared = glm::dot(direction, direction);

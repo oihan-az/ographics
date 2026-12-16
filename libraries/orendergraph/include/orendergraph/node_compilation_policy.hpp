@@ -6,8 +6,7 @@ namespace orendergraph
 
 class RenderGraph;
 
-template <typename TContext> 
-struct NodeCompile
+template <typename TContext> struct NodeCompile
 {
     static void compile(RenderGraph&, TContext&, const typename TContext::Desc&) {}
 };

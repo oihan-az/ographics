@@ -1,4 +1,3 @@
-
 #include <orendergraph/node_context/tlas_context.hpp>
 
 #include <orendergraph/render_graph_core.hpp>
@@ -17,7 +16,7 @@ void TLASContext::create(RenderGraph& graph, const Desc& desc)
 
 void TLASContext::create_instance_buffer(RenderGraph& graph, const Desc& desc)
 {
-    // The existing TLAS references the previous instance buffer.
+    // The existing TLAS references the previous instance buffer
     release_tlas(graph);
     release_instance_buffer(graph);
 

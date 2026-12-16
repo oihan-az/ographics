@@ -53,4 +53,4 @@ class ModelAssetsPanel : public PanelContent
 
 } // namespace omega_editor
 
-#endif
+#endif // OMEGA_EDITOR_MODEL_ASSETS_PANEL_HPP

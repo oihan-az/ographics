@@ -8,7 +8,7 @@
 #include <array>
 #include <vector>
 #include <optional>
- 
+
 namespace ogfx
 {
 

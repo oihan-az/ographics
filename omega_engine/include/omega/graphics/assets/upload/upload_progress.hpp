@@ -31,12 +31,9 @@ struct UploadChunk
     // Includes padding required by the GPU copy
     uint64_t transfer_bytes = 0;
 
-    explicit operator bool() const
-    {
-        return source_bytes != 0;
-    }
+    explicit operator bool() const { return source_bytes != 0; }
 };
 
 } // namespace omega::asset_detail
 
-#endif
+#endif // OMEGA_GRAPHICS_UPLOAD_PROGRESS_HPP

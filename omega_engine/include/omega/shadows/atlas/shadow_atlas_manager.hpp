@@ -19,10 +19,7 @@ struct ShadowAtlasRegionHandle
     ShadowAtlasPageHandle page;
     ShadowAtlasTileHandle tile;
 
-    bool is_valid() const
-    {
-        return page.is_valid() && tile.is_valid();
-    }
+    bool is_valid() const { return page.is_valid() && tile.is_valid(); }
 };
 
 struct ShadowAtlasPlacement

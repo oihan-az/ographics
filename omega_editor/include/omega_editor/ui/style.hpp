@@ -10,7 +10,7 @@ namespace omega_editor
 
 namespace Style
 {
-    void apply(ImGuiStyle& style);
+void apply(ImGuiStyle& style);
 
 } //  namespace Style
 

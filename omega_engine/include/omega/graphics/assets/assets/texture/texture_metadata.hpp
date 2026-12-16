@@ -23,20 +23,11 @@ struct TextureMetadata
     std::vector<size_t> upload_order;
     size_t base_subresource_count = 0;
 
-    bool requires_mip_generation() const
-    {
-        return subresources.size() != uint64_t(mip_levels) * array_layers;
-    }
+    bool requires_mip_generation() const { return subresources.size() != uint64_t(mip_levels) * array_layers; }
 
-    uint64_t region_size(size_t region) const
-    {
-        return subresources.at(region).bytes;
-    }
+    uint64_t region_size(size_t region) const { return subresources.at(region).bytes; }
 
-    size_t region_count() const
-    {
-        return subresources.size();
-    }
+    size_t region_count() const { return subresources.size(); }
 };
 
 TextureMetadata describe_texture(const TextureAsset&);
@@ -45,4 +36,4 @@ TextureViewDesc full_texture_view(const TextureMetadata&);
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_TEXTURE_METADATA_HPP
+#endif // OMEGA_GRAPHICS_ASSET_TEXTURE_METADATA_HPP

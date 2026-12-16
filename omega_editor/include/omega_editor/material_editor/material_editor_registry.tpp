@@ -2,7 +2,6 @@
 #ifndef OMEGA_EDITOR_MATERIAL_EDITOR_REGISTRY_TPP
 #define OMEGA_EDITOR_MATERIAL_EDITOR_REGISTRY_TPP
 
-
 #include <algorithm>
 #include <utility>
 #include <cstring>
@@ -18,7 +17,8 @@ void MaterialEditorRegistry::register_material(
     using Handle = omega::MaterialHandle<T>;
     const std::type_index type = typeid(Handle);
 
-    const auto existing = std::find_if(m_editors.begin(), m_editors.end(), [type](const MaterialEditor& editor) { return editor.type == type; });
+    const auto existing = std::find_if(m_editors.begin(), m_editors.end(),
+                                       [type](const MaterialEditor& editor) { return editor.type == type; });
     if (existing != m_editors.end())
         return;
 
@@ -42,7 +42,7 @@ void MaterialEditorRegistry::register_material(
 
     // Enumerate all materials of this type
     editor.enumerate = [preview = std::move(preview)](const omega::GraphicsAssetSystem& materials,
-                                                      
+
                                                       const MaterialAssetVisitor& visitor)
     {
         materials.for_each_material<T>(
@@ -71,7 +71,8 @@ void MaterialEditorRegistry::register_material(
     };
 
     // Recover the typed material and invoke its editor
-    editor.edit = [edit = std::move(edit)](const widgets::AssetBrowserKey& key, omega::GraphicsAssetSystem& materials, MaterialEditorContext& ctx)
+    editor.edit = [edit = std::move(edit)](const widgets::AssetBrowserKey& key, omega::GraphicsAssetSystem& materials,
+                                           MaterialEditorContext& ctx)
     {
         if (key.type != typeid(Handle) || !edit)
             return false;
@@ -93,7 +94,8 @@ void MaterialEditorRegistry::register_material(
 }
 
 template <typename T>
-std::optional<omega::MaterialHandle<T>> MaterialEditorRegistry::accept_drop(const omega::GraphicsAssetSystem& materials) const
+std::optional<omega::MaterialHandle<T>>
+MaterialEditorRegistry::accept_drop(const omega::GraphicsAssetSystem& materials) const
 {
     using Handle = omega::MaterialHandle<T>;
 
@@ -130,4 +132,4 @@ std::optional<omega::MaterialHandle<T>> MaterialEditorRegistry::accept_drop(cons
 
 } // namespace omega_editor
 
-#endif // OMEGA_EDITOR_MATERIAL_EDITOR_REGISTRY_TPP
+#endif // !defined(OMEGA_EDITOR_MATERIAL_EDITOR_REGISTRY_TPP)

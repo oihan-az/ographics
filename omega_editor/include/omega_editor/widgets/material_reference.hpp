@@ -54,10 +54,7 @@ bool edit_material_reference(const char* label, omega::MaterialHandle<T>& handle
     return edit_asset_reference(
         label, handle, presentation,
 
-        [&ctx]()
-        {
-            return ctx.editors.accept_drop<T>(ctx.assets);
-        },
+        [&ctx]() { return ctx.editors.accept_drop<T>(ctx.assets); },
 
         [&ctx](omega::MaterialHandle<T> selected)
         {

@@ -5,7 +5,7 @@
 #include <omega/core/math/angle.hpp>
 
 #include <omega/core/component/component_traits.hpp>
-#include <omega/transform/transform.hpp> 
+#include <omega/transform/transform.hpp>
 
 namespace omega
 {
@@ -20,8 +20,7 @@ struct SpotLight
     float outer_angle = radians(30.0f);
 };
 
-template<>
-struct ComponentTraits<SpotLight>
+template <> struct ComponentTraits<SpotLight>
 {
     using Dependencies = TypeList<Transform>;
 };

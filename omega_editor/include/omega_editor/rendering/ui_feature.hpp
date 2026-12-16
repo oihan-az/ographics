@@ -44,7 +44,7 @@ class ImGuiLayer;
 
 struct UIFeatureDesc
 {
-    // If empty, UIFeature imports the swapchain images itself.
+    // If empty, UIFeature imports the swapchain images itself
     std::vector<orendergraph::ResourceHandle<ogfx::Image>> m_swapchain_images;
 
     ImGuiLayer& imgui_layer;
@@ -64,10 +64,7 @@ class UIFeature : public orenderer::IRenderFeature
     void build(orenderer::RenderFeatureContext& ctx) override;
     void on_swapchain_recreated(orenderer::RenderFeatureContext& ctx) override;
 
-    orendergraph::RenderGraphNode<orendergraph::RasterContext>* GetNode()
-    {
-        return m_node;
-    }
+    orendergraph::RenderGraphNode<orendergraph::RasterContext>* GetNode() { return m_node; }
 
   private:
     UIFeatureDesc m_desc;

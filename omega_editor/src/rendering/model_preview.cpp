@@ -19,7 +19,7 @@ namespace
 
 bool extend_bounds(omega::MeshBounds& destination, const omega::MeshBounds& source, const omega::Matrix4& transform)
 {
-    // Transform every corner of the local-space AABB.
+    // Transform every corner of the local-space AABB
     for (unsigned corner = 0; corner < 8; ++corner)
     {
         const omega::Vector4 position{corner & 1 ? source.maximum[0] : source.minimum[0],
@@ -50,7 +50,8 @@ bool extend_bounds(omega::MeshBounds& destination, const omega::MeshBounds& sour
 
 } // namespace
 
-std::optional<ModelPreview> build_model_preview(const omega::LoadedModel& model, const omega::GraphicsAssetSystem& assets)
+std::optional<ModelPreview> build_model_preview(const omega::LoadedModel& model,
+                                                const omega::GraphicsAssetSystem& assets)
 {
     ModelPreview result;
 

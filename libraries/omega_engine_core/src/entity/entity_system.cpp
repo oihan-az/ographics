@@ -155,8 +155,7 @@ bool EntitySystem::is_alive(Entity entity) const
         return false;
 
     const EntitySlot& slot = m_entity_slots[entity.index];
-    return (slot.state == EntityState::Alive) &&
-            slot.generation == entity.generation;
+    return (slot.state == EntityState::Alive) && slot.generation == entity.generation;
 }
 
 bool EntitySystem::is_valid(Entity entity) const

@@ -10,4 +10,4 @@ using AssetConsumer = std::type_index;
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_CONSUMER_HPP
+#endif // OMEGA_GRAPHICS_ASSET_CONSUMER_HPP

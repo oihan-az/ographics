@@ -107,7 +107,8 @@ bool validate_texture_asset(const TextureAsset& asset)
     if (asset.mip_levels > max_mip_levels)
         return false;
 
-    const uint64_t expected_subresource_count = static_cast<uint64_t>(asset.mip_levels) * (asset.type == ogfx::ImageType::Image3D ? 1 : asset.array_layers);
+    const uint64_t expected_subresource_count =
+        static_cast<uint64_t>(asset.mip_levels) * (asset.type == ogfx::ImageType::Image3D ? 1 : asset.array_layers);
     if (asset.subresources.size() > expected_subresource_count)
         return false;
 
@@ -130,7 +131,8 @@ bool validate_texture_asset(const TextureAsset& asset)
 
         const uint32_t mip_width = mip_dimension(asset.width, subresource.mip_level);
         const uint32_t mip_height = mip_dimension(asset.height, subresource.mip_level);
-        const uint32_t mip_depth = asset.type == ogfx::ImageType::Image3D ? mip_dimension(asset.depth, subresource.mip_level) : 1;
+        const uint32_t mip_depth =
+            asset.type == ogfx::ImageType::Image3D ? mip_dimension(asset.depth, subresource.mip_level) : 1;
 
         uint64_t expected_size = 0;
         if (!calculate_subresource_size(mip_width, mip_height, mip_depth, format_info.bytes_per_pixel, expected_size))

@@ -4,8 +4,20 @@
 namespace omega
 {
 
-enum class ResidencyPolicy { OnDemand, KeepMinimum, Pinned };
-enum class AssetPriority { Background, Normal, Interactive, High, Critical };
+enum class ResidencyPolicy
+{
+    OnDemand,
+    KeepMinimum,
+    Pinned
+};
+enum class AssetPriority
+{
+    Background,
+    Normal,
+    Interactive,
+    High,
+    Critical
+};
 struct AssetRequest
 {
     AssetPriority priority = AssetPriority::Normal;
@@ -14,4 +26,4 @@ struct AssetRequest
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_REQUEST_HPP
+#endif // OMEGA_GRAPHICS_ASSET_REQUEST_HPP

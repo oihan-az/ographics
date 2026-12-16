@@ -16,7 +16,7 @@ template <> struct ObjectTraits<ogfx::Shader>
 {
     using DescType = ogfx::ShaderDesc;
 
-    static std::unique_ptr<ogfx::Shader> create(const ogfx::PhysicalDevice&, const ogfx::Device& device, 
+    static std::unique_ptr<ogfx::Shader> create(const ogfx::PhysicalDevice&, const ogfx::Device& device,
                                                 const DescType& desc)
     {
         return std::make_unique<ogfx::Shader>(device, desc);
@@ -24,9 +24,7 @@ template <> struct ObjectTraits<ogfx::Shader>
 
     static bool matches(const DescType& lhs, const DescType& rhs)
     {
-        return lhs.stage == rhs.stage &&
-               lhs.entry_point == rhs.entry_point &&
-               lhs.bytecode == rhs.bytecode;
+        return lhs.stage == rhs.stage && lhs.entry_point == rhs.entry_point && lhs.bytecode == rhs.bytecode;
     }
 };
 

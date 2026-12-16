@@ -8,7 +8,7 @@ namespace oplatform
 
 class Window;
 
-}
+} // namespace oplatform
 
 namespace omega_editor
 {

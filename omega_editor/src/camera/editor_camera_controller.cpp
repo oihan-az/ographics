@@ -70,7 +70,7 @@ void EditorCameraController::update(float delta_time, const CameraViewport& view
     bool transform_changed = false;
 
     const bool can_focus = m_mode == CameraNavigationMode::None && contains(viewport.rect(), io.MousePos) &&
-                                     !io.WantTextInput && !ImGui::IsAnyItemActive();
+                           !io.WantTextInput && !ImGui::IsAnyItemActive();
 
     if (can_focus && ImGui::IsKeyPressed(controls.focus, false))
     {
@@ -343,7 +343,8 @@ bool EditorCameraController::update_pan(omega::Transform& transform, const Camer
     }
 
     const float units_per_pixel = visible_height / viewport_height * controls.pan_sensitivity;
-    const omega::Vector3 movement = -camera_right(transform) * delta.x * units_per_pixel + camera_up(transform) * delta.y * units_per_pixel;
+    const omega::Vector3 movement =
+        -camera_right(transform) * delta.x * units_per_pixel + camera_up(transform) * delta.y * units_per_pixel;
 
     transform.position += movement;
     m_pivot += movement;
@@ -406,7 +407,7 @@ bool EditorCameraController::update_dolly(omega::Transform& transform, const Cam
 
     components.mark_dirty<omega::OrthogonalCamera>(selection.entity);
 
-    // Refresh the cached projection for the current frame.
+    // Refresh the cached projection for the current frame
     engine.cameras().invalidate(selection.entity, omega::CameraType::Orthographic);
 
     return false;

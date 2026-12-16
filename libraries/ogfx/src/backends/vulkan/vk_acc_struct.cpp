@@ -99,7 +99,8 @@ void AccelerationStructure::create(const PhysicalDevice& physical_device, const 
     create_info.size = sizes.accelerationStructureSize;
     create_info.type = type;
 
-    const VkResult result = vkCreateAccelerationStructureKHR(m_impl->m_device, &create_info, nullptr, &m_impl->m_acceleration_structure);
+    const VkResult result =
+        vkCreateAccelerationStructureKHR(m_impl->m_device, &create_info, nullptr, &m_impl->m_acceleration_structure);
 
     if (result != VK_SUCCESS)
     {
@@ -205,8 +206,7 @@ uint64_t TLAS::instance_size()
     return sizeof(VkAccelerationStructureInstanceKHR);
 }
 
-void TLAS::write_instances_to_buffer(const std::vector<AccelerationStructureInstance>& instances,
-                                                      Buffer& output_buffer)
+void TLAS::write_instances_to_buffer(const std::vector<AccelerationStructureInstance>& instances, Buffer& output_buffer)
 {
     if (instances.empty())
     {

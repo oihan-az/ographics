@@ -44,4 +44,4 @@ struct BlitContext
 
 } // namespace orendergraph
 
-#endif // ORENDERGRAPH_CONTEXT_TLAS_HPP
+#endif // ORENDERGRAPH_CONTEXT_BLIT_HPP

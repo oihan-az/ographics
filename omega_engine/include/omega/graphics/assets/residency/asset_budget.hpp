@@ -33,4 +33,4 @@ struct AssetMemoryStats
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_BUDGET_HPP
+#endif // OMEGA_GRAPHICS_ASSET_BUDGET_HPP

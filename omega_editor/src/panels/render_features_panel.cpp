@@ -43,7 +43,7 @@ void RenderFeaturesPanel::render()
     std::size_t feature_count = 0;
     std::size_t editable_count = 0;
 
-    // Collect overview statistics.
+    // Collect overview statistics
     for (const auto& feature : features)
     {
         if (!feature)

@@ -15,7 +15,8 @@ using asset_detail::mul;
 
 MeshMetadata describe_mesh(const MeshAsset& asset)
 {
-    if (!validate_mesh_asset(asset) || asset.vertex_input.bindings.empty() || asset.indices.size() > std::numeric_limits<uint32_t>::max())
+    if (!validate_mesh_asset(asset) || asset.vertex_input.bindings.empty() ||
+        asset.indices.size() > std::numeric_limits<uint32_t>::max())
         throw std::invalid_argument("Invalid mesh payload");
 
     MeshMetadata result{asset.vertex_input, asset.vertex_count, static_cast<uint32_t>(asset.indices.size()), 0, {}};
@@ -27,16 +28,16 @@ MeshMetadata describe_mesh(const MeshAsset& asset)
     }
 
     // Current standard vertex layout uses location zero for position. For
-    // arbitrary layouts, bounds may be supplied by the importer instead.
+    // arbitrary layouts, bounds may be supplied by the importer instead
     for (const auto& attr : asset.vertex_input.attributes)
     {
-        if (attr.location != 0 || attr.format != ogfx::Format::RGB32_FLOAT) 
+        if (attr.location != 0 || attr.format != ogfx::Format::RGB32_FLOAT)
             continue;
 
         for (size_t i = 0; i < asset.vertex_input.bindings.size(); ++i)
         {
             const auto& binding = asset.vertex_input.bindings[i];
-            if (binding.binding != attr.binding) 
+            if (binding.binding != attr.binding)
                 continue;
 
             MeshBounds bounds;
@@ -45,10 +46,11 @@ MeshMetadata describe_mesh(const MeshAsset& asset)
             for (uint32_t v = 0; v < asset.vertex_count; ++v)
             {
                 std::array<float, 3> pos;
-                std::memcpy(pos.data(), asset.vertex_data[i].data() + size_t(v) * binding.stride + attr.offset, sizeof(pos));
+                std::memcpy(pos.data(), asset.vertex_data[i].data() + size_t(v) * binding.stride + attr.offset,
+                            sizeof(pos));
                 for (size_t axis = 0; axis < 3; ++axis)
                 {
-                    if (!std::isfinite(pos[axis])) 
+                    if (!std::isfinite(pos[axis]))
                         throw std::invalid_argument("Nonfinite mesh position");
 
                     bounds.minimum[axis] = std::min(bounds.minimum[axis], pos[axis]);
@@ -65,19 +67,21 @@ MeshMetadata describe_mesh(const MeshAsset& asset)
 
 bool same_layout(const ogfx::VertexInputStateDesc& a, const ogfx::VertexInputStateDesc& b)
 {
-    if (a.bindings.size() != b.bindings.size() || a.attributes.size() != b.attributes.size()) 
+    if (a.bindings.size() != b.bindings.size() || a.attributes.size() != b.attributes.size())
         return false;
 
     for (size_t i = 0; i < a.bindings.size(); ++i)
     {
-        const auto& x = a.bindings[i]; const auto& y = b.bindings[i];
-        if (x.binding != y.binding || x.stride != y.stride || x.input_rate != y.input_rate) 
+        const auto& x = a.bindings[i];
+        const auto& y = b.bindings[i];
+        if (x.binding != y.binding || x.stride != y.stride || x.input_rate != y.input_rate)
             return false;
     }
     for (size_t i = 0; i < a.attributes.size(); ++i)
     {
-        const auto& x = a.attributes[i]; const auto& y = b.attributes[i];
-        if (x.binding != y.binding || x.location != y.location || x.format != y.format || x.offset != y.offset) 
+        const auto& x = a.attributes[i];
+        const auto& y = b.attributes[i];
+        if (x.binding != y.binding || x.location != y.location || x.format != y.format || x.offset != y.offset)
             return false;
     }
     return true;
@@ -85,11 +89,8 @@ bool same_layout(const ogfx::VertexInputStateDesc& a, const ogfx::VertexInputSta
 
 bool same_metadata(const MeshMetadata& a, const MeshMetadata& b)
 {
-    return a.vertex_count == b.vertex_count && 
-           a.index_count == b.index_count &&
-           a.payload_bytes == b.payload_bytes && 
-           a.vertex_stream_bytes == b.vertex_stream_bytes &&
-           same_layout(a.vertex_input, b.vertex_input);
+    return a.vertex_count == b.vertex_count && a.index_count == b.index_count && a.payload_bytes == b.payload_bytes &&
+           a.vertex_stream_bytes == b.vertex_stream_bytes && same_layout(a.vertex_input, b.vertex_input);
 }
 
 std::optional<ogfx::VertexInputStateDesc> position_vertex_layout(const ogfx::VertexInputStateDesc& layout)
@@ -102,7 +103,6 @@ std::optional<ogfx::VertexInputStateDesc> position_vertex_layout(const ogfx::Ver
         return std::nullopt;
 
     // Supported local-space position representations
-
     if (attribute->format != ogfx::Format::RGB32_FLOAT && attribute->format != ogfx::Format::RGBA32_FLOAT)
     {
         return std::nullopt;

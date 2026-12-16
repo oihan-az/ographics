@@ -70,10 +70,7 @@ class BLAS : public AccelerationStructure
   public:
     BLAS(const PhysicalDevice& physical_device, const Device& device, const BLASDesc& desc);
 
-    AccelerationStructureType type() const override
-    {
-        return AccelerationStructureType::BottomLevel;
-    }
+    AccelerationStructureType type() const override { return AccelerationStructureType::BottomLevel; }
 };
 
 class TLAS : public AccelerationStructure
@@ -81,10 +78,7 @@ class TLAS : public AccelerationStructure
   public:
     TLAS(const PhysicalDevice& physical_device, const Device& device, const TLASDesc& desc);
 
-    AccelerationStructureType type() const override
-    {
-        return AccelerationStructureType::TopLevel;
-    }
+    AccelerationStructureType type() const override { return AccelerationStructureType::TopLevel; }
 
     static uint64_t instance_size();
     static void write_instances_to_buffer(const std::vector<AccelerationStructureInstance>& instances,

@@ -12,10 +12,9 @@
 namespace orendergraph
 {
 
-template <> 
-struct NodeExecute<BLASContext>
+template <> struct NodeExecute<BLASContext>
 {
-    static void execute(RenderGraph&, ogfx::CommandBuffer& cmd, RenderGraphNode<BLASContext>& node) 
+    static void execute(RenderGraph&, ogfx::CommandBuffer& cmd, RenderGraphNode<BLASContext>& node)
     {
         BLASContext& ctx = node.context();
 
@@ -28,8 +27,7 @@ struct NodeExecute<BLASContext>
     }
 };
 
-template <> 
-struct NodePostExecute<BLASContext>
+template <> struct NodePostExecute<BLASContext>
 {
     static void execute(RenderGraph&, ogfx::CommandBuffer& cmd, RenderGraphNode<BLASContext>& node)
     {

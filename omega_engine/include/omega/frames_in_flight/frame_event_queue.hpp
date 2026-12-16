@@ -9,8 +9,7 @@ namespace omega
 
 class EventSystem;
 
-template <typename Event> 
-class FrameEventQueue
+template <typename Event> class FrameEventQueue
 {
   public:
     FrameEventQueue(uint32_t frames_in_flight);

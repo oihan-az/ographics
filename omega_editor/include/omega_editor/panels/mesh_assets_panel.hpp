@@ -28,8 +28,7 @@ class RenderedThumbnailCache;
 class MeshAssetsPanel : public PanelContent
 {
   public:
-    MeshAssetsPanel(const omega::GraphicsAssetSystem& assets,
-                    EditorSelection& selection);
+    MeshAssetsPanel(const omega::GraphicsAssetSystem& assets, EditorSelection& selection);
 
     const char* title() const override;
 

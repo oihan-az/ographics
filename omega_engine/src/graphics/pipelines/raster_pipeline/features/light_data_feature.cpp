@@ -40,7 +40,8 @@ orendergraph::ResourceWriteDesc single_buffer_write(uint32_t set_index, const or
 } // namespace
 
 LightDataFeature::LightDataFeature(const LightDataFeatureDesc& desc)
-    : m_desc(desc), m_directional_light_events(desc.graphics.max_frames_in_flight()),
+    : m_desc(desc),
+      m_directional_light_events(desc.graphics.max_frames_in_flight()),
       m_point_light_events(desc.graphics.max_frames_in_flight()),
       m_spot_light_events(desc.graphics.max_frames_in_flight())
 {
@@ -102,21 +103,13 @@ void LightDataFeature::describe_resource_sets(orendergraph::ResourceSetContext::
 
 void LightDataFeature::add_node(orendergraph::RenderGraph& rg)
 {
-    m_node = rg.add_node<orendergraph::ResourceSetContext>
-    (
+    m_node = rg.add_node<orendergraph::ResourceSetContext>(
         "Light Data", [this](orendergraph::RenderGraph&, orendergraph::ResourceSetContext::Desc& desc)
-        { 
-            describe_resource_sets(desc); 
-        }
-    );
+        { describe_resource_sets(desc); });
 
-    m_node->set_pre_execute
-    (
-        [this](orendergraph::RenderGraph& graph, ogfx::CommandBuffer& cmd, orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>& node)
-        { 
-            pre_execute(graph, cmd, node); 
-        }
-    );
+    m_node->set_pre_execute([this](orendergraph::RenderGraph& graph, ogfx::CommandBuffer& cmd,
+                                   orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>& node)
+                            { pre_execute(graph, cmd, node); });
 }
 
 void LightDataFeature::pre_execute(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
@@ -141,7 +134,9 @@ void LightDataFeature::update_lights(orendergraph::RenderGraph& rg, FrameResourc
     auto& context = m_node->context();
 
     auto light_mapper = [this](const auto& light, Entity entity)
-    { return gpu_component_data(light, entity, m_desc.transforms); };
+    {
+        return gpu_component_data(light, entity, m_desc.transforms);
+    };
 
     m_directional_light_events.capture(m_desc.events);
     m_point_light_events.capture(m_desc.events);
@@ -160,7 +155,8 @@ void LightDataFeature::update_lights(orendergraph::RenderGraph& rg, FrameResourc
         context.update_resource_set(rg, descriptor);
     };
 
-    process_component_buffer(frame.directional_lights, frame.directional_light_write, m_directional_light_events.get_events(frame_index));
+    process_component_buffer(frame.directional_lights, frame.directional_light_write,
+                             m_directional_light_events.get_events(frame_index));
     process_component_buffer(frame.point_lights, frame.point_light_write, m_point_light_events.get_events(frame_index));
     process_component_buffer(frame.spot_lights, frame.spot_light_write, m_spot_light_events.get_events(frame_index));
 }

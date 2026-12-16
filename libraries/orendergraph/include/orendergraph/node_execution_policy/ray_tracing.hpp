@@ -11,8 +11,7 @@
 namespace orendergraph
 {
 
-template <> 
-struct NodePreExecute<RayTracingContext>
+template <> struct NodePreExecute<RayTracingContext>
 {
     static void execute(RenderGraph&, ogfx::CommandBuffer& cmd, RenderGraphNode<RayTracingContext>& node)
     {
@@ -26,4 +25,4 @@ struct NodePreExecute<RayTracingContext>
 
 } // namespace orendergraph
 
-#endif // ORENDERGRAPH_NODE_EXECUTE_RASTER_HPP
+#endif // ORENDERGRAPH_NODE_EXECUTE_RAY_TRACING_HPP

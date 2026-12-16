@@ -35,16 +35,10 @@ struct Vertex
     float uv[2];
 };
 
-const std::vector<Vertex> vertices =
-{
-    {{ -1.0f, -1.0f, 0.0f }, { 0.0f, 2.0f }},
-    {{ -1.0f,  1.0f, 0.0f }, { 0.0f, 0.0f }},
-    {{  1.0f,  1.0f, 0.0f }, { 2.0f, 0.0f }},
+const std::vector<Vertex> vertices = {
+    {{-1.0f, -1.0f, 0.0f}, {0.0f, 2.0f}}, {{-1.0f, 1.0f, 0.0f}, {0.0f, 0.0f}}, {{1.0f, 1.0f, 0.0f}, {2.0f, 0.0f}},
 
-    {{ -1.0f, -1.0f, 0.0f }, { 0.0f, 2.0f }},
-    {{  1.0f,  1.0f, 0.0f }, { 2.0f, 0.0f }},
-    {{  1.0f, -1.0f, 0.0f }, { 2.0f, 2.0f }}
-};
+    {{-1.0f, -1.0f, 0.0f}, {0.0f, 2.0f}}, {{1.0f, 1.0f, 0.0f}, {2.0f, 0.0f}},  {{1.0f, -1.0f, 0.0f}, {2.0f, 2.0f}}};
 
 std::vector<uint8_t> load_shader(const std::filesystem::path& path)
 {
@@ -78,7 +72,7 @@ std::vector<uint8_t> load_shader(const std::filesystem::path& path)
 const uint32_t texture_width = 64;
 const uint32_t texture_height = 64;
 
-void generate_texture(std::vector<uint8_t>& pixels) 
+void generate_texture(std::vector<uint8_t>& pixels)
 {
     constexpr uint32_t square_size = 32;
 
@@ -151,9 +145,6 @@ int main()
 
     ogfx::Device device(physicalDevice, deviceDesc, &surface);
 
-
-
-
     ogfx::BufferDesc vertex_buffer_desc;
     vertex_buffer_desc.size = sizeof(Vertex) * vertices.size();
     vertex_buffer_desc.usage = ogfx::BufferUsage::Vertex;
@@ -169,9 +160,6 @@ int main()
     write_info.size = vertex_buffer_desc.size;
 
     vertex_buffer.write(write_info);
-
-
-
 
     ogfx::ImageDesc image_desc;
     image_desc.width = texture_width;
@@ -253,9 +241,6 @@ int main()
     transfer_queue.submit(upload_submit_desc);
     upload_fence.wait();
 
-
-
-
     ogfx::SamplerDesc sampler_desc;
     sampler_desc.min_filter = ogfx::Filter::Linear;
     sampler_desc.mag_filter = ogfx::Filter::Linear;
@@ -269,29 +254,19 @@ int main()
 
     ogfx::Sampler sampler(device, sampler_desc);
 
-
-
-
     ogfx::ResourceAllocator resource_allocator(device);
 
     ogfx::DescriptorPoolDesc pool_desc;
     pool_desc.max_sets = 1;
-    pool_desc.sizes = 
-    {
-    {ogfx::ResourceType::SampledTexture, 1},
-    {ogfx::ResourceType::Sampler, 1}
-    };
+    pool_desc.sizes = {{ogfx::ResourceType::SampledTexture, 1}, {ogfx::ResourceType::Sampler, 1}};
     resource_allocator.create_pool(pool_desc);
-
-
-
 
     ogfx::ResourceBindingDesc texture_binding;
     texture_binding.binding = 0;
     texture_binding.type = ogfx::ResourceType::SampledTexture;
     texture_binding.array_count = 1;
     texture_binding.stages = ogfx::ShaderStageFlags::Fragment;
-    
+
     ogfx::ResourceBindingDesc sampler_binding;
     sampler_binding.binding = 1;
     sampler_binding.type = ogfx::ResourceType::Sampler;
@@ -303,20 +278,14 @@ int main()
 
     ogfx::ResourceSetLayout set_layout(device, set_layout_desc);
 
-
-
-
     ogfx::PipelineLayoutDesc pipeline_layout_desc;
     pipeline_layout_desc.set_layouts = {&set_layout};
 
     ogfx::PipelineLayout pipeline_layout(device, pipeline_layout_desc);
 
-
-
-
     ogfx::ResourceSetDesc set_desc;
     set_desc.layout = &set_layout;
-    
+
     ogfx::ResourceSet texture_set(device, set_desc);
     texture_set.allocate(resource_allocator);
 
@@ -334,9 +303,6 @@ int main()
     set_write_info.samplers = {sampler_set_binding};
 
     texture_set.write(set_write_info);
-
-
-
 
     const std::filesystem::path shader_dir = "shaders/";
     const std::filesystem::path vertex_shader_path = shader_dir / ("textured.vert." OGRAPHICS_SHADER_FORMAT);
@@ -358,8 +324,6 @@ int main()
     ogfx::Shader vertex_shader(device, vertex_shader_desc);
     ogfx::Shader fragment_shader(device, fragment_shader_desc);
 
-
-
     ogfx::SwapchainDesc swapchainDesc;
     swapchainDesc.width = window.width();
     swapchainDesc.height = window.height();
@@ -368,8 +332,6 @@ int main()
     swapchainDesc.image_count = 3;
 
     ogfx::Swapchain swapchain(physicalDevice, device, surface, swapchainDesc);
-
-
 
     // Render pass
     ogfx::RenderPassAttachmentDesc color_attachment;
@@ -383,9 +345,6 @@ int main()
     renderPassDesc.attachments.push_back(color_attachment);
 
     ogfx::RenderPass renderPass(device, renderPassDesc);
-
-
-
 
     // Framebuffers
     std::vector<ogfx::Framebuffer> framebuffers;
@@ -402,9 +361,6 @@ int main()
 
         framebuffers.emplace_back(device, framebuffer_desc);
     }
-
-
-
 
     // Graphics pipeline
     ogfx::GraphicsPipelineDesc graphicsPipelineDesc;
@@ -485,9 +441,6 @@ int main()
 
     ogfx::GraphicsPipeline graphicsPipeline(device, graphicsPipelineDesc);
 
-
-
-
     // Command pool
     ogfx::Queue& graphicsQueue = device.queue(ogfx::QueueType::Graphics);
 
@@ -524,7 +477,8 @@ int main()
             render_pass_begin_info.offset_y = 0;
             render_pass_begin_info.width = swapchainDesc.width;
             render_pass_begin_info.height = swapchainDesc.height;
-            render_pass_begin_info.clear_values = {{.type = ogfx::ClearValueType::Color, .color = {0.0f, 0.0f, 0.0f, 1.0f}}};
+            render_pass_begin_info.clear_values = {
+                {.type = ogfx::ClearValueType::Color, .color = {0.0f, 0.0f, 0.0f, 1.0f}}};
             render_pass_begin_info.render_pass = &renderPass;
             render_pass_begin_info.framebuffer = &framebuffers[acq_result.image_index];
             commandBuffer.begin_render_pass(render_pass_begin_info);
@@ -537,7 +491,7 @@ int main()
             bind_info.layout = &pipeline_layout;
             bind_info.resource_set = &texture_set;
             bind_info.set_index = 0;
-            
+
             commandBuffer.bind_resource_set(bind_info);
 
             ogfx::VertexBufferBindInfo vertex_buffer_bind_info;

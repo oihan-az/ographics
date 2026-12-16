@@ -29,9 +29,8 @@ struct CameraData
 class CameraSystem
 {
   public:
-    explicit CameraSystem(EventSystem& events, ComponentSystem& components, 
-                          HierarchySystem& hierarchy, EntitySystem& entities,
-                          TransformSystem& transforms);
+    explicit CameraSystem(EventSystem& events, ComponentSystem& components, HierarchySystem& hierarchy,
+                          EntitySystem& entities, TransformSystem& transforms);
 
     void update();
 

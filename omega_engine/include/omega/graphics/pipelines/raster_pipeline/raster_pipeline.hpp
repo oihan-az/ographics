@@ -36,6 +36,6 @@ class RasterPipeline : public orenderer::RenderPipeline
     void setup(RasterPipelineDesc& desc);
 };
 
-}
+} // namespace omega
 
 #endif // RASTER_PIPELINE_HPP

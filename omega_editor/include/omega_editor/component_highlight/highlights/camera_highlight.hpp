@@ -20,4 +20,4 @@ void highlight_orthogonal_camera(const omega::OrthogonalCamera& camera, Componen
 
 } // namespace omega_editor
 
-#endif
+#endif // OMEGA_EDITOR_CAMERA_HIGHLIGHT_HPP

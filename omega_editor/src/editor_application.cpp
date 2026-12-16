@@ -38,11 +38,11 @@ namespace omega_editor
 // ============================================================
 // Application lifetime
 // ============================================================
-
 EditorApplication::EditorApplication()
     : m_engine(make_engine_desc()),
       m_models(m_engine.entities(), m_engine.hierarchy(), m_engine.components(), m_engine.graphics(), m_importer),
-      m_splash(m_engine.graphics(), m_imgui_layer), m_asset_directory(OMEGA_ASSET_DIR)
+      m_splash(m_engine.graphics(), m_imgui_layer),
+      m_asset_directory(OMEGA_ASSET_DIR)
 {
 }
 
@@ -96,7 +96,6 @@ int EditorApplication::run()
 // ============================================================
 // Splash initialization
 // ============================================================
-
 void EditorApplication::initialize_splash()
 {
     auto& graphics = m_engine.graphics();
@@ -116,8 +115,7 @@ void EditorApplication::initialize_splash()
 
     renderer.compile();
 
-    // Load branding.
-
+    // Load branding
     const auto image_path = m_asset_directory / "branding" / "splash.png";
 
     if (!m_splash.initialize(image_path))
@@ -134,7 +132,6 @@ void EditorApplication::initialize_splash()
 // ============================================================
 // Loading sequence
 // ============================================================
-
 omega::LoadingSequence EditorApplication::make_loading_sequence()
 {
     omega::LoadingSequence sequence;
@@ -144,40 +141,54 @@ omega::LoadingSequence EditorApplication::make_loading_sequence()
 
                         .thread = omega::LoadingThread::Main,
 
-                        .execute = [this](omega::LoadingContext&) { initialize_engine(); }});
+                        .execute = [this](omega::LoadingContext&)
+                        {
+                            initialize_engine();
+                        }});
 
     sequence.add_stage({.name = "Importing scene assets...",
                         .weight = 6.0f,
 
                         .thread = omega::LoadingThread::Worker,
 
-                        .execute = [this](omega::LoadingContext& context) { prepare_initial_scene(context); }});
+                        .execute = [this](omega::LoadingContext& context)
+                        {
+                            prepare_initial_scene(context);
+                        }});
 
     sequence.add_stage({.name = "Creating scene...",
                         .weight = 1.0f,
 
                         .thread = omega::LoadingThread::Main,
 
-                        .execute = [this](omega::LoadingContext&) { create_initial_scene(); }});
+                        .execute = [this](omega::LoadingContext&)
+                        {
+                            create_initial_scene();
+                        }});
 
     sequence.add_stage({.name = "Initializing editor...",
                         .weight = 2.0f,
 
                         .thread = omega::LoadingThread::Main,
 
-                        .execute = [this](omega::LoadingContext&) { initialize_editor(); }});
+                        .execute = [this](omega::LoadingContext&)
+                        {
+                            initialize_editor();
+                        }});
 
-    // This must remain the final loading stage.
+    // This must remain the final loading stage
     //
     // It stops splash rendering and replaces its pipeline
-    // with the normal editor rendering pipeline.
-
+    // with the normal editor rendering pipeline
     sequence.add_stage({.name = "Preparing rendering pipelines...",
                         .weight = 3.0f,
 
                         .thread = omega::LoadingThread::Main,
 
-                        .execute = [this](omega::LoadingContext&) { transition_to_editor(); }});
+                        .execute = [this](omega::LoadingContext&)
+                        {
+                            transition_to_editor();
+                        }});
 
     return sequence;
 }
@@ -193,8 +204,7 @@ bool EditorApplication::run_loading()
     while (executor.is_running() && m_splash_active && !m_engine.should_close())
     {
         // Render the current loading state before
-        // dispatching potentially blocking main-thread work.
-
+        // dispatching potentially blocking main-thread work
         render_splash(executor.snapshot());
 
         if (m_engine.should_close())
@@ -211,8 +221,7 @@ bool EditorApplication::run_loading()
     }
 
     // The worker must finish before the application
-    // proceeds or destroys any resources.
-
+    // proceeds or destroys any resources
     executor.wait();
 
     executor.rethrow_if_failed();
@@ -239,7 +248,6 @@ void EditorApplication::render_splash(const omega::LoadingSnapshot& loading)
 // ============================================================
 // Engine initialization
 // ============================================================
-
 void EditorApplication::initialize_engine()
 {
     m_engine.initialize();
@@ -248,7 +256,6 @@ void EditorApplication::initialize_engine()
 // ============================================================
 // Scene preparation
 // ============================================================
-
 void EditorApplication::prepare_initial_scene(omega::LoadingContext& context)
 {
     const auto model_path = m_asset_directory / "models/sponza_glTF/Sponza.gltf";
@@ -275,7 +282,6 @@ void EditorApplication::prepare_initial_scene(omega::LoadingContext& context)
 // ============================================================
 // Scene creation
 // ============================================================
-
 void EditorApplication::create_initial_scene()
 {
     if (!m_prepared_model)
@@ -303,8 +309,7 @@ void EditorApplication::create_scene_lights()
 
     auto& components = m_engine.components();
 
-    // Directional light.
-
+    // Directional light
     m_directional_light = entities.create_entity();
 
     {
@@ -326,8 +331,7 @@ void EditorApplication::create_scene_lights()
         components.add(m_directional_light, omega::DirectionalShadow{});
     }
 
-    // Point light.
-
+    // Point light
     const omega::Entity point_light = entities.create_entity();
 
     {
@@ -348,8 +352,7 @@ void EditorApplication::create_scene_lights()
         components.add(point_light, omega::PointShadow{});
     }
 
-    // Spot light.
-
+    // Spot light
     const omega::Entity spot_light = entities.create_entity();
 
     {
@@ -380,7 +383,6 @@ void EditorApplication::create_scene_lights()
 // ============================================================
 // Editor initialization
 // ============================================================
-
 void EditorApplication::initialize_editor()
 {
     m_editor = std::make_unique<Editor>(m_engine, m_models);
@@ -427,12 +429,10 @@ void EditorApplication::initialize_editor_pipeline()
 // ============================================================
 // Splash -> Editor transition
 // ============================================================
-
 void EditorApplication::transition_to_editor()
 {
     // Prevent any additional splash frames, including
-    // if initialization throws during the transition.
-
+    // if initialization throws during the transition
     m_splash_active = false;
 
     auto& window = m_engine.platform().window();
@@ -441,25 +441,21 @@ void EditorApplication::transition_to_editor()
 
     auto& renderer = graphics.renderer();
 
-    // Complete all outstanding rendering operations.
-
+    // Complete all outstanding rendering operations
     m_engine.wait();
 
     // Release splash image resources before shutting
-    // down the ImGui renderer backend.
-
+    // down the ImGui renderer backend
     m_splash.shutdown();
 
     m_imgui_layer.shutdown();
 
     // Release the splash pipeline and its swapchain
-    // framebuffers before recreating the swapchain.
-
+    // framebuffers before recreating the swapchain
     renderer.clear_pipelines();
 
     // Hide the window while changing its native chrome
-    // and recreating rendering resources.
-
+    // and recreating rendering resources
     window.hide();
 
     window.configure({.width = 1280,
@@ -482,20 +478,17 @@ void EditorApplication::transition_to_editor()
         throw std::runtime_error("Invalid editor window dimensions");
     }
 
-    // Recreate the swapchain at the final resolution.
-    // No rendering pipeline is currently active.
-
+    // Recreate the swapchain at the final resolution
+    // No rendering pipeline is currently active
     graphics.recreate_swapchain(window.width(), window.height());
 
-    // Create the actual editor rendering pipeline.
-
+    // Create the actual editor rendering pipeline
     initialize_editor_pipeline();
 }
 
 // ============================================================
 // Editor rendering loop
 // ============================================================
-
 void EditorApplication::run_editor()
 {
     using Clock = std::chrono::steady_clock;

@@ -34,15 +34,9 @@ class IrradianceMapGen : public orenderer::IRenderFeature
 
     void build(orenderer::RenderFeatureContext& ctx) override;
 
-    orendergraph::ResourceHandle<ogfx::Image> irradiance_map() const
-    {
-        return m_irradiance_map;
-    }
+    orendergraph::ResourceHandle<ogfx::Image> irradiance_map() const { return m_irradiance_map; }
 
-    orendergraph::ResourceHandle<ogfx::ImageView> irradiance_map_view() const
-    {
-        return m_irradiance_map_view;
-    }
+    orendergraph::ResourceHandle<ogfx::ImageView> irradiance_map_view() const { return m_irradiance_map_view; }
 
   private:
     void create_resources(orendergraph::RenderGraph& rg);

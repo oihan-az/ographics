@@ -88,15 +88,15 @@ void IrradianceMapGen::create_resources(orendergraph::RenderGraph& rg)
 
 void IrradianceMapGen::add_node(orendergraph::RenderGraph& rg)
 {
-    m_irradiance_node = rg.add_node<orendergraph::ComputeContext>
-    (
+    m_irradiance_node = rg.add_node<orendergraph::ComputeContext>(
         "Irradiance Map Generation",
         [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
         {
             rg.read(m_desc.environment_map, ogfx::ImageState::ShaderRead, {ogfx::ImageAspect::Color});
             rg.write(m_irradiance_map, ogfx::ImageState::Common, {ogfx::ImageAspect::Color});
 
-            const std::filesystem::path shader_path = std::filesystem::path("shaders/") / ("pbr/irradiance_map_gen.comp." OGRAPHICS_SHADER_FORMAT);
+            const std::filesystem::path shader_path =
+                std::filesystem::path("shaders/") / ("pbr/irradiance_map_gen.comp." OGRAPHICS_SHADER_FORMAT);
 
             ogfx::ShaderDesc shader_desc{};
             shader_desc.stage = ogfx::ShaderStage::Compute;

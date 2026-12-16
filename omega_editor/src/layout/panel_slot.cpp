@@ -57,7 +57,8 @@ float clamp_ratio(float value, const omega_editor::PanelDimension& dimension)
     return std::clamp(value, min, max);
 }
 
-float render_splitter(const char* id, const omega_editor::PanelBounds& bounds, bool resize_width, bool highlight_max_edge)
+float render_splitter(const char* id, const omega_editor::PanelBounds& bounds, bool resize_width,
+                      bool highlight_max_edge)
 {
     if (bounds.width <= 0.0f || bounds.height <= 0.0f)
         return 0.0f;
@@ -149,7 +150,7 @@ bool PanelSlot::begin(const char* title, const PanelBounds& available)
     const bool resize_width = uses_width(m_anchor);
     const bool resize_height = uses_height(m_anchor);
 
-    // Clamp the dimensions used by this anchor.
+    // Clamp the dimensions used by this anchor
     if (resize_width)
     {
         m_size.width.size = clamp_ratio(m_size.width.size, m_size.width);
@@ -160,12 +161,12 @@ bool PanelSlot::begin(const char* title, const PanelBounds& available)
         m_size.height.size = clamp_ratio(m_size.height.size, m_size.height);
     }
 
-    // Fill the available region along non-resizable axes.
+    // Fill the available region along non-resizable axes
     const float width_ratio = resize_width ? m_size.width.size : 1.0f;
     const float height_ratio = resize_height ? m_size.height.size : 1.0f;
     const ImVec2 window_size{available_size.x * width_ratio, available_size.y * height_ratio};
 
-    // Anchor relative to the available region.
+    // Anchor relative to the available region
     const ImVec2 window_pos{available_pos.x + available_size.x * pivot.x, available_pos.y + available_size.y * pivot.y};
 
     ImGui::SetNextWindowPos(window_pos, ImGuiCond_Always, pivot);
@@ -192,7 +193,7 @@ void PanelSlot::end(const char* title)
 
     ImGui::PopFont();
 
-   const float title_height = ImGui::GetFrameHeight();
+    const float title_height = ImGui::GetFrameHeight();
 
     ImGui::End();
 
@@ -264,7 +265,8 @@ void PanelSlot::render_splitters(const char* title, float title_height)
         {
             const float direction = anchored_top ? 1.0f : -1.0f;
 
-            m_size.height.size = clamp_ratio(m_size.height.size + direction * delta / m_available.height, m_size.height);
+            m_size.height.size =
+                clamp_ratio(m_size.height.size + direction * delta / m_available.height, m_size.height);
         }
     }
 }

@@ -69,14 +69,14 @@ void SkyboxRenderFeature::create_resources(orendergraph::RenderGraph& rg)
 
 void SkyboxRenderFeature::add_node(orendergraph::RenderGraph& rg)
 {
-    m_skybox_node = rg.add_node<orendergraph::RasterContext>
-    (
+    m_skybox_node = rg.add_node<orendergraph::RasterContext>(
         "Skybox",
         [this](orendergraph::RenderGraph& rg, orendergraph::RasterContext::Desc& desc)
         {
             rg.read(m_desc.depth_image, ogfx::ImageState::DepthStencil, {ogfx::ImageAspect::Depth});
             rg.read(m_desc.environment_map, ogfx::ImageState::ShaderRead, {ogfx::ImageAspect::Color});
-            rg.write(m_desc.color_image, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color}, ogfx::ImageState::ShaderRead, true);
+            rg.write(m_desc.color_image, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color},
+                     ogfx::ImageState::ShaderRead, true);
 
             // Color attachment: preserve geometry results
             ogfx::RenderPassAttachmentDesc color_attachment{};
@@ -216,8 +216,7 @@ void SkyboxRenderFeature::add_node(orendergraph::RenderGraph& rg)
             desc.height = swapchain.height();
         });
 
-    m_skybox_node->set_execute
-    (
+    m_skybox_node->set_execute(
         [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
                orendergraph::RenderGraphNode<orendergraph::RasterContext>& node)
         {
@@ -248,7 +247,8 @@ void SkyboxRenderFeature::add_node(orendergraph::RenderGraph& rg)
 
                 PerspectiveProjection projection{};
                 projection.field_of_view = radians(90.0f);
-                projection.aspect_ratio = static_cast<float>(swapchain.width()) / static_cast<float>(swapchain.height());
+                projection.aspect_ratio =
+                    static_cast<float>(swapchain.width()) / static_cast<float>(swapchain.height());
 
                 skybox_projection = perspective_projection(projection);
             }

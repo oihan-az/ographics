@@ -53,8 +53,8 @@ bool flat_picker_button(const char* id, const char* label)
     draw->AddText(ImVec2(min.x + padding_x, min.y + (height - text_size.y) * 0.5f),
                   hovered ? IM_COL32(230, 235, 245, 255) : IM_COL32(170, 180, 195, 255), label);
 
-    omega_editor::icons::draw_chevron(draw, ImVec2(max.x - padding_x - chevron_width * 0.5f, min.y + height * 0.5f), true,
-                                      IM_COL32(135, 145, 160, 220));
+    omega_editor::icons::draw_chevron(draw, ImVec2(max.x - padding_x - chevron_width * 0.5f, min.y + height * 0.5f),
+                                      true, IM_COL32(135, 145, 160, 220));
 
     return clicked;
 }
@@ -78,16 +78,16 @@ bool operation_button(const char* id, const char* tooltip, bool selected, IconDr
 
     if (selected || hovered)
     {
-        const ImU32 background = selected ? ImGui::GetColorU32(ImGuiCol_HeaderActive, 0.70f) : 
-                                            ImGui::GetColorU32(ImGuiCol_ButtonHovered);
+        const ImU32 background =
+            selected ? ImGui::GetColorU32(ImGuiCol_HeaderActive, 0.70f) : ImGui::GetColorU32(ImGuiCol_ButtonHovered);
 
-        draw_list->AddRectFilled(position, ImVec2(position.x + button_size, position.y + button_size), background, 4.0f);
+        draw_list->AddRectFilled(position, ImVec2(position.x + button_size, position.y + button_size), background,
+                                 4.0f);
     }
 
-    const ImU32 color = ImGui::GetColorU32(selected ? ImGuiCol_CheckMark : 
-                                                      hovered ? 
-                                                      ImGuiCol_Text : 
-                                                      ImGuiCol_TextDisabled);
+    const ImU32 color = ImGui::GetColorU32(selected  ? ImGuiCol_CheckMark
+                                           : hovered ? ImGuiCol_Text
+                                                     : ImGuiCol_TextDisabled);
 
     const ImVec2 icon_position{position.x + (button_size - icon_size) * 0.5f,
                                position.y + (button_size - icon_size) * 0.5f};
@@ -247,7 +247,6 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
         draw_transform_tools(gizmo);
 
         // Right-side controls
-
         constexpr float button_size = 24.0f;
         constexpr float spacing = 4.0f;
 
@@ -267,7 +266,6 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
                                       ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - controls_width));
 
         // Overlay controls
-
         draw_overlay_tools(highlights);
 
         widgets::bar_separator();
@@ -392,7 +390,9 @@ void ViewportToolbar::draw_camera_picker(CameraViewport& viewport, bool& changed
 void ViewportToolbar::draw_transform_tools(TransformGizmo& gizmo)
 {
     const auto is_active = [&gizmo](ImGuizmo::OPERATION operation)
-    { return gizmo.enabled() && gizmo.operation() == operation; };
+    {
+        return gizmo.enabled() && gizmo.operation() == operation;
+    };
 
     if (operation_button("##Translate", is_active(ImGuizmo::TRANSLATE) ? "Disable Translate (Q)" : "Translate (W)",
                          is_active(ImGuizmo::TRANSLATE), icons::draw_translate))
@@ -426,7 +426,6 @@ void ViewportToolbar::draw_transform_tools(TransformGizmo& gizmo)
     }
 
     // Snapping configuration dropdown
-
     constexpr ImVec2 settings_size{18.0f, 24.0f};
 
     ImGui::SameLine(0.0f, 1.0f);
@@ -441,7 +440,6 @@ void ViewportToolbar::draw_transform_tools(TransformGizmo& gizmo)
     }
 
     // Override inherited toolbar spacing
-
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 12.0f));
 
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 6.0f));
@@ -461,7 +459,6 @@ void ViewportToolbar::draw_transform_tools(TransformGizmo& gizmo)
 void ViewportToolbar::draw_overlay_tools(SelectionHighlightSettings& settings)
 {
     // Master visibility toggle
-
     if (operation_button("##ToggleOverlays",
                          settings.enabled ? "Hide selection highlights" : "Show selection highlights", settings.enabled,
                          icons::draw_overlays))
@@ -470,7 +467,6 @@ void ViewportToolbar::draw_overlay_tools(SelectionHighlightSettings& settings)
     }
 
     // Configuration dropdown
-
     constexpr ImVec2 settings_size{18.0f, 24.0f};
 
     ImGui::SameLine(0.0f, 1.0f);
@@ -486,7 +482,6 @@ void ViewportToolbar::draw_overlay_tools(SelectionHighlightSettings& settings)
 
     // Override the toolbar's zero vertical padding and
     // spacing for the popup content
-
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 12.0f));
 
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 6.0f));

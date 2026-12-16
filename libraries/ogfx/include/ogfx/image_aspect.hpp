@@ -9,12 +9,7 @@
 namespace ogfx
 {
 
-OGFX_BITMASK_ENUM(ImageAspect, uint32_t,
-    None = 0,
-    Color = 1u << 0,
-    Depth = 1u << 1,
-    Stencil = 1u << 2
-);
+OGFX_BITMASK_ENUM(ImageAspect, uint32_t, None = 0, Color = 1u << 0, Depth = 1u << 1, Stencil = 1u << 2);
 
 } // namespace ogfx
 

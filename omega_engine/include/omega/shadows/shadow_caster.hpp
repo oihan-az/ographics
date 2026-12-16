@@ -7,10 +7,11 @@
 namespace omega
 {
 
-struct ShadowCaster {};
+struct ShadowCaster
+{
+};
 
-template <>
-struct ComponentTraits<ShadowCaster>
+template <> struct ComponentTraits<ShadowCaster>
 {
     using Dependencies = TypeList<AnyDerived<OpaqueRenderable>>;
 };

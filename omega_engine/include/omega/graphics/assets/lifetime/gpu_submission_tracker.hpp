@@ -52,4 +52,4 @@ class GpuSubmissionTracker
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_GPU_SUBMISSION_TRACKER_HPP
+#endif // OMEGA_GRAPHICS_ASSET_GPU_SUBMISSION_TRACKER_HPP

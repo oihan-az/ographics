@@ -4,7 +4,7 @@
 namespace orenderer
 {
 
-template <typename TFeature, typename TDesc> 
+template <typename TFeature, typename TDesc>
 TFeature& RenderPipeline::add_feature(const TDesc& desc, std::string_view name)
 {
     auto feature = std::make_unique<TFeature>(desc);
@@ -29,4 +29,4 @@ TFeature& RenderPipeline::add_feature(const TDesc& desc, std::string_view name)
 
 } // namespace orenderer
 
-#endif
+#endif // ORENDERER_RENDER_PIPELINE_TPP

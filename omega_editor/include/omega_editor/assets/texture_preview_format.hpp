@@ -31,15 +31,9 @@ struct PreviewFormat
 
     bool bgra = false;
 
-    bool is_valid() const
-    {
-        return channels != 0 && component_size != 0;
-    }
+    bool is_valid() const { return channels != 0 && component_size != 0; }
 
-    uint32_t pixel_size() const
-    {
-        return channels * component_size;
-    }
+    uint32_t pixel_size() const { return channels * component_size; }
 };
 
 using PreviewPixel = std::array<uint8_t, 4>;

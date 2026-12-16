@@ -17,4 +17,4 @@ void highlight_spot_light(const omega::SpotLight& light, ComponentHighlightConte
 
 } // namespace omega_editor
 
-#endif
+#endif // OMEGA_EDITOR_SPOT_LIGHT_HIGHLIGHT_HPP

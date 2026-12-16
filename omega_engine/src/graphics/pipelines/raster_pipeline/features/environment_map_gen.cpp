@@ -61,8 +61,8 @@ void EnvironmentMapGen::create_resources(orendergraph::RenderGraph& rg)
     image_desc.width = environment_resolution;
     image_desc.height = environment_resolution;
     image_desc.format = ogfx::Format::RGBA16_FLOAT;
-    image_desc.usage = ogfx::ImageUsage::Storage | ogfx::ImageUsage::Sampled | 
-                       ogfx::ImageUsage::TransferSrc |ogfx::ImageUsage::TransferDst;
+    image_desc.usage = ogfx::ImageUsage::Storage | ogfx::ImageUsage::Sampled | ogfx::ImageUsage::TransferSrc |
+                       ogfx::ImageUsage::TransferDst;
     image_desc.mip_levels = std::bit_width(environment_resolution);
     image_desc.array_layers = cubemap_face_count;
     image_desc.type = ogfx::ImageType::Cube;
@@ -93,14 +93,15 @@ void EnvironmentMapGen::create_resources(orendergraph::RenderGraph& rg)
 
 void EnvironmentMapGen::add_node(orendergraph::RenderGraph& rg)
 {
-    m_environment_node = rg.add_node<orendergraph::ComputeContext>
-    (
+    m_environment_node = rg.add_node<orendergraph::ComputeContext>(
         "Environment Map Generation",
         [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
         {
             rg.write(m_environment_map, ogfx::ImageState::Common, {}, ogfx::ImageState::ShaderRead, true);
 
-            const std::filesystem::path shader_path = std::filesystem::path("shaders/") / ("environment_map/environment_map_gen.comp." OGRAPHICS_SHADER_FORMAT);
+            const std::filesystem::path shader_path =
+                std::filesystem::path("shaders/") /
+                ("environment_map/environment_map_gen.comp." OGRAPHICS_SHADER_FORMAT);
 
             ogfx::ShaderDesc shader_desc{};
             shader_desc.stage = ogfx::ShaderStage::Compute;
@@ -152,8 +153,7 @@ void EnvironmentMapGen::add_node(orendergraph::RenderGraph& rg)
             desc.group_count_z = cubemap_face_count;
         });
 
-    m_environment_node->set_execute
-    (
+    m_environment_node->set_execute(
         [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
                orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
         {
@@ -175,7 +175,8 @@ void EnvironmentMapGen::add_node(orendergraph::RenderGraph& rg)
             if (atmosphere && sun)
             {
                 // Convert component data into GPU constants
-                const GpuComponentData<Atmosphere> constants = gpu_component_data(*atmosphere, *sun, m_desc.atmosphere, m_desc.camera, m_desc.transforms);
+                const GpuComponentData<Atmosphere> constants =
+                    gpu_component_data(*atmosphere, *sun, m_desc.atmosphere, m_desc.camera, m_desc.transforms);
 
                 ogfx::InlineConstantsInfo constants_info{};
                 constants_info.layout = ctx.pipeline_layout;

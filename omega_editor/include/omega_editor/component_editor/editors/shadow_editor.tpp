@@ -27,7 +27,6 @@ template <typename TShadow> bool edit_shadow(TShadow& shadow, uint32_t min_resol
     bool changed = false;
 
     // Shadow map
-
     if (ImGui::TreeNodeEx("Shadow Map", section_flags | ImGuiTreeNodeFlags_DefaultOpen))
     {
         min_resolution = std::max(1u, std::bit_floor(min_resolution));
@@ -59,7 +58,6 @@ template <typename TShadow> bool edit_shadow(TShadow& shadow, uint32_t min_resol
     ImGui::Spacing();
 
     // Shadow projection
-
     if constexpr (requires { shadow.near_plane; })
     {
         if (ImGui::TreeNodeEx("Shadow Projection", section_flags | ImGuiTreeNodeFlags_DefaultOpen))
@@ -83,7 +81,6 @@ template <typename TShadow> bool edit_shadow(TShadow& shadow, uint32_t min_resol
     }
 
     // Shadow comparison
-
     if (ImGui::TreeNodeEx("Shadow Comparison", section_flags | ImGuiTreeNodeFlags_DefaultOpen))
     {
         if (begin_properties("ShadowComparisonProperties"))
@@ -109,7 +106,6 @@ template <typename TShadow> bool edit_shadow(TShadow& shadow, uint32_t min_resol
     ImGui::Spacing();
 
     // Shadow filtering
-
     if (ImGui::TreeNodeEx("Shadow Filtering", section_flags | ImGuiTreeNodeFlags_DefaultOpen))
     {
         auto& filter = shadow.filter;
@@ -135,7 +131,6 @@ template <typename TShadow> bool edit_shadow(TShadow& shadow, uint32_t min_resol
         }
 
         // Percentage-closer filtering
-
         if (filter.mode == omega::ShadowFilterMode::PCF || filter.mode == omega::ShadowFilterMode::PCSS)
         {
             ImGui::Spacing();
@@ -162,7 +157,6 @@ template <typename TShadow> bool edit_shadow(TShadow& shadow, uint32_t min_resol
         }
 
         // Percentage-closer soft shadows
-
         if (filter.mode == omega::ShadowFilterMode::PCSS)
         {
             ImGui::Spacing();
@@ -218,4 +212,4 @@ template <typename TShadow> bool edit_shadow(TShadow& shadow, uint32_t min_resol
 
 } // namespace omega_editor
 
-#endif OMEGA_EDITOR_COMMON_SHADOW_EDITOR_TPP
+#endif // OMEGA_EDITOR_COMMON_SHADOW_EDITOR_TPP

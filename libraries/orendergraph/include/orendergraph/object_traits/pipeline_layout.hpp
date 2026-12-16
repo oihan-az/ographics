@@ -12,12 +12,11 @@
 namespace orendergraph
 {
 
-template <> 
-struct ObjectTraits<ogfx::PipelineLayout>
+template <> struct ObjectTraits<ogfx::PipelineLayout>
 {
     using DescType = ogfx::PipelineLayoutDesc;
 
-    static std::unique_ptr<ogfx::PipelineLayout> create(const ogfx::PhysicalDevice&, const ogfx::Device& device, 
+    static std::unique_ptr<ogfx::PipelineLayout> create(const ogfx::PhysicalDevice&, const ogfx::Device& device,
                                                         const DescType& desc)
     {
         return std::make_unique<ogfx::PipelineLayout>(device, desc);
@@ -28,18 +27,16 @@ struct ObjectTraits<ogfx::PipelineLayout>
         if (lhs.set_layouts != rhs.set_layouts ||
             lhs.inline_constant_ranges.size() != rhs.inline_constant_ranges.size())
             return false;
-    
+
         for (size_t i = 0; i < lhs.inline_constant_ranges.size(); ++i)
         {
             const auto& a = lhs.inline_constant_ranges[i];
             const auto& b = rhs.inline_constant_ranges[i];
-    
-            if (a.stages != b.stages ||
-                a.offset != b.offset ||
-                a.size != b.size)
+
+            if (a.stages != b.stages || a.offset != b.offset || a.size != b.size)
                 return false;
         }
-    
+
         return true;
     }
 };

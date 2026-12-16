@@ -25,4 +25,4 @@ class MeshImporter
 
 } // namespace omega
 
-#endif
+#endif // OMEGA_MESH_IMPORTER_HPP

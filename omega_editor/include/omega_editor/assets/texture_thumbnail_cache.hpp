@@ -97,7 +97,6 @@ class TextureThumbnailCache
     bool generate_thumbnail(const omega::TextureAsset& asset, uint32_t array_layer, ThumbnailData& thumbnail) const;
 
     bool upload_thumbnail(const ThumbnailData&, const ThumbnailKey&, uint64_t revision);
-
 };
 
 } // namespace omega_editor

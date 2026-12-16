@@ -35,14 +35,16 @@ void TextureThumbnailCache::begin_frame(uint32_t frame_index)
     m_cache.begin_frame(frame_index);
 
     m_graphics.submissions().poll();
-    std::erase_if(m_pending, [this](PendingThumbnail& pending)
-    {
-        if (!pending.submission.complete()) return false;
-        const auto* info = m_graphics.assets().inspect(pending.key.texture);
-        if (info && info->revision == pending.revision)
-            m_cache.publish(pending.key, pending.image, false, pending.revision);
-        return true;
-    });
+    std::erase_if(m_pending,
+                  [this](PendingThumbnail& pending)
+                  {
+                      if (!pending.submission.complete())
+                          return false;
+                      const auto* info = m_graphics.assets().inspect(pending.key.texture);
+                      if (info && info->revision == pending.revision)
+                          m_cache.publish(pending.key, pending.image, false, pending.revision);
+                      return true;
+                  });
 
     auto& assets = m_graphics.assets();
     m_cache.collect_unused(
@@ -62,7 +64,8 @@ std::optional<ImTextureID> TextureThumbnailCache::get_thumbnail(omega::TextureHa
     return m_cache.get_thumbnail({texture, array_layer}, m_graphics.assets().inspect(texture)->revision);
 }
 
-bool TextureThumbnailCache::generate_thumbnail(const omega::TextureAsset& asset, uint32_t array_layer, ThumbnailData& thumbnail) const
+bool TextureThumbnailCache::generate_thumbnail(const omega::TextureAsset& asset, uint32_t array_layer,
+                                               ThumbnailData& thumbnail) const
 {
     if (asset.depth != 1 || asset.width == 0 || asset.height == 0 || array_layer >= asset.array_layers)
         return false;
@@ -129,8 +132,10 @@ bool TextureThumbnailCache::generate_thumbnail(const omega::TextureAsset& asset,
     {
         for (uint32_t x = 0; x < thumbnail.width; ++x)
         {
-            const uint32_t source_x = std::min(source_width - 1, static_cast<uint32_t>((x + 0.5) * source_width / thumbnail.width));
-            const uint32_t source_y = std::min(source_height - 1, static_cast<uint32_t>((y + 0.5) * source_height / thumbnail.height));
+            const uint32_t source_x =
+                std::min(source_width - 1, static_cast<uint32_t>((x + 0.5) * source_width / thumbnail.width));
+            const uint32_t source_y =
+                std::min(source_height - 1, static_cast<uint32_t>((y + 0.5) * source_height / thumbnail.height));
 
             const size_t source_offset = (static_cast<size_t>(source_y) * source_width + source_x) * pixel_size;
             const size_t destination_offset = (static_cast<size_t>(y) * thumbnail.width + x) * 4;
@@ -143,18 +148,22 @@ bool TextureThumbnailCache::generate_thumbnail(const omega::TextureAsset& asset,
     return true;
 }
 
-bool TextureThumbnailCache::upload_thumbnail(const ThumbnailData& thumbnail, const ThumbnailKey& key,
-                                             uint64_t revision)
+bool TextureThumbnailCache::upload_thumbnail(const ThumbnailData& thumbnail, const ThumbnailKey& key, uint64_t revision)
 {
     auto& uploads = m_graphics.assets().uploads();
     auto* batch = uploads.begin();
-    if (!batch) return false;
+    if (!batch)
+        return false;
 
     try
     {
-        auto image = create_thumbnail_image(m_graphics, m_imgui,
-            {thumbnail.width, thumbnail.height, ogfx::Format::RGBA8_UNORM});
-        if (!image) { uploads.cancel(); return false; }
+        auto image =
+            create_thumbnail_image(m_graphics, m_imgui, {thumbnail.width, thumbnail.height, ogfx::Format::RGBA8_UNORM});
+        if (!image)
+        {
+            uploads.cancel();
+            return false;
+        }
         auto source = batch->stage(std::as_bytes(std::span(thumbnail.pixels)), 4);
         ogfx::ImageTransitionInfo transition{};
         transition.image = image->image.get();
@@ -181,10 +190,18 @@ bool TextureThumbnailCache::upload_thumbnail(const ThumbnailData& thumbnail, con
         batch->commands.transition_image(transition);
 
         // Establish ownership before submitting. No allocating operation
-        // may follow successful submission before recording its token.
+        // may follow successful submission before recording its token
         m_pending.push_back({key, revision, std::move(image), {}});
-        try { m_pending.back().submission = uploads.submit(); }
-        catch (...) { uploads.cancel(); m_pending.pop_back(); throw; }
+        try
+        {
+            m_pending.back().submission = uploads.submit();
+        }
+        catch (...)
+        {
+            uploads.cancel();
+            m_pending.pop_back();
+            throw;
+        }
         return true;
     }
     catch (const omega::StagingBudgetDeferred&)
@@ -205,7 +222,8 @@ void TextureThumbnailCache::request_payloads()
     auto& assets = m_graphics.assets();
     for (const auto& key : m_cache.pending_requests())
     {
-        if (std::any_of(m_pending.begin(), m_pending.end(), [&](const auto& p) { return p.key == key; })) continue;
+        if (std::any_of(m_pending.begin(), m_pending.end(), [&](const auto& p) { return p.key == key; }))
+            continue;
         assets.acquire_cpu(key.texture, {omega::AssetPriority::Background, false}, typeid(AssetConsumer));
     }
 }
@@ -217,17 +235,19 @@ void TextureThumbnailCache::update()
     uint32_t count = 0;
     for (const ThumbnailKey& key : m_cache.pending_requests())
     {
-        if (count >= max_uploads_per_frame || m_pending.size() >= max_uploads_per_frame) break;
-        if (std::any_of(m_pending.begin(), m_pending.end(), [&](const auto& pending) { return pending.key == key; })) 
+        if (count >= max_uploads_per_frame || m_pending.size() >= max_uploads_per_frame)
+            break;
+        if (std::any_of(m_pending.begin(), m_pending.end(), [&](const auto& pending) { return pending.key == key; }))
             continue;
 
         const auto* info = assets.inspect(key.texture);
-        if (!info) 
+        if (!info)
             continue;
 
         const uint64_t revision = info->revision;
-        auto payload = assets.acquire_cpu(key.texture, {omega::AssetPriority::Background, false}, typeid(AssetConsumer));
-        if (!payload) 
+        auto payload =
+            assets.acquire_cpu(key.texture, {omega::AssetPriority::Background, false}, typeid(AssetConsumer));
+        if (!payload)
             continue;
 
         ThumbnailData thumbnail;
@@ -237,7 +257,8 @@ void TextureThumbnailCache::update()
             continue;
         }
 
-        if (!upload_thumbnail(thumbnail, key, revision)) break;
+        if (!upload_thumbnail(thumbnail, key, revision))
+            break;
         ++count;
     }
 }

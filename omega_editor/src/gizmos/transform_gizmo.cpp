@@ -75,7 +75,7 @@ void TransformGizmo::render(const CameraViewport& viewport, omega::Entity select
 
 #if OMEGA_PROJECTION_FLIP_Y
     gizmo_projection[1][1] *= -1.0f;
-#endif
+#endif // OMEGA_PROJECTION_FLIP_Y
 
     float snap[3] = {};
 
@@ -106,11 +106,8 @@ void TransformGizmo::render(const CameraViewport& viewport, omega::Entity select
     }
 
     const bool changed = ImGuizmo::Manipulate(reinterpret_cast<const float*>(&view_matrix),
-                                              reinterpret_cast<const float*>(&gizmo_projection),
-                                              m_operation, mode, 
-                                              reinterpret_cast<float*>(&world_matrix), 
-                                              nullptr, 
-                                              snap_ptr);
+                                              reinterpret_cast<const float*>(&gizmo_projection), m_operation, mode,
+                                              reinterpret_cast<float*>(&world_matrix), nullptr, snap_ptr);
 
     if (!changed)
         return;

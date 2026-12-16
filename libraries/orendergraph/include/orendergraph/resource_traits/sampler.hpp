@@ -11,13 +11,11 @@
 namespace orendergraph
 {
 
-template <> 
-struct ResourceTraits<ogfx::Sampler> : DefaultResourceTraits<ogfx::Sampler>
+template <> struct ResourceTraits<ogfx::Sampler> : DefaultResourceTraits<ogfx::Sampler>
 {
     using DescType = ogfx::SamplerDesc;
 
-    static ogfx::Sampler* create(const ogfx::PhysicalDevice& physical_devic, const ogfx::Device& devic, 
-                                 DescType desc)
+    static ogfx::Sampler* create(const ogfx::PhysicalDevice& physical_devic, const ogfx::Device& devic, DescType desc)
     {
         return new ogfx::Sampler(devic, desc);
     }

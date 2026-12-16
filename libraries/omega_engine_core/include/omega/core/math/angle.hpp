@@ -6,8 +6,14 @@
 namespace omega
 {
 
-template <typename T> constexpr T radians(T degrees) { return glm::radians(degrees); }
-template <typename T> constexpr T degrees(T radians) { return glm::degrees(radians); }
+template <typename T> constexpr T radians(T degrees)
+{
+    return glm::radians(degrees);
+}
+template <typename T> constexpr T degrees(T radians)
+{
+    return glm::degrees(radians);
+}
 
 } // namespace omega
 

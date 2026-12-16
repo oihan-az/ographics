@@ -30,12 +30,10 @@ void highlight_spot_light(const omega::SpotLight& light, ComponentHighlightConte
     const bool perspective = context.view_camera_type == omega::CameraType::Perspective;
 
     // Outer influence boundary
-
     context.draw.view_spherical_cone(origin, forward, light.range, light.outer_angle * 0.5f, context.view_position,
                                      context.view_forward, perspective, context.color, true);
 
     // Inner full-intensity boundary
-
     if (light.inner_angle < light.outer_angle)
     {
         omega::Vector4 inner_color = context.color;
@@ -47,7 +45,6 @@ void highlight_spot_light(const omega::SpotLight& light, ComponentHighlightConte
     }
 
     // Central direction
-
     omega::Vector4 axis_color = context.color;
 
     axis_color.w *= 0.4f;

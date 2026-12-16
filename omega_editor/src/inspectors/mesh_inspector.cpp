@@ -45,10 +45,7 @@ void memory_text(uint64_t bytes)
 namespace omega_editor
 {
 
-MeshInspector::MeshInspector(omega::GraphicsAssetSystem& assets)
-    : m_assets(assets)
-{
-}
+MeshInspector::MeshInspector(omega::GraphicsAssetSystem& assets) : m_assets(assets) {}
 
 void MeshInspector::set_thumbnail_cache(RenderedThumbnailCache& cache)
 {

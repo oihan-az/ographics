@@ -12,10 +12,7 @@ struct TimestampProperties
     double period_ns = 0.0;
     uint32_t valid_bits = 0;
 
-    bool supported() const
-    {
-        return period_ns > 0.0 && valid_bits > 0 && valid_bits <= 64;
-    }
+    bool supported() const { return period_ns > 0.0 && valid_bits > 0 && valid_bits <= 64; }
 
     double elapsed_ns(uint64_t begin, uint64_t end) const
     {
@@ -34,10 +31,7 @@ struct TimestampProperties
         return static_cast<double>(elapsed) * period_ns;
     }
 
-    double elapsed_ms(uint64_t begin, uint64_t end) const
-    {
-        return elapsed_ns(begin, end) / 1'000'000.0;
-    }
+    double elapsed_ms(uint64_t begin, uint64_t end) const { return elapsed_ns(begin, end) / 1'000'000.0; }
 };
 
 } // namespace ogfx

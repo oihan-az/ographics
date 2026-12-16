@@ -58,9 +58,11 @@ struct ShadowLodState
 };
 
 float projected_point_light_extent(const ShadowLodCamera& camera, const Vector3& position, float range);
-float projected_spot_light_extent(const ShadowLodCamera& camera, const Matrix4& light_world, float range, float outer_angle);
+float projected_spot_light_extent(const ShadowLodCamera& camera, const Matrix4& light_world, float range,
+                                  float outer_angle);
 
-uint32_t update_shadow_lod(ShadowLodState& state, const ShadowLodSettings& settings, float projected_extent, uint32_t min_resolution, uint32_t max_resolution);
+uint32_t update_shadow_lod(ShadowLodState& state, const ShadowLodSettings& settings, float projected_extent,
+                           uint32_t min_resolution, uint32_t max_resolution);
 
 } // namespace omega
 

@@ -38,7 +38,6 @@ bool snap_property(const char* label, const char* id, float& value, float speed,
 void draw_viewport_snap_settings(TransformGizmo& gizmo)
 {
     // Header
-
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Snapping");
 
@@ -51,7 +50,6 @@ void draw_viewport_snap_settings(TransformGizmo& gizmo)
     ImGui::Spacing();
 
     // Global snapping state
-
     bool enabled = gizmo.snapping_enabled();
 
     if (ImGui::Checkbox("Enable Snapping", &enabled))
@@ -62,7 +60,6 @@ void draw_viewport_snap_settings(TransformGizmo& gizmo)
     ImGui::Spacing();
 
     // Snapping increments
-
     ImGui::SeparatorText("Increments");
 
     constexpr ImGuiTableFlags flags = ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoSavedSettings;

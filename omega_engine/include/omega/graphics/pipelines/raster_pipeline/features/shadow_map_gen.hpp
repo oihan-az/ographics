@@ -28,7 +28,6 @@
 #include <omega/camera/camera_type.hpp>
 #include <omega/transform/transform.hpp>
 
-
 #include <omega/graphics/assets/graphics_asset_system.hpp>
 #include <omega/graphics/assets/assets/material/material_binding_cache.hpp>
 #include <memory>
@@ -138,7 +137,8 @@ class ShadowMapGen : public orenderer::IRenderFeature
     void prune_changes_through(uint64_t sequence) { m_change_journal.prune_through(sequence); }
 
     orendergraph::ResourceHandle<ogfx::Image> image(ShadowMapType type, Entity light, uint32_t index = 0) const;
-    orendergraph::ResourceHandle<ogfx::ImageView> sampled_view(ShadowMapType type, Entity light, uint32_t index = 0) const;
+    orendergraph::ResourceHandle<ogfx::ImageView> sampled_view(ShadowMapType type, Entity light,
+                                                               uint32_t index = 0) const;
     orendergraph::ResourceHandle<ogfx::ImageView> fallback_view(ShadowMapType type) const;
 
     const ShadowLodSettings& lod_settings() const { return m_desc.lod_settings; }
@@ -230,13 +230,15 @@ class ShadowMapGen : public orenderer::IRenderFeature
 
     std::optional<ShadowLodCamera> lod_camera() const;
     void evaluate_local_shadow_lod(DirtyLights& spot_dirty, DirtyLights& point_dirty);
-    uint32_t local_shadow_resolution(const ShadowLodRegistry& registry, Entity light, uint32_t configured_resolution) const;
+    uint32_t local_shadow_resolution(const ShadowLodRegistry& registry, Entity light,
+                                     uint32_t configured_resolution) const;
 
     AtlasPageResource create_atlas_page_resource(orendergraph::RenderGraph& rg, uint32_t resolution);
     void destroy_atlas_page_resource(orendergraph::RenderGraph& rg, AtlasPageResource& page);
     void ensure_atlas_page_resource(orendergraph::RenderGraph& rg, ShadowAtlasPageHandle page);
 
-    bool update_views(orendergraph::RenderGraph& rg, ShadowRegistry& registry, Entity light, const std::vector<RequestedView>& requests, bool preserve_existing = false);
+    bool update_views(orendergraph::RenderGraph& rg, ShadowRegistry& registry, Entity light,
+                      const std::vector<RequestedView>& requests, bool preserve_existing = false);
     void remove_views(ShadowRegistry& registry, Entity light);
     void retire_atlas_region(ShadowAtlasRegionHandle handle);
     bool collect_retired_atlas_regions();

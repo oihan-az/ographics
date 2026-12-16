@@ -35,10 +35,7 @@ class StreamReadChunk
 
     StreamReadChunk& operator=(const StreamReadChunk&) = delete;
 
-    bool ready() const
-    {
-        return completed.load(std::memory_order_acquire);
-    }
+    bool ready() const { return completed.load(std::memory_order_acquire); }
 
     const UploadChunk plan;
 
@@ -56,4 +53,4 @@ class StreamReadChunk
 
 } // namespace omega::asset_detail
 
-#endif OMEGA_GRAPHICS_ASSET_STREAM_READ_CHUNK_HPP
+#endif // OMEGA_GRAPHICS_ASSET_STREAM_READ_CHUNK_HPP

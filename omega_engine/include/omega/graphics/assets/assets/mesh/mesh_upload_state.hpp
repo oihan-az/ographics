@@ -16,4 +16,4 @@ struct MeshUploadState
 
 } // namespace omega::asset_detail
 
-#endif
+#endif // OMEGA_GRAPHICS_MESH_UPLOAD_STATE_HPP

@@ -53,7 +53,6 @@ void edit_pixels(const char* id, float& value, float minimum, float maximum)
 void draw_viewport_overlay_settings(SelectionHighlightSettings& settings)
 {
     // Header
-
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Viewport Overlays");
 
@@ -66,7 +65,6 @@ void draw_viewport_overlay_settings(SelectionHighlightSettings& settings)
     ImGui::Spacing();
 
     // Global visibility
-
     ImGui::Checkbox("Selection Highlights", &settings.enabled);
 
     ImGui::Spacing();
@@ -74,7 +72,6 @@ void draw_viewport_overlay_settings(SelectionHighlightSettings& settings)
     ImGui::BeginDisabled(!settings.enabled);
 
     // Depth mode
-
     ImGui::SeparatorText("Visibility");
 
     constexpr const char* modes[] = {"Visible", "X-Ray", "Always"};
@@ -110,7 +107,6 @@ void draw_viewport_overlay_settings(SelectionHighlightSettings& settings)
     ImGui::Spacing();
 
     // Appearance
-
     ImGui::SeparatorText("Appearance");
 
     if (begin_properties("##HighlightAppearance"))
@@ -129,7 +125,6 @@ void draw_viewport_overlay_settings(SelectionHighlightSettings& settings)
     ImGui::Spacing();
 
     // X-ray appearance
-
     ImGui::SeparatorText("Occluded Geometry");
 
     ImGui::BeginDisabled(settings.depth_mode != HighlightDepthMode::XRay);

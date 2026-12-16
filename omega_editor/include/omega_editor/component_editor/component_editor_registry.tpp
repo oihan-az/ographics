@@ -11,40 +11,33 @@ namespace omega_editor
 {
 
 template <typename T>
-void ComponentEditorRegistry::register_component(std::string name, std::function<bool(T&)> draw, icons::DrawIcon icon, int icon_priority)
+void ComponentEditorRegistry::register_component(std::string name, std::function<bool(T&)> draw, icons::DrawIcon icon,
+                                                 int icon_priority)
 {
     register_component_impl<T>(
-        std::move(name),
-        [draw = std::move(draw)](T& component, ComponentEditorContext*)
-        {
-            return draw && draw(component);
-        },
-        icon, icon_priority);
+        std::move(name), [draw = std::move(draw)](T& component, ComponentEditorContext*)
+        { return draw && draw(component); }, icon, icon_priority);
 }
 
 template <typename T>
-void ComponentEditorRegistry::register_component(std::string name, std::function<bool(T&, ComponentEditorContext&)> draw, icons::DrawIcon icon, int icon_priority)
+void ComponentEditorRegistry::register_component(std::string name,
+                                                 std::function<bool(T&, ComponentEditorContext&)> draw,
+                                                 icons::DrawIcon icon, int icon_priority)
 {
     register_component_impl<T>(
-        std::move(name),
-        [draw = std::move(draw)](T& component, ComponentEditorContext* ctx)
-        {
-            return ctx && draw && draw(component, *ctx);
-        },
-        icon, icon_priority);
+        std::move(name), [draw = std::move(draw)](T& component, ComponentEditorContext* ctx)
+        { return ctx && draw && draw(component, *ctx); }, icon, icon_priority);
 }
 
 template <typename T>
-void ComponentEditorRegistry::register_component_impl(std::string name, std::function<bool(T&, ComponentEditorContext*)> draw, icons::DrawIcon icon, int icon_priority)
+void ComponentEditorRegistry::register_component_impl(std::string name,
+                                                      std::function<bool(T&, ComponentEditorContext*)> draw,
+                                                      icons::DrawIcon icon, int icon_priority)
 {
     const std::type_index type = typeid(T);
 
-    const auto it = std::find_if(
-        m_editors.begin(), m_editors.end(),
-        [type](const ComponentEditor& editor)
-        {
-            return editor.type == type;
-        });
+    const auto it = std::find_if(m_editors.begin(), m_editors.end(),
+                                 [type](const ComponentEditor& editor) { return editor.type == type; });
 
     if (it != m_editors.end())
         throw std::logic_error("Component editor already registered");
@@ -61,8 +54,8 @@ void ComponentEditorRegistry::register_component_impl(std::string name, std::fun
         return components.has<T>(entity);
     };
 
-    editor.draw_callback = [draw = std::move(draw)](
-        omega::Entity entity, omega::ComponentSystem& components, ComponentEditorContext* ctx)
+    editor.draw_callback =
+        [draw = std::move(draw)](omega::Entity entity, omega::ComponentSystem& components, ComponentEditorContext* ctx)
     {
         T* component = components.get<T>(entity);
 

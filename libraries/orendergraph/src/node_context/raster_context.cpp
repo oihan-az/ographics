@@ -15,7 +15,7 @@ void RasterContext::create(RenderGraph& graph, const Desc& desc)
     create_pipeline(graph, desc);
 }
 
-void RasterContext::create_render_pass(RenderGraph& graph, const Desc& desc) 
+void RasterContext::create_render_pass(RenderGraph& graph, const Desc& desc)
 {
     release_render_pass(graph);
 
@@ -55,12 +55,12 @@ void RasterContext::create_shaders(RenderGraph& graph, const Desc& desc)
     release_shaders(graph);
 
     vertex_shader = desc.vertex_shader_desc.bytecode.empty()
-                    ? nullptr
-                    : graph.get_or_create_object<ogfx::Shader>(desc.vertex_shader_desc);
+                        ? nullptr
+                        : graph.get_or_create_object<ogfx::Shader>(desc.vertex_shader_desc);
 
     fragment_shader = desc.fragment_shader_desc.bytecode.empty()
-                      ? nullptr
-                      : graph.get_or_create_object<ogfx::Shader>(desc.fragment_shader_desc);
+                          ? nullptr
+                          : graph.get_or_create_object<ogfx::Shader>(desc.fragment_shader_desc);
 }
 
 void RasterContext::release_render_pass(RenderGraph& graph)
@@ -85,7 +85,7 @@ void RasterContext::release_pipeline(RenderGraph& graph)
     pipeline = nullptr;
 }
 
-void RasterContext::release_shaders(RenderGraph& graph) 
+void RasterContext::release_shaders(RenderGraph& graph)
 {
     if (vertex_shader)
         graph.release_object(vertex_shader);

@@ -7,4 +7,4 @@ struct DirectionalLight
     float color[4]{1.0f, 1.0f, 1.0f, 1.0f};
 };
 
-#endif
+#endif // DIRECTIONAL_LIGHT_HPP

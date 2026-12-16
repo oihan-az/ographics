@@ -19,8 +19,7 @@ namespace omega_editor
 {
 
 MaterialAssetsPanel::MaterialAssetsPanel(const omega::GraphicsAssetSystem& materials,
-                                          const MaterialEditorRegistry& editors,
-                                         EditorSelection& selection)
+                                         const MaterialEditorRegistry& editors, EditorSelection& selection)
     : m_materials(materials), m_editors(editors), m_selection(selection)
 {
 }
@@ -41,7 +40,8 @@ void MaterialAssetsPanel::render()
 
     for (const MaterialEditor& editor : m_editors.editors())
     {
-        editor.enumerate(m_materials,
+        editor.enumerate(
+            m_materials,
             [&](const MaterialAssetInfo& info)
             {
                 const omega::AssetId id{info.key.type, info.key.index, info.key.generation};
@@ -58,7 +58,8 @@ void MaterialAssetsPanel::render()
                 if (info.referenced)
                     ++referenced_count;
 
-                const ImVec4 color = info.referenced ? SemanticColors::success : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+                const ImVec4 color =
+                    info.referenced ? SemanticColors::success : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
 
                 widgets::AssetBrowserItem item{};
 
@@ -67,7 +68,8 @@ void MaterialAssetsPanel::render()
                 item.subtitle = editor.name;
                 item.detail = std::to_string(info.references) + " refs";
 
-                item.name = asset_info->options.name.empty() ? "Material " + std::to_string(info.key.index) : asset_info->options.name;
+                item.name = asset_info->options.name.empty() ? "Material " + std::to_string(info.key.index)
+                                                             : asset_info->options.name;
 
                 item.status_color = widgets::acquisition_color(scene.gpu);
                 if (info.preview)
@@ -80,16 +82,13 @@ void MaterialAssetsPanel::render()
 
                 item.visible = widgets::matches_asset_filter(m_filter, *asset_info, scene);
 
-                item.cells = 
-                {
-                    {editor.name},
+                item.cells = {{editor.name},
 
-                    {widgets::acquisition_state(scene.gpu), widgets::acquisition_color(scene.gpu)},
+                              {widgets::acquisition_state(scene.gpu), widgets::acquisition_color(scene.gpu)},
 
-                    {editor_usage.was_requested() ? "Yes" : "No"},
+                              {editor_usage.was_requested() ? "Yes" : "No"},
 
-                    {std::to_string(asset_info->references)}
-                };
+                              {std::to_string(asset_info->references)}};
 
                 items.push_back(std::move(item));
             });

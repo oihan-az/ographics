@@ -10,8 +10,7 @@
 namespace omega
 {
 
-template <typename T>
-struct OpaqueMaterialRenderable : public MaterialRenderable<T, OpaqueRenderable>
+template <typename T> struct OpaqueMaterialRenderable : public MaterialRenderable<T, OpaqueRenderable>
 {
     MaterialHandle<OpaqueMaterial> opaque_material(const GraphicsAssetSystem& materials) const override
     {
@@ -23,14 +22,12 @@ struct OpaqueMaterialRenderable : public MaterialRenderable<T, OpaqueRenderable>
     }
 };
 
-template <typename T>
-struct ComponentTraits<OpaqueMaterialRenderable<T>>
+template <typename T> struct ComponentTraits<OpaqueMaterialRenderable<T>>
 {
     using Dependencies = TypeList<Transform>;
 };
 
-template <typename T>
-struct ComponentBases<OpaqueMaterialRenderable<T>>
+template <typename T> struct ComponentBases<OpaqueMaterialRenderable<T>>
 {
     using Types = TypeList<OpaqueRenderable, Renderable>;
 };

@@ -20,7 +20,7 @@ class EventSystem
     template <typename Event> void publish_current(Event event);
     template <typename Event> EventQueue<Event>& get_queue();
 
-private:
+  private:
     std::unordered_map<std::type_index, std::unique_ptr<IEventQueue>> m_queues;
 };
 

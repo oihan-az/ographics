@@ -69,7 +69,9 @@ void HighlightDrawList::circle(const omega::Vector3& center, const omega::Vector
     const float step = tau / static_cast<float>(segments);
 
     const auto point = [&](float angle)
-    { return center + radius * (axis_x * std::cos(angle) + axis_y * std::sin(angle)); };
+    {
+        return center + radius * (axis_x * std::cos(angle) + axis_y * std::sin(angle));
+    };
 
     const omega::Vector3 first = point(0.0f);
 
@@ -146,11 +148,9 @@ void HighlightDrawList::view_sphere(const omega::Vector3& center, float radius, 
     }
 
     // Camera-facing silhouette
-
     circle(silhouette_center, right, up, silhouette_radius, color, segments);
 
     // Two perpendicular great circles
-
     circle(center, right, normal, radius, color, segments);
 
     circle(center, up, normal, radius, color, segments);
@@ -181,11 +181,9 @@ void HighlightDrawList::spherical_cone(const omega::Vector3& origin, const omega
     const omega::Vector3 center = origin + forward * height;
 
     // Angular boundary at the radial range limit
-
     circle(center, right, up, radius, color, segments);
 
     // Four longitudinal boundaries
-
     const std::array<omega::Vector3, 4> radial_axes{right, up, -right, -up};
 
     for (const omega::Vector3& axis : radial_axes)
@@ -199,7 +197,6 @@ void HighlightDrawList::spherical_cone(const omega::Vector3& origin, const omega
         return;
 
     // Curved cap representing the radial range limit
-
     constexpr uint32_t arc_segments = 24;
 
     for (const omega::Vector3& axis : radial_axes)
@@ -251,13 +248,11 @@ void HighlightDrawList::view_spherical_cone(const omega::Vector3& origin, const 
 
     const omega::Vector3 rim_center = origin + forward * height;
 
-    // The angular boundary remains a complete circle.
-
+    // The angular boundary remains a complete circle
     circle(rim_center, right, up, radius, color, segments);
 
-    // Perspective cameras have a finite viewpoint.
-    // Orthographic cameras have parallel viewing rays.
-
+    // Perspective cameras have a finite viewpoint
+    // Orthographic cameras have parallel viewing rays
     const omega::Vector3 to_view = perspective ? view_position - origin : -view_forward;
 
     const float view_length_squared = glm::dot(to_view, to_view);
@@ -272,16 +267,14 @@ void HighlightDrawList::view_spherical_cone(const omega::Vector3& origin, const 
     const omega::Vector3 view_normal = to_view / view_distance;
 
     // Decompose the viewing direction relative
-    // to the cone axis.
-
+    // to the cone axis
     const float axial = glm::dot(view_normal, forward);
 
     const omega::Vector3 lateral = view_normal - forward * axial;
 
     const float lateral_length = glm::length(lateral);
 
-    // Compute the two tangent generators.
-
+    // Compute the two tangent generators
     if (lateral_length > epsilon)
     {
         const float k = (axial * sin_angle) / (lateral_length * cos_angle);
@@ -310,16 +303,14 @@ void HighlightDrawList::view_spherical_cone(const omega::Vector3& origin, const 
     if (!draw_cap)
         return;
 
-// Calculate the silhouette circle of the range sphere.
-
+    // Calculate the silhouette circle of the range sphere
     float silhouette_offset = 0.0f;
     float silhouette_radius = range;
 
     if (perspective)
     {
         // A camera inside the sphere has no external
-        // tangent silhouette.
-
+        // tangent silhouette
         if (view_distance <= range)
             return;
 
@@ -336,7 +327,6 @@ void HighlightDrawList::view_spherical_cone(const omega::Vector3& origin, const 
     const omega::Vector3 silhouette_center = origin + view_normal * silhouette_offset;
 
     // Project the cone axis onto the silhouette plane
-
     const omega::Vector3 projected_axis = forward - view_normal * axial;
 
     const float projected_length = glm::length(projected_axis);
@@ -344,7 +334,6 @@ void HighlightDrawList::view_spherical_cone(const omega::Vector3& origin, const 
     // A point belongs to the spherical cone when:
     //
     // dot(point - origin, forward) >= range * cos_angle
-
     const float threshold = range * cos_angle;
 
     const float base = silhouette_offset * axial;
@@ -353,7 +342,6 @@ void HighlightDrawList::view_spherical_cone(const omega::Vector3& origin, const 
 
     // When both axes are parallel, the complete
     // silhouette circle is either inside or outside
-
     if (projected_length <= epsilon || amplitude <= range * epsilon)
     {
         if (base >= threshold)
@@ -374,7 +362,6 @@ void HighlightDrawList::view_spherical_cone(const omega::Vector3& origin, const 
     const float cosine_limit = (threshold - base) / amplitude;
 
     // The silhouette does not intersect the cone
-
     if (cosine_limit >= 1.0f)
         return;
 
@@ -383,7 +370,6 @@ void HighlightDrawList::view_spherical_cone(const omega::Vector3& origin, const 
     const omega::Vector3 axis_y = glm::cross(view_normal, axis_x);
 
     // The complete silhouette belongs to the cone
-
     if (cosine_limit <= -1.0f)
     {
         circle(silhouette_center, axis_x, axis_y, silhouette_radius, color, segments);
@@ -393,7 +379,6 @@ void HighlightDrawList::view_spherical_cone(const omega::Vector3& origin, const 
 
     // Only an angular interval of the sphere silhouette
     // belongs to the spotlight's influence volume
-
     const float arc_half_angle = std::acos(std::clamp(cosine_limit, -1.0f, 1.0f));
 
     constexpr float pi = std::numbers::pi_v<float>;
@@ -402,7 +387,9 @@ void HighlightDrawList::view_spherical_cone(const omega::Vector3& origin, const 
         std::max(2u, static_cast<uint32_t>(std::ceil(static_cast<float>(segments) * arc_half_angle / pi)));
 
     const auto point = [&](float angle)
-    { return silhouette_center + silhouette_radius * (axis_x * std::cos(angle) + axis_y * std::sin(angle)); };
+    {
+        return silhouette_center + silhouette_radius * (axis_x * std::cos(angle) + axis_y * std::sin(angle));
+    };
 
     omega::Vector3 previous = point(-arc_half_angle);
 
@@ -469,7 +456,7 @@ void HighlightDrawList::frustum(const omega::Matrix4& world_from_clip, const ome
     constexpr float near_z = 0.0f;
 #else
     constexpr float near_z = -1.0f;
-#endif
+#endif // OMEGA_CLIP_DEPTH_ZERO_TO_ONE
 
     constexpr float far_z = 1.0f;
 
@@ -485,7 +472,6 @@ void HighlightDrawList::frustum(const omega::Matrix4& world_from_clip, const ome
     std::array<omega::Vector3, 8> corners;
 
     // Unproject every corner before emitting geometry
-
     for (size_t i = 0; i < clip_corners.size(); ++i)
     {
         const omega::Vector4 homogeneous = world_from_clip * clip_corners[i];
@@ -502,7 +488,6 @@ void HighlightDrawList::frustum(const omega::Matrix4& world_from_clip, const ome
     }
 
     // Near and far planes
-
     for (size_t i = 0; i < 4; ++i)
     {
         const size_t next = (i + 1) % 4;
@@ -513,7 +498,6 @@ void HighlightDrawList::frustum(const omega::Matrix4& world_from_clip, const ome
     }
 
     // Connections between both planes
-
     for (size_t i = 0; i < 4; ++i)
     {
         line(corners[i], corners[i + 4], color);

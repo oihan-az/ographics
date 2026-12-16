@@ -15,11 +15,14 @@ class TextureBackend
 {
   public:
     TextureBackend(const ogfx::PhysicalDevice& physical, const ogfx::Device& device)
-        : m_physical(physical), m_device(device) {}
+        : m_physical(physical), m_device(device)
+    {
+    }
 
     TextureUploadState begin_upload(const TextureMetadata& metadata, uint64_t version, uint64_t additional_budget);
     static UploadChunk plan_chunk(const TextureMetadata& metadata, UploadCursor cursor, uint64_t byte_budget);
-    void record_chunk(const TextureMetadata& metadata, const TextureUploadState& state, const UploadChunk& chunk, std::span<const std::byte> bytes, GpuUploadManager::Batch& batch);
+    void record_chunk(const TextureMetadata& metadata, const TextureUploadState& state, const UploadChunk& chunk,
+                      std::span<const std::byte> bytes, GpuUploadManager::Batch& batch);
     uint64_t committed_bytes() const;
     void trim();
 
@@ -31,4 +34,4 @@ class TextureBackend
 
 } // namespace omega::asset_detail
 
-#endif OMEGA_GRAPHICS_ASSET_TEXTURE_BACKEND_HPP
+#endif // OMEGA_GRAPHICS_ASSET_TEXTURE_BACKEND_HPP

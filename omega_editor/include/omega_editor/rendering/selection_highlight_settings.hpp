@@ -9,18 +9,15 @@ namespace omega_editor
 struct SelectionHighlightSettings
 {
     // Visibility
-
     bool enabled = true;
 
     HighlightDepthMode depth_mode = HighlightDepthMode::XRay;
 
     // Appearance
-
     float line_thickness = 2.0f;
     float outline_thickness = 2.0f;
 
     // Occluded geometry
-
     float occluded_opacity = 0.35f;
 
     bool occluded_dashed = true;
@@ -31,4 +28,4 @@ struct SelectionHighlightSettings
 
 } // namespace omega_editor
 
-#endif
+#endif // OMEGA_EDITOR_SELECTION_HIGHLIGHT_SETTINGS_HPP

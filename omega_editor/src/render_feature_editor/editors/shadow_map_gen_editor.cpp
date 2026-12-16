@@ -45,7 +45,6 @@ constexpr ImVec4 restoration_color = VC::teal;
 constexpr ImVec4 atlas_occupancy_color = VC::cyan;
 
 // Common shadow presentation
-
 constexpr double pixels_per_megapixel = 1000000.0;
 constexpr ImGuiTableFlags statistics_table_flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
                                                    ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoSavedSettings;
@@ -83,7 +82,6 @@ ImU32 shadow_tile_color(omega::ShadowMapType type)
 }
 
 // Shadow LOD settings and previews
-
 bool edit_frame_delay(const char* id, uint32_t& value)
 {
     int delay = static_cast<int>(value);
@@ -104,9 +102,12 @@ void render_resolution_demand(float resolution_scale, uint32_t max_resolution)
     const float max_extent = static_cast<float>(max_resolution);
     const float max_demand = std::max(max_extent, max_extent * resolution_scale);
 
-    const auto evaluate = [&](float t) { return t * max_extent * resolution_scale / max_demand; };
+    const auto evaluate = [&](float t)
+    {
+        return t * max_extent * resolution_scale / max_demand;
+    };
 
-    // Reference scale of one; this is continuous demand, not an allocation prediction.
+    // Reference scale of one; this is continuous demand, not an allocation prediction
     plot.draw->AddLine(plot.point(0.0f, 0.0f), plot.point(1.0f, max_extent / max_demand),
                        VC::u32(reference_color, 0.5f));
     draw_plot_curve(plot, evaluate, VC::u32(resolution_demand_color));
@@ -138,7 +139,7 @@ void render_culling_thresholds(float cull, float restore)
     const float cull_fraction = std::clamp(cull / max_extent, 0.0f, 1.0f);
     const float restore_fraction = std::clamp(restore / max_extent, cull_fraction, 1.0f);
 
-    // The middle region retains the previous state; frame delays are not modeled here.
+    // The middle region retains the previous state; frame delays are not modeled here
     plot.draw->PushClipRect(plot.min, plot.max, true);
     plot.draw->AddRectFilled(plot.point(0.0f, 1.0f), plot.point(cull_fraction, 0.0f), VC::u32(culling_color, 0.25f));
     plot.draw->AddRectFilled(plot.point(cull_fraction, 1.0f), plot.point(restore_fraction, 0.0f),
@@ -174,7 +175,6 @@ void render_culling_thresholds(float cull, float restore)
 }
 
 // Live LOD allocation statistics
-
 struct DebugShadowLodEntry
 {
     omega::ShadowMapType type;
@@ -212,7 +212,7 @@ ShadowLodStatistics collect_lod_statistics(omega::ShadowMapGen& shadows, omega::
             if (view)
                 entry.allocated_resolution = view->resolution;
 
-            // Preserve pending precedence, even when an older allocation exists.
+            // Preserve pending precedence, even when an older allocation exists
             if (shadows.is_pending(type, light))
                 result.pending.push_back(entry);
             else if (lod->desired_resolution == 0 && !view)
@@ -431,7 +431,7 @@ void edit_shadow_lod(omega::ShadowMapGen& shadows, omega::ComponentSystem& compo
         ImGui::EndTable();
     }
 
-    // Keep the original threshold invariant.
+    // Keep the original threshold invariant
     if (settings.restore_threshold < settings.cull_threshold)
     {
         settings.restore_threshold = settings.cull_threshold;
@@ -451,7 +451,6 @@ void edit_shadow_lod(omega::ShadowMapGen& shadows, omega::ComponentSystem& compo
 }
 
 // Shadow atlas snapshot
-
 struct DebugShadowTile
 {
     omega::ShadowMapType type;
@@ -470,10 +469,7 @@ struct DebugAtlasPage
     uint64_t used_pixels = 0;
     std::vector<DebugShadowTile> tiles;
 
-    uint64_t capacity() const
-    {
-        return uint64_t(resolution) * resolution;
-    }
+    uint64_t capacity() const { return uint64_t(resolution) * resolution; }
 };
 
 struct AtlasStatistics
@@ -536,7 +532,6 @@ AtlasStatistics make_atlas_statistics(const std::vector<DebugAtlasPage>& pages)
 }
 
 // Atlas capacity and allocation visualization
-
 void render_atlas_usage(const char* id, uint64_t used, uint64_t capacity)
 {
     const uint64_t free_pixels = capacity > used ? capacity - used : 0;
@@ -677,7 +672,7 @@ void render_atlas_preview(omega::ShadowMapGen& shadows, const DebugAtlasPage& pa
         const ImVec2 min(origin.x + float(tile.x) * scale, origin.y + float(tile.y) * scale);
         const ImVec2 max(min.x + float(tile.size) * scale, min.y + float(tile.size) * scale);
 
-        // Keep separators inside the tile bounds and preserve small allocations.
+        // Keep separators inside the tile bounds and preserve small allocations
         const float tile_size = float(tile.size) * scale;
         const float inset = std::min(1.0f, tile_size * 0.2f);
 
@@ -769,7 +764,7 @@ void edit_shadow_atlas(omega::ShadowMapGen& shadows, omega::ComponentSystem& com
     ImGui::Spacing();
     if (ImGui::TreeNodeEx("Capacity & Usage", section_flags | ImGuiTreeNodeFlags_DefaultOpen))
     {
-        // Collect after applying the page budget; no stale placement data.
+        // Collect after applying the page budget; no stale placement data
         const auto pages = collect_atlas_pages(shadows, components);
         render_atlas_capacity(shadows, pages);
         ImGui::Spacing();

@@ -43,7 +43,7 @@ ResourceBindingFlags from_vk_resource_binding_flags(VkDescriptorBindingFlags fla
     return result;
 }
 
-ResourceSetLayout::ResourceSetLayout(const Device& device, const ResourceSetLayoutDesc& desc) 
+ResourceSetLayout::ResourceSetLayout(const Device& device, const ResourceSetLayoutDesc& desc)
     : m_desc(desc), m_impl(std::make_unique<Impl>())
 {
     m_impl->m_device = vulkan::VulkanAccess::device(device);
@@ -87,7 +87,8 @@ ResourceSetLayout::ResourceSetLayout(const Device& device, const ResourceSetLayo
     create_info.pBindings = bindings.empty() ? nullptr : bindings.data();
     create_info.pNext = &binding_flags_info;
 
-    if (vkCreateDescriptorSetLayout(m_impl->m_device, &create_info, nullptr, &m_impl->m_descriptor_set_layout) != VK_SUCCESS)
+    if (vkCreateDescriptorSetLayout(m_impl->m_device, &create_info, nullptr, &m_impl->m_descriptor_set_layout) !=
+        VK_SUCCESS)
     {
         OGFX_LOG_ERROR("Failed to create resource set layout");
         throw std::runtime_error("Failed to create resource set layout");

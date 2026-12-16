@@ -6,34 +6,30 @@
 namespace omega
 {
 
-template<typename... T>
-struct TypeList {};
+template <typename... T> struct TypeList
+{
+};
 
-template<typename T>
-struct ComponentTraits
+template <typename T> struct ComponentTraits
 {
     using Dependencies = TypeList<>;
 };
 
-template <typename T>
-struct ComponentBases
+template <typename T> struct ComponentBases
 {
     using Types = TypeList<>;
 };
 
-template <typename T>
-struct AnyDerived
+template <typename T> struct AnyDerived
 {
     using Base = T;
 };
 
-template <typename T>
-struct IsAnyDerived : std::false_type
+template <typename T> struct IsAnyDerived : std::false_type
 {
 };
 
-template <typename T>
-struct IsAnyDerived<AnyDerived<T>> : std::true_type
+template <typename T> struct IsAnyDerived<AnyDerived<T>> : std::true_type
 {
     using Base = T;
 };

@@ -28,7 +28,8 @@ template <typename Key, typename Hash = std::hash<Key>> class ThumbnailCache
 
     bool make_room(const Key& protected_key);
 
-    bool publish(const Key& key, std::unique_ptr<ThumbnailImage>& image, bool used_in_current_frame = false, uint64_t revision = 0);
+    bool publish(const Key& key, std::unique_ptr<ThumbnailImage>& image, bool used_in_current_frame = false,
+                 uint64_t revision = 0);
 
     template <typename IsValid> void collect_unused(IsValid&& is_valid);
 

@@ -81,4 +81,4 @@ void ComponentHighlightRegistry::register_derived_component(
 
 } // namespace omega_editor
 
-#endif
+#endif // OMEGA_EDITOR_COMPONENT_HIGHLIGHT_REGISTRY_TPP

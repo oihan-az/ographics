@@ -2,11 +2,11 @@
 
 #ifndef NOMINMAX
 #define NOMINMAX
-#endif
+#endif // !defined(NOMINMAX)
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
-#endif
+#endif // !defined(WIN32_LEAN_AND_MEAN)
 
 // clang-format off
 #include <Windows.h>
@@ -27,9 +27,7 @@ constexpr UINT_PTR subclass_id = 1;
 
 bool contains(const oplatform::TitleBarRegion& region, const POINT& point)
 {
-    return point.x >= region.x && 
-           point.y >= region.y && 
-           point.x < region.x + region.width && 
+    return point.x >= region.x && point.y >= region.y && point.x < region.x + region.width &&
            point.y < region.y + region.height;
 }
 
@@ -107,9 +105,8 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w_param, LPARAM l
     {
     case WM_NCCALCSIZE:
     {
-        // Extend the client area into the native window frame.
-        // This removes the standard Windows title bar.
-
+        // Extend the client area into the native window frame
+        // This removes the standard Windows title bar
         RECT* rect = nullptr;
 
         if (w_param)
@@ -122,7 +119,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM w_param, LPARAM l
             rect = reinterpret_cast<RECT*>(l_param);
         }
 
-        // A maximized window must respect the monitor work area.
+        // A maximized window must respect the monitor work area
         if (IsZoomed(window))
         {
             const HMONITOR monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
@@ -246,7 +243,7 @@ bool install_custom_title_bar(GLFWwindow* window, WindowChromeState& state)
         return false;
     }
 
-    // Force Windows to recalculate the non-client area.
+    // Force Windows to recalculate the non-client area
     // Preserve the original client dimensions
     if (!SetWindowPos(handle, nullptr, 0, 0, client_rect.right - client_rect.left, client_rect.bottom - client_rect.top,
                       SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED))
@@ -283,7 +280,8 @@ bool uninstall_custom_title_bar(GLFWwindow* window, WindowChromeState& state)
     state = {};
 
     // Restore the standard non-client area
-    SetWindowPos(handle, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    SetWindowPos(handle, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 
     // Restore the system's default corner preference
     const DWM_WINDOW_CORNER_PREFERENCE corner_preference = DWMWCP_DEFAULT;

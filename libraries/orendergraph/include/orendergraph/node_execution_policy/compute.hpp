@@ -11,8 +11,7 @@
 namespace orendergraph
 {
 
-template <> 
-struct NodePreExecute<ComputeContext>
+template <> struct NodePreExecute<ComputeContext>
 {
     static void execute(RenderGraph&, ogfx::CommandBuffer& cmd, RenderGraphNode<ComputeContext>& node)
     {

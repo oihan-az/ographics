@@ -14,12 +14,11 @@ namespace omega
 {
 
 template <typename T, typename TGpu>
-ComponentGpuBuffer<T, TGpu>::ComponentGpuBuffer(ComponentSystem& components)
-    : m_components(components)
-{}
+ComponentGpuBuffer<T, TGpu>::ComponentGpuBuffer(ComponentSystem& components) : m_components(components)
+{
+}
 
-template <typename T, typename TGpu>
-bool ComponentGpuBuffer<T, TGpu>::create(orendergraph::RenderGraph& rg)
+template <typename T, typename TGpu> bool ComponentGpuBuffer<T, TGpu>::create(orendergraph::RenderGraph& rg)
 {
     const auto& storage = m_components.get_storage<T>();
     const uint64_t required_size = std::max<uint64_t>(storage.size() * sizeof(TGpu), sizeof(TGpu));
@@ -36,7 +35,8 @@ bool ComponentGpuBuffer<T, TGpu>::create(orendergraph::RenderGraph& rg)
 
 template <typename T, typename TGpu>
 template <typename Mapper>
-bool ComponentGpuBuffer<T, TGpu>::process_frame(orendergraph::RenderGraph& rg, const std::vector<ComponentEvent<T>>& events, Mapper&& mapper,
+bool ComponentGpuBuffer<T, TGpu>::process_frame(orendergraph::RenderGraph& rg,
+                                                const std::vector<ComponentEvent<T>>& events, Mapper&& mapper,
                                                 bool force_upload_all)
 {
     auto& storage = m_components.get_storage<T>();
@@ -108,7 +108,8 @@ void ComponentGpuBuffer<T, TGpu>::write_component(Entity entity, orendergraph::R
 
 template <typename T, typename TGpu>
 template <typename Mapper>
-void ComponentGpuBuffer<T, TGpu>::process_events(orendergraph::RenderGraph& rg, const std::vector<ComponentEvent<T>>& events, Mapper&& mapper)
+void ComponentGpuBuffer<T, TGpu>::process_events(orendergraph::RenderGraph& rg,
+                                                 const std::vector<ComponentEvent<T>>& events, Mapper&& mapper)
 {
     const auto& storage = m_components.get_storage<T>();
 
@@ -148,20 +149,17 @@ void ComponentGpuBuffer<T, TGpu>::process_events(orendergraph::RenderGraph& rg, 
         write_component(storage.entity_at(index), rg, mapper);
 }
 
-template <typename T, typename TGpu>
-uint32_t ComponentGpuBuffer<T, TGpu>::size() const
+template <typename T, typename TGpu> uint32_t ComponentGpuBuffer<T, TGpu>::size() const
 {
     return m_size;
 }
 
-template <typename T, typename TGpu>
-DynamicBuffer& ComponentGpuBuffer<T, TGpu>::get_buffer()
+template <typename T, typename TGpu> DynamicBuffer& ComponentGpuBuffer<T, TGpu>::get_buffer()
 {
     return m_buffer;
 }
 
-template <typename T, typename TGpu>
-const DynamicBuffer& ComponentGpuBuffer<T, TGpu>::get_buffer() const
+template <typename T, typename TGpu> const DynamicBuffer& ComponentGpuBuffer<T, TGpu>::get_buffer() const
 {
     return m_buffer;
 }

@@ -45,4 +45,4 @@ class FileDropSource
 
 } // namespace oplatform
 
-#endif
+#endif // OPLATFORM_FILE_DROP_SOURCE_HPP

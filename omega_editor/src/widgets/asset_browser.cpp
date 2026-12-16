@@ -42,7 +42,7 @@ void draw_preview(const AssetBrowserItem& item, const ImVec2& min, const ImVec2&
 
     auto color = item.preview_color;
 
-    // Rendered thumbnails must not be tinted.
+    // Rendered thumbnails must not be tinted
     if (texture && !item.preview_texture)
         color.reset();
 
@@ -105,7 +105,8 @@ bool view_mode_button(const char* id, const char* tooltip, omega_editor::icons::
 
         const float icon_size = button_size * 0.58f;
         const ImVec2 position{(min.x + max.x - icon_size) * 0.5f, (min.y + max.y - icon_size) * 0.5f};
-        const ImU32 color = ImGui::GetColorU32(selected || ImGui::IsItemHovered() ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+        const ImU32 color =
+            ImGui::GetColorU32(selected || ImGui::IsItemHovered() ? ImGuiCol_Text : ImGuiCol_TextDisabled);
 
         icon(ImGui::GetWindowDrawList(), position, icon_size, color);
     }
@@ -128,7 +129,8 @@ bool contains_ignore_case(std::string_view text, std::string_view query)
     if (query.empty())
         return true;
 
-    const auto it = std::search(text.begin(), text.end(), query.begin(), query.end(),
+    const auto it =
+        std::search(text.begin(), text.end(), query.begin(), query.end(),
                     [](unsigned char a, unsigned char b) { return to_lower_ascii(a) == to_lower_ascii(b); });
 
     return it != text.end();
@@ -142,8 +144,7 @@ bool thumbnail_size_slider(const char* id, int& value, int level_count, float wi
 
     constexpr float grab_min_size = 8.0f;
 
-    // Keep native slider interaction, but hide its visuals.
-
+    // Keep native slider interaction, but hide its visuals
     ImGui::PushStyleColor(ImGuiCol_FrameBg, transparent);
     ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, transparent);
     ImGui::PushStyleColor(ImGuiCol_FrameBgActive, transparent);
@@ -162,7 +163,6 @@ bool thumbnail_size_slider(const char* id, int& value, int level_count, float wi
         return changed;
 
     // Slider geometry
-
     const ImVec2 min = ImGui::GetItemRectMin();
     const ImVec2 max = ImGui::GetItemRectMax();
 
@@ -171,8 +171,7 @@ bool thumbnail_size_slider(const char* id, int& value, int level_count, float wi
 
     const float center_y = (min.y + max.y) * 0.5f;
 
-    // Match ImGui's integer slider grab geometry.
-
+    // Match ImGui's integer slider grab geometry
     constexpr float grab_padding = 2.0f;
 
     const float slider_width = max.x - min.x - grab_padding * 2.0f;
@@ -189,7 +188,6 @@ bool thumbnail_size_slider(const char* id, int& value, int level_count, float wi
     const float handle_x = start_x + (end_x - start_x) * t;
 
     // Colors
-
     const ImU32 track_color = ImGui::GetColorU32(ImGuiCol_TextDisabled, 0.35f);
 
     const ImU32 inactive_color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
@@ -199,15 +197,12 @@ bool thumbnail_size_slider(const char* id, int& value, int level_count, float wi
     ImDrawList* draw = ImGui::GetWindowDrawList();
 
     // Background track
-
     draw->AddLine(ImVec2(start_x, center_y), ImVec2(end_x, center_y), track_color, 2.0f);
 
     // Filled track
-
     draw->AddLine(ImVec2(start_x, center_y), ImVec2(handle_x, center_y), accent_color, 2.0f);
 
     // Discrete size indicators
-
     for (int i = 0; i < level_count; ++i)
     {
         const float step = static_cast<float>(i) / static_cast<float>(level_count - 1);
@@ -218,14 +213,12 @@ bool thumbnail_size_slider(const char* id, int& value, int level_count, float wi
     }
 
     // Subtle handle hover indication
-
     if (hovered || active)
     {
         draw->AddCircleFilled(ImVec2(handle_x, center_y), 8.0f, ImGui::GetColorU32(ImGuiCol_SliderGrab, 0.15f), 24);
     }
 
     // Slider handle
-
     draw->AddCircleFilled(ImVec2(handle_x, center_y), 4.5f, accent_color, 24);
 
     return changed;
@@ -246,7 +239,6 @@ void AssetBrowser::render_toolbar()
     const float button_size = ImGui::GetFrameHeight();
 
     // Search
-
     ImGui::BeginGroup();
 
     search_bar("AssetSearch", "Search assets...", m_search_query, search_width);
@@ -254,7 +246,6 @@ void AssetBrowser::render_toolbar()
     ImGui::EndGroup();
 
     // List view
-
     asset_toolbar_same_line(button_size);
 
     if (view_mode_button("##ListView", "List view", icons::draw_list, m_view_mode == ViewMode::List))
@@ -263,7 +254,6 @@ void AssetBrowser::render_toolbar()
     }
 
     // Grid view
-
     asset_toolbar_same_line(button_size, 2.0f);
 
     if (view_mode_button("##GridView", "Grid view", icons::draw_grid, m_view_mode == ViewMode::Grid))
@@ -272,7 +262,6 @@ void AssetBrowser::render_toolbar()
     }
 
     // Thumbnail size
-
     if (m_view_mode == ViewMode::Grid)
     {
         asset_toolbar_same_line(thumbnail_slider_width);
@@ -294,7 +283,8 @@ std::optional<AssetBrowserKey> AssetBrowser::render(const std::vector<AssetBrows
 {
     ImGui::PushID(this);
 
-    const bool has_visible_assets = std::any_of(items.begin(), items.end(), [this](const AssetBrowserItem& item) { return is_visible(item); });
+    const bool has_visible_assets =
+        std::any_of(items.begin(), items.end(), [this](const AssetBrowserItem& item) { return is_visible(item); });
     if (!has_visible_assets)
     {
         if (items.empty())
@@ -387,7 +377,8 @@ void AssetBrowser::render_list(const std::vector<AssetBrowserItem>& items, std::
             {
                 const Fonts::ScopedFont font(Fonts::medium());
 
-                if (ImGui::Selectable(item.name.c_str(), selected, ImGuiSelectableFlags_None, ImVec2(0.0f, preview_size)))
+                if (ImGui::Selectable(item.name.c_str(), selected, ImGuiSelectableFlags_None,
+                                      ImVec2(0.0f, preview_size)))
                 {
                     selection = item.key;
                 }
@@ -433,7 +424,7 @@ void AssetBrowser::render_grid(const std::vector<AssetBrowserItem>& items, std::
         return;
     }
 
-const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
 
     const float text_height = ImGui::GetTextLineHeightWithSpacing();
     const float available_width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
@@ -444,10 +435,12 @@ const float spacing = ImGui::GetStyle().ItemSpacing.x;
     const float preferred_card_width = preferred_thumbnail_size + preferred_padding * 2.0f;
 
     // Calculate the closest suitable number of columns
-    const int column_count = std::max(1, static_cast<int>(std::round((available_width + spacing) / (preferred_card_width + spacing))));
+    const int column_count =
+        std::max(1, static_cast<int>(std::round((available_width + spacing) / (preferred_card_width + spacing))));
 
     // Distribute the entire available width equally
-    const float card_width = std::max(1.0f, (available_width - spacing * (column_count - 1)) / static_cast<float>(column_count));
+    const float card_width =
+        std::max(1.0f, (available_width - spacing * (column_count - 1)) / static_cast<float>(column_count));
     const float padding = std::min(preferred_padding, card_width * 0.1f);
     const float thumbnail_size = std::max(1.0f, card_width - padding * 2.0f);
     const float card_height = thumbnail_size + padding * 3.0f + text_height * 3.0f;
@@ -517,7 +510,8 @@ const float spacing = ImGui::GetStyle().ItemSpacing.x;
             draw->PushClipRect(min, max, true);
 
             // Asset name
-            draw->AddText(Fonts::medium(), ImGui::GetFontSize(), text_pos, ImGui::GetColorU32(ImGuiCol_Text), item.name.c_str());
+            draw->AddText(Fonts::medium(), ImGui::GetFontSize(), text_pos, ImGui::GetColorU32(ImGuiCol_Text),
+                          item.name.c_str());
 
             // Asset subtitle
             text_pos.y += text_height;

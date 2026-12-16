@@ -17,8 +17,7 @@ class IResourcePool
     virtual void reset() = 0;
 };
 
-template <typename T> 
-class ResourcePool : public IResourcePool
+template <typename T> class ResourcePool : public IResourcePool
 {
   public:
     using StateType = typename ResourceTraits<T>::StateType;
@@ -44,7 +43,7 @@ class ResourcePool : public IResourcePool
     StateType get_current_state(uint32_t id) const;
     void update_current_state(uint32_t id, StateType new_state);
 
-private:
+  private:
     std::vector<ResourceSlot> m_slots;
 };
 

@@ -85,8 +85,8 @@ class ResourceSet
 
     void write(const ResourceSetWriteInfo& info);
 
-    const ResourceSetLayout& layout() const {return *m_desc.layout; }
-    uint32_t variable_descriptor_count() const {return m_desc.variable_descriptor_count; }
+    const ResourceSetLayout& layout() const { return *m_desc.layout; }
+    uint32_t variable_descriptor_count() const { return m_desc.variable_descriptor_count; }
 
   private:
     friend class vulkan::VulkanAccess;

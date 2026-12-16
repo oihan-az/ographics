@@ -136,7 +136,10 @@ void validate_medium(const VolumetricMediumSettings& medium)
         throw std::invalid_argument("Invalid volumetric extinction");
     }
 
-    const auto valid_albedo = [](float value) { return value >= 0.0f && value <= 1.0f; };
+    const auto valid_albedo = [](float value)
+    {
+        return value >= 0.0f && value <= 1.0f;
+    };
 
     if (!valid_albedo(medium.scattering_albedo.x) || !valid_albedo(medium.scattering_albedo.y) ||
         !valid_albedo(medium.scattering_albedo.z))
@@ -187,7 +190,10 @@ void validate_lighting(const VolumetricLightingSettings& lighting)
 
 void validate_spatial_filter(const VolumetricSpatialFilterSettings& spatial_filter)
 {
-    const auto valid_strength = [](float value) { return std::isfinite(value) && value >= 0.0f && value <= 1.0f; };
+    const auto valid_strength = [](float value)
+    {
+        return std::isfinite(value) && value >= 0.0f && value <= 1.0f;
+    };
 
     if (!valid_strength(spatial_filter.strength) || !valid_strength(spatial_filter.axis_scale.x) ||
         !valid_strength(spatial_filter.axis_scale.y) || !valid_strength(spatial_filter.axis_scale.z))
@@ -274,8 +280,8 @@ void bind_set(ogfx::CommandBuffer& cmd, const orendergraph::ComputeContext& ctx,
     cmd.bind_resource_set(binding);
 }
 
-void transition_image(ogfx::CommandBuffer& cmd, ogfx::Image* image, 
-                      ogfx::ImageState old_state, ogfx::ImageState new_state)
+void transition_image(ogfx::CommandBuffer& cmd, ogfx::Image* image, ogfx::ImageState old_state,
+                      ogfx::ImageState new_state)
 {
     ogfx::ImageTransitionInfo info{};
     info.image = image;
@@ -693,7 +699,8 @@ orendergraph::ResourceWriteDesc VolumetricFogFeature::injection_resource_write()
     return write;
 }
 
-orendergraph::ResourceWriteDesc VolumetricFogFeature::temporal_resource_write(uint32_t frame_index, uint32_t volume_index) const
+orendergraph::ResourceWriteDesc VolumetricFogFeature::temporal_resource_write(uint32_t frame_index,
+                                                                              uint32_t volume_index) const
 {
     const FroxelVolume& current = m_scattering_volumes[volume_index];
     const FroxelVolume& history = m_scattering_volumes[volume_index ^ 1u];
@@ -751,8 +758,9 @@ void VolumetricFogFeature::describe_injection_pipeline(orendergraph::RenderGraph
                                                        orendergraph::ComputeContext::Desc& desc)
 {
     rg.write(m_raw_scattering_volume.image, ogfx::ImageState::Common, {ogfx::ImageAspect::Color});
-    
-    const std::filesystem::path shader_path = std::filesystem::path("shaders") / ("volumetric/froxel_injection.comp." OGRAPHICS_SHADER_FORMAT);
+
+    const std::filesystem::path shader_path =
+        std::filesystem::path("shaders") / ("volumetric/froxel_injection.comp." OGRAPHICS_SHADER_FORMAT);
 
     desc.compute_shader_desc = compute_shader(shader_path);
 
@@ -830,22 +838,13 @@ void VolumetricFogFeature::execute_injection(ogfx::CommandBuffer& cmd)
 
 void VolumetricFogFeature::add_injection_node(orendergraph::RenderGraph& rg)
 {
-    m_injection_node = rg.add_node<orendergraph::ComputeContext>
-    (
-        "Froxel Injection",
-        [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
-        {
-            describe_injection_pipeline(rg, desc);
-        }
-    );
+    m_injection_node = rg.add_node<orendergraph::ComputeContext>(
+        "Froxel Injection", [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
+        { describe_injection_pipeline(rg, desc); });
 
-    m_injection_node->set_execute
-    (
-        [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, orendergraph::RenderGraphNode<orendergraph::ComputeContext>&)
-        {
-            execute_injection(cmd);
-        }
-    );
+    m_injection_node->set_execute([this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
+                                         orendergraph::RenderGraphNode<orendergraph::ComputeContext>&)
+                                  { execute_injection(cmd); });
 }
 
 void VolumetricFogFeature::describe_temporal_pipeline(orendergraph::RenderGraph& rg,
@@ -853,7 +852,8 @@ void VolumetricFogFeature::describe_temporal_pipeline(orendergraph::RenderGraph&
 {
     rg.read(m_raw_scattering_volume.image, ogfx::ImageState::ShaderRead, {ogfx::ImageAspect::Color});
 
-    const std::filesystem::path shader_path = std::filesystem::path("shaders") / ("volumetric/froxel_temporal.comp." OGRAPHICS_SHADER_FORMAT);
+    const std::filesystem::path shader_path =
+        std::filesystem::path("shaders") / ("volumetric/froxel_temporal.comp." OGRAPHICS_SHADER_FORMAT);
 
     desc.compute_shader_desc = compute_shader(shader_path);
 
@@ -918,17 +918,11 @@ void VolumetricFogFeature::add_temporal_node(orendergraph::RenderGraph& rg)
     m_temporal_node = rg.add_node<orendergraph::ComputeContext>(
         "Froxel Temporal Reconstruction",
         [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
-        { 
-            describe_temporal_pipeline(rg, desc); 
-        }
-    );
+        { describe_temporal_pipeline(rg, desc); });
 
     m_temporal_node->set_execute([this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
                                         orendergraph::RenderGraphNode<orendergraph::ComputeContext>&)
-        { 
-            execute_temporal(rg, cmd); 
-        }
-    );
+                                 { execute_temporal(rg, cmd); });
 }
 
 void VolumetricFogFeature::describe_integration_pipeline(orendergraph::RenderGraph& rg,
@@ -936,7 +930,8 @@ void VolumetricFogFeature::describe_integration_pipeline(orendergraph::RenderGra
 {
     rg.write(m_integrated_volume.image, ogfx::ImageState::Common, {ogfx::ImageAspect::Color});
 
-    const std::filesystem::path shader_path = std::filesystem::path("shaders") / ("volumetric/froxel_integration.comp." OGRAPHICS_SHADER_FORMAT);
+    const std::filesystem::path shader_path =
+        std::filesystem::path("shaders") / ("volumetric/froxel_integration.comp." OGRAPHICS_SHADER_FORMAT);
 
     desc.compute_shader_desc = compute_shader(shader_path);
 
@@ -972,9 +967,7 @@ void VolumetricFogFeature::execute_integration(ogfx::CommandBuffer& cmd)
     FroxelIntegrationConstants constants{};
     constants.camera = make_camera_constants(m_desc);
     const auto& spatial_filter = m_desc.settings.spatial_filter;
-    constants.filtering = Vector4(spatial_filter.strength, 
-                                  spatial_filter.axis_scale.x, 
-                                  spatial_filter.axis_scale.y,
+    constants.filtering = Vector4(spatial_filter.strength, spatial_filter.axis_scale.x, spatial_filter.axis_scale.y,
                                   spatial_filter.axis_scale.z);
 
     push_constants(cmd, ctx, constants);
@@ -984,22 +977,13 @@ void VolumetricFogFeature::execute_integration(ogfx::CommandBuffer& cmd)
 
 void VolumetricFogFeature::add_integration_node(orendergraph::RenderGraph& rg)
 {
-    m_integration_node = rg.add_node<orendergraph::ComputeContext>
-    (
-        "Froxel Integration",
-        [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
-        {
-            describe_integration_pipeline(rg, desc);
-        }
-    );
+    m_integration_node = rg.add_node<orendergraph::ComputeContext>(
+        "Froxel Integration", [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
+        { describe_integration_pipeline(rg, desc); });
 
-    m_integration_node->set_execute
-    (
-        [this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd, orendergraph::RenderGraphNode<orendergraph::ComputeContext>&)
-        {
-            execute_integration(cmd);
-        }
-    );
+    m_integration_node->set_execute([this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
+                                           orendergraph::RenderGraphNode<orendergraph::ComputeContext>&)
+                                    { execute_integration(cmd); });
 }
 
 void VolumetricFogFeature::describe_composition_pipeline(orendergraph::RenderGraph& rg,
@@ -1011,7 +995,8 @@ void VolumetricFogFeature::describe_composition_pipeline(orendergraph::RenderGra
 
     rg.write(m_out_image, ogfx::ImageState::Common, {ogfx::ImageAspect::Color});
 
-    const std::filesystem::path shader_path = std::filesystem::path("shaders") / ("volumetric/fog_composition.comp." OGRAPHICS_SHADER_FORMAT);
+    const std::filesystem::path shader_path =
+        std::filesystem::path("shaders") / ("volumetric/fog_composition.comp." OGRAPHICS_SHADER_FORMAT);
 
     desc.compute_shader_desc = compute_shader(shader_path);
 
@@ -1054,23 +1039,17 @@ void VolumetricFogFeature::execute_composition(ogfx::CommandBuffer& cmd)
 
 void VolumetricFogFeature::add_composition_node(orendergraph::RenderGraph& rg)
 {
-    m_composition_node = rg.add_node<orendergraph::ComputeContext>
-    (
-        "Volumetric Fog Composition",
-        [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
-        {
-            describe_composition_pipeline(rg, desc);
-        }
-    );
+    m_composition_node = rg.add_node<orendergraph::ComputeContext>(
+        "Volumetric Fog Composition", [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
+        { describe_composition_pipeline(rg, desc); });
 
-    m_composition_node->set_execute
-    (
-        [this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd, orendergraph::RenderGraphNode<orendergraph::ComputeContext>&)
+    m_composition_node->set_execute(
+        [this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
+               orendergraph::RenderGraphNode<orendergraph::ComputeContext>&)
         {
             execute_composition(cmd);
             advance_history();
-        }
-    );
+        });
 }
 
 void VolumetricFogFeature::add_nodes(orendergraph::RenderGraph& rg)

@@ -4,8 +4,7 @@
 namespace orendergraph
 {
 
-template<typename T>
-struct ObjectTraits;
+template <typename T> struct ObjectTraits;
 
 } // namespace orendergraph
 

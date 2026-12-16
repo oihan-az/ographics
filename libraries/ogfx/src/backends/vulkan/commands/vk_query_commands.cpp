@@ -78,7 +78,8 @@ void CommandBuffer::write_timestamp(const TimestampWriteInfo& info)
         return;
     }
 
-    vkCmdWriteTimestamp(vulkan::VulkanAccess::command_buffer(*this), static_cast<VkPipelineStageFlagBits>(stage), query_pool, info.query);
+    vkCmdWriteTimestamp(vulkan::VulkanAccess::command_buffer(*this), static_cast<VkPipelineStageFlagBits>(stage),
+                        query_pool, info.query);
 }
 
 } // namespace ogfx

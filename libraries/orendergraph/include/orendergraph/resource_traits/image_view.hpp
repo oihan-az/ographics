@@ -11,13 +11,11 @@
 namespace orendergraph
 {
 
-template <> 
-struct ResourceTraits<ogfx::ImageView> : DefaultResourceTraits<ogfx::ImageView>
+template <> struct ResourceTraits<ogfx::ImageView> : DefaultResourceTraits<ogfx::ImageView>
 {
     using DescType = ogfx::ImageViewDesc;
 
-    static ogfx::ImageView* create(const ogfx::PhysicalDevice& physical_devic, const ogfx::Device& devic, 
-                                   DescType desc)
+    static ogfx::ImageView* create(const ogfx::PhysicalDevice& physical_devic, const ogfx::Device& devic, DescType desc)
     {
         return new ogfx::ImageView(desc);
     }

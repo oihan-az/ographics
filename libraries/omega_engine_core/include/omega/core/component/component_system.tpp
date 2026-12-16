@@ -11,8 +11,7 @@
 namespace omega
 {
 
-template <typename T> 
-ComponentStorage<T>& ComponentSystem::get_storage()
+template <typename T> ComponentStorage<T>& ComponentSystem::get_storage()
 {
     std::type_index type = typeid(T);
 
@@ -31,8 +30,7 @@ ComponentStorage<T>& ComponentSystem::get_storage()
     return reference;
 }
 
-template <typename T> 
-bool ComponentSystem::remove_storage()
+template <typename T> bool ComponentSystem::remove_storage()
 {
     if (!has_storage<T>())
         return false;
@@ -44,14 +42,12 @@ bool ComponentSystem::remove_storage()
     return m_storages.erase(std::type_index(typeid(T))) > 0;
 }
 
-template <typename T> 
-bool ComponentSystem::has_storage() const
+template <typename T> bool ComponentSystem::has_storage() const
 {
     return m_storages.contains(std::type_index(typeid(T)));
 }
 
-template <typename T> 
-bool ComponentSystem::add(Entity entity, T component)
+template <typename T> bool ComponentSystem::add(Entity entity, T component)
 {
     if (!m_entities.is_valid(entity))
         return false;
@@ -109,8 +105,7 @@ bool ComponentSystem::add(Entity entity, T component)
     return false;
 }
 
-template <typename T> 
-bool ComponentSystem::remove(Entity entity)
+template <typename T> bool ComponentSystem::remove(Entity entity)
 {
     if (!has_requested<T>(entity))
         return false;
@@ -131,8 +126,7 @@ bool ComponentSystem::remove(Entity entity)
     return get_storage<T>().remove(entity);
 }
 
-template <typename T> 
-bool ComponentSystem::mark_dirty(Entity entity, ComponentModifiedOrigin origin)
+template <typename T> bool ComponentSystem::mark_dirty(Entity entity, ComponentModifiedOrigin origin)
 {
     if (!m_entities.is_valid(entity))
         return false;
@@ -160,8 +154,7 @@ bool ComponentSystem::mark_dirty(Entity entity, ComponentModifiedOrigin origin)
     return true;
 }
 
-template<typename T>
-bool ComponentSystem::has(Entity entity) const
+template <typename T> bool ComponentSystem::has(Entity entity) const
 {
     auto it = m_storages.find(std::type_index(typeid(T)));
     if (it == m_storages.end())
@@ -171,8 +164,7 @@ bool ComponentSystem::has(Entity entity) const
     return storage->contains(entity);
 }
 
-template <typename T>
-bool ComponentSystem::has_derived(Entity entity) const
+template <typename T> bool ComponentSystem::has_derived(Entity entity) const
 {
     const auto it = m_derived_components.find(std::type_index(typeid(T)));
     if (it == m_derived_components.end())
@@ -187,8 +179,7 @@ bool ComponentSystem::has_derived(Entity entity) const
     return false;
 }
 
-template<typename T>
-T* ComponentSystem::get(Entity entity)
+template <typename T> T* ComponentSystem::get(Entity entity)
 {
     if (!has_storage<T>())
         return nullptr;
@@ -196,8 +187,7 @@ T* ComponentSystem::get(Entity entity)
     return get_storage<T>().get(entity);
 }
 
-template<typename T>
-const T* ComponentSystem::get(Entity entity) const
+template <typename T> const T* ComponentSystem::get(Entity entity) const
 {
     auto it = m_storages.find(std::type_index(typeid(T)));
     if (it == m_storages.end())
@@ -207,8 +197,7 @@ const T* ComponentSystem::get(Entity entity) const
     return storage->get(entity);
 }
 
-template <typename T>
-std::vector<T*> ComponentSystem::get_derived(Entity entity)
+template <typename T> std::vector<T*> ComponentSystem::get_derived(Entity entity)
 {
     std::vector<T*> result;
     const auto it = m_derived_components.find(std::type_index(typeid(T)));
@@ -224,8 +213,7 @@ std::vector<T*> ComponentSystem::get_derived(Entity entity)
     return result;
 }
 
-template <typename T>
-std::vector<const T*> ComponentSystem::get_derived(Entity entity) const
+template <typename T> std::vector<const T*> ComponentSystem::get_derived(Entity entity) const
 {
     std::vector<const T*> result;
     const auto it = m_derived_components.find(std::type_index(typeid(T)));
@@ -241,8 +229,7 @@ std::vector<const T*> ComponentSystem::get_derived(Entity entity) const
     return result;
 }
 
-template <typename T>
-std::vector<Entity> ComponentSystem::entities_with() const
+template <typename T> std::vector<Entity> ComponentSystem::entities_with() const
 {
     auto it = m_storages.find(std::type_index(typeid(T)));
     if (it == m_storages.end())
@@ -253,8 +240,7 @@ std::vector<Entity> ComponentSystem::entities_with() const
     return storage->entities();
 }
 
-template <typename T> 
-bool ComponentSystem::has_requested(Entity entity) const
+template <typename T> bool ComponentSystem::has_requested(Entity entity) const
 {
     const auto it = m_storages.find(std::type_index(typeid(T)));
     if (it == m_storages.end())
@@ -264,8 +250,7 @@ bool ComponentSystem::has_requested(Entity entity) const
     return storage->contains_requested(entity);
 }
 
-template <typename T>
-bool ComponentSystem::has_requested_derived(Entity entity) const
+template <typename T> bool ComponentSystem::has_requested_derived(Entity entity) const
 {
     const auto* node = m_dependency_graph.find(std::type_index(typeid(AnyDerived<T>)));
     if (!node)
@@ -281,8 +266,7 @@ bool ComponentSystem::has_requested_derived(Entity entity) const
     return false;
 }
 
-template <typename T> 
-T* ComponentSystem::get_pending(Entity entity)
+template <typename T> T* ComponentSystem::get_pending(Entity entity)
 {
     if (!has_storage<T>())
         return nullptr;
@@ -290,8 +274,7 @@ T* ComponentSystem::get_pending(Entity entity)
     return get_storage<T>().get_pending(entity);
 }
 
-template <typename T> 
-const T* ComponentSystem::get_pending(Entity entity) const
+template <typename T> const T* ComponentSystem::get_pending(Entity entity) const
 {
     const auto it = m_storages.find(std::type_index(typeid(T)));
     if (it == m_storages.end())
@@ -301,15 +284,17 @@ const T* ComponentSystem::get_pending(Entity entity) const
     return storage->get_pending(entity);
 }
 
-template <typename T> 
-void ComponentSystem::register_component_type()
+template <typename T> void ComponentSystem::register_component_type()
 {
     const ComponentDependencyGraph::Type type = typeid(T);
     if (m_dependency_graph.is_registered(type))
         return;
 
     ComponentDependencyGraph::Operations operations;
-    operations.has = [this](Entity entity) { return has_requested<T>(entity); };
+    operations.has = [this](Entity entity)
+    {
+        return has_requested<T>(entity);
+    };
     operations.ensure = [this](Entity entity)
     {
         if (has_requested<T>(entity))
@@ -338,8 +323,7 @@ void ComponentSystem::register_component_type()
     register_dependencies<T>(typename ComponentTraits<T>::Dependencies{});
 }
 
-template <typename T, typename Dependency>
-void ComponentSystem::register_dependency()
+template <typename T, typename Dependency> void ComponentSystem::register_dependency()
 {
     if constexpr (IsAnyDerived<Dependency>::value)
     {
@@ -351,20 +335,15 @@ void ComponentSystem::register_dependency()
         get_storage<Dependency>();
     }
 
-    m_dependency_graph.add_dependency(
-        std::type_index(typeid(T)),
-        std::type_index(typeid(Dependency))
-    );
+    m_dependency_graph.add_dependency(std::type_index(typeid(T)), std::type_index(typeid(Dependency)));
 }
 
-template <typename T, typename... Deps>
-void ComponentSystem::register_dependencies(TypeList<Deps...>)
+template <typename T, typename... Deps> void ComponentSystem::register_dependencies(TypeList<Deps...>)
 {
     (register_dependency<T, Deps>(), ...);
 }
 
-template <typename Base>
-void ComponentSystem::register_alternative()
+template <typename Base> void ComponentSystem::register_alternative()
 {
     const std::type_index type = typeid(AnyDerived<Base>);
     if (m_dependency_graph.is_registered(type))
@@ -373,8 +352,7 @@ void ComponentSystem::register_alternative()
     m_dependency_graph.register_type(type, {}, true);
 }
 
-template <typename T, typename Base>
-void ComponentSystem::register_base()
+template <typename T, typename Base> void ComponentSystem::register_base()
 {
     static_assert(std::is_base_of_v<Base, T>);
     static_assert(!std::is_same_v<Base, T>);
@@ -382,31 +360,21 @@ void ComponentSystem::register_base()
 
     register_alternative<Base>();
 
-    m_dependency_graph.add_dependency(
-        std::type_index(typeid(AnyDerived<Base>)),
-        std::type_index(typeid(T))
-    );
+    m_dependency_graph.add_dependency(std::type_index(typeid(AnyDerived<Base>)), std::type_index(typeid(T)));
 
-    DerivedComponentAccess access
-    {
-        std::type_index(typeid(T)),
+    DerivedComponentAccess access{std::type_index(typeid(T)),
 
-        [this](Entity entity) -> void*
-        {
-            return static_cast<Base*>(get<T>(entity));
-        },
+                                  [this](Entity entity) -> void* { return static_cast<Base*>(get<T>(entity)); },
 
-        [this](Entity entity) -> const void*
-        {
-            return static_cast<const Base*>(std::as_const(*this).get<T>(entity));
-        }
-    };
+                                  [this](Entity entity) -> const void*
+                                  {
+                                      return static_cast<const Base*>(std::as_const(*this).get<T>(entity));
+                                  }};
 
     m_derived_components[std::type_index(typeid(Base))].push_back(std::move(access));
 }
 
-template <typename T, typename... Bases>
-void ComponentSystem::register_bases(TypeList<Bases...>)
+template <typename T, typename... Bases> void ComponentSystem::register_bases(TypeList<Bases...>)
 {
     (register_base<T, Bases>(), ...);
 }

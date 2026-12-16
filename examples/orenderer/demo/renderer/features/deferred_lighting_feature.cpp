@@ -36,8 +36,7 @@ void DeferredLighting::build(orenderer::RenderFeatureContext& ctx)
 
     ogfx::DescriptorPoolDesc pool_desc;
     pool_desc.max_sets = 2;
-    pool_desc.sizes = {{ogfx::ResourceType::StorageTexture, 1},
-                       {ogfx::ResourceType::SampledTexture, 3}};
+    pool_desc.sizes = {{ogfx::ResourceType::StorageTexture, 1}, {ogfx::ResourceType::SampledTexture, 3}};
 
     graph.get_resource_allocator().create_pool(pool_desc);
 
@@ -113,15 +112,17 @@ void DeferredLighting::create_resources(orendergraph::RenderGraph& rg)
 void DeferredLighting::add_geometry_node(orendergraph::RenderGraph& rg)
 {
     // Geometry pass
-    auto geometry_node = rg.add_node<orendergraph::RasterContext>
-    (
+    auto geometry_node = rg.add_node<orendergraph::RasterContext>(
         "Geometry",
         [this](orendergraph::RenderGraph& rg, orendergraph::RasterContext::Desc& desc)
         {
             // Dependencies
-            rg.write(m_albedo_image, ogfx::ImageState::RenderTarget, { ogfx::ImageAspect::Color }, ogfx::ImageState::ShaderRead, true );
-            rg.write(m_normal_image, ogfx::ImageState::RenderTarget, { ogfx::ImageAspect::Color }, ogfx::ImageState::ShaderRead, true );
-            rg.write(m_depth_image, ogfx::ImageState::DepthStencil, { ogfx::ImageAspect::Depth }, ogfx::ImageState::ShaderRead, true);
+            rg.write(m_albedo_image, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color},
+                     ogfx::ImageState::ShaderRead, true);
+            rg.write(m_normal_image, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color},
+                     ogfx::ImageState::ShaderRead, true);
+            rg.write(m_depth_image, ogfx::ImageState::DepthStencil, {ogfx::ImageAspect::Depth},
+                     ogfx::ImageState::ShaderRead, true);
 
             // Render pass
             ogfx::RenderPassAttachmentDesc albedo_attachment;
@@ -152,20 +153,18 @@ void DeferredLighting::add_geometry_node(orendergraph::RenderGraph& rg)
 
             // Framebuffer
             ogfx::FramebufferDesc framebuffer_desc;
-            framebuffer_desc.attachments = 
-            {
-                rg.get_resource(m_albedo_image_view), 
-                rg.get_resource(m_normal_image_view),                               
-                rg.get_resource(m_depth_image_view)
-            };
+            framebuffer_desc.attachments = {rg.get_resource(m_albedo_image_view), rg.get_resource(m_normal_image_view),
+                                            rg.get_resource(m_depth_image_view)};
             framebuffer_desc.width = m_desc.swapchain_width;
             framebuffer_desc.height = m_desc.swapchain_height;
             desc.framebuffers_desc = {framebuffer_desc};
 
             // Shaders
             const std::filesystem::path shader_dir = "shaders/";
-            const std::filesystem::path vertex_shader_path = shader_dir / ("deferred_geometry.vert." OGRAPHICS_SHADER_FORMAT);
-            const std::filesystem::path fragment_shader_path = shader_dir / ("deferred_geometry.frag." OGRAPHICS_SHADER_FORMAT);
+            const std::filesystem::path vertex_shader_path =
+                shader_dir / ("deferred_geometry.vert." OGRAPHICS_SHADER_FORMAT);
+            const std::filesystem::path fragment_shader_path =
+                shader_dir / ("deferred_geometry.frag." OGRAPHICS_SHADER_FORMAT);
             const std::vector<uint8_t> vertex_bytecode = load_shader(vertex_shader_path);
             const std::vector<uint8_t> fragment_bytecode = load_shader(fragment_shader_path);
 
@@ -264,34 +263,19 @@ void DeferredLighting::add_geometry_node(orendergraph::RenderGraph& rg)
             // Runtime render settings
             desc.width = m_desc.swapchain_width;
             desc.height = m_desc.swapchain_height;
-            desc.clear_values = 
-            {
-                // Albedo
-                {
-                    .type = ogfx::ClearValueType::Color,
-                    .color = {0.0f, 0.0f, 0.0f, 1.0f}
-                },
+            desc.clear_values = {// Albedo
+                                 {.type = ogfx::ClearValueType::Color, .color = {0.0f, 0.0f, 0.0f, 1.0f}},
 
-                // Normal
-                {
-                    .type = ogfx::ClearValueType::Color,
-                    .color = {0.0f, 0.0f, 0.0f, 0.0f}
-                },
+                                 // Normal
+                                 {.type = ogfx::ClearValueType::Color, .color = {0.0f, 0.0f, 0.0f, 0.0f}},
 
-                // Depth
-                {
-                    .type = ogfx::ClearValueType::DepthStencil,
-                    .depth = 1.0f,
-                    .stencil = 0
-                }
-            };
-        }
-    );
+                                 // Depth
+                                 {.type = ogfx::ClearValueType::DepthStencil, .depth = 1.0f, .stencil = 0}};
+        });
 
-    geometry_node->set_execute
-    (
+    geometry_node->set_execute(
         [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
-            orendergraph::RenderGraphNode<orendergraph::RasterContext>& node)
+               orendergraph::RenderGraphNode<orendergraph::RasterContext>& node)
         {
             orendergraph::RasterContext& ctx = node.context();
 
@@ -317,38 +301,37 @@ void DeferredLighting::add_geometry_node(orendergraph::RenderGraph& rg)
                 const MeshCluster& cluster = (*m_desc.clusters)[i];
 
                 DrawConstants constants{};
-                
-                const float model[16] = 
-                {
-                    1.0f, 0.0f, 0.0f, 0.0f,
-                    0.0f, 1.0f, 0.0f, 0.0f,
-                    0.0f, 0.0f, 1.0f, 0.0f,
-                    0.0f, 0.0f, 0.0f, 1.0f
-                };
-                
-                const float view[16] = 
-                {
-                    1.0f, 0.0f,  0.0f, 0.0f,
-                    0.0f, 1.0f,  0.0f, 0.0f,
-                    0.0f, 0.0f,  1.0f, 0.0f,
-                    0.0f, 0.0f, -5.0f, 1.0f
-                };
-                
+
+                const float model[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
+                                         0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+
+                const float view[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f,  0.0f,
+                                        0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, -5.0f, 1.0f};
+
                 const float fov = 1.04719755f;
                 const float aspect = 16.0f / 9.0f;
                 const float near_plane = 0.1f;
                 const float far_plane = 100.0f;
-                
+
                 const float f = 1.0f / std::tan(fov * 0.5f);
-                
-                const float projection[16] = 
-                {
-                    f / aspect, 0.0f,                                                0.0f,  0.0f,
-                          0.0f,   -f,                                                0.0f,  0.0f,
-                          0.0f, 0.0f,                far_plane / (near_plane - far_plane), -1.0f,
-                          0.0f, 0.0f, (near_plane * far_plane) / (near_plane - far_plane), 0.0f
-                };
-                
+
+                const float projection[16] = {f / aspect,
+                                              0.0f,
+                                              0.0f,
+                                              0.0f,
+                                              0.0f,
+                                              -f,
+                                              0.0f,
+                                              0.0f,
+                                              0.0f,
+                                              0.0f,
+                                              far_plane / (near_plane - far_plane),
+                                              -1.0f,
+                                              0.0f,
+                                              0.0f,
+                                              (near_plane * far_plane) / (near_plane - far_plane),
+                                              0.0f};
+
                 std::copy(std::begin(model), std::end(model), constants.model);
                 std::copy(std::begin(view), std::end(view), constants.view);
                 std::copy(std::begin(projection), std::end(projection), constants.projection);
@@ -369,15 +352,13 @@ void DeferredLighting::add_geometry_node(orendergraph::RenderGraph& rg)
 
                 cmd.draw_indexed(draw_info);
             }
-        }
-    );
+        });
 }
 
 void DeferredLighting::add_lighting_node(orendergraph::RenderGraph& rg)
 {
     // Lighting pass
-    auto lighting_node = rg.add_node<orendergraph::ComputeContext>
-    (
+    auto lighting_node = rg.add_node<orendergraph::ComputeContext>(
         "Deferred Lighting",
         [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
         {
@@ -389,7 +370,8 @@ void DeferredLighting::add_lighting_node(orendergraph::RenderGraph& rg)
 
             // Shaders
             const std::filesystem::path shader_dir = "shaders/";
-            const std::filesystem::path compute_shader_path = shader_dir / ("deferred_lighting.comp." OGRAPHICS_SHADER_FORMAT);
+            const std::filesystem::path compute_shader_path =
+                shader_dir / ("deferred_lighting.comp." OGRAPHICS_SHADER_FORMAT);
             const std::vector<uint8_t> compute_bytecode = load_shader(compute_shader_path);
 
             ogfx::ShaderDesc compute_shader_desc;
@@ -473,13 +455,11 @@ void DeferredLighting::add_lighting_node(orendergraph::RenderGraph& rg)
             desc.group_count_x = (m_desc.swapchain_width + workgroup_size_x - 1) / workgroup_size_x;
             desc.group_count_y = (m_desc.swapchain_height + workgroup_size_y - 1) / workgroup_size_y;
             desc.group_count_z = 1;
-        }
-    );
+        });
 
-    lighting_node->set_execute
-    (
+    lighting_node->set_execute(
         [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
-            orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
+               orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
         {
             orendergraph::ComputeContext& ctx = node.context();
             orendergraph::ComputeContext::Desc& desc = node.descriptor();
@@ -516,6 +496,5 @@ void DeferredLighting::add_lighting_node(orendergraph::RenderGraph& rg)
             cmd.set_inline_constants(constants_info);
 
             cmd.dispatch({desc.group_count_x, desc.group_count_y, desc.group_count_z});
-        }
-    );
+        });
 }

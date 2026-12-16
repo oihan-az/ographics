@@ -26,7 +26,6 @@ void UIFeature::build(orenderer::RenderFeatureContext& ctx)
     m_imports_swapchain_images = m_desc.m_swapchain_images.empty();
 
     // Swapchain images
-
     if (m_imports_swapchain_images)
     {
         if (m_desc.load_op == ogfx::LoadOp::Load)
@@ -53,7 +52,6 @@ void UIFeature::build(orenderer::RenderFeatureContext& ctx)
     }
 
     // Swapchain image views
-
     m_swapchain_image_views.resize(image_count);
 
     for (uint32_t i = 0; i < image_count; ++i)
@@ -78,8 +76,7 @@ void UIFeature::on_swapchain_recreated(orenderer::RenderFeatureContext& ctx)
     }
 
     // Replace swapchain images only if this feature
-    // originally imported them.
-
+    // originally imported them
     if (m_imports_swapchain_images)
     {
         for (uint32_t i = 0; i < image_count; ++i)
@@ -91,7 +88,6 @@ void UIFeature::on_swapchain_recreated(orenderer::RenderFeatureContext& ctx)
     }
 
     // Replace swapchain image views
-
     for (uint32_t i = 0; i < image_count; ++i)
     {
         graph.replace_resource(m_swapchain_image_views[i], &swapchain.image_view(i));
@@ -104,7 +100,6 @@ void UIFeature::on_swapchain_recreated(orenderer::RenderFeatureContext& ctx)
     orendergraph::RasterContext::Desc& raster_desc = m_node->descriptor();
 
     // Recreate framebuffers
-
     raster_desc.framebuffers_desc.clear();
 
     for (const auto& image_view : m_swapchain_image_views)
@@ -121,8 +116,7 @@ void UIFeature::on_swapchain_recreated(orenderer::RenderFeatureContext& ctx)
 
     raster_ctx.create_framebuffers(graph, raster_desc);
 
-    // Update rendering dimensions.
-
+    // Update rendering dimensions
     raster_desc.width = swapchain.width();
     raster_desc.height = swapchain.height();
 }
@@ -137,7 +131,6 @@ void UIFeature::add_node(orendergraph::RenderGraph& rg)
             ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
 
             // Dependencies
-
             m_swapchain_reads.clear();
             m_swapchain_writes.clear();
 
@@ -154,7 +147,6 @@ void UIFeature::add_node(orendergraph::RenderGraph& rg)
             }
 
             // Render pass
-
             ogfx::RenderPassAttachmentDesc attachment;
 
             attachment.format = swapchain.format();
@@ -169,14 +161,12 @@ void UIFeature::add_node(orendergraph::RenderGraph& rg)
             desc.render_pass_desc.attachments = {attachment};
 
             // Clear values
-
             if (m_desc.load_op == ogfx::LoadOp::Clear)
             {
                 desc.clear_values = {{.type = ogfx::ClearValueType::Color, .color = m_desc.clear_color}};
             }
 
             // Framebuffers
-
             for (const auto& image_view : m_swapchain_image_views)
             {
                 ogfx::FramebufferDesc framebuffer_desc;
@@ -190,7 +180,6 @@ void UIFeature::add_node(orendergraph::RenderGraph& rg)
             }
 
             // Runtime rendering settings
-
             desc.width = swapchain.width();
             desc.height = swapchain.height();
         });
@@ -203,7 +192,6 @@ void UIFeature::add_node(orendergraph::RenderGraph& rg)
             const uint32_t current_image = m_desc.graphics.current_image_index();
 
             // Only access the acquired swapchain image
-
             for (uint32_t i = 0; i < m_swapchain_reads.size(); ++i)
             {
                 m_swapchain_reads[i]->set_active(i == current_image);

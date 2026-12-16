@@ -13,18 +13,16 @@
 namespace orendergraph
 {
 
-template <> 
-struct ResourceTraits<ogfx::Image> : DefaultResourceTraits<ogfx::Image>
+template <> struct ResourceTraits<ogfx::Image> : DefaultResourceTraits<ogfx::Image>
 {
     using DescType = ogfx::ImageDesc;
     using StateType = ogfx::ImageState;
-    struct DataType 
+    struct DataType
     {
         ogfx::ImageAspect aspect = ogfx::ImageAspect::Color;
     };
 
-    static ogfx::Image* create(const ogfx::PhysicalDevice& physical_devic, const ogfx::Device& devic, 
-                               DescType desc)
+    static ogfx::Image* create(const ogfx::PhysicalDevice& physical_devic, const ogfx::Device& devic, DescType desc)
     {
         return new ogfx::Image(physical_devic, devic, desc);
     }
@@ -35,9 +33,7 @@ struct ResourceTraits<ogfx::Image> : DefaultResourceTraits<ogfx::Image>
         resource->bind_memory();
     }
 
-    static void transition(ogfx::CommandBuffer& cmd, 
-                           ogfx::Image* resource, 
-                           StateType old_state, StateType new_state,
+    static void transition(ogfx::CommandBuffer& cmd, ogfx::Image* resource, StateType old_state, StateType new_state,
                            DataType data)
     {
         ogfx::ImageTransitionInfo transition_info{};

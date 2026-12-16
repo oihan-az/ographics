@@ -10,7 +10,7 @@ namespace omega
 {
 
 // A context owns recording-time references. Destroying an unsubmitted context
-// releases them. A successful submission moves them to the completion tracker.
+// releases them. A successful submission moves them to the completion tracker
 class AssetUsageContext
 {
   public:
@@ -20,13 +20,9 @@ class AssetUsageContext
     AssetUsageContext(AssetUsageContext&&) noexcept = default;
     AssetUsageContext& operator=(AssetUsageContext&&) noexcept = default;
 
-    AssetConsumer consumer() const
-    {
-        return m_consumer;
-    }
+    AssetConsumer consumer() const { return m_consumer; }
 
-    template <typename T>
-    void protect(const std::shared_ptr<T>& object)
+    template <typename T> void protect(const std::shared_ptr<T>& object)
     {
         if (object)
             m_objects.try_emplace(object.get(), object);
@@ -41,4 +37,4 @@ class AssetUsageContext
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_USAGE_CONTEXT_HPP
+#endif // OMEGA_GRAPHICS_ASSET_USAGE_CONTEXT_HPP

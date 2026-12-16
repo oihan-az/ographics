@@ -26,16 +26,18 @@ class RenderGraph
     template <typename TResource> void release_resource(ResourceHandle<TResource> handle);
     template <typename TResource> ResourceHandle<TResource> import_resource(TResource* resource);
     template <typename TResource> bool replace_resource(ResourceHandle<TResource> handle, TResource* new_resource);
-    template <typename TResource> bool replace_resource(ResourceHandle<TResource> handle, typename ResourceTraits<TResource>::DescType desc);
+    template <typename TResource>
+    bool replace_resource(ResourceHandle<TResource> handle, typename ResourceTraits<TResource>::DescType desc);
 
     template <typename TResource> TResource* get_resource(ResourceHandle<TResource> handle);
 
-    template <typename TResource>void add_begin_frame_transition(ResourceHandle<TResource> handle, 
-                                                                 typename ResourceTraits<TResource>::StateType state, 
-                                                                 typename ResourceTraits<TResource>::DataType data = {});
-    template <typename TResource> void add_end_frame_transition(ResourceHandle<TResource> handle, 
-                                                                typename ResourceTraits<TResource>::StateType state, 
-                                                                typename ResourceTraits<TResource>::DataType data = {});
+    template <typename TResource>
+    void add_begin_frame_transition(ResourceHandle<TResource> handle,
+                                    typename ResourceTraits<TResource>::StateType state,
+                                    typename ResourceTraits<TResource>::DataType data = {});
+    template <typename TResource>
+    void add_end_frame_transition(ResourceHandle<TResource> handle, typename ResourceTraits<TResource>::StateType state,
+                                  typename ResourceTraits<TResource>::DataType data = {});
 
     template <typename TResource> void remove_begin_frame_transition(ResourceHandle<TResource> handle);
     template <typename TResource> void remove_end_frame_transition(ResourceHandle<TResource> handle);
@@ -44,18 +46,19 @@ class RenderGraph
     template <typename TObject> TObject* get_or_create_object(const typename ObjectTraits<TObject>::DescType& desc);
     template <typename TObject> bool release_object(TObject* object);
 
-    template <typename TContext, typename TSetup> RenderGraphNode<TContext>* add_node(const std::string& name, TSetup&& setup_func);
+    template <typename TContext, typename TSetup>
+    RenderGraphNode<TContext>* add_node(const std::string& name, TSetup&& setup_func);
 
     template <typename TResource>
-    ResourceAccess<TResource>& read(ResourceHandle<TResource> handle, 
+    ResourceAccess<TResource>& read(ResourceHandle<TResource> handle,
                                     typename ResourceTraits<TResource>::StateType requested_state,
                                     typename ResourceTraits<TResource>::DataType data = {});
 
     template <typename TResource>
-    ResourceAccess<TResource>& write(ResourceHandle<TResource> handle, 
-                               typename ResourceTraits<TResource>::StateType requested_state = {},
-                               typename ResourceTraits<TResource>::DataType data = {},
-                               typename ResourceTraits<TResource>::StateType final_state = {}, bool update_state = false);
+    ResourceAccess<TResource>&
+    write(ResourceHandle<TResource> handle, typename ResourceTraits<TResource>::StateType requested_state = {},
+          typename ResourceTraits<TResource>::DataType data = {},
+          typename ResourceTraits<TResource>::StateType final_state = {}, bool update_state = false);
 
     template <typename TResource> void reset_resource_state(ResourceHandle<TResource> handle);
 

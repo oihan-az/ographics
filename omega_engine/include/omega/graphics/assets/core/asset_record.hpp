@@ -32,4 +32,4 @@ struct Record
 
 } // namespace omega::asset_detail
 
-#endif OMEGA_GRAPHICS_ASSET_RECORD_HPP
+#endif // OMEGA_GRAPHICS_ASSET_RECORD_HPP

@@ -7,25 +7,23 @@
 namespace orendergraph
 {
 
-template <typename TResource> 
+template <typename TResource>
 ResourceHandle<TResource> RenderGraph::create_resource(ResourceTraits<TResource>::DescType desc)
 {
     return m_registry.create_resource<TResource>(*m_physical_device, *m_device, desc);
 }
 
-template <typename TResource> 
-void RenderGraph::release_resource(ResourceHandle<TResource> handle)
+template <typename TResource> void RenderGraph::release_resource(ResourceHandle<TResource> handle)
 {
     m_registry.release_resource<TResource>(handle);
 }
 
-template <typename TResource> 
-ResourceHandle<TResource> RenderGraph::import_resource(TResource* resource)
+template <typename TResource> ResourceHandle<TResource> RenderGraph::import_resource(TResource* resource)
 {
     return m_registry.import_resource<TResource>(resource);
 }
 
-template <typename TResource> 
+template <typename TResource>
 bool RenderGraph::replace_resource(ResourceHandle<TResource> handle, TResource* new_resource)
 {
     return m_registry.replace_resource(handle, new_resource);
@@ -43,17 +41,17 @@ bool RenderGraph::replace_resource(ResourceHandle<TResource> handle, typename Re
 
     ResourceTraits<TResource>::allocate(new_resource);
 
-    return replace_resource(handle, new_resource);;
+    return replace_resource(handle, new_resource);
+    ;
 }
 
-template <typename TResource> 
-TResource* RenderGraph::get_resource(ResourceHandle<TResource> handle)
+template <typename TResource> TResource* RenderGraph::get_resource(ResourceHandle<TResource> handle)
 {
     return m_registry.get_resource<TResource>(handle);
 }
 
 template <typename TResource>
-void RenderGraph::add_begin_frame_transition(ResourceHandle<TResource> handle, 
+void RenderGraph::add_begin_frame_transition(ResourceHandle<TResource> handle,
                                              typename ResourceTraits<TResource>::StateType state,
                                              typename ResourceTraits<TResource>::DataType data)
 {
@@ -61,35 +59,26 @@ void RenderGraph::add_begin_frame_transition(ResourceHandle<TResource> handle,
 }
 
 template <typename TResource>
-void RenderGraph::add_end_frame_transition(ResourceHandle<TResource> handle, 
+void RenderGraph::add_end_frame_transition(ResourceHandle<TResource> handle,
                                            typename ResourceTraits<TResource>::StateType state,
                                            typename ResourceTraits<TResource>::DataType data)
 {
     m_end_frame_transitions.push_back(std::make_unique<ResourceAccess<TResource>>(handle, state, data));
 }
 
-template <typename TResource>
-void RenderGraph::remove_begin_frame_transition(ResourceHandle<TResource> handle)
+template <typename TResource> void RenderGraph::remove_begin_frame_transition(ResourceHandle<TResource> handle)
 {
-    std::erase_if(m_begin_frame_transitions,
-    [&handle](const std::unique_ptr<IResourceAccess>& access)
-    {
-        return access->resource_id() == handle.id && access->resource_type_idx() == typeid(TResource);
-    });
+    std::erase_if(m_begin_frame_transitions, [&handle](const std::unique_ptr<IResourceAccess>& access)
+                  { return access->resource_id() == handle.id && access->resource_type_idx() == typeid(TResource); });
 }
 
-template <typename TResource>
-void RenderGraph::remove_end_frame_transition(ResourceHandle<TResource> handle)
+template <typename TResource> void RenderGraph::remove_end_frame_transition(ResourceHandle<TResource> handle)
 {
-    std::erase_if(m_end_frame_transitions,
-    [&handle](const std::unique_ptr<IResourceAccess>& access)
-    {
-        return access->resource_id() == handle.id && access->resource_type_idx() == typeid(TResource);
-    });
+    std::erase_if(m_end_frame_transitions, [&handle](const std::unique_ptr<IResourceAccess>& access)
+                  { return access->resource_id() == handle.id && access->resource_type_idx() == typeid(TResource); });
 }
 
-template <typename TObject> 
-TObject* RenderGraph::create_object(const typename ObjectTraits<TObject>::DescType& desc)
+template <typename TObject> TObject* RenderGraph::create_object(const typename ObjectTraits<TObject>::DescType& desc)
 {
     return m_object_cache.create<TObject>(desc);
 }
@@ -100,8 +89,7 @@ TObject* RenderGraph::get_or_create_object(const typename ObjectTraits<TObject>:
     return m_object_cache.get_or_create<TObject>(desc);
 }
 
-template <typename TObject>
-bool RenderGraph::release_object(TObject* object)
+template <typename TObject> bool RenderGraph::release_object(TObject* object)
 {
     return m_object_cache.release(object);
 }
@@ -123,9 +111,9 @@ RenderGraphNode<TContext>* RenderGraph::add_node(const std::string& name, TSetup
 }
 
 template <typename TResource>
-ResourceAccess<TResource>& RenderGraph::read(ResourceHandle<TResource> handle, 
-                       typename ResourceTraits<TResource>::StateType requested_state,
-                       typename ResourceTraits<TResource>::DataType data)
+ResourceAccess<TResource>& RenderGraph::read(ResourceHandle<TResource> handle,
+                                             typename ResourceTraits<TResource>::StateType requested_state,
+                                             typename ResourceTraits<TResource>::DataType data)
 {
     if (!m_active_node)
         throw std::logic_error("Cannot declare resource access without an active node.");
@@ -139,10 +127,10 @@ ResourceAccess<TResource>& RenderGraph::read(ResourceHandle<TResource> handle,
 }
 
 template <typename TResource>
-ResourceAccess<TResource>& RenderGraph::write(ResourceHandle<TResource> handle, 
-                        typename ResourceTraits<TResource>::StateType requested_state,
-                        typename ResourceTraits<TResource>::DataType data,
-                        typename ResourceTraits<TResource>::StateType final_state, bool update_state)
+ResourceAccess<TResource>&
+RenderGraph::write(ResourceHandle<TResource> handle, typename ResourceTraits<TResource>::StateType requested_state,
+                   typename ResourceTraits<TResource>::DataType data,
+                   typename ResourceTraits<TResource>::StateType final_state, bool update_state)
 {
     if (!m_active_node)
         throw std::logic_error("Cannot declare resource access without an active node.");
@@ -155,15 +143,13 @@ ResourceAccess<TResource>& RenderGraph::write(ResourceHandle<TResource> handle,
     return result;
 }
 
-template <typename TResource>
-void RenderGraph::reset_resource_state(ResourceHandle<TResource> handle)
+template <typename TResource> void RenderGraph::reset_resource_state(ResourceHandle<TResource> handle)
 {
     const auto reset = [this, &handle](auto& accesses)
     {
         for (auto& access : accesses)
         {
-            if (access->resource_id() == handle.id &&
-                access->resource_type_idx() == typeid(TResource))
+            if (access->resource_id() == handle.id && access->resource_type_idx() == typeid(TResource))
             {
                 access->reset_state(m_registry);
             }

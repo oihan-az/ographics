@@ -63,10 +63,7 @@ class GraphicsPipeline : public Pipeline
     GraphicsPipeline(GraphicsPipeline&&) noexcept;
     GraphicsPipeline& operator=(GraphicsPipeline&&) noexcept;
 
-    PipelineType type() const noexcept override
-    {
-        return PipelineType::Graphics;
-    }
+    PipelineType type() const noexcept override { return PipelineType::Graphics; }
 };
 
 } // namespace ogfx

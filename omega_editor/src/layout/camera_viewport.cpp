@@ -9,10 +9,7 @@
 namespace omega_editor
 {
 
-CameraViewport::CameraViewport(omega::ComponentSystem& components)
-    : m_components(components)
-{
-}
+CameraViewport::CameraViewport(omega::ComponentSystem& components) : m_components(components) {}
 
 void CameraViewport::set_camera(CameraSelection camera)
 {
@@ -34,7 +31,7 @@ bool CameraViewport::update(const ViewportRect& available, bool allow_auto_aspec
         return false;
     }
 
-    // Adapt the active editor camera to the available space.
+    // Adapt the active editor camera to the available space
     if (allow_auto_aspect_ratio && auto_aspect_ratio())
     {
         const float ratio = width / height;
@@ -45,7 +42,7 @@ bool CameraViewport::update(const ViewportRect& available, bool allow_auto_aspec
         return projection_changed;
     }
 
-    // Preserve the camera projection's aspect ratio.
+    // Preserve the camera projection's aspect ratio
     const float ratio = aspect_ratio();
 
     if (!std::isfinite(ratio) || ratio <= 0.0f)

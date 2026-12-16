@@ -17,11 +17,8 @@ class VulkanAccess;
 
 class Device;
 
-OGFX_BITMASK_ENUM(ResourceBindingFlags, uint32_t,
-    None                    = 0,
-    PartiallyBound          = 1u << 0,
-    VariableDescriptorCount = 1u << 1
-);
+OGFX_BITMASK_ENUM(ResourceBindingFlags, uint32_t, None = 0, PartiallyBound = 1u << 0,
+                  VariableDescriptorCount = 1u << 1);
 
 struct ResourceBindingDesc
 {
@@ -49,7 +46,7 @@ class ResourceSetLayout
     ResourceSetLayout(ResourceSetLayout&&) noexcept;
     ResourceSetLayout& operator=(ResourceSetLayout&&) noexcept;
 
-    const std::vector<ResourceBindingDesc>& bindings() const {return m_desc.bindings; }
+    const std::vector<ResourceBindingDesc>& bindings() const { return m_desc.bindings; }
 
   private:
     friend class vulkan::VulkanAccess;

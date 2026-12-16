@@ -1,4 +1,3 @@
-
 #include <omega/transform/matrix_transform.hpp>
 #include <omega/transform/transform_event.hpp>
 #include <omega/transform/transform_system.hpp>
@@ -119,7 +118,7 @@ Matrix4 TransformSystem::get_world_matrix(Entity entity)
     const Transform* transform = m_components.get<Transform>(entity);
     const Entity parent = m_hierarchy.get_parent(entity);
 
-    // Without a local transform, inherit the parent's world matrix.
+    // Without a local transform, inherit the parent's world matrix
     if (!transform)
     {
         return parent.is_valid() ? get_world_matrix(parent) : Matrix4(1.0f);

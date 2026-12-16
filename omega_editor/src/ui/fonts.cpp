@@ -58,7 +58,7 @@ void initialize(const std::filesystem::path& fonts_directory)
     style.FontSizeBase = default_size;
     style.FontScaleMain = 1.0f;
     style.FontScaleDpi = 1.0f;
-#endif
+#endif // IMGUI_VERSION_NUM >= 19200
 }
 
 ImFont* regular()

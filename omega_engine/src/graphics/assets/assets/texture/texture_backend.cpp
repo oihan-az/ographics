@@ -176,7 +176,8 @@ void TextureBackend::record_chunk(const TextureMetadata& meta, const TextureUplo
 
     if (chunk.source_offset == 0)
     {
-        transition.old_state = generate && sub.mip_level != 0 ? ogfx::ImageState::ShaderRead : ogfx::ImageState::Undefined;
+        transition.old_state =
+            generate && sub.mip_level != 0 ? ogfx::ImageState::ShaderRead : ogfx::ImageState::Undefined;
         transition.new_state = ogfx::ImageState::TransferDst;
 
         cmd.transition_image(transition);
@@ -219,13 +220,15 @@ void TextureBackend::record_chunk(const TextureMetadata& meta, const TextureUplo
 uint64_t TextureBackend::committed_bytes() const
 {
     uint64_t bytes = 0;
-    for (const auto& weak : m_representations) if (auto rep = weak.lock()) bytes += rep->bytes;
+    for (const auto& weak : m_representations)
+        if (auto rep = weak.lock())
+            bytes += rep->bytes;
     return bytes;
 }
 
 void TextureBackend::trim()
 {
-    std::erase_if(m_representations, [](const auto& weak){return weak.expired();});
+    std::erase_if(m_representations, [](const auto& weak) { return weak.expired(); });
 }
 
 } // namespace omega::asset_detail

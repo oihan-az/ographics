@@ -15,7 +15,8 @@ using Matrix4 = glm::mat4;
 Matrix4 inverse(const Matrix4& matrix);
 Matrix4 transpose(const Matrix4& matrix);
 float determinant(const Matrix4& matrix);
-bool decompose(const Matrix4& matrix, Vector3& scale, Quaternion& rotation, Vector3& position, Vector3& skew, Vector4& perspective);
+bool decompose(const Matrix4& matrix, Vector3& scale, Quaternion& rotation, Vector3& position, Vector3& skew,
+               Vector4& perspective);
 
 } // namespace omega
 

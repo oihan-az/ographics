@@ -21,25 +21,13 @@ struct PlotArea
     ImVec2 max;
     bool hovered = false;
 
-    float width() const
-    {
-        return max.x - min.x;
-    }
+    float width() const { return max.x - min.x; }
 
-    float height() const
-    {
-        return max.y - min.y;
-    }
+    float height() const { return max.y - min.y; }
 
-    ImVec2 point(float x, float y) const
-    {
-        return ImVec2(min.x + x * width(), max.y - y * height());
-    }
+    ImVec2 point(float x, float y) const { return ImVec2(min.x + x * width(), max.y - y * height()); }
 
-    float mouse_fraction() const
-    {
-        return std::clamp((ImGui::GetMousePos().x - min.x) / width(), 0.0f, 1.0f);
-    }
+    float mouse_fraction() const { return std::clamp((ImGui::GetMousePos().x - min.x) / width(), 0.0f, 1.0f); }
 };
 
 inline PlotArea begin_plot(const char* id, float height, bool grid = true)
@@ -73,7 +61,8 @@ inline PlotArea begin_plot(const char* id, float height, bool grid = true)
     return plot;
 }
 
-inline void draw_plot_axes(const PlotArea& plot, float x_min, float x_max, float y_min, float y_max, bool vertical_axis = true)
+inline void draw_plot_axes(const PlotArea& plot, float x_min, float x_max, float y_min, float y_max,
+                           bool vertical_axis = true)
 {
     const ImU32 color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
     const uint32_t tick_count = plot.width() >= 180.0f ? 4u : 2u;
@@ -126,4 +115,4 @@ inline void draw_plot_cursor(const PlotArea& plot, float fraction, float value, 
 
 } // namespace omega_editor::widgets
 
-#endif
+#endif // OMEGA_EDITOR_PLOT_HPP

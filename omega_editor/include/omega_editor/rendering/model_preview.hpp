@@ -26,8 +26,9 @@ struct ModelPreview
     omega::MeshBounds bounds;
 };
 
-std::optional<ModelPreview> build_model_preview(const omega::LoadedModel& model, const omega::GraphicsAssetSystem& assets);
+std::optional<ModelPreview> build_model_preview(const omega::LoadedModel& model,
+                                                const omega::GraphicsAssetSystem& assets);
 
 } // namespace omega_editor
 
-#endif
+#endif // OMEGA_EDITOR_MODEL_PREVIEW_HPP

@@ -6,9 +6,13 @@
 namespace omega
 {
 
-struct ShadowAtlasPage {};
+struct ShadowAtlasPage
+{
+};
 
-struct ShadowAtlasPageHandle : public Handle<ShadowAtlasPage> {};
+struct ShadowAtlasPageHandle : public Handle<ShadowAtlasPage>
+{
+};
 
 } // namespace omega
 

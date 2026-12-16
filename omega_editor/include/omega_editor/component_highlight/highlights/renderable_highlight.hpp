@@ -17,4 +17,4 @@ void highlight_renderable(const omega::Renderable& renderable, ComponentHighligh
 
 } // namespace omega_editor
 
-#endif
+#endif // OMEGA_EDITOR_RENDERABLE_HIGHLIGHT_HPP

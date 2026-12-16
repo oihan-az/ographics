@@ -40,7 +40,6 @@ inline bool edit_range(const char* id, float& first, float& second, const RangeE
 
     // nextafter also preserves strict ordering when a small gap
     // becomes smaller than the floating-point precision
-
     const auto below = [&](float value)
     {
         if (gap == 0.0f)
@@ -76,7 +75,6 @@ inline bool edit_range(const char* id, float& first, float& second, const RangeE
     const float frame_height = ImGui::GetFrameHeight();
 
     // Interactive dual-handle range track
-
     const double domain = double(options.maximum) - double(options.minimum);
 
     if (options.show_track && width > 24.0f && domain > 0.0 && std::isfinite(domain))
@@ -157,7 +155,6 @@ inline bool edit_range(const char* id, float& first, float& second, const RangeE
     }
 
     // Precise numeric editing
-
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
 
     const float minimum_field_width =
@@ -218,4 +215,4 @@ inline bool edit_range(const char* id, float& first, float& second, const RangeE
 
 } // namespace omega_editor::widgets
 
-#endif
+#endif // OMEGA_EDITOR_RANGE_EDITOR_HPP

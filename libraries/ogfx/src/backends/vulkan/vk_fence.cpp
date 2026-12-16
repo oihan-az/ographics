@@ -48,8 +48,10 @@ Fence& Fence::operator=(Fence&&) noexcept = default;
 bool Fence::is_signaled() const
 {
     const VkResult result = vkGetFenceStatus(m_impl->m_device, m_impl->m_fence);
-    if (result == VK_SUCCESS) return true;
-    if (result == VK_NOT_READY) return false;
+    if (result == VK_SUCCESS)
+        return true;
+    if (result == VK_NOT_READY)
+        return false;
     throw std::runtime_error("Failed to query Vulkan fence.");
 }
 

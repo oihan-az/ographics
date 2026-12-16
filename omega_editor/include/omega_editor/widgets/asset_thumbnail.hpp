@@ -50,7 +50,7 @@ inline void draw_asset_thumbnail(ImDrawList& draw, const ImVec2& min, const ImVe
 
     const ImVec2 image_max{image_min.x + image_width, image_min.y + image_height};
 
-    // Checkerboard background for transparent textures.
+    // Checkerboard background for transparent textures
     constexpr float checker_size = 8.0f;
 
     const ImU32 checker_light = IM_COL32(85, 85, 85, 255);
@@ -77,7 +77,8 @@ inline void draw_asset_thumbnail(ImDrawList& draw, const ImVec2& min, const ImVe
 }
 
 inline void draw_asset_preview(ImDrawList& draw, const ImVec2& min, const ImVec2& max,
-                        const std::optional<ImTextureID>& texture, float aspect, const std::optional<ImVec4>& color)
+                               const std::optional<ImTextureID>& texture, float aspect,
+                               const std::optional<ImVec4>& color)
 {
     if (!color)
     {

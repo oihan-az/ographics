@@ -1,5 +1,5 @@
-#ifndef OMEGA_ASSET_COMSUMER_HPP
-#define OMEGA_ASSET_COMSUMER_HPP
+#ifndef OMEGA_ASSET_CONSUMER_HPP
+#define OMEGA_ASSET_CONSUMER_HPP
 
 namespace omega
 {
@@ -10,4 +10,4 @@ struct DefaultAssetConsumer
 
 } // namespace omega
 
-#endif OMEGA_ASSET_COMSUMER_HPP
+#endif // OMEGA_ASSET_CONSUMER_HPP

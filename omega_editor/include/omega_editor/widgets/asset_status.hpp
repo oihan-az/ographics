@@ -139,4 +139,4 @@ inline std::string gpu_asset_status(const omega::AssetInfo& info,
 
 } // namespace omega_editor::widgets
 
-#endif OMEGA_EDITOR_WIDGET_ASSET_STATUS_HPP
+#endif // OMEGA_EDITOR_WIDGET_ASSET_STATUS_HPP

@@ -114,7 +114,8 @@ void Buffer::allocate_memory()
 
     if (memory_type_index == physical_memory_properties.memoryTypeCount)
     {
-        OGFX_LOG("Failed to find compatible Vulkan memory type. Requested: " + to_string_bitmask(m_desc.memory_properties));
+        OGFX_LOG("Failed to find compatible Vulkan memory type. Requested: " +
+                 to_string_bitmask(m_desc.memory_properties));
         throw std::runtime_error("Failed to allocate memory for buffer.");
     }
 
@@ -190,7 +191,8 @@ void* Buffer::map_coherent()
     constexpr auto required = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
     if (!m_impl || !m_impl->m_memory || (m_impl->m_memory_property_flags & required) != required)
         throw std::runtime_error("Buffer is not host-visible and coherent.");
-    if (!m_impl->m_mapped && vkMapMemory(m_impl->m_device, m_impl->m_memory, 0, VK_WHOLE_SIZE, 0, &m_impl->m_mapped) != VK_SUCCESS)
+    if (!m_impl->m_mapped &&
+        vkMapMemory(m_impl->m_device, m_impl->m_memory, 0, VK_WHOLE_SIZE, 0, &m_impl->m_mapped) != VK_SUCCESS)
         throw std::runtime_error("Failed to map coherent buffer.");
     return m_impl->m_mapped;
 }

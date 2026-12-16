@@ -52,4 +52,4 @@ inline void overview_column(int column, const char* label)
 
 } // namespace omega_editor::widgets
 
-#endif
+#endif // OMEGA_EDITOR_INSPECTOR_HPP

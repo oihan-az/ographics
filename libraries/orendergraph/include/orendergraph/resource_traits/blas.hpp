@@ -11,13 +11,11 @@
 namespace orendergraph
 {
 
-template <> 
-struct ResourceTraits<ogfx::BLAS> : DefaultResourceTraits<ogfx::BLAS>
+template <> struct ResourceTraits<ogfx::BLAS> : DefaultResourceTraits<ogfx::BLAS>
 {
     using DescType = ogfx::BLASDesc;
 
-    static ogfx::BLAS* create(const ogfx::PhysicalDevice& physical_devic, const ogfx::Device& devic, 
-                              DescType desc)
+    static ogfx::BLAS* create(const ogfx::PhysicalDevice& physical_devic, const ogfx::Device& devic, DescType desc)
     {
         return new ogfx::BLAS(physical_devic, devic, desc);
     }

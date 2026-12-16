@@ -62,4 +62,4 @@ inline bool edit_resolution(const char* id, uint32_t& value, uint32_t minimum, u
 
 } // namespace omega_editor::widgets
 
-#endif
+#endif // OMEGA_EDITOR_RESOLUTION_EDITOR_HPP

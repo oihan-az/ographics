@@ -70,28 +70,16 @@ class ShadowDataFeature : public orenderer::IRenderFeature, public IShadowDataPr
 
     void build(orenderer::RenderFeatureContext& ctx) override;
 
-    orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>* node() const
-    {
-        return m_node;
-    }
+    orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>* node() const { return m_node; }
 
-    const ogfx::ResourceSetLayoutDesc& shadow_data_layout_desc() const override
-    {
-        return m_shadow_data_layout_desc;
-    }
+    const ogfx::ResourceSetLayoutDesc& shadow_data_layout_desc() const override { return m_shadow_data_layout_desc; }
 
-    const ogfx::ResourceSetLayoutDesc& atlas_layout_desc() const override
-    {
-        return m_atlas_layout_desc;
-    }
+    const ogfx::ResourceSetLayoutDesc& atlas_layout_desc() const override { return m_atlas_layout_desc; }
 
     ogfx::ResourceSet* shadow_data_set(uint32_t frame_index) const override;
     ogfx::ResourceSet* atlas_set(uint32_t frame_index) const override;
 
-    uint32_t max_atlas_descriptors() const override
-    {
-        return m_max_atlas_descriptors;
-    }
+    uint32_t max_atlas_descriptors() const override { return m_max_atlas_descriptors; }
 
   private:
     struct FrameResources
@@ -132,8 +120,12 @@ class ShadowDataFeature : public orenderer::IRenderFeature, public IShadowDataPr
         std::vector<PageBinding> atlas_bindings;
 
         FrameResources(ComponentSystem& components)
-            : directional_shadow_lookup(components), spot_shadow_lookup(components), point_shadow_lookup(components),
-              directional_shadows(components), spot_shadows(components), point_shadows(components)
+            : directional_shadow_lookup(components),
+              spot_shadow_lookup(components),
+              point_shadow_lookup(components),
+              directional_shadows(components),
+              spot_shadows(components),
+              point_shadows(components)
         {
         }
     };

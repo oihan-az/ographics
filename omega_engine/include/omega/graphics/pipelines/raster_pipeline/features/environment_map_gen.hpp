@@ -47,15 +47,9 @@ class EnvironmentMapGen : public orenderer::IRenderFeature
     void set_camera(Entity camera);
     void set_atmosphere(Entity atmosphere);
 
-    orendergraph::ResourceHandle<ogfx::Image> environment_map() const
-    {
-        return m_environment_map;
-    }
+    orendergraph::ResourceHandle<ogfx::Image> environment_map() const { return m_environment_map; }
 
-    orendergraph::ResourceHandle<ogfx::ImageView> environment_map_view() const
-    {
-        return m_environment_map_view;
-    }
+    orendergraph::ResourceHandle<ogfx::ImageView> environment_map_view() const { return m_environment_map_view; }
 
   private:
     void create_resources(orendergraph::RenderGraph& rg);

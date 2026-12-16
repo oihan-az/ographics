@@ -12,12 +12,11 @@
 namespace orendergraph
 {
 
-template <> 
-struct ObjectTraits<ogfx::RenderPass>
+template <> struct ObjectTraits<ogfx::RenderPass>
 {
     using DescType = ogfx::RenderPassDesc;
 
-    static std::unique_ptr<ogfx::RenderPass> create(const ogfx::PhysicalDevice&, const ogfx::Device& device, 
+    static std::unique_ptr<ogfx::RenderPass> create(const ogfx::PhysicalDevice&, const ogfx::Device& device,
                                                     const DescType& desc)
     {
         return std::make_unique<ogfx::RenderPass>(device, desc);
@@ -27,20 +26,17 @@ struct ObjectTraits<ogfx::RenderPass>
     {
         if (lhs.attachments.size() != rhs.attachments.size())
             return false;
-    
+
         for (size_t i = 0; i < lhs.attachments.size(); ++i)
         {
             const auto& a = lhs.attachments[i];
             const auto& b = rhs.attachments[i];
-    
-            if (a.format != b.format ||
-                a.load_op != b.load_op ||
-                a.store_op != b.store_op ||
-                a.initial_state != b.initial_state ||
-                a.final_state != b.final_state)
+
+            if (a.format != b.format || a.load_op != b.load_op || a.store_op != b.store_op ||
+                a.initial_state != b.initial_state || a.final_state != b.final_state)
                 return false;
         }
-    
+
         return true;
     }
 };

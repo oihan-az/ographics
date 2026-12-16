@@ -47,5 +47,4 @@ Scissor from_vk_scissor(const VkRect2D& scissor)
     return result;
 }
 
-
 } // namespace ogfx

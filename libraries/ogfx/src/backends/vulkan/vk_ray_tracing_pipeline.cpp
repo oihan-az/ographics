@@ -185,7 +185,8 @@ uint32_t RayTracingPipeline::sbt_size(uint32_t group_count) const
     return m_impl->m_handle_size * group_count;
 }
 
-void RayTracingPipeline::write_handles_to_buffer(uint32_t first_group, uint32_t group_count, Buffer& output_buffer) const
+void RayTracingPipeline::write_handles_to_buffer(uint32_t first_group, uint32_t group_count,
+                                                 Buffer& output_buffer) const
 {
     uint32_t data_size = group_count * m_impl->m_handle_size;
     std::vector<uint8_t> handles(data_size);

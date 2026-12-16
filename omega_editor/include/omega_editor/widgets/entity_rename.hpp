@@ -34,15 +34,9 @@ class EntityRename
         m_focus_requested = false;
     }
 
-    bool active() const
-    {
-        return m_entity.has_value();
-    }
+    bool active() const { return m_entity.has_value(); }
 
-    bool active(omega::Entity entity) const
-    {
-        return m_entity && *m_entity == entity;
-    }
+    bool active(omega::Entity entity) const { return m_entity && *m_entity == entity; }
 
     bool render(omega::ComponentSystem& components, float width)
     {
@@ -56,7 +50,8 @@ class EntityRename
 
         ImGui::SetNextItemWidth(width);
 
-        const bool confirmed = ImGui::InputText("##EntityRename", &m_value, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+        const bool confirmed = ImGui::InputText(
+            "##EntityRename", &m_value, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
 
         // Cancel without modifying the component
         if (ImGui::IsKeyPressed(ImGuiKey_Escape, false))

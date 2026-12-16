@@ -28,26 +28,18 @@ void register_material_editors(MaterialEditorRegistry& registry)
     registry.register_material<omega::OpaqueMaterial>(
         "Opaque", edit_opaque_material,
         [](const omega::OpaqueMaterial& material, const omega::GraphicsAssetSystem&) -> std::optional<MaterialPreview>
-        {
-            return MaterialPreview
-            {
-                .color = opaque_preview_color(material),
-                .texture = material.base_color_texture
-            };
-        });
+        { return MaterialPreview{.color = opaque_preview_color(material), .texture = material.base_color_texture}; });
 
     registry.register_material<omega::PbrOpaqueMaterial>(
         "PBR Opaque", edit_pbr_opaque_material,
-        [](const omega::PbrOpaqueMaterial& material, const omega::GraphicsAssetSystem& materials) -> std::optional<MaterialPreview>
+        [](const omega::PbrOpaqueMaterial& material,
+           const omega::GraphicsAssetSystem& materials) -> std::optional<MaterialPreview>
         {
             const auto* opaque = materials.get(material.opaque_material);
             if (!opaque)
                 return std::nullopt;
 
-            return MaterialPreview
-            {
-                .color = opaque_preview_color(*opaque)
-            };
+            return MaterialPreview{.color = opaque_preview_color(*opaque)};
         });
 }
 

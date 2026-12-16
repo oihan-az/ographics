@@ -9,7 +9,7 @@
 namespace omega
 {
 class GraphicsAssetSystem;
-}
+} // namespace omega
 
 namespace omega_editor
 {

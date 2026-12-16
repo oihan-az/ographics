@@ -15,7 +15,8 @@ GpuSubmissionTracker::~GpuSubmissionTracker()
     drain();
 }
 
-GpuSubmissionTracker::Token GpuSubmissionTracker::submit(ogfx::Queue& queue, ogfx::SubmitDesc desc, AssetUsageContext&& usage)
+GpuSubmissionTracker::Token GpuSubmissionTracker::submit(ogfx::Queue& queue, ogfx::SubmitDesc desc,
+                                                         AssetUsageContext&& usage)
 {
     if (desc.fence || desc.command_buffers.empty())
         throw std::invalid_argument("Tracked submission requires commands and no external fence");
@@ -35,14 +36,14 @@ GpuSubmissionTracker::Token GpuSubmissionTracker::submit(ogfx::Queue& queue, ogf
 
     // Allocate bookkeeping before submitting, never after a successful submit
     m_pending.push_back(state);
-    try 
-    { 
-        queue.submit(desc); 
+    try
+    {
+        queue.submit(desc);
     }
-    catch (...) 
-    { 
-        m_pending.pop_back(); 
-        throw; 
+    catch (...)
+    {
+        m_pending.pop_back();
+        throw;
     }
 
     Token token;
@@ -64,16 +65,17 @@ void GpuSubmissionTracker::poll()
             complete(*state);
     }
 
-    std::erase_if(m_pending, [this](const auto& state)
-    {
-        if (!state->completed) 
-            return false;
+    std::erase_if(m_pending,
+                  [this](const auto& state)
+                  {
+                      if (!state->completed)
+                          return false;
 
-        if (state->fence) 
-            m_fences.push_back(std::move(state->fence));
+                      if (state->fence)
+                          m_fences.push_back(std::move(state->fence));
 
-        return true;
-    });
+                      return true;
+                  });
 }
 
 void GpuSubmissionTracker::wait(const Token& token)
@@ -98,7 +100,7 @@ void GpuSubmissionTracker::drain()
         }
     }
 
-    for (auto& state : m_pending) 
+    for (auto& state : m_pending)
         state->fence.reset();
 
     m_pending.clear();

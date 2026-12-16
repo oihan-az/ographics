@@ -10,4 +10,4 @@ void draw_viewport_overlay_settings(SelectionHighlightSettings& settings);
 
 } // namespace omega_editor
 
-#endif
+#endif // OMEGA_EDITOR_VIEWPORT_OVERLAY_SETTINGS_HPP

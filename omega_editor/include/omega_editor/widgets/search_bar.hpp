@@ -11,4 +11,4 @@ bool search_bar(const char* id, const char* hint, std::string& query, float widt
 
 } // namespace omega_editor::widgets
 
-#endif
+#endif // OMEGA_EDITOR_SEARCH_BAR_HPP

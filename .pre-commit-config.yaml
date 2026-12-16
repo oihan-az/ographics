@@ -1,0 +1,48 @@
+minimum_pre_commit_version: '4.2.0'
+
+repos:
+  - repo: local
+    hooks:
+
+      # Automatic C++ formatting
+      - id: clang-format
+        name: C++ formatting
+        entry: clang-format -i --style=file:.clang-format --Werror
+        language: python
+
+        additional_dependencies:
+          - clang-format==19.1.7
+
+        types: [file]
+
+        files: '\.(c|cc|cpp|cxx|h|hh|hpp|hxx|inl|tpp)$'
+
+        exclude: '(^|/)(third_party|third-party|external|vendor|generated|vcpkg_installed|[Bb]uild|build-[^/]+)(/|$)'
+
+      # Additional C++ coding conventions
+      - id: cpp-style
+        name: C++ style conventions
+        entry: python scripts/check_code_style.py
+        language: python
+
+        types: [file]
+
+        files: '\.(c|cc|cpp|cxx|h|hh|hpp|hxx|inl|tpp)$'
+
+        exclude: '(^|/)(third_party|third-party|external|vendor|generated|vcpkg_installed|[Bb]uild|build-[^/]+)(/|$)'
+
+      # Manual correction of mechanical style violations
+      - id: cpp-style-fix
+        name: C++ automatic style corrections
+        entry: python scripts/fix_code_style.py --apply
+        language: python
+
+        types: [file]
+
+        files: '\.(c|cc|cpp|cxx|h|hh|hpp|hxx|inl|tpp)$'
+
+        exclude: '(^|/)(third_party|third-party|external|vendor|generated|vcpkg_installed|[Bb]uild|build-[^/]+)(/|$)'
+
+        stages: [manual]
+        require_serial: true
+        verbose: true

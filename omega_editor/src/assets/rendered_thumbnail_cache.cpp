@@ -14,13 +14,18 @@ bool key_less(const widgets::AssetBrowserKey& a, const widgets::AssetBrowserKey&
 {
     return std::tie(a.type, a.index, a.generation) < std::tie(b.type, b.index, b.generation);
 }
-}
+} // namespace
 
 RenderedThumbnailCache::RenderedThumbnailCache(omega::GraphicsSystem& graphics, ImGuiLayer& imgui)
-    : m_graphics(graphics), m_imgui(imgui), m_cache(graphics.max_frames_in_flight(), 256, 120),
-      m_pending(graphics.max_frames_in_flight()) {}
+    : m_graphics(graphics),
+      m_imgui(imgui),
+      m_cache(graphics.max_frames_in_flight(), 256, 120),
+      m_pending(graphics.max_frames_in_flight())
+{
+}
 
-void RenderedThumbnailCache::register_type(std::type_index type, Configure configure, Validate validate, Revision revision)
+void RenderedThumbnailCache::register_type(std::type_index type, Configure configure, Validate validate,
+                                           Revision revision)
 {
     if (!configure)
         return;
@@ -28,13 +33,17 @@ void RenderedThumbnailCache::register_type(std::type_index type, Configure confi
     if (!validate)
     {
         validate = [this](const Key& key)
-        { return m_graphics.assets().inspect(omega::AssetId{key.type, key.index, key.generation}) != nullptr; };
+        {
+            return m_graphics.assets().inspect(omega::AssetId{key.type, key.index, key.generation}) != nullptr;
+        };
     }
 
     if (!revision)
     {
         revision = [this](const Key& key)
-        { return m_graphics.assets().dependency_revision({key.type, key.index, key.generation}); };
+        {
+            return m_graphics.assets().dependency_revision({key.type, key.index, key.generation});
+        };
     }
 
     m_handlers.insert_or_assign(type, Handler{std::move(configure), std::move(validate), std::move(revision)});
@@ -62,10 +71,10 @@ bool RenderedThumbnailCache::pending(const Key& key) const
 
 std::optional<ImTextureID> RenderedThumbnailCache::get_thumbnail(const Key& key, bool priority)
 {
-    if (!valid(key)) 
+    if (!valid(key))
         return std::nullopt;
 
-    if (priority) 
+    if (priority)
         m_priority = key;
 
     return m_cache.get_thumbnail(key, revision(key));
@@ -93,7 +102,8 @@ bool RenderedThumbnailCache::prepare_render(PreviewPipeline& pipeline, omega::As
     std::erase_if(requests, [&](const Key& key) { return !valid(key) || pending(key); });
     std::sort(requests.begin(), requests.end(), key_less);
     if (m_cursor)
-        std::rotate(requests.begin(), std::upper_bound(requests.begin(), requests.end(), *m_cursor, key_less), requests.end());
+        std::rotate(requests.begin(), std::upper_bound(requests.begin(), requests.end(), *m_cursor, key_less),
+                    requests.end());
 
     // Interactive work gets first attempt, but cannot block the queue if it
     // is waiting for geometry or textures
@@ -108,12 +118,14 @@ bool RenderedThumbnailCache::prepare_render(PreviewPipeline& pipeline, omega::As
         }
 
         omega::AssetUsageContext candidate{usage.consumer()};
-        if (!pipeline.prepare_preview(candidate, priority ? omega::AssetPriority::Interactive : omega::AssetPriority::Background))
+        if (!pipeline.prepare_preview(candidate,
+                                      priority ? omega::AssetPriority::Interactive : omega::AssetPriority::Background))
             return false;
 
         const auto extent = pipeline.extent();
-        auto image = create_thumbnail_image(m_graphics, m_imgui, {extent.width, extent.height, ogfx::Format::RGBA16_FLOAT});
-        if (!image) 
+        auto image =
+            create_thumbnail_image(m_graphics, m_imgui, {extent.width, extent.height, ogfx::Format::RGBA16_FLOAT});
+        if (!image)
             return false;
 
         m_prepared.emplace(Pending{key, content, std::move(image)});
@@ -124,17 +136,19 @@ bool RenderedThumbnailCache::prepare_render(PreviewPipeline& pipeline, omega::As
 
     if (m_priority && std::find(requests.begin(), requests.end(), *m_priority) != requests.end())
     {
-        if (attempt(*m_priority, true)) return true;
+        if (attempt(*m_priority, true))
+            return true;
         std::erase(requests, *m_priority);
     }
 
     uint32_t attempts = 0;
     for (const Key& key : requests)
     {
-        if (attempts++ >= 16) break;
-            m_cursor = key;
+        if (attempts++ >= 16)
+            break;
+        m_cursor = key;
 
-        if (attempt(key, false)) 
+        if (attempt(key, false))
             return true;
     }
     return false;
@@ -145,7 +159,7 @@ void RenderedThumbnailCache::finish_render(PreviewPipeline& pipeline, uint32_t f
     assert(m_prepared && !m_pending.at(frame_slot));
     const bool copied = pipeline.copy_recorded();
     pipeline.set_copy_target(nullptr);
-    if (copied) 
+    if (copied)
         m_pending.at(frame_slot) = std::move(m_prepared);
 
     m_prepared.reset();
@@ -155,7 +169,7 @@ void RenderedThumbnailCache::clear(PreviewPipeline& pipeline)
 {
     pipeline.set_copy_target(nullptr);
     m_prepared.reset();
-    for (auto& job : m_pending) 
+    for (auto& job : m_pending)
         job.reset();
 
     m_cache.clear();

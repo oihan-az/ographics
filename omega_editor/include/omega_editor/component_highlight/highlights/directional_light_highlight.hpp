@@ -17,4 +17,4 @@ void highlight_directional_light(const omega::DirectionalLight& light, Component
 
 } // namespace omega_editor
 
-#endif
+#endif // OMEGA_EDITOR_DIRECTIONAL_LIGHT_HIGHLIGHT_HPP

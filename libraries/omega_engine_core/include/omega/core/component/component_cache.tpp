@@ -6,26 +6,22 @@
 namespace omega
 {
 
-template <typename T, typename TData> 
-void ComponentCache<T, TData>::clear()
+template <typename T, typename TData> void ComponentCache<T, TData>::clear()
 {
     m_entries.clear();
 }
 
-template <typename T, typename TData> 
-void ComponentCache<T, TData>::set(Entity entity, TData data)
+template <typename T, typename TData> void ComponentCache<T, TData>::set(Entity entity, TData data)
 {
     m_entries.insert_or_assign(entity, std::move(data));
 }
 
-template <typename T, typename TData> 
-void ComponentCache<T, TData>::invalidate(Entity entity)
+template <typename T, typename TData> void ComponentCache<T, TData>::invalidate(Entity entity)
 {
     m_entries.erase(entity);
 }
 
-template <typename T, typename TData> 
-const TData* ComponentCache<T, TData>::get(Entity entity) const
+template <typename T, typename TData> const TData* ComponentCache<T, TData>::get(Entity entity) const
 {
     const auto it = m_entries.find(entity);
 

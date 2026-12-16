@@ -20,8 +20,7 @@ enum class ComponentModifiedOrigin
     Propagated
 };
 
-template <typename T> 
-struct ComponentEvent
+template <typename T> struct ComponentEvent
 {
     ComponentEventType type;
     Entity entity;

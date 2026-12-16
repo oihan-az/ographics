@@ -4,14 +4,15 @@ namespace omega
 {
 
 Engine::Engine(const EngineDesc& desc)
-    : m_entities(m_events), 
+    : m_entities(m_events),
       m_hierarchy(m_events, m_entities),
-      m_components(m_events, m_entities), 
+      m_components(m_events, m_entities),
       m_transforms(m_events, m_components, m_hierarchy, m_entities),
       m_cameras(m_events, m_components, m_hierarchy, m_entities, m_transforms),
       m_platform(desc.window),
       m_graphics(desc.application_name, desc.max_frames_in_flight, m_platform, m_events, m_components, m_performance)
-{}
+{
+}
 
 void Engine::initialize()
 {
@@ -93,12 +94,13 @@ bool Engine::start_frame()
                 ScopedCpuTimer timer(m_performance, "Swapchain Recreation");
                 m_graphics.recreate_swapchain(width, height);
             }
-            // Suboptimal acquisition is usable, and must be submitted.
-            // Out-of-date acquisition is retried on the next iteration.
+            // Suboptimal acquisition is usable, and must be submitted
+            // Out-of-date acquisition is retried on the next iteration
             ready = m_graphics.start_frame();
         }
     }
-    if (!ready) m_performance.cancel_frame();
+    if (!ready)
+        m_performance.cancel_frame();
     return ready;
 }
 
@@ -114,7 +116,7 @@ void Engine::wait()
     m_graphics.wait();
 }
 
-bool Engine::should_close() const 
+bool Engine::should_close() const
 {
     return m_platform.window().should_close();
 }

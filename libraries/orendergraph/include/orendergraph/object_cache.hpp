@@ -16,7 +16,8 @@ class IObjectCacheEntry
   public:
     virtual ~IObjectCacheEntry() = default;
 
-    virtual bool matches(const std::type_info& object_type, const std::type_info& desc_type, const void* desc) const = 0;
+    virtual bool matches(const std::type_info& object_type, const std::type_info& desc_type,
+                         const void* desc) const = 0;
 
     virtual void* get() const = 0;
 
@@ -25,8 +26,7 @@ class IObjectCacheEntry
     virtual uint32_t reference_count() const = 0;
 };
 
-template <typename TObject> 
-class ObjectCacheEntry final : public IObjectCacheEntry
+template <typename TObject> class ObjectCacheEntry final : public IObjectCacheEntry
 {
   public:
     using DescType = typename ObjectTraits<TObject>::DescType;

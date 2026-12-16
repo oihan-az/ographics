@@ -11,13 +11,11 @@
 namespace orendergraph
 {
 
-template <> 
-struct ResourceTraits<ogfx::TLAS> : DefaultResourceTraits<ogfx::TLAS>
+template <> struct ResourceTraits<ogfx::TLAS> : DefaultResourceTraits<ogfx::TLAS>
 {
     using DescType = ogfx::TLASDesc;
 
-    static ogfx::TLAS* create(const ogfx::PhysicalDevice& physical_devic, const ogfx::Device& devic, 
-                              DescType desc)
+    static ogfx::TLAS* create(const ogfx::PhysicalDevice& physical_devic, const ogfx::Device& devic, DescType desc)
     {
         return new ogfx::TLAS(physical_devic, devic, desc);
     }

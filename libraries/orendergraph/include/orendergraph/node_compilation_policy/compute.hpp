@@ -7,8 +7,7 @@
 namespace orendergraph
 {
 
-template <> 
-struct NodeCompile<ComputeContext>
+template <> struct NodeCompile<ComputeContext>
 {
     static void compile(RenderGraph& graph, ComputeContext& context, const ComputeContext::Desc& desc)
     {

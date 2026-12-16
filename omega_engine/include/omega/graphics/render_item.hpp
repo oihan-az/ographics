@@ -8,8 +8,7 @@
 namespace omega
 {
 
-template <typename T> 
-struct RenderItem
+template <typename T> struct RenderItem
 {
     MeshHandle mesh;
     MaterialHandle<T> material;

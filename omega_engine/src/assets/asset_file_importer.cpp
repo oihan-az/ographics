@@ -129,7 +129,8 @@ std::vector<MeshHandle> AssetFileImporter::import_meshes(const std::filesystem::
 
             auto metadata = describe_mesh(geometry.mesh);
             auto source = m_store.store(geometry.mesh);
-            const MeshHandle handle = m_assets.create(std::move(metadata), std::move(source), {.name = std::move(name)});
+            const MeshHandle handle =
+                m_assets.create(std::move(metadata), std::move(source), {.name = std::move(name)});
             handles.push_back(handle);
 
             geometry.mesh = {};

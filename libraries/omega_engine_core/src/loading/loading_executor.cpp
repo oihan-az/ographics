@@ -56,7 +56,6 @@ void LoadingExecutor::start(LoadingSequence sequence)
     {
         // Both worker and main-thread callbacks use
         // the same cancellation source
-
         m_worker = std::jthread([this] { run(m_stop.get_token()); });
     }
     catch (...)
@@ -88,7 +87,6 @@ void LoadingExecutor::update()
 
     // Never execute user callbacks while holding
     // the shared-state mutex
-
     try
     {
         execute_stage(*stage, m_stop.get_token());
@@ -115,7 +113,6 @@ void LoadingExecutor::request_cancellation()
     m_stop.request_stop();
 
     // Synchronize notification with the predicate check
-
     {
         std::lock_guard lock(m_mutex);
     }
@@ -211,7 +208,6 @@ void LoadingExecutor::run(std::stop_token stop)
             const LoadingStage& stage = stages[i];
 
             // Begin stage
-
             {
                 std::lock_guard lock(m_mutex);
 
@@ -229,7 +225,6 @@ void LoadingExecutor::run(std::stop_token stop)
             }
 
             // Execute stage on the requested thread
-
             if (stage.thread == LoadingThread::Main)
             {
                 run_main_stage(stage, stop);
@@ -240,7 +235,6 @@ void LoadingExecutor::run(std::stop_token stop)
             }
 
             // Complete stage
-
             {
                 std::lock_guard lock(m_mutex);
 
@@ -277,7 +271,6 @@ void LoadingExecutor::run_main_stage(const LoadingStage& stage, std::stop_token 
         throw LoadingContext::Cancelled{};
 
     // Publish the stage to the owner thread
-
     m_pending_main_stage = &stage;
 
     m_main_stage_done = false;
@@ -287,13 +280,11 @@ void LoadingExecutor::run_main_stage(const LoadingStage& stage, std::stop_token 
 
     // Wait until the owner thread finishes executing
     // the stage or cancellation is requested
-
     m_condition.wait(lock,
                      [this, stop]
                      {
                          // If the stage has already started, it must
                          // finish before the worker can terminate
-
                          return m_main_stage_done || (stop.stop_requested() && !m_main_stage_running);
                      });
 
@@ -335,7 +326,6 @@ void LoadingExecutor::set_progress(float progress)
 
     // Keep progress within [0, 1] and prevent
     // progress from moving backwards
-
     m_snapshot.stage_progress = std::max(m_snapshot.stage_progress, std::clamp(progress, 0.0f, 1.0f));
 
     m_snapshot.indeterminate = false;

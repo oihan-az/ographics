@@ -54,6 +54,5 @@ int main()
     //{
     //    window.poll_events();
     //}
-
     return 0;
 }

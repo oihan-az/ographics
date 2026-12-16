@@ -1,7 +1,6 @@
 #ifndef OMEGA_EDITOR_ASSET_BROWSER_HPP
 #define OMEGA_EDITOR_ASSET_BROWSER_HPP
 
-
 #include <imgui.h>
 
 #include <cstdint>

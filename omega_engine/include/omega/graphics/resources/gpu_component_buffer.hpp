@@ -20,7 +20,7 @@ class CommandBuffer;
 namespace orendergraph
 {
 class RenderGraph;
-}
+} // namespace orendergraph
 
 namespace omega
 {
@@ -39,11 +39,9 @@ template <typename T, typename TGpu = GpuComponentData<T>> class ComponentGpuBuf
     bool process_frame(orendergraph::RenderGraph& rg, const std::vector<ComponentEvent<T>>& events, Mapper&& mapper,
                        bool force_upload_all = false);
 
-    template <typename Mapper>
-    void upload_all(orendergraph::RenderGraph& rg, Mapper&& mapper);
+    template <typename Mapper> void upload_all(orendergraph::RenderGraph& rg, Mapper&& mapper);
 
-    template <typename Mapper>
-    void write_component(Entity entity, orendergraph::RenderGraph& rg, Mapper&& mapper);
+    template <typename Mapper> void write_component(Entity entity, orendergraph::RenderGraph& rg, Mapper&& mapper);
 
     uint32_t size() const;
 

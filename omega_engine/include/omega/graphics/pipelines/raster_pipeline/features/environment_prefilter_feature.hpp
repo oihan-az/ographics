@@ -44,15 +44,9 @@ class EnvironmentPrefilterFeature : public orenderer::IRenderFeature
 
     void build(orenderer::RenderFeatureContext& ctx) override;
 
-    orendergraph::ResourceHandle<ogfx::Image> out_image() const
-    {
-        return m_out_image;
-    }
+    orendergraph::ResourceHandle<ogfx::Image> out_image() const { return m_out_image; }
 
-    orendergraph::ResourceHandle<ogfx::ImageView> out_image_view() const
-    {
-        return m_out_view;
-    }
+    orendergraph::ResourceHandle<ogfx::ImageView> out_image_view() const { return m_out_view; }
 
   private:
     void create_resources(orendergraph::RenderGraph& rg);

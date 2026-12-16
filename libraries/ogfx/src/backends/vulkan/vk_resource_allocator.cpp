@@ -159,8 +159,8 @@ void ResourceAllocator::allocate(ResourceSet& resource_set)
 
         // Zero means use the full layout capacity
         variable_descriptor_count = resource_set.variable_descriptor_count() == 0
-                                    ? binding.array_count
-                                    : resource_set.variable_descriptor_count();
+                                        ? binding.array_count
+                                        : resource_set.variable_descriptor_count();
 
         if (variable_descriptor_count > binding.array_count)
             throw std::runtime_error("Variable descriptor count exceeds the layout maximum");

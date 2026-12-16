@@ -12,7 +12,6 @@
 #include <ogfx/image_view.hpp>
 #include <ogfx/resource_allocator.hpp>
 
-
 #include <omega/core/math/matrix4.hpp>
 #include <omega/core/math/matrix_transform.hpp>
 #include <omega/core/math/vector3.hpp>
@@ -302,8 +301,7 @@ void PbrOpaqueRenderFeature::describe_resource_sets(orendergraph::RasterContext:
             return result;
         };
 
-        write.write_info.textures = {ibl_image(0, m_desc.environment_map_view), 
-                                     ibl_image(2, m_desc.brdf_lut_view),
+        write.write_info.textures = {ibl_image(0, m_desc.environment_map_view), ibl_image(2, m_desc.brdf_lut_view),
                                      ibl_image(4, m_desc.irradiance_map_view)};
 
         orendergraph::SamplerBinding env{};
@@ -325,8 +323,10 @@ void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     rg.read(m_desc.irradiance_map, ogfx::ImageState::ShaderRead);
     rg.read(m_desc.environment_map, ogfx::ImageState::ShaderRead);
     rg.read(m_desc.brdf_lut, ogfx::ImageState::ShaderRead);
-    rg.write(m_out_image, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color}, ogfx::ImageState::RenderTarget, true);
-    rg.write(m_depth_image, ogfx::ImageState::DepthStencil, {ogfx::ImageAspect::Depth}, ogfx::ImageState::DepthStencil, true);
+    rg.write(m_out_image, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color}, ogfx::ImageState::RenderTarget,
+             true);
+    rg.write(m_depth_image, ogfx::ImageState::DepthStencil, {ogfx::ImageAspect::Depth}, ogfx::ImageState::DepthStencil,
+             true);
 
     ogfx::RenderPassAttachmentDesc color{};
     color.format = ogfx::Format::RGBA16_FLOAT;
@@ -408,26 +408,20 @@ void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     desc.color_blend.attachments = {blend};
     desc.width = m_extent.width;
     desc.height = m_extent.height;
-    desc.clear_values = {{.type = ogfx::ClearValueType::Color, .color = {m_desc.clear_color.x, m_desc.clear_color.y, m_desc.clear_color.z, m_desc.clear_color.w}},
-                         {.type = ogfx::ClearValueType::DepthStencil, .depth = 1.0f, .stencil = 0}};
+    desc.clear_values = {
+        {.type = ogfx::ClearValueType::Color,
+         .color = {m_desc.clear_color.x, m_desc.clear_color.y, m_desc.clear_color.z, m_desc.clear_color.w}},
+        {.type = ogfx::ClearValueType::DepthStencil, .depth = 1.0f, .stencil = 0}};
 }
 
 void PbrOpaqueRenderFeature::add_node(orendergraph::RenderGraph& rg)
 {
     m_pbr_node = rg.add_node<orendergraph::RasterContext>(
         "PBR Opaque", [this](orendergraph::RenderGraph& graph, orendergraph::RasterContext::Desc& desc)
-        { 
-            describe_pipeline(graph, desc); 
-        }
-    );
-
+        { describe_pipeline(graph, desc); });
 
     m_pbr_node->set_execute([this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
-                                   orendergraph::RenderGraphNode<orendergraph::RasterContext>&)
-        { 
-            execute(cmd); 
-        }
-    );
+                                   orendergraph::RenderGraphNode<orendergraph::RasterContext>&) { execute(cmd); });
 }
 
 void PbrOpaqueRenderFeature::bind_frame_sets(ogfx::CommandBuffer& cmd)
@@ -515,8 +509,8 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd)
         material_constants.alpha_cutoff = std::clamp(opaque->alpha_cutoff, 0.0f, 1.0f);
         material_constants.factors = Vector4(material->metallic_factor, material->roughness_factor,
                                              material->normal_scale, material->occlusion_strength);
-        material_constants.emissive =Vector4(material->emissive_factor.x, material->emissive_factor.y, 
-                                             material->emissive_factor.z, 0.0f);
+        material_constants.emissive =
+            Vector4(material->emissive_factor.x, material->emissive_factor.y, material->emissive_factor.z, 0.0f);
 
         if (opaque->base_color_texture.is_valid())
             material_constants.flags |= has_base_color;
@@ -579,8 +573,10 @@ void PbrOpaqueRenderFeature::prepare(AssetUsageContext& usage, AssetRequest requ
         if (!pbr_parameters || !opaque_parameters || !opaque.usable())
             continue;
 
-        const auto* opaque_set = bind_material<OpaqueMaterial>(*m_bindings, opaque, *context.resource_set_layouts.at(1), usage, m_material_sampler_ptr);
-        const auto* pbr_set = bind_material<PbrOpaqueMaterial>(*m_bindings, material, *context.resource_set_layouts.at(2), usage, nullptr);
+        const auto* opaque_set = bind_material<OpaqueMaterial>(*m_bindings, opaque, *context.resource_set_layouts.at(1),
+                                                               usage, m_material_sampler_ptr);
+        const auto* pbr_set = bind_material<PbrOpaqueMaterial>(*m_bindings, material,
+                                                               *context.resource_set_layouts.at(2), usage, nullptr);
         if (opaque_set && pbr_set)
             m_prepared.push_back({*mesh.view, item.model, *opaque_parameters, *pbr_parameters, opaque_set, pbr_set});
     }

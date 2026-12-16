@@ -127,7 +127,8 @@ void generate_sphere(SceneGeometry& geometry, uint32_t slices, uint32_t stacks, 
         }
     }
 
-    const uint32_t cells_per_patch = std::max(1u, static_cast<uint32_t>(std::sqrt(static_cast<float>(triangles_per_cluster) / 2.0f)));
+    const uint32_t cells_per_patch =
+        std::max(1u, static_cast<uint32_t>(std::sqrt(static_cast<float>(triangles_per_cluster) / 2.0f)));
 
     const uint32_t patch_slices = cells_per_patch;
     const uint32_t patch_stacks = cells_per_patch;
@@ -215,9 +216,6 @@ int main()
     deviceDesc.features = ogfx::DeviceFeature::RayTracing;
     ogfx::Device device(physicalDevice, deviceDesc, &surface);
 
-
-
-
     // Command pool
     ogfx::Queue& graphicsQueue = device.queue(ogfx::QueueType::Graphics);
 
@@ -229,17 +227,13 @@ int main()
 
     ogfx::CommandBuffer commandBuffer(commandPool);
 
-
-
-
     SceneGeometry geometry;
     generate_sphere(geometry, 64, 32, 32);
 
     // Vertex buffer
     ogfx::BufferDesc vertex_buffer_desc;
     vertex_buffer_desc.size = sizeof(Vertex) * geometry.vertices.size();
-    vertex_buffer_desc.usage = ogfx::BufferUsage::Vertex | 
-                               ogfx::BufferUsage::Storage | 
+    vertex_buffer_desc.usage = ogfx::BufferUsage::Vertex | ogfx::BufferUsage::Storage |
                                ogfx::BufferUsage::AccelerationStructureBuildInput |
                                ogfx::BufferUsage::ShaderDeviceAddress;
     vertex_buffer_desc.memory_properties = ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent;
@@ -258,8 +252,7 @@ int main()
     // Index buffer
     ogfx::BufferDesc index_buffer_desc;
     index_buffer_desc.size = sizeof(Index) * geometry.indices.size();
-    index_buffer_desc.usage = ogfx::BufferUsage::Index | 
-                              ogfx::BufferUsage::Storage | 
+    index_buffer_desc.usage = ogfx::BufferUsage::Index | ogfx::BufferUsage::Storage |
                               ogfx::BufferUsage::AccelerationStructureBuildInput |
                               ogfx::BufferUsage::ShaderDeviceAddress;
     index_buffer_desc.memory_properties = ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent;
@@ -292,9 +285,6 @@ int main()
 
     cluster_buffer.write(cluster_write_info);
 
-
-
-
     ogfx::ImageDesc output_image_desc{};
     output_image_desc.width = windowDesc.width;
     output_image_desc.height = windowDesc.height;
@@ -309,9 +299,6 @@ int main()
     image_view_desc.image = &rt_output_image;
 
     ogfx::ImageView image_view(image_view_desc);
-
-
-
 
     commandBuffer.begin();
 
@@ -344,9 +331,6 @@ int main()
         commandBuffer.build_acceleration_structure(blas_build_info);
     }
 
-
-
-
     ogfx::MemoryBarrierInfo blas_to_tlas_barrier{};
     blas_to_tlas_barrier.src_stages = ogfx::PipelineStage::AccelerationStructureBuild;
     blas_to_tlas_barrier.dst_stages = ogfx::PipelineStage::AccelerationStructureBuild;
@@ -354,9 +338,6 @@ int main()
     blas_to_tlas_barrier.dst_access = ogfx::AccessFlags::AccelerationStructureRead;
 
     commandBuffer.memory_barrier(blas_to_tlas_barrier);
-
-
-
 
     std::vector<ogfx::AccelerationStructureInstance> instances;
     instances.reserve(bottom_level_structures.size());
@@ -372,7 +353,8 @@ int main()
 
     ogfx::BufferDesc instance_buffer_desc{};
     instance_buffer_desc.size = ogfx::TLAS::instance_size() * instances.size();
-    instance_buffer_desc.usage = ogfx::BufferUsage::AccelerationStructureBuildInput | ogfx::BufferUsage::ShaderDeviceAddress;
+    instance_buffer_desc.usage =
+        ogfx::BufferUsage::AccelerationStructureBuildInput | ogfx::BufferUsage::ShaderDeviceAddress;
     instance_buffer_desc.memory_properties = ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent;
 
     ogfx::Buffer instance_buffer(physicalDevice, device, instance_buffer_desc);
@@ -397,9 +379,6 @@ int main()
     tlas_build_info.destination = &top_level_structure;
     commandBuffer.build_acceleration_structure(tlas_build_info);
 
-
-
-
     ogfx::MemoryBarrierInfo tlas_to_shaders_barrier{};
     tlas_to_shaders_barrier.src_stages = ogfx::PipelineStage::AccelerationStructureBuild;
     tlas_to_shaders_barrier.dst_stages = ogfx::PipelineStage::RayTracingShader;
@@ -422,9 +401,6 @@ int main()
 
         buildFence.wait();
     }
-
-
-
 
     const std::filesystem::path shader_dir = "shaders/";
     const std::filesystem::path raygen_shader_path = shader_dir / ("raygen.rgen." OGRAPHICS_SHADER_FORMAT);
@@ -454,18 +430,13 @@ int main()
     ogfx::Shader miss_shader(device, miss_desc);
     ogfx::Shader closesthit_shader(device, closesthit_desc);
 
-
-
-
     ogfx::ResourceAllocator resource_allocator(device);
 
     ogfx::DescriptorPoolDesc pool_desc;
     pool_desc.max_sets = 4;
-    pool_desc.sizes = {
-        {ogfx::ResourceType::StorageTexture, 1},
-        {ogfx::ResourceType::AccelerationStructure, 1},
-        {ogfx::ResourceType::StorageBuffer, 3}
-    };
+    pool_desc.sizes = {{ogfx::ResourceType::StorageTexture, 1},
+                       {ogfx::ResourceType::AccelerationStructure, 1},
+                       {ogfx::ResourceType::StorageBuffer, 3}};
 
     resource_allocator.create_pool(pool_desc);
 
@@ -500,14 +471,8 @@ int main()
     clusters_binding.stages = ogfx::ShaderStageFlags::ClosestHit;
 
     ogfx::ResourceSetLayoutDesc rt_set_layout_desc;
-    rt_set_layout_desc.bindings = 
-    {
-        tlas_binding, 
-        output_image_binding,
-        vertices_binding,
-        indices_binding,
-        clusters_binding
-    };
+    rt_set_layout_desc.bindings = {tlas_binding, output_image_binding, vertices_binding, indices_binding,
+                                   clusters_binding};
 
     ogfx::ResourceSetLayout rt_set_layout(device, rt_set_layout_desc);
 
@@ -516,8 +481,6 @@ int main()
     rt_pipeline_layout_desc.inline_constant_ranges = {};
 
     ogfx::PipelineLayout rt_pipeline_layout(device, rt_pipeline_layout_desc);
-
-
 
     ogfx::ResourceSetDesc rt_set_desc;
     rt_set_desc.layout = &rt_set_layout;
@@ -552,18 +515,9 @@ int main()
     ogfx::ResourceSetWriteInfo rt_write_info;
     rt_write_info.textures = {rt_output_image_write};
     rt_write_info.acceleration_structures = {rt_tlas_write};
-    rt_write_info.buffers = 
-    {
-        rt_vertex_buffer_write, 
-        rt_index_buffer_write,
-        rt_clusters_buffer_write
-    };
+    rt_write_info.buffers = {rt_vertex_buffer_write, rt_index_buffer_write, rt_clusters_buffer_write};
 
     rt_resource_set.write(rt_write_info);
-
-
-
-
 
     ogfx::RayTracingPipelineDesc pipeline_desc{};
     pipeline_desc.layout = &rt_pipeline_layout;
@@ -576,9 +530,6 @@ int main()
     pipeline_desc.hit_shaders.push_back(cluster_hit_group);
 
     ogfx::RayTracingPipeline ray_tracing_pipeline(physicalDevice, device, pipeline_desc);
-
-
-
 
     uint32_t group_count = ray_tracing_pipeline.group_count();
 
@@ -594,9 +545,6 @@ int main()
 
     ray_tracing_pipeline.write_handles_to_buffer(0, group_count, sbt_buffer);
 
-
-
-
     ogfx::SwapchainDesc swapchainDesc;
     swapchainDesc.width = window.width();
     swapchainDesc.height = window.height();
@@ -605,9 +553,6 @@ int main()
     swapchainDesc.image_count = 3;
 
     ogfx::Swapchain swapchain(physicalDevice, device, surface, swapchainDesc);
-
-
-
 
     ogfx::Semaphore imageAvailable(device);
     ogfx::Semaphore renderFinished(device);

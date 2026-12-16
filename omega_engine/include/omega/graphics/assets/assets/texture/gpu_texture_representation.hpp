@@ -39,4 +39,4 @@ struct GpuTextureRepresentation
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_TEXTURE_GPU_REPRESENTATION_HPP
+#endif // OMEGA_GRAPHICS_ASSET_TEXTURE_GPU_REPRESENTATION_HPP

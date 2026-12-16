@@ -26,15 +26,9 @@ struct AssetStreamingInfo
 
     bool resident = false;
 
-    uint64_t remaining_bytes() const
-    {
-        return payload_bytes > submitted_bytes ? payload_bytes - submitted_bytes : 0;
-    }
+    uint64_t remaining_bytes() const { return payload_bytes > submitted_bytes ? payload_bytes - submitted_bytes : 0; }
 
-    uint64_t pending_read_bytes() const
-    {
-        return read_ahead_bytes > ready_bytes ? read_ahead_bytes - ready_bytes : 0;
-    }
+    uint64_t pending_read_bytes() const { return read_ahead_bytes > ready_bytes ? read_ahead_bytes - ready_bytes : 0; }
 
     float progress() const
     {
@@ -50,4 +44,4 @@ struct AssetStreamingInfo
 
 } // namespace omega
 
-#endif
+#endif // OMEGA_GRAPHICS_ASSET_STRAMING_INFO_HPP

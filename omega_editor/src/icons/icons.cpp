@@ -22,10 +22,7 @@ struct IconPath
     {
     }
 
-    ImVec2 point(float x, float y) const
-    {
-        return {origin.x + x * scale, origin.y + y * scale};
-    }
+    ImVec2 point(float x, float y) const { return {origin.x + x * scale, origin.y + y * scale}; }
 
     void move(float x, float y)
     {
@@ -447,7 +444,10 @@ void draw_navigation(ImDrawList* draw_list, ImVec2 position, float size, ImU32 c
 {
     const float scale = size / 24.0f;
 
-    const auto point = [&](float x, float y) { return ImVec2(position.x + x * scale, position.y + y * scale); };
+    const auto point = [&](float x, float y)
+    {
+        return ImVec2(position.x + x * scale, position.y + y * scale);
+    };
 
     const ImVec2 outline[] = {point(21.0f, 3.0f), point(14.0f, 21.0f), point(10.0f, 14.0f), point(3.0f, 10.0f)};
 
@@ -462,7 +462,10 @@ void draw_keyboard(ImDrawList* draw_list, ImVec2 position, float size, ImU32 col
 {
     const float scale = size / 24.0f;
 
-    const auto point = [&](float x, float y) { return ImVec2(position.x + x * scale, position.y + y * scale); };
+    const auto point = [&](float x, float y)
+    {
+        return ImVec2(position.x + x * scale, position.y + y * scale);
+    };
 
     const float thickness = 1.8f * scale;
 
@@ -706,7 +709,10 @@ void draw_snap(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     const float s = size / 24.0f;
 
-    const auto point = [&](float x, float y) -> ImVec2 { return {position.x + x * s, position.y + y * s}; };
+    const auto point = [&](float x, float y) -> ImVec2
+    {
+        return {position.x + x * s, position.y + y * s};
+    };
 
     const ImU32 alpha = (color >> IM_COL32_A_SHIFT) & 0xFF;
 
@@ -947,25 +953,25 @@ namespace
 
 void draw_shadow_icon(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color, DrawIcon light_icon)
 {
-    // Draw the corresponding light icon.
+    // Draw the corresponding light icon
     light_icon(draw_list, position, size * 0.68f, color);
 
     IconPath path(draw_list, position, size, color);
 
-    // Shared shadow indicator.
+    // Shared shadow indicator
     const ImVec2 center = path.point(19, 19);
     const float radius = 3.6f * path.scale;
 
     constexpr float half_pi = 1.57079632679f;
 
-    // Filled half represents the shadowed region.
+    // Filled half represents the shadowed region
     draw_list->PathClear();
 
     draw_list->PathArcTo(center, radius, -half_pi, half_pi, 16);
 
     draw_list->PathFillConvex(color);
 
-    // Outer boundary.
+    // Outer boundary
     draw_list->AddCircle(center, radius, color, 24, 1.5f * path.scale);
 }
 
@@ -995,7 +1001,7 @@ void draw_shadow_caster(ImDrawList* draw_list, ImVec2 position, float size, ImU3
     const ImU32 shadow_color = (color & ~IM_COL32_A_MASK) | (static_cast<ImU32>(alpha * 0.40f) << IM_COL32_A_SHIFT);
 
     // Projected shadow
-    // Draw first, so that the object appears in front of it.
+    // Draw first, so that the object appears in front of it
     draw_list->AddQuadFilled(path.point(7, 17), path.point(12, 14), path.point(22, 18), path.point(17, 21),
                              shadow_color);
 
@@ -1180,9 +1186,12 @@ void draw_shadow_map_generation(ImDrawList* draw_list, ImVec2 position, float si
 {
     const float scale = size / 24.0f;
 
-    const auto point = [&](float x, float y) { return ImVec2(position.x + x * scale, position.y + y * scale); };
+    const auto point = [&](float x, float y)
+    {
+        return ImVec2(position.x + x * scale, position.y + y * scale);
+    };
 
-    // Preserve the caller's alpha for the projected shadow.
+    // Preserve the caller's alpha for the projected shadow
     const ImU32 original_alpha = (color & IM_COL32_A_MASK) >> IM_COL32_A_SHIFT;
 
     const ImU32 shadow_alpha = static_cast<ImU32>(float(original_alpha) * 0.45f);
@@ -1206,7 +1215,10 @@ void draw_volumetric_fog(ImDrawList* draw_list, ImVec2 position, float size, ImU
     const float scale = size / 24.0f;
     const float thickness = 1.6f * scale;
 
-    const auto point = [&](float x, float y) { return ImVec2(position.x + x * scale, position.y + y * scale); };
+    const auto point = [&](float x, float y)
+    {
+        return ImVec2(position.x + x * scale, position.y + y * scale);
+    };
 
     // Cloud outline
     draw_list->PathLineTo(point(4.0f, 10.0f));

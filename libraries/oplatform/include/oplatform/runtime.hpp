@@ -25,7 +25,6 @@ namespace oplatform
 class Runtime
 {
   public:
-
     /**
      * @brief Initializes the platform runtime.
      *

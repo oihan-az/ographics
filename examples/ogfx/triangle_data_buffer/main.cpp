@@ -39,12 +39,9 @@ struct Vertex
 
 const float h = std::sqrt(3.0f) / 2.0f;
 
-const std::vector<Vertex> vertices =
-{
-    {{  0.0f,  2.0f * h / 3.0f, 0.0f }, { 1.0f, 0.0f, 0.0f }},
-    {{ -0.5f, -h / 3.0f,       0.0f }, { 0.0f, 1.0f, 0.0f }},
-    {{  0.5f, -h / 3.0f,       0.0f }, { 0.0f, 0.0f, 1.0f }}
-};
+const std::vector<Vertex> vertices = {{{0.0f, 2.0f * h / 3.0f, 0.0f}, {1.0f, 0.0f, 0.0f}},
+                                      {{-0.5f, -h / 3.0f, 0.0f}, {0.0f, 1.0f, 0.0f}},
+                                      {{0.5f, -h / 3.0f, 0.0f}, {0.0f, 0.0f, 1.0f}}};
 
 std::vector<uint8_t> load_shader(const std::filesystem::path& path)
 {
@@ -82,20 +79,18 @@ struct Mat4
     Mat4 operator*(const Mat4& other) const
     {
         Mat4 result{};
-    
+
         for (uint32_t col = 0; col < 4; ++col)
         {
             for (uint32_t row = 0; row < 4; ++row)
             {
                 for (uint32_t k = 0; k < 4; ++k)
                 {
-                    result.elements[col * 4 + row] +=
-                        elements[k * 4 + row] *
-                        other.elements[col * 4 + k];
+                    result.elements[col * 4 + row] += elements[k * 4 + row] * other.elements[col * 4 + k];
                 }
             }
         }
-    
+
         return result;
     }
 };
@@ -139,9 +134,6 @@ int main()
 
     ogfx::Device device(physicalDevice, deviceDesc, &surface);
 
-
-
-
     ogfx::BufferDesc vertex_buffer_desc;
     vertex_buffer_desc.size = sizeof(Vertex) * vertices.size();
     vertex_buffer_desc.usage = ogfx::BufferUsage::Vertex;
@@ -158,9 +150,6 @@ int main()
 
     vertex_buffer.write(write_info);
 
-
-
-
     ogfx::BufferDesc transform_buffer_desc;
     transform_buffer_desc.size = sizeof(TransformData);
     transform_buffer_desc.usage = ogfx::BufferUsage::Uniform;
@@ -171,18 +160,12 @@ int main()
     transform_buffer.allocate_memory();
     transform_buffer.bind_memory();
 
-
-
-
     ogfx::ResourceAllocator resource_allocator(device);
 
     ogfx::DescriptorPoolDesc pool_desc;
     pool_desc.max_sets = 1;
     pool_desc.sizes = {{ogfx::ResourceType::UniformBuffer, 1}};
     resource_allocator.create_pool(pool_desc);
-
-
-
 
     ogfx::ResourceBindingDesc transform_binding;
     transform_binding.binding = 0;
@@ -195,16 +178,10 @@ int main()
 
     ogfx::ResourceSetLayout transform_layout(device, transform_layout_desc);
 
-
-
-
     ogfx::PipelineLayoutDesc pipeline_layout_desc;
     pipeline_layout_desc.set_layouts = {&transform_layout};
 
     ogfx::PipelineLayout pipeline_layout(device, pipeline_layout_desc);
-
-
-
 
     ogfx::ResourceSetDesc transform_set_desc;
     transform_set_desc.layout = &transform_layout;
@@ -222,9 +199,6 @@ int main()
 
     transform_set_write_info.buffers = {transform_buffer_binding};
     transform_set.write(transform_set_write_info);
-
-
-
 
     const std::filesystem::path shader_dir = "shaders/";
     const std::filesystem::path vertex_shader_path = shader_dir / ("resources.vert." OGRAPHICS_SHADER_FORMAT);
@@ -246,8 +220,6 @@ int main()
     ogfx::Shader vertex_shader(device, vertex_shader_desc);
     ogfx::Shader fragment_shader(device, fragment_shader_desc);
 
-
-
     ogfx::SwapchainDesc swapchainDesc;
     swapchainDesc.width = window.width();
     swapchainDesc.height = window.height();
@@ -256,8 +228,6 @@ int main()
     swapchainDesc.image_count = 3;
 
     ogfx::Swapchain swapchain(physicalDevice, device, surface, swapchainDesc);
-
-
 
     // Render pass
     ogfx::RenderPassAttachmentDesc color_attachment;
@@ -271,9 +241,6 @@ int main()
     renderPassDesc.attachments.push_back(color_attachment);
 
     ogfx::RenderPass renderPass(device, renderPassDesc);
-
-
-
 
     // Framebuffers
     std::vector<ogfx::Framebuffer> framebuffers;
@@ -290,9 +257,6 @@ int main()
 
         framebuffers.emplace_back(device, framebuffer_desc);
     }
-
-
-
 
     // Graphics pipeline
     ogfx::GraphicsPipelineDesc graphicsPipelineDesc;
@@ -373,9 +337,6 @@ int main()
 
     ogfx::GraphicsPipeline graphicsPipeline(device, graphicsPipelineDesc);
 
-
-
-
     // Command pool
     ogfx::Queue& graphicsQueue = device.queue(ogfx::QueueType::Graphics);
 
@@ -451,7 +412,8 @@ int main()
             render_pass_begin_info.offset_y = 0;
             render_pass_begin_info.width = swapchainDesc.width;
             render_pass_begin_info.height = swapchainDesc.height;
-            render_pass_begin_info.clear_values = {{.type = ogfx::ClearValueType::Color, .color = {0.0f, 0.0f, 0.0f, 1.0f}}};
+            render_pass_begin_info.clear_values = {
+                {.type = ogfx::ClearValueType::Color, .color = {0.0f, 0.0f, 0.0f, 1.0f}}};
             render_pass_begin_info.render_pass = &renderPass;
             render_pass_begin_info.framebuffer = &framebuffers[acq_result.image_index];
             commandBuffer.begin_render_pass(render_pass_begin_info);

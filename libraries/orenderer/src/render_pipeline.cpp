@@ -4,7 +4,8 @@ namespace orenderer
 {
 
 RenderPipeline::RenderPipeline(ogfx::PhysicalDevice& physical_device, ogfx::Device& device,
-                               ogfx::ResourceAllocator& resource_allocator, orendergraph::ResourcePoolRegistry& shared_registry)
+                               ogfx::ResourceAllocator& resource_allocator,
+                               orendergraph::ResourcePoolRegistry& shared_registry)
     : m_render_graph(physical_device, device, resource_allocator), m_shared_registry(shared_registry)
 {
 }

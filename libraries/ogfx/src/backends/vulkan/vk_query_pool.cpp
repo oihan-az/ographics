@@ -104,8 +104,7 @@ bool QueryPool::read(const QueryPoolReadInfo& info) const
 
     const VkResult result = vkGetQueryPoolResults(
         m_impl->m_device, m_impl->m_query_pool, info.first_query, info.query_count,
-        static_cast<size_t>(info.query_count) * sizeof(uint64_t), info.data, sizeof(uint64_t), VK_QUERY_RESULT_64_BIT
-    );
+        static_cast<size_t>(info.query_count) * sizeof(uint64_t), info.data, sizeof(uint64_t), VK_QUERY_RESULT_64_BIT);
 
     if (result == VK_NOT_READY)
         return false;

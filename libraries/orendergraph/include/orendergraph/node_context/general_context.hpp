@@ -8,7 +8,9 @@ class RenderGraph;
 
 struct GeneralContext
 {
-    struct Desc {};
+    struct Desc
+    {
+    };
 
     void create(RenderGraph& graph, const Desc& desc) {}
 };

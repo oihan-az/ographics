@@ -31,7 +31,8 @@ void TabbedPanel::record_file_drop_target(PanelContent& content)
     const ImVec2 size = ImGui::GetContentRegionAvail();
     const ImVec2 viewport_origin = ImGui::GetMainViewport()->Pos;
 
-    m_file_drop_bounds = {position.x - viewport_origin.x, position.y - viewport_origin.y, std::max(0.0f, size.x), std::max(0.0f, size.y)};
+    m_file_drop_bounds = {position.x - viewport_origin.x, position.y - viewport_origin.y, std::max(0.0f, size.x),
+                          std::max(0.0f, size.y)};
     m_file_drop_content = &content;
 }
 
@@ -78,13 +79,11 @@ void TabbedPanel::render_content()
 
             // Use the same background for selected
             // and unselected tabs
-
             ImGui::PushStyleColor(ImGuiCol_TabSelected, ImGui::GetStyleColorVec4(ImGuiCol_Tab));
 
             ImGui::PushStyleColor(ImGuiCol_TabDimmedSelected, ImGui::GetStyleColorVec4(ImGuiCol_TabDimmed));
 
             // Disable the native top selection indicator
-
             constexpr ImVec4 transparent{0.0f, 0.0f, 0.0f, 0.0f};
 
             ImGui::PushStyleColor(ImGuiCol_TabSelectedOverline, transparent);
@@ -101,7 +100,6 @@ void TabbedPanel::render_content()
             m_selected_content = content;
 
             // Draw the active tab underline
-
             if (ImGui::IsItemVisible())
             {
                 const ImVec2 min = ImGui::GetItemRectMin();

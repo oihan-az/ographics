@@ -1,21 +1,95 @@
 BasedOnStyle: LLVM
 
 Language: Cpp
+Standard: c++20
 
+# Indentation
 IndentWidth: 4
 TabWidth: 4
+ContinuationIndentWidth: 4
+ConstructorInitializerIndentWidth: 4
+AccessModifierOffset: -2
+IndentAccessModifiers: false
+IndentCaseLabels: false
+NamespaceIndentation: None
 UseTab: Never
 
+# Line length
 ColumnLimit: 120
 
+# Braces
+BreakBeforeBraces: Allman
+AllowShortBlocksOnASingleLine: Never
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortEnumsOnASingleLine: false
+AllowShortLambdasOnASingleLine: Inline
+
+# Pointers and references
+DerivePointerAlignment: false
 PointerAlignment: Left
 ReferenceAlignment: Left
 
-BreakBeforeBraces: Allman
+# Whitespace
+MaxEmptyLinesToKeep: 1
+KeepEmptyLines:
+  AtStartOfFile: false
+  AtEndOfFile: false
+  AtStartOfBlock: true
 
-AllowShortFunctionsOnASingleLine: Empty
-AllowShortIfStatementsOnASingleLine: false
-AllowShortLoopsOnASingleLine: false
-AllowShortBlocksOnASingleLine: false
+EmptyLineBeforeAccessModifier: LogicalBlock
+EmptyLineAfterAccessModifier: Never
+SeparateDefinitionBlocks: Leave
 
+# Spacing
 SpaceBeforeParens: ControlStatements
+SpaceBeforeAssignmentOperators: true
+SpaceBeforeCpp11BracedList: false
+SpaceAfterCStyleCast: false
+
+# Function calls and declarations
+AlignAfterOpenBracket: Align
+BinPackArguments: true
+BinPackParameters: true
+AllowAllArgumentsOnNextLine: true
+AllowAllParametersOfDeclarationOnNextLine: true
+
+# Expressions
+BreakBeforeBinaryOperators: None
+BreakBeforeTernaryOperators: true
+AlignOperands: Align
+BreakStringLiterals: false
+
+# Initialization
+Cpp11BracedListStyle: true
+BreakConstructorInitializers: BeforeColon
+PackConstructorInitializers: NextLine
+
+# Templates
+BreakTemplateDeclarations: MultiLine
+
+# Namespaces
+CompactNamespaces: false
+FixNamespaceComments: true
+ShortNamespaceLines: 0
+
+# Comments
+ReflowComments: false
+SpacesBeforeTrailingComments: 1
+
+# Includes
+IncludeBlocks: Preserve
+SortIncludes: Never
+
+# Preprocessor
+IndentPPDirectives: None
+
+# Avoid structural changes
+InsertBraces: false
+RemoveBracesLLVM: false
+
+# File formatting
+LineEnding: LF
+InsertNewlineAtEOF: true

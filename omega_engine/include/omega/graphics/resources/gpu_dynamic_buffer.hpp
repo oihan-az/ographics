@@ -10,7 +10,7 @@
 namespace orendergraph
 {
 class RenderGraph;
-}
+} // namespace orendergraph
 
 namespace omega
 {

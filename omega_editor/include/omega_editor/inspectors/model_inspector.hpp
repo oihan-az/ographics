@@ -8,7 +8,7 @@ namespace omega
 
 class ModelSystem;
 
-}
+} // namespace omega
 
 namespace omega_editor
 {
@@ -32,4 +32,4 @@ class ModelInspector
 
 } // namespace omega_editor
 
-#endif
+#endif // OMEGA_EDITOR_MODEL_INSPECTOR_HPP

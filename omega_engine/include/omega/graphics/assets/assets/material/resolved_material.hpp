@@ -31,12 +31,11 @@ struct ResolvedMaterial
     template <typename T> const T* get() const { return std::any_cast<T>(&parameters); }
     bool usable() const
     {
-        return availability == AssetAvailability::Ready || 
-               availability == AssetAvailability::Degraded ||
+        return availability == AssetAvailability::Ready || availability == AssetAvailability::Degraded ||
                availability == AssetAvailability::Fallback;
     }
 };
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_RESOLVED_MATERIAL_HPP
+#endif // OMEGA_GRAPHICS_ASSET_RESOLVED_MATERIAL_HPP

@@ -21,7 +21,7 @@ struct EntitySlot
     uint32_t generation = 0;
     EntityState state = EntityState::Free;
 
-    bool is_alive() const { return state == EntityState::Alive;};
+    bool is_alive() const { return state == EntityState::Alive; };
 };
 
 } // namespace omega

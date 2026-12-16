@@ -6,7 +6,7 @@ namespace orendergraph
 
 class RenderGraph;
 
-}
+} // namespace orendergraph
 
 namespace orenderer
 {

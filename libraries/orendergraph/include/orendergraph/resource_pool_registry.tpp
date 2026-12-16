@@ -4,8 +4,7 @@
 namespace orendergraph
 {
 
-template <typename T> 
-ResourcePool<T>* ResourcePoolRegistry::get_pool()
+template <typename T> ResourcePool<T>* ResourcePoolRegistry::get_pool()
 {
     const auto type_idx = std::type_index(typeid(T));
     auto it = m_pools.find(type_idx);
@@ -23,8 +22,7 @@ ResourcePool<T>* ResourcePoolRegistry::get_pool()
     return static_cast<ResourcePool<T>*>(it->second.get());
 }
 
-template <typename T> 
-T* ResourcePoolRegistry::get_resource(ResourceHandle<T> handle)
+template <typename T> T* ResourcePoolRegistry::get_resource(ResourceHandle<T> handle)
 {
     if (!handle.is_valid())
         return nullptr;
@@ -51,8 +49,7 @@ ResourceHandle<T> ResourcePoolRegistry::create_resource(const ogfx::PhysicalDevi
     return handle;
 }
 
-template <typename T> 
-bool ResourcePoolRegistry::release_resource(ResourceHandle<T> handle)
+template <typename T> bool ResourcePoolRegistry::release_resource(ResourceHandle<T> handle)
 {
     if (!handle.is_valid())
         return false;
@@ -66,15 +63,13 @@ bool ResourcePoolRegistry::release_resource(ResourceHandle<T> handle)
     return pool->remove_slot(handle);
 }
 
-template <typename T> 
-ResourceHandle<T> ResourcePoolRegistry::import_resource(T* resource)
+template <typename T> ResourceHandle<T> ResourcePoolRegistry::import_resource(T* resource)
 {
     auto* pool = get_pool<T>();
     return pool->add_slot(resource, true);
 }
 
-template <typename T> 
-bool ResourcePoolRegistry::replace_resource(ResourceHandle<T> handle, T* new_resource)
+template <typename T> bool ResourcePoolRegistry::replace_resource(ResourceHandle<T> handle, T* new_resource)
 {
     if (!handle.is_valid() || !new_resource)
         return false;
@@ -91,4 +86,4 @@ bool ResourcePoolRegistry::replace_resource(ResourceHandle<T> handle, T* new_res
 
 } // namespace orendergraph
 
-#endif
+#endif // ORENDERGRAPH_RESOURCE_POOL_REGISTRY_TPP

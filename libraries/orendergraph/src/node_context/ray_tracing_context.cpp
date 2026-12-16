@@ -1,4 +1,3 @@
-
 #include <orendergraph/node_context/ray_tracing_context.hpp>
 
 #include <orendergraph/render_graph_core.hpp>
@@ -54,17 +53,19 @@ void RayTracingContext::create_shaders(RenderGraph& graph, const Desc& desc)
     {
         ogfx::RayTracingHitShaders hit_group{};
 
-        hit_group.closest_hit_shader = shader_desc.closest_hit_shader_desc.bytecode.empty()
-                                       ? nullptr
-                                       : graph.get_or_create_object<ogfx::Shader>(shader_desc.closest_hit_shader_desc);
+        hit_group.closest_hit_shader =
+            shader_desc.closest_hit_shader_desc.bytecode.empty()
+                ? nullptr
+                : graph.get_or_create_object<ogfx::Shader>(shader_desc.closest_hit_shader_desc);
 
         hit_group.any_hit_shader = shader_desc.any_hit_shader_desc.bytecode.empty()
-                                   ? nullptr
-                                   : graph.get_or_create_object<ogfx::Shader>(shader_desc.any_hit_shader_desc);
+                                       ? nullptr
+                                       : graph.get_or_create_object<ogfx::Shader>(shader_desc.any_hit_shader_desc);
 
-        hit_group.intersection_shader = shader_desc.intersection_shader_desc.bytecode.empty()
-                                        ? nullptr
-                                        : graph.get_or_create_object<ogfx::Shader>(shader_desc.intersection_shader_desc);
+        hit_group.intersection_shader =
+            shader_desc.intersection_shader_desc.bytecode.empty()
+                ? nullptr
+                : graph.get_or_create_object<ogfx::Shader>(shader_desc.intersection_shader_desc);
 
         hit_shaders.push_back(hit_group);
     }

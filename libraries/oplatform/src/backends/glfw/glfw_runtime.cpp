@@ -12,7 +12,7 @@
 namespace oplatform
 {
 
-oplatform::Runtime::Runtime() 
+oplatform::Runtime::Runtime()
 {
     if (!glfwInit())
     {

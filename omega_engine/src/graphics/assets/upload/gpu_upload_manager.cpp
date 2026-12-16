@@ -22,7 +22,8 @@ uint64_t align_up(uint64_t value, uint64_t alignment)
 } // namespace
 
 GpuUploadManager::GpuUploadManager(const ogfx::PhysicalDevice& physical, ogfx::Device& device,
-    GpuSubmissionTracker& tracker, uint32_t contexts, uint64_t page_size, uint64_t staging_limit)
+                                   GpuSubmissionTracker& tracker, uint32_t contexts, uint64_t page_size,
+                                   uint64_t staging_limit)
     : m_physical(physical), m_device(device), m_tracker(tracker), m_page_size(page_size), m_limit(staging_limit)
 {
     if (!contexts || !page_size || page_size > staging_limit)
@@ -30,10 +31,14 @@ GpuUploadManager::GpuUploadManager(const ogfx::PhysicalDevice& physical, ogfx::D
 
     m_slots.resize(contexts);
     for (auto& slot : m_slots)
-        slot.pool = std::make_unique<ogfx::CommandPool>(device, device.queue(ogfx::QueueType::Graphics), ogfx::CommandPoolDesc{true, true});
+        slot.pool = std::make_unique<ogfx::CommandPool>(device, device.queue(ogfx::QueueType::Graphics),
+                                                        ogfx::CommandPoolDesc{true, true});
 }
 
-GpuUploadManager::~GpuUploadManager() { drain(); }
+GpuUploadManager::~GpuUploadManager()
+{
+    drain();
+}
 
 GpuUploadManager::Batch* GpuUploadManager::begin()
 {
@@ -211,7 +216,7 @@ void GpuUploadManager::cancel()
 void GpuUploadManager::drain()
 {
     cancel();
-    for (auto& slot : m_slots) 
+    for (auto& slot : m_slots)
         m_tracker.wait(slot.token);
 }
 
@@ -219,7 +224,8 @@ uint64_t GpuUploadManager::committed_bytes() const
 {
     uint64_t bytes = 0;
     for (const auto& slot : m_slots)
-        for (const auto& page : slot.pages) bytes += page.buffer->allocation_size();
+        for (const auto& page : slot.pages)
+            bytes += page.buffer->allocation_size();
 
     return bytes;
 }
@@ -303,14 +309,10 @@ GpuUploadManager::StagingSlice GpuUploadManager::stage(std::span<const std::byte
     make_room(capacity);
 
     Page page;
-    page.buffer = std::make_unique<ogfx::Buffer>(m_physical, m_device,
-    ogfx::BufferDesc
-        {
-            capacity, ogfx::BufferUsage::TransferSrc,
-            ogfx::MemoryProperty::HostVisible | 
-            ogfx::MemoryProperty::HostCoherent
-        }
-    );
+    page.buffer = std::make_unique<ogfx::Buffer>(
+        m_physical, m_device,
+        ogfx::BufferDesc{capacity, ogfx::BufferUsage::TransferSrc,
+                         ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent});
 
     page.buffer->allocate_memory();
     page.buffer->bind_memory();
@@ -331,7 +333,8 @@ GpuUploadManager::StagingSlice GpuUploadManager::Batch::stage(std::span<const st
     return m_owner.stage(bytes, alignment, bytes.size());
 }
 
-void GpuUploadManager::Batch::copy_buffer(std::span<const std::byte> bytes, ogfx::Buffer& destination, uint64_t offset, const ogfx::MemoryBarrierInfo& barrier)
+void GpuUploadManager::Batch::copy_buffer(std::span<const std::byte> bytes, ogfx::Buffer& destination, uint64_t offset,
+                                          const ogfx::MemoryBarrierInfo& barrier)
 {
     const auto size = align_up(bytes.size(), 4);
     if (offset % 4 || offset > destination.size() || size > destination.size() - offset)

@@ -25,8 +25,7 @@ class TransformGizmo
   public:
     void render(const CameraViewport& viewport, omega::Entity selected_entity, const glm::mat4& view_matrix,
                 const glm::mat4& projection_matrix, omega::ComponentSystem& components,
-                omega::TransformSystem& transforms, omega::HierarchySystem& hierarchy, 
-                bool navigation_active);
+                omega::TransformSystem& transforms, omega::HierarchySystem& hierarchy, bool navigation_active);
 
     ImGuizmo::OPERATION operation() const;
     void set_operation(ImGuizmo::OPERATION operation);
@@ -47,7 +46,7 @@ class TransformGizmo
 
     void toggle_enabled();
     void toggle_operation(ImGuizmo::OPERATION operation);
-    
+
     static constexpr float default_translation_snap = 0.5f;
     static constexpr float default_rotation_snap = 15.0f;
     static constexpr float default_scale_snap = 0.1f;

@@ -1,4 +1,3 @@
-
 #ifndef OMEGA_AUTO_EXPOSURE_FEATURE_HPP
 #define OMEGA_AUTO_EXPOSURE_FEATURE_HPP
 
@@ -54,10 +53,7 @@ class AutoExposureFeature : public orenderer::IRenderFeature
 
     void set_delta_time(float delta_time);
 
-    orendergraph::ResourceHandle<ogfx::Buffer> exposure_buffer() const
-    {
-        return m_exposure_buffer;
-    }
+    orendergraph::ResourceHandle<ogfx::Buffer> exposure_buffer() const { return m_exposure_buffer; }
 
   private:
     void create_resources(orendergraph::RenderGraph& rg);

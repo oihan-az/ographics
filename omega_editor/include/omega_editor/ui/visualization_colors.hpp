@@ -13,7 +13,8 @@ namespace omega_editor::VisualizationColors
 
 constexpr ImVec4 from_hex(unsigned int hex)
 {
-    return ImVec4(float((hex >> 16) & 0xFF) / 255.0f, float((hex >> 8) & 0xFF) / 255.0f, float(hex & 0xFF) / 255.0f, 1.0f);
+    return ImVec4(float((hex >> 16) & 0xFF) / 255.0f, float((hex >> 8) & 0xFF) / 255.0f, float(hex & 0xFF) / 255.0f,
+                  1.0f);
 }
 
 inline ImU32 u32(ImVec4 color, float opacity = 1.0f)
@@ -52,4 +53,4 @@ inline ImVec4 memory_utilization(double fraction)
 
 } // namespace omega_editor::VisualizationColors
 
-#endif
+#endif // OMEGA_EDITOR_VISUALIZATION_COLORS_HPP

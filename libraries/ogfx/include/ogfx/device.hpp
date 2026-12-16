@@ -40,22 +40,11 @@ constexpr size_t to_index(QueueType type)
     return static_cast<size_t>(type);
 }
 
-OGFX_BITMASK_ENUM(DeviceQueue, uint32_t,
-    None     = 0,
-    Transfer = 1 << 0,
-    Graphics = 1 << 1,
-    Compute  = 1 << 2,
-    Present  = 1 << 3
-);
+OGFX_BITMASK_ENUM(DeviceQueue, uint32_t, None = 0, Transfer = 1 << 0, Graphics = 1 << 1, Compute = 1 << 2,
+                  Present = 1 << 3);
 
-OGFX_BITMASK_ENUM(DeviceFeature, uint32_t,
-    None                      = 0,
-    MultiDrawIndirect         = 1 << 0,
-    DrawIndirectFirstInstance = 1 << 1,
-    SamplerAnisotropy         = 1 << 2,
-    RayTracing                = 1 << 3,
-    DescriptorIndexing        = 1 << 4
-);
+OGFX_BITMASK_ENUM(DeviceFeature, uint32_t, None = 0, MultiDrawIndirect = 1 << 0, DrawIndirectFirstInstance = 1 << 1,
+                  SamplerAnisotropy = 1 << 2, RayTracing = 1 << 3, DescriptorIndexing = 1 << 4);
 
 struct DeviceDesc
 {
@@ -66,8 +55,7 @@ struct DeviceDesc
 class Device
 {
   public:
-    explicit Device(const PhysicalDevice& physical_device, const DeviceDesc& desc,
-                    const Surface* surface = nullptr);
+    explicit Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, const Surface* surface = nullptr);
     ~Device();
 
     Device(const Device&) = delete;
@@ -80,20 +68,11 @@ class Device
 
     ResourceLimits resource_limits() const;
 
-    [[nodiscard]] Queue& queue(QueueType type)
-    {
-        return m_queues[to_index(type)];
-    }
+    [[nodiscard]] Queue& queue(QueueType type) { return m_queues[to_index(type)]; }
 
-    [[nodiscard]] const Queue& queue(QueueType type) const
-    {
-        return m_queues[to_index(type)];
-    }
+    [[nodiscard]] const Queue& queue(QueueType type) const { return m_queues[to_index(type)]; }
 
-    [[nodiscard]] size_t queue_index(QueueType type) const
-    {
-        return to_index(type);
-    }
+    [[nodiscard]] size_t queue_index(QueueType type) const { return to_index(type); }
 
   private:
     friend class vulkan::VulkanAccess;

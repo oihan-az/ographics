@@ -71,8 +71,7 @@ void ToSwapchain::set_clear_color(const std::array<float, 4>& color)
 
 void ToSwapchain::add_clear_node(orendergraph::RenderGraph& rg)
 {
-    m_clear_node = rg.add_node<orendergraph::ClearContext>
-    (
+    m_clear_node = rg.add_node<orendergraph::ClearContext>(
         "Clear Swapchain",
         [this](orendergraph::RenderGraph& rg, orendergraph::ClearContext::Desc& desc)
         {
@@ -82,25 +81,24 @@ void ToSwapchain::add_clear_node(orendergraph::RenderGraph& rg)
             {
                 rg.write(image, ogfx::ImageState::TransferDst, {ogfx::ImageAspect::Color});
             }
-        }
-    );
+        });
 
     m_clear_node->set_pre_execute(
-    [this](orendergraph::RenderGraph&, ogfx::CommandBuffer&, orendergraph::RenderGraphNode<orendergraph::ClearContext>& node)
-    { 
-        auto& desc = node.descriptor();
+        [this](orendergraph::RenderGraph&, ogfx::CommandBuffer&,
+               orendergraph::RenderGraphNode<orendergraph::ClearContext>& node)
+        {
+            auto& desc = node.descriptor();
 
-        desc.image_index = m_desc.graphics.current_image_index();
+            desc.image_index = m_desc.graphics.current_image_index();
 
-        for (size_t i = 0; i < m_clear_color.size(); ++i)
-            desc.color[i] = m_clear_color[i];
-    });
+            for (size_t i = 0; i < m_clear_color.size(); ++i)
+                desc.color[i] = m_clear_color[i];
+        });
 }
 
 void ToSwapchain::add_blit_node(orendergraph::RenderGraph& rg)
 {
-    m_to_swapchain_node = rg.add_node<orendergraph::BlitContext>
-    (
+    m_to_swapchain_node = rg.add_node<orendergraph::BlitContext>(
         "Blit to Swapchain",
         [this](orendergraph::RenderGraph& rg, orendergraph::BlitContext::Desc& desc)
         {
@@ -128,39 +126,39 @@ void ToSwapchain::add_blit_node(orendergraph::RenderGraph& rg)
             {
                 rg.write(image, ogfx::ImageState::TransferDst, {ogfx::ImageAspect::Color});
             }
-        }
-    );
+        });
 
     m_to_swapchain_node->set_pre_execute(
-    [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, orendergraph::RenderGraphNode<orendergraph::BlitContext>& node)
-    {
-        ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
-
-        orendergraph::BlitContext::Desc& desc = node.descriptor();
-        desc.destination_image_index = m_desc.graphics.current_image_index();
-        desc.src_x = 0;
-        desc.src_y = 0;
-        desc.src_width = swapchain.width();
-        desc.src_height = swapchain.height();
-
-        if (!m_destination_region.has_value())
+        [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
+               orendergraph::RenderGraphNode<orendergraph::BlitContext>& node)
         {
-            desc.dst_x = 0;
-            desc.dst_y = 0;
-            desc.dst_width = swapchain.width();
-            desc.dst_height = swapchain.height();
-        }
-        else
-        {
-            RenderRegion& region = m_destination_region.value();
-            desc.dst_x = region.x;
-            desc.dst_y = region.y;
-            desc.dst_width = region.width;
-            desc.dst_height = region.height;
-        }
+            ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
 
-        orendergraph::NodePreExecute<orendergraph::BlitContext>::execute(rg, cmd, *m_to_swapchain_node);
-    });
+            orendergraph::BlitContext::Desc& desc = node.descriptor();
+            desc.destination_image_index = m_desc.graphics.current_image_index();
+            desc.src_x = 0;
+            desc.src_y = 0;
+            desc.src_width = swapchain.width();
+            desc.src_height = swapchain.height();
+
+            if (!m_destination_region.has_value())
+            {
+                desc.dst_x = 0;
+                desc.dst_y = 0;
+                desc.dst_width = swapchain.width();
+                desc.dst_height = swapchain.height();
+            }
+            else
+            {
+                RenderRegion& region = m_destination_region.value();
+                desc.dst_x = region.x;
+                desc.dst_y = region.y;
+                desc.dst_width = region.width;
+                desc.dst_height = region.height;
+            }
+
+            orendergraph::NodePreExecute<orendergraph::BlitContext>::execute(rg, cmd, *m_to_swapchain_node);
+        });
 }
 
-}
+} // namespace omega

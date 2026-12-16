@@ -15,4 +15,4 @@ inline std::span<const std::byte> payload_region(const TextureAsset& asset, size
 
 } // namespace omega::asset_detail
 
-#endif OMEGA_GRAPHICS_ASSET_TEXTURE_PAYLOAD_REGION_HPP
+#endif // OMEGA_GRAPHICS_ASSET_TEXTURE_PAYLOAD_REGION_HPP

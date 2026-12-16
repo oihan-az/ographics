@@ -142,30 +142,27 @@ class SelectionHighlightFeature : public orenderer::IRenderFeature
 
     std::vector<MaskPipeline> m_mask_pipelines;
 
-    ogfx::GraphicsPipeline* get_mask_pipeline(orendergraph::RenderGraph& rg, const ogfx::VertexInputStateDesc& vertex_input, MaskPass pass);
+    ogfx::GraphicsPipeline* get_mask_pipeline(orendergraph::RenderGraph& rg,
+                                              const ogfx::VertexInputStateDesc& vertex_input, MaskPass pass);
 
     void release_mask_pipelines(orendergraph::RenderGraph& rg);
 
     omega::Vector4 m_outline_color{1.0f};
 
     // Selection mask resources
-
     orendergraph::ResourceHandle<ogfx::Image> m_selection_mask;
 
     orendergraph::ResourceHandle<ogfx::ImageView> m_selection_mask_view;
 
     // Render graph nodes
-
     orendergraph::RenderGraphNode<orendergraph::RasterContext>* m_mask_node = nullptr;
 
     orendergraph::RenderGraphNode<orendergraph::ComputeContext>* m_outline_node = nullptr;
 
     // Resources
-
     void create_mask_resources(orendergraph::RenderGraph& rg);
 
     // Selection mask
-
     void add_mask_node(orendergraph::RenderGraph& rg);
 
     void describe_mask_pipeline(orendergraph::RasterContext::Desc& desc);
@@ -173,7 +170,6 @@ class SelectionHighlightFeature : public orenderer::IRenderFeature
     void draw_mask(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, orendergraph::RasterContext& context);
 
     // Outline composition
-
     void add_outline_node(orendergraph::RenderGraph& rg);
 
     orendergraph::ResourceWriteDesc outline_resource_write() const;
@@ -194,4 +190,4 @@ class SelectionHighlightFeature : public orenderer::IRenderFeature
 
 } // namespace omega_editor
 
-#endif
+#endif // OMEGA_EDITOR_SELECTION_HIGHLIGHT_FEATURE_HPP

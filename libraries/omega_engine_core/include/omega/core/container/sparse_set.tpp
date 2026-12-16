@@ -13,7 +13,7 @@ bool SparseSetContainer<T, Key, Indexer>::contains_key(const Key& key) const
     return m_sparse[id] != TOMBSTONE;
 }
 
-template <typename T, typename Key, typename Indexer> 
+template <typename T, typename Key, typename Indexer>
 bool SparseSetContainer<T, Key, Indexer>::contains(const Key& key) const
 {
     uint32_t id = m_indexer(key);
@@ -33,7 +33,7 @@ Key SparseSetContainer<T, Key, Indexer>::key_at(uint32_t index) const
     return m_dense_to_key[index];
 }
 
-template <typename T, typename Key, typename Indexer> 
+template <typename T, typename Key, typename Indexer>
 T& SparseSetContainer<T, Key, Indexer>::insert(const Key& key, T&& value)
 {
     uint32_t id = m_indexer(key);
@@ -50,8 +50,7 @@ T& SparseSetContainer<T, Key, Indexer>::insert(const Key& key, T&& value)
     return m_dense_data.back();
 }
 
-
-template <typename T, typename Key, typename Indexer> 
+template <typename T, typename Key, typename Indexer>
 T& SparseSetContainer<T, Key, Indexer>::insert(const Key& key, const T& value)
 {
     uint32_t id = m_indexer(key);
@@ -67,8 +66,7 @@ T& SparseSetContainer<T, Key, Indexer>::insert(const Key& key, const T& value)
     return m_dense_data.back();
 }
 
-
-template <typename T, typename Key, typename Indexer> 
+template <typename T, typename Key, typename Indexer>
 SparseSetSwapInfo<Key> SparseSetContainer<T, Key, Indexer>::erase(const Key& key)
 {
     SparseSetSwapInfo<Key> swap_info;
@@ -100,15 +98,14 @@ SparseSetSwapInfo<Key> SparseSetContainer<T, Key, Indexer>::erase(const Key& key
     return swap_info;
 }
 
-template <typename T, typename Key, typename Indexer>
-void SparseSetContainer<T, Key, Indexer>::clear()
+template <typename T, typename Key, typename Indexer> void SparseSetContainer<T, Key, Indexer>::clear()
 {
     m_dense_data.clear();
     m_dense_to_key.clear();
     m_sparse.clear();
 }
 
-template <typename T, typename Key, typename Indexer> 
+template <typename T, typename Key, typename Indexer>
 uint32_t SparseSetContainer<T, Key, Indexer>::get_dense_index(const Key& key) const
 {
     if (!contains(key))
@@ -117,8 +114,7 @@ uint32_t SparseSetContainer<T, Key, Indexer>::get_dense_index(const Key& key) co
     return m_sparse[m_indexer(key)];
 }
 
-template <typename T, typename Key, typename Indexer> 
-T* SparseSetContainer<T, Key, Indexer>::get(const Key& key)
+template <typename T, typename Key, typename Indexer> T* SparseSetContainer<T, Key, Indexer>::get(const Key& key)
 {
     if (!contains(key))
         return nullptr;
@@ -126,7 +122,7 @@ T* SparseSetContainer<T, Key, Indexer>::get(const Key& key)
     return &m_dense_data[m_sparse[m_indexer(key)]];
 }
 
-template <typename T, typename Key, typename Indexer> 
+template <typename T, typename Key, typename Indexer>
 const T* SparseSetContainer<T, Key, Indexer>::get(const Key& key) const
 {
     if (!contains(key))
@@ -147,8 +143,7 @@ const std::vector<T>& SparseSetContainer<T, Key, Indexer>::get_dense_data() cons
     return m_dense_data;
 }
 
-template <typename T, typename Key, typename Indexer> 
-uint32_t SparseSetContainer<T, Key, Indexer>::size() const
+template <typename T, typename Key, typename Indexer> uint32_t SparseSetContainer<T, Key, Indexer>::size() const
 {
     return static_cast<uint32_t>(m_dense_data.size());
 }

@@ -23,7 +23,8 @@ class HierarchyModifiedEvent;
 class TransformSystem
 {
   public:
-    TransformSystem(EventSystem& events, ComponentSystem& components, HierarchySystem& hierarchy, EntitySystem& entities);
+    TransformSystem(EventSystem& events, ComponentSystem& components, HierarchySystem& hierarchy,
+                    EntitySystem& entities);
 
     void prepare_hierarchy_changes();
     void update();

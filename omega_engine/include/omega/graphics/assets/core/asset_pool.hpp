@@ -20,8 +20,7 @@ class IPool
     virtual bool erase(AssetId) = 0;
 };
 
-template <typename H, typename R>
-class Pool final : public IPool
+template <typename H, typename R> class Pool final : public IPool
 {
     struct Slot
     {
@@ -54,33 +53,27 @@ class Pool final : public IPool
         return handle;
     }
 
-    R* get(H handle)
-    {
-        return const_cast<R*>(std::as_const(*this).get(handle));
-    }
+    R* get(H handle) { return const_cast<R*>(std::as_const(*this).get(handle)); }
 
     const R* get(H handle) const
     {
-        if (!handle.is_valid() || handle.index >= m_slots.size()) 
+        if (!handle.is_valid() || handle.index >= m_slots.size())
             return nullptr;
 
         const auto& slot = m_slots[handle.index];
         return slot.generation == handle.generation ? slot.record.get() : nullptr;
     }
 
-    Record* find(AssetId id) override
-    { 
-        return id.type == typeid(H) ? get(H{id.index, id.generation}) : nullptr; 
-    }
+    Record* find(AssetId id) override { return id.type == typeid(H) ? get(H{id.index, id.generation}) : nullptr; }
 
     const Record* find(AssetId id) const override
-    { 
-        return id.type == typeid(H) ? get(H{id.index, id.generation}) : nullptr; 
+    {
+        return id.type == typeid(H) ? get(H{id.index, id.generation}) : nullptr;
     }
 
     bool erase(AssetId id) override
     {
-        if (!find(id)) 
+        if (!find(id))
             return false;
 
         // Never allow generation wraparound to resurrect an old handle
@@ -95,19 +88,17 @@ class Pool final : public IPool
         return true;
     }
 
-    template <typename F> 
-    void for_each(F&& f)
+    template <typename F> void for_each(F&& f)
     {
-        for (auto& slot : m_slots) 
-            if (slot.record) 
+        for (auto& slot : m_slots)
+            if (slot.record)
                 f(*slot.record);
     }
 
-    template <typename F> 
-    void for_each(F&& f) const
+    template <typename F> void for_each(F&& f) const
     {
-        for (const auto& slot : m_slots) 
-            if (slot.record) 
+        for (const auto& slot : m_slots)
+            if (slot.record)
                 f(std::as_const(*slot.record));
     }
 
@@ -118,4 +109,4 @@ class Pool final : public IPool
 
 } // namespace omega::asset_detail
 
-#endif OMEGA_GRAPHICS_ASSET_POOL_HPP
+#endif // OMEGA_GRAPHICS_ASSET_POOL_HPP

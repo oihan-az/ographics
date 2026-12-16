@@ -30,8 +30,7 @@ struct Atmosphere
     float ground_offset = 2.0f;
 };
 
-template<>
-struct ComponentTraits<Atmosphere>
+template <> struct ComponentTraits<Atmosphere>
 {
     using Dependencies = TypeList<DirectionalLight>;
 };

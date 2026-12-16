@@ -24,4 +24,4 @@ inline std::span<const std::byte> payload_region(const MeshAsset& asset, size_t 
 
 } // namespace omega::asset_detail
 
-#endif OMEGA_GRAPHICS_ASSET_MESH_PAYLOAD_REGION_HPP
+#endif // OMEGA_GRAPHICS_ASSET_MESH_PAYLOAD_REGION_HPP

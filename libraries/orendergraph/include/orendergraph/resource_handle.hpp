@@ -18,13 +18,9 @@ struct IResourceHandle
     virtual std::type_index resource_type_idx() const = 0;
 };
 
-template <typename T> 
-struct ResourceHandle : public IResourceHandle
+template <typename T> struct ResourceHandle : public IResourceHandle
 {
-    std::type_index resource_type_idx() const override
-    {
-        return std::type_index(typeid(T));
-    }
+    std::type_index resource_type_idx() const override { return std::type_index(typeid(T)); }
 };
 
 } // namespace orendergraph

@@ -18,4 +18,4 @@ inline constexpr ImVec4 pending{0.70f, 0.62f, 0.88f, 1.0f};
 
 } // namespace omega_editor::SemanticColors
 
-#endif
+#endif // OMEGA_EDITOR_SEMANTIC_COLORS_HPP

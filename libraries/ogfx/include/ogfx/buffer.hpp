@@ -54,7 +54,7 @@ class Buffer
 
     uint64_t size() const { return m_desc.size; }
     uint64_t allocation_size() const;
-    // Only for host-visible, host-coherent allocations. Valid until free_memory().
+    // Only for host-visible, host-coherent allocations. Valid until free_memory()
     void* map_coherent();
 
   private:

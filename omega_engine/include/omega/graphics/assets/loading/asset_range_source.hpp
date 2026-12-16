@@ -24,10 +24,7 @@ class AssetRangeSource
             throw std::invalid_argument("Missing range reader");
     }
 
-    const std::vector<uint64_t>& region_sizes() const
-    {
-        return m_region_sizes;
-    }
+    const std::vector<uint64_t>& region_sizes() const { return m_region_sizes; }
 
     void read(size_t region, uint64_t offset, std::span<std::byte> destination) const
     {
@@ -50,4 +47,4 @@ class AssetRangeSource
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_RANGE_SOURCE_HPP
+#endif // OMEGA_GRAPHICS_ASSET_RANGE_SOURCE_HPP

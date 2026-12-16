@@ -7,15 +7,11 @@
 namespace omega
 {
 
-template <>
-struct KeyIndexer<Entity>
+template <> struct KeyIndexer<Entity>
 {
-    uint32_t operator()(const Entity& entity) const
-    {
-        return entity.index;
-    }
+    uint32_t operator()(const Entity& entity) const { return entity.index; }
 };
 
 } // namespace omega
 
-#endif // OMEGA_ENTITY_HPP
+#endif // OMEGA_ENTITY_INDEXER_HPP

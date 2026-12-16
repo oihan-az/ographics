@@ -112,8 +112,8 @@ VkExtent2D choose_extent(const VkSurfaceCapabilitiesKHR& capabilities, uint32_t 
     if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max())
     {
         OGFX_LOG("Swapchain extent: requested " + std::to_string(width) + "x" + std::to_string(height) + ", selected " +
-                 std::to_string(capabilities.currentExtent.width) +
-                 "x" + std::to_string(capabilities.currentExtent.height));
+                 std::to_string(capabilities.currentExtent.width) + "x" +
+                 std::to_string(capabilities.currentExtent.height));
 
         return capabilities.currentExtent;
     }
@@ -122,8 +122,8 @@ VkExtent2D choose_extent(const VkSurfaceCapabilitiesKHR& capabilities, uint32_t 
     extent.width = std::clamp(extent.width, capabilities.minImageExtent.width, capabilities.maxImageExtent.width);
     extent.height = std::clamp(extent.height, capabilities.minImageExtent.height, capabilities.maxImageExtent.height);
 
-    OGFX_LOG("Swapchain extent: requested " + std::to_string(width) + "x" + std::to_string(height) +
-             ", selected " + std::to_string(extent.width) + "x" + std::to_string(extent.height));
+    OGFX_LOG("Swapchain extent: requested " + std::to_string(width) + "x" + std::to_string(height) + ", selected " +
+             std::to_string(extent.width) + "x" + std::to_string(extent.height));
 
     return extent;
 }
@@ -260,8 +260,9 @@ void Swapchain::create()
 AcquireResult Swapchain::acquire_next_image(Semaphore& signal_semaphore)
 {
     uint32_t image_index = 0;
-    VkResult result = vkAcquireNextImageKHR(m_impl->m_device, m_impl->m_swapchain, UINT64_MAX,
-                                            vulkan::VulkanAccess::semaphore(signal_semaphore), VK_NULL_HANDLE, &image_index);
+    VkResult result =
+        vkAcquireNextImageKHR(m_impl->m_device, m_impl->m_swapchain, UINT64_MAX,
+                              vulkan::VulkanAccess::semaphore(signal_semaphore), VK_NULL_HANDLE, &image_index);
 
     switch (result)
     {

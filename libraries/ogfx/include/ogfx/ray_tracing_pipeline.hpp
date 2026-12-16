@@ -56,12 +56,9 @@ class RayTracingPipeline : public Pipeline
     uint32_t sbt_size(uint32_t group_count) const;
     void write_handles_to_buffer(uint32_t first_group, uint32_t group_count, Buffer& output_buffer) const;
 
-    PipelineType type() const noexcept override
-    {
-        return PipelineType::RayTracing;
-    }
+    PipelineType type() const noexcept override { return PipelineType::RayTracing; }
 
-private:
+  private:
     friend class vulkan::VulkanAccess;
 
     struct Impl;

@@ -80,4 +80,4 @@ class ScopedCpuTimer
 
 } // namespace omega
 
-#endif
+#endif // OMEGA_CORE_PERFORMANCE_SYSTEM_HPP

@@ -49,7 +49,7 @@ inline void begin_model_drag(omega::ModelHandle handle, const omega::LoadedModel
     ImGui::EndDragDropSource();
 }
 
-// Called inside an existing BeginDragDropTarget block.
+// Called inside an existing BeginDragDropTarget block
 inline std::optional<omega::ModelHandle> accept_model_payload(const omega::ModelSystem& models)
 {
     const auto* payload = ImGui::GetDragDropPayload();
@@ -78,4 +78,4 @@ inline std::optional<omega::ModelHandle> accept_model_payload(const omega::Model
 
 } // namespace omega_editor::widgets
 
-#endif
+#endif // OMEGA_EDITOR_MODEL_DRAG_DROP_HPP

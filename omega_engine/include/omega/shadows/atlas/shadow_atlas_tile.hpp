@@ -13,7 +13,9 @@ struct ShadowAtlasTile
     uint32_t size = 0;
 };
 
-struct ShadowAtlasTileHandle : public Handle<ShadowAtlasTile> {};
+struct ShadowAtlasTileHandle : public Handle<ShadowAtlasTile>
+{
+};
 
 } // namespace omega
 

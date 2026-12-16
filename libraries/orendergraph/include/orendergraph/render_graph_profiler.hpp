@@ -29,7 +29,8 @@ class RenderGraphProfiler
 
     bool enabled() const;
 
-    void begin(ogfx::CommandBuffer& cmd, uint32_t frame_slot, uint64_t frame_index, const std::vector<RenderGraphNodeTiming>& nodes);
+    void begin(ogfx::CommandBuffer& cmd, uint32_t frame_slot, uint64_t frame_index,
+               const std::vector<RenderGraphNodeTiming>& nodes);
     void end(ogfx::CommandBuffer& cmd, uint32_t frame_slot);
 
     void begin_node(ogfx::CommandBuffer& cmd, uint32_t frame_slot, uint32_t execution_index);

@@ -37,6 +37,6 @@ template <typename E> std::string to_string_bitmask(E value)
     return std::string(name);
 }
 
-}
+} // namespace ogfx
 
 #endif // OGFX_ENUM_STRING_HPP

@@ -80,4 +80,4 @@ inline bool edit_aspect_ratio(const char* id, float& ratio)
 
 } // namespace omega_editor::widgets
 
-#endif
+#endif // OMEGA_EDITOR_ASPECT_RATIO_EDITOR_HPP

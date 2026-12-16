@@ -8,8 +8,10 @@ namespace orendergraph
 {
 
 RenderGraph::RenderGraph(ogfx::PhysicalDevice& pd, ogfx::Device& device, ogfx::ResourceAllocator& resource_allocator)
-    : m_physical_device(&pd), m_device(&device), m_resource_allocator(&resource_allocator), 
-      m_profiler(device), 
+    : m_physical_device(&pd),
+      m_device(&device),
+      m_resource_allocator(&resource_allocator),
+      m_profiler(device),
       m_object_cache(pd, device)
 {
 }
@@ -135,7 +137,8 @@ void RenderGraph::add_explicit_dependency(uint32_t from, uint32_t to)
         throw std::invalid_argument("RenderGraph: Node cannot depend on itself");
 
     const auto dependency = std::make_pair(from, to);
-    if (std::find(m_explicit_dependencies.begin(), m_explicit_dependencies.end(), dependency) != m_explicit_dependencies.end())
+    if (std::find(m_explicit_dependencies.begin(), m_explicit_dependencies.end(), dependency) !=
+        m_explicit_dependencies.end())
         return;
 
     m_explicit_dependencies.push_back(dependency);
@@ -255,4 +258,4 @@ void RenderGraph::build_execution_order()
     }
 }
 
-};
+}; // namespace orendergraph

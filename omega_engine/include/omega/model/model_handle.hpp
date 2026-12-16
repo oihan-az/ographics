@@ -13,4 +13,4 @@ using ModelHandleHash = HandleHash<ModelTag>;
 
 } // namespace omega
 
-#endif
+#endif // OMEGA_MODEL_HANDLE_HPP

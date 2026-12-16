@@ -14,7 +14,7 @@ Surface::Surface(const Instance& instance, NativeSurfaceHandle handle) : m_impl(
     m_impl->m_instance = vulkan::VulkanAccess::instance(instance);
 }
 
-Surface::~Surface() 
+Surface::~Surface()
 {
     if (m_impl && m_impl->m_surface != VK_NULL_HANDLE)
     {

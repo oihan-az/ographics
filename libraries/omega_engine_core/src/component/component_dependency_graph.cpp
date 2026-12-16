@@ -176,19 +176,16 @@ std::vector<ComponentDependencyGraph::Type> ComponentDependencyGraph::removal_or
             const Node* node = find(current);
             if (node->alternative)
             {
-                const bool has_provider = std::any_of(
-                    node->dependencies.begin(),
-                    node->dependencies.end(),
-                    [&](Type provider)
-                    {
-                        if (removed.contains(provider))
-                            return false;
+                const bool has_provider = std::any_of(node->dependencies.begin(), node->dependencies.end(),
+                                                      [&](Type provider)
+                                                      {
+                                                          if (removed.contains(provider))
+                                                              return false;
 
-                        const Node* provider_node = find(provider);
+                                                          const Node* provider_node = find(provider);
 
-                        return provider_node->operations.has(entity);
-                    }
-                );
+                                                          return provider_node->operations.has(entity);
+                                                      });
 
                 if (!has_provider)
                 {
@@ -202,14 +199,8 @@ std::vector<ComponentDependencyGraph::Type> ComponentDependencyGraph::removal_or
             if (!node->operations.has(entity))
                 continue;
 
-            const bool loses_dependency = std::any_of(
-                node->dependencies.begin(),
-                node->dependencies.end(),
-                [&](Type dependency)
-                {
-                    return removed.contains(dependency);
-                }
-            );
+            const bool loses_dependency = std::any_of(node->dependencies.begin(), node->dependencies.end(),
+                                                      [&](Type dependency) { return removed.contains(dependency); });
 
             if (loses_dependency)
             {
@@ -231,7 +222,8 @@ std::vector<ComponentDependencyGraph::Type> ComponentDependencyGraph::removal_or
     return result;
 }
 
-std::vector<ComponentDependencyGraph::Type> ComponentDependencyGraph::unsatisfied_alternatives(Type type, Entity entity) const
+std::vector<ComponentDependencyGraph::Type> ComponentDependencyGraph::unsatisfied_alternatives(Type type,
+                                                                                               Entity entity) const
 {
     std::vector<Type> result;
 
@@ -242,14 +234,13 @@ std::vector<ComponentDependencyGraph::Type> ComponentDependencyGraph::unsatisfie
         if (!node->alternative)
             continue;
 
-        const bool satisfied = std::any_of(
-            node->dependencies.begin(),
-            node->dependencies.end(),
-            [&](Type provider)
-            {
-                const Node* provider_node = find(provider);
-                return provider_node->operations.has(entity) || std::find(order.begin(), order.end(), provider) != order.end();
-            });
+        const bool satisfied = std::any_of(node->dependencies.begin(), node->dependencies.end(),
+                                           [&](Type provider)
+                                           {
+                                               const Node* provider_node = find(provider);
+                                               return provider_node->operations.has(entity) ||
+                                                      std::find(order.begin(), order.end(), provider) != order.end();
+                                           });
 
         if (!satisfied)
             result.push_back(current);

@@ -57,7 +57,6 @@ constexpr ImVec4 neighbor_color = VC::violet;
 constexpr ImVec4 integrated_volume_color = VC::teal;
 
 // Froxel grid
-
 constexpr float distribution_epsilon = 1e-3f;
 
 struct DepthDistribution
@@ -75,10 +74,7 @@ struct DepthDistribution
         return std::expm1(strength * t) / std::expm1(strength);
     }
 
-    double depth(double t) const
-    {
-        return std::lerp(near_depth, far_depth, fraction(t));
-    }
+    double depth(double t) const { return std::lerp(near_depth, far_depth, fraction(t)); }
 
     double inverse(double depth) const
     {
@@ -134,7 +130,7 @@ void render_depth_slice_strip(const char* id, const DepthDistribution& distribut
         if (max.x - min.x >= 1.0f)
             plot.draw->AddRectFilled(min, max, VC::u32(depth_color, 0.45f));
 
-        // Avoid drawing multiple boundaries into the same pixel.
+        // Avoid drawing multiple boundaries into the same pixel
         if (min.x - previous_boundary >= 1.0f)
         {
             plot.draw->AddLine(ImVec2(min.x, plot.min.y), ImVec2(min.x, plot.max.y), boundary_color);
@@ -303,12 +299,14 @@ void edit_froxel_grid(omega::VolumetricFogFeature& fog)
 }
 
 // Medium
-
 void render_transmittance(const omega::VolumetricMediumSettings& settings, float max_distance)
 {
     ImGui::TextUnformatted("Transmittance");
     const PlotArea plot = begin_plot("##Transmittance", 130.0f);
-    const auto evaluate = [&](float t) { return std::exp(-settings.extinction * max_distance * t); };
+    const auto evaluate = [&](float t)
+    {
+        return std::exp(-settings.extinction * max_distance * t);
+    };
     draw_plot_curve(plot, evaluate, VC::u32(transmittance_color));
     draw_plot_axes(plot, 0.0f, max_distance, 0.0f, 1.0f);
     if (plot.hovered)
@@ -348,7 +346,10 @@ void render_height_density(const omega::VolumetricMediumSettings& settings, floa
     const float max_height = std::max(0.0f, settings.base_height) + span * 0.75f;
     ImGui::TextUnformatted("Height Density");
     const PlotArea plot = begin_plot("##HeightDensity", 140.0f);
-    const auto evaluate = [&](float t) { return height_density(std::lerp(min_height, max_height, t), settings); };
+    const auto evaluate = [&](float t)
+    {
+        return height_density(std::lerp(min_height, max_height, t), settings);
+    };
     draw_plot_curve(plot, evaluate, VC::u32(density_color));
     draw_plot_axes(plot, min_height, max_height, 0.0f, 1.0f);
     const float base_fraction = (settings.base_height - min_height) / (max_height - min_height);
@@ -518,7 +519,6 @@ void edit_volumetric_medium(omega::VolumetricFogFeature& fog)
 }
 
 // Lighting
-
 constexpr int cone_min_samples = 1;
 constexpr int cone_max_samples = 5;
 constexpr float cone_min_transition_width = 0.01f;
@@ -538,7 +538,10 @@ void render_punctual_attenuation(float scale)
     ImGui::SeparatorText("Retained Illumination");
     constexpr float max_distance = 6.0f;
     const PlotArea plot = begin_plot("##PunctualAttenuation", 140.0f);
-    const auto evaluate = [&](float t) { return punctual_attenuation_retention(t * max_distance, scale); };
+    const auto evaluate = [&](float t)
+    {
+        return punctual_attenuation_retention(t * max_distance, scale);
+    };
     plot.draw->AddLine(plot.point(0.0f, 1.0f), plot.point(1.0f, 1.0f), VC::u32(reference_color, 0.5f));
     draw_plot_curve(plot, evaluate, VC::u32(attenuation_color));
     draw_plot_axes(plot, 0.0f, max_distance, 0.0f, 100.0f);
@@ -632,7 +635,8 @@ void edit_volumetric_lighting(omega::VolumetricFogFeature& fog)
         RangeEditorOptions transition{};
 
         transition.minimum = 0.0f;
-        transition.maximum = std::max({8.0f, settings.spot_cone_filter_end, settings.spot_cone_filter_start + cone_min_transition_width});
+        transition.maximum = std::max(
+            {8.0f, settings.spot_cone_filter_end, settings.spot_cone_filter_start + cone_min_transition_width});
 
         transition.minimum_gap = cone_min_transition_width;
 
@@ -678,7 +682,6 @@ void edit_volumetric_lighting(omega::VolumetricFogFeature& fog)
 }
 
 // Sampling and temporal accumulation
-
 constexpr uint32_t jitter_sequence_period = 256;
 constexpr uint32_t jitter_octant_count = 8;
 constexpr uint32_t jitter_octant_block_count = jitter_sequence_period / jitter_octant_count;
@@ -773,7 +776,7 @@ float temporal_sample_weight(uint32_t age, float blend_factor)
 
 JitterSample preview_jitter_sample(uint32_t index, float strength)
 {
-    // Fixed spatial phases for an illustrative froxel.
+    // Fixed spatial phases for an illustrative froxel
     constexpr float phase_x = 0.13f;
     constexpr float phase_y = 0.37f;
     constexpr float phase_z = 0.71f;
@@ -1067,7 +1070,6 @@ void edit_volumetric_sampling(omega::VolumetricFogFeature& fog)
 }
 
 // Temporal accumulation
-
 float temporal_response(float blend_factor, float frames)
 {
     if (frames <= 0.0f)
@@ -1089,7 +1091,10 @@ void render_temporal_response(const omega::VolumetricTemporalSettings& settings)
     ImGui::Spacing();
     ImGui::TextUnformatted("Base Temporal Response");
     const PlotArea plot = begin_plot("##TemporalResponse", 140.0f);
-    const auto evaluate = [&](float t) { return temporal_response(blend_factor, t * float(temporal_preview_frames)); };
+    const auto evaluate = [&](float t)
+    {
+        return temporal_response(blend_factor, t * float(temporal_preview_frames));
+    };
     draw_plot_curve(plot, evaluate, VC::u32(history_sample_color));
     draw_plot_axes(plot, 0.0f, float(temporal_preview_frames), 0.0f, 1.0f);
     plot.draw->AddLine(plot.point(0.0f, 0.9f), plot.point(1.0f, 0.9f), VC::u32(reference_color, 0.7f));
@@ -1221,8 +1226,8 @@ void edit_volumetric_temporal(omega::VolumetricFogFeature& fog)
                               "Individual froxels may still reject their history during reprojection.");
         property("Reset History");
 
-        if (omega_editor::widgets::reset_button("##ResetHistory",
-                                  "Discard accumulated scattering history.\n"
+        if (omega_editor::widgets::reset_button(
+                "##ResetHistory", "Discard accumulated scattering history.\n"
                                   "The next temporal reconstruction pass will use only the current sample."))
         {
             fog.invalidate_history();
@@ -1235,7 +1240,6 @@ void edit_volumetric_temporal(omega::VolumetricFogFeature& fog)
 }
 
 // Spatial filtering
-
 constexpr uint32_t spatial_kernel_size = 3;
 constexpr float spatial_filter_radius = 0.5f;
 
@@ -1243,25 +1247,13 @@ struct SpatialFilterKernel
 {
     std::array<std::array<float, spatial_kernel_size>, 3> weights{};
 
-    float weight(uint32_t x, uint32_t y, uint32_t z) const
-    {
-        return weights[0][x] * weights[1][y] * weights[2][z];
-    }
+    float weight(uint32_t x, uint32_t y, uint32_t z) const { return weights[0][x] * weights[1][y] * weights[2][z]; }
 
-    float center_weight() const
-    {
-        return weight(1u, 1u, 1u);
-    }
+    float center_weight() const { return weight(1u, 1u, 1u); }
 
-    float neighbor_weight() const
-    {
-        return 1.0f - center_weight();
-    }
+    float neighbor_weight() const { return 1.0f - center_weight(); }
 
-    float radius(uint32_t axis) const
-    {
-        return weights[axis][0] + weights[axis][2];
-    }
+    float radius(uint32_t axis) const { return weights[axis][0] + weights[axis][2]; }
 
     uint32_t active_texels() const
     {
@@ -1534,7 +1526,6 @@ void edit_volumetric_spatial_filter(omega::VolumetricFogFeature& fog)
 }
 
 // Statistics
-
 constexpr uint64_t froxel_texel_size = 8; // RGBA16_FLOAT
 constexpr uint64_t raw_scattering_volume_count = 1;
 constexpr uint64_t history_volume_count = 2;
@@ -1550,10 +1541,7 @@ struct VolumeStatistics
     uint64_t history_size = 0;
     uint64_t integration_size = 0;
 
-    uint64_t total_size() const
-    {
-        return raw_size + history_size + integration_size;
-    }
+    uint64_t total_size() const { return raw_size + history_size + integration_size; }
 };
 
 VolumeStatistics make_volume_statistics(const omega::VolumetricFogFeature& fog)

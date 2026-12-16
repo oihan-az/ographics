@@ -6,14 +6,11 @@
 namespace omega
 {
 
-template<typename T>
-struct MaterialTag;
+template <typename T> struct MaterialTag;
 
-template<typename T>
-using MaterialHandle = Handle<MaterialTag<T>>;
+template <typename T> using MaterialHandle = Handle<MaterialTag<T>>;
 
-template<typename T>
-using MaterialHandleHash = HandleHash<MaterialTag<T>>;
+template <typename T> using MaterialHandleHash = HandleHash<MaterialTag<T>>;
 
 } // namespace omega
 

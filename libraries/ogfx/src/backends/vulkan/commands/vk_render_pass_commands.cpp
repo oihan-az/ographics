@@ -31,7 +31,7 @@ void CommandBuffer::begin_render_pass(const RenderPassBeginInfo& begin_info)
 
     vk_begin_info.renderArea.extent = {begin_info.width, begin_info.height};
 
-   std::vector<VkClearValue> vk_clear_values;
+    std::vector<VkClearValue> vk_clear_values;
     vk_clear_values.reserve(begin_info.clear_values.size());
     for (size_t i = 0; i < begin_info.clear_values.size(); ++i)
     {

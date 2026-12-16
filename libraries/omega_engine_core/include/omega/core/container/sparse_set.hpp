@@ -7,13 +7,9 @@
 namespace omega
 {
 
-template <typename Key> 
-struct KeyIndexer
+template <typename Key> struct KeyIndexer
 {
-    uint32_t operator()(const Key& key) const
-    {
-        return static_cast<uint32_t>(key);
-    }
+    uint32_t operator()(const Key& key) const { return static_cast<uint32_t>(key); }
 };
 
 template <typename Key> struct SparseSetSwapInfo
@@ -24,8 +20,7 @@ template <typename Key> struct SparseSetSwapInfo
     uint32_t new_index = 0;
 };
 
-template <typename T, typename Key, typename Indexer = KeyIndexer<Key>> 
-class SparseSetContainer
+template <typename T, typename Key, typename Indexer = KeyIndexer<Key>> class SparseSetContainer
 {
   public:
     static constexpr uint32_t TOMBSTONE = static_cast<uint32_t>(-1);

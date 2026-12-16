@@ -13,7 +13,6 @@ namespace omega_editor::widgets
 inline constexpr float maximum_float = std::numeric_limits<float>::max();
 
 // Normalized percentage stored internally as a fraction
-
 inline bool edit_percentage(const char* id, float& value, float minimum = 0.0f, float maximum = 1.0f)
 {
     float percentage = value * 100.0f;
@@ -38,7 +37,6 @@ inline bool edit_percentage(const char* id, float& value, float minimum = 0.0f, 
 }
 
 // Non-negative quantity without an artificial practical upper limit
-
 inline bool edit_positive(const char* id, float& value, float speed = 0.1f, float minimum = 0.0f,
                           const char* format = "%.3f")
 {
@@ -63,7 +61,6 @@ inline bool edit_positive(const char* id, float& value, float speed = 0.1f, floa
 }
 
 // Bounded value spanning several orders of magnitude
-
 inline bool edit_log_float(const char* id, float& value, float minimum, float maximum, const char* format = "%.4f")
 {
     float updated = value;
@@ -90,7 +87,6 @@ inline bool edit_log_float(const char* id, float& value, float minimum, float ma
 // Edit a value using different display units
 // Bounds are expressed in the original storage units
 // Speed is expressed in the display units
-
 inline bool edit_scaled_float(const char* id, float& value, float display_scale, float speed, float minimum,
                               float maximum, const char* format)
 {
@@ -128,7 +124,6 @@ inline bool edit_scaled_float(const char* id, float& value, float display_scale,
 }
 
 // Bounded factor with descriptive endpoints
-
 inline bool edit_factor(const char* id, float& value, float minimum, float maximum, const char* left_label,
                         const char* right_label, const char* format = "%.2f")
 {
@@ -163,4 +158,4 @@ inline bool edit_factor(const char* id, float& value, float minimum, float maxim
 
 } // namespace omega_editor::widgets
 
-#endif
+#endif // OMEGA_EDITOR_SCALAR_EDITOR_HPP

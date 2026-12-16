@@ -7,19 +7,20 @@
 namespace omega
 {
 
-template <typename T>
-ogfx::ResourceSetLayoutDesc material_layout()
+template <typename T> ogfx::ResourceSetLayoutDesc material_layout()
 {
-    return MaterialBindingCache::layout_desc(GpuMaterialTraits<T>::texture_count, GpuMaterialTraits<T>::sampler_binding);
+    return MaterialBindingCache::layout_desc(GpuMaterialTraits<T>::texture_count,
+                                             GpuMaterialTraits<T>::sampler_binding);
 }
 
 template <typename T>
 const ogfx::ResourceSet* bind_material(MaterialBindingCache& cache, const ResolvedMaterial& material,
-    const ogfx::ResourceSetLayout& layout, AssetUsageContext& usage, const ogfx::Sampler* sampler)
+                                       const ogfx::ResourceSetLayout& layout, AssetUsageContext& usage,
+                                       const ogfx::Sampler* sampler)
 {
     return cache.acquire(material, layout, usage, sampler, GpuMaterialTraits<T>::sampler_binding);
 }
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_MATERIAL_BINDINGS_HPP
+#endif // OMEGA_GRAPHICS_ASSET_MATERIAL_BINDINGS_HPP

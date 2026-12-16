@@ -88,7 +88,6 @@ void SelectionHighlightFeature::build(orenderer::RenderFeatureContext& ctx)
     orendergraph::RenderGraph& rg = ctx.render_graph();
 
     // Outline compute descriptors
-
     ogfx::DescriptorPoolDesc pool_desc{};
 
     pool_desc.max_sets = 1;
@@ -98,12 +97,10 @@ void SelectionHighlightFeature::build(orenderer::RenderFeatureContext& ctx)
     rg.get_resource_allocator().create_pool(pool_desc);
 
     // Resources
-
     create_frame_resources(rg);
     create_mask_resources(rg);
 
     // Nodes
-
     add_mask_node(rg);
     add_outline_node(rg);
     add_line_node(rg);
@@ -158,7 +155,6 @@ void SelectionHighlightFeature::describe_framebuffer(orendergraph::RenderGraph& 
     desc.framebuffers_desc = {framebuffer};
 
     // Viewport
-
     desc.viewport.dynamic_viewport = false;
     desc.viewport.dynamic_scissor = false;
 
@@ -173,7 +169,6 @@ void SelectionHighlightFeature::describe_framebuffer(orendergraph::RenderGraph& 
     desc.viewport.viewports = {viewport};
 
     // Scissor
-
     ogfx::Scissor scissor{};
 
     scissor.width = width;
@@ -188,7 +183,6 @@ void SelectionHighlightFeature::describe_framebuffer(orendergraph::RenderGraph& 
 void SelectionHighlightFeature::describe_line_pipeline(orendergraph::RasterContext::Desc& desc)
 {
     // Shaders
-
     const std::filesystem::path shader_dir = "shaders/highlight/";
 
     desc.vertex_shader_desc.stage = ogfx::ShaderStage::Vertex;
@@ -204,57 +198,27 @@ void SelectionHighlightFeature::describe_line_pipeline(orendergraph::RasterConte
     desc.fragment_shader_desc.bytecode = load_shader(shader_dir / ("highlight_line.frag." OGRAPHICS_SHADER_FORMAT));
 
     // Vertex input
-
     constexpr uint32_t vertex_size = static_cast<uint32_t>(sizeof(HighlightVertex));
     constexpr uint32_t position_offset = static_cast<uint32_t>(offsetof(HighlightVertex, position));
     constexpr uint32_t color_offset = static_cast<uint32_t>(offsetof(HighlightVertex, color));
 
-    desc.vertex_input.bindings =
-    {
-        {
-            .binding = 0,
-            .stride = vertex_size * 2,
-            .input_rate = ogfx::VertexInputRate::Instance
-        }
-    };
-    
-    desc.vertex_input.attributes =
-    {
+    desc.vertex_input.bindings = {
+        {.binding = 0, .stride = vertex_size * 2, .input_rate = ogfx::VertexInputRate::Instance}};
+
+    desc.vertex_input.attributes = {
         // Start position
-        {
-            .location = 0,
-            .binding = 0,
-            .format = ogfx::Format::RGB32_FLOAT,
-            .offset = position_offset
-        },
-    
+        {.location = 0, .binding = 0, .format = ogfx::Format::RGB32_FLOAT, .offset = position_offset},
+
         // Start color
-        {
-            .location = 1,
-            .binding = 0,
-            .format = ogfx::Format::RGBA32_FLOAT,
-            .offset = color_offset
-        },
-    
+        {.location = 1, .binding = 0, .format = ogfx::Format::RGBA32_FLOAT, .offset = color_offset},
+
         // End position
-        {
-            .location = 2,
-            .binding = 0,
-            .format = ogfx::Format::RGB32_FLOAT,
-            .offset = vertex_size + position_offset
-        },
-    
+        {.location = 2, .binding = 0, .format = ogfx::Format::RGB32_FLOAT, .offset = vertex_size + position_offset},
+
         // End color
-        {
-            .location = 3,
-            .binding = 0,
-            .format = ogfx::Format::RGBA32_FLOAT,
-            .offset = vertex_size + color_offset
-        }
-    };
+        {.location = 3, .binding = 0, .format = ogfx::Format::RGBA32_FLOAT, .offset = vertex_size + color_offset}};
 
     // Camera constants
-
     ogfx::InlineConstantRange constants_range{};
     constants_range.stages = ogfx::ShaderStageFlags::Vertex | ogfx::ShaderStageFlags::Fragment;
     constants_range.offset = 0;
@@ -263,29 +227,24 @@ void SelectionHighlightFeature::describe_line_pipeline(orendergraph::RasterConte
     desc.inline_constants_ranges = {constants_range};
 
     // Input assembly
-
     desc.input_assembly.topology = ogfx::PrimitiveTopology::TriangleList;
     desc.input_assembly.primitive_restart_enable = false;
 
     // Rasterization
-
     desc.rasterization.polygon_mode = ogfx::PolygonMode::Fill;
     desc.rasterization.cull_mode = ogfx::CullMode::None;
     desc.rasterization.line_width = 1.0f;
 
     // Multisampling
-
     desc.multisampling.rasterization_samples = ogfx::SampleCount::Count1;
 
     // Depth
-
     desc.depth_stencil.depth_test_enable = true;
     desc.depth_stencil.depth_write_enable = false;
     desc.depth_stencil.depth_compare_op = ogfx::CompareOp::LessOrEqual;
     desc.depth_stencil.stencil_test_enable = false;
 
     // Color blending
-
     ogfx::ColorBlendAttachmentDesc blend{};
     blend.blend_enable = true;
     blend.source_color_factor = ogfx::BlendFactor::SourceAlpha;
@@ -307,16 +266,13 @@ void SelectionHighlightFeature::add_line_node(orendergraph::RenderGraph& rg)
         [this](orendergraph::RenderGraph& rg, orendergraph::RasterContext::Desc& desc)
         {
             // Scene color: preserve and modify the existing image
-
             rg.write(m_desc.color_image, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color},
                      ogfx::ImageState::RenderTarget, true);
 
             // Scene depth: preserve depth values
-
             rg.read(m_desc.depth_image, ogfx::ImageState::DepthStencil, {ogfx::ImageAspect::Depth});
 
             // Declare the per-frame vertex buffer accesses
-
             for (FrameResources& frame : m_frames)
             {
                 frame.vertex_read = &rg.read(frame.line_vertices.get_handle(), {ogfx::AccessFlags::VertexAttributeRead,
@@ -324,7 +280,6 @@ void SelectionHighlightFeature::add_line_node(orendergraph::RenderGraph& rg)
             }
 
             // Color attachment
-
             ogfx::RenderPassAttachmentDesc color{};
             color.format = ogfx::Format::RGBA8_UNORM;
             color.load_op = ogfx::LoadOp::Load;
@@ -334,7 +289,6 @@ void SelectionHighlightFeature::add_line_node(orendergraph::RenderGraph& rg)
             color.image_aspect = ogfx::ImageAspect::Color;
 
             // Depth attachment
-
             ogfx::RenderPassAttachmentDesc depth{};
             depth.format = ogfx::Format::D32_FLOAT;
             depth.load_op = ogfx::LoadOp::Load;
@@ -368,8 +322,7 @@ void SelectionHighlightFeature::prepare_lines(orendergraph::RenderGraph& rg)
 
     const uint32_t frame_index = m_desc.graphics.current_frame();
 
-    // Disable accesses to buffers belonging to other frames.
-
+    // Disable accesses to buffers belonging to other frames
     for (FrameResources& frame : m_frames)
     {
         frame.vertex_read->set_active(false);
@@ -428,8 +381,7 @@ void SelectionHighlightFeature::draw_lines(orendergraph::RenderGraph& rg, ogfx::
 
     const FrameResources& frame = m_frames[frame_index];
 
-    // Camera constants.
-
+    // Camera constants
     HighlightConstants constants{};
 
     constants.view_projection = m_desc.view().view_projection;
@@ -447,8 +399,7 @@ void SelectionHighlightFeature::draw_lines(orendergraph::RenderGraph& rg, ogfx::
     constants_info.size = sizeof(HighlightConstants);
     constants_info.data = &constants;
 
-    // Bind the shared line vertex buffer.
-
+    // Bind the shared line vertex buffer
     ogfx::VertexBufferBindInfo vertex_bind{};
 
     vertex_bind.buffer = rg.get_resource(frame.line_vertices.get_handle());
@@ -459,7 +410,6 @@ void SelectionHighlightFeature::draw_lines(orendergraph::RenderGraph& rg, ogfx::
     cmd.bind_vertex_buffer(vertex_bind);
 
     // Draw parameters shared by every pipeline
-
     ogfx::DrawInfo draw{};
 
     draw.vertex_count = 6;
@@ -469,7 +419,6 @@ void SelectionHighlightFeature::draw_lines(orendergraph::RenderGraph& rg, ogfx::
 
     // Render the line batch with a given depth mode
     // and opacity multiplier
-
     const auto draw_batch = [&](ogfx::GraphicsPipeline* pipeline, float opacity, bool dashed)
     {
         if (!pipeline || opacity <= 0.0f)
@@ -572,14 +521,12 @@ ogfx::GraphicsPipeline* SelectionHighlightFeature::get_mask_pipeline(orendergrap
     const auto& desc = m_mask_node->descriptor();
 
     // Reuse the default visible mask pipeline
-
     if (pass == MaskPass::Visible && omega::same_layout(desc.vertex_input, vertex_input))
     {
         return context.pipeline;
     }
 
     // Find an existing variant
-
     for (const MaskPipeline& variant : m_mask_pipelines)
     {
         if (variant.pass == pass && omega::same_layout(variant.vertex_input, vertex_input))
@@ -589,7 +536,6 @@ ogfx::GraphicsPipeline* SelectionHighlightFeature::get_mask_pipeline(orendergrap
     }
 
     // Create a pipeline variant
-
     auto pipeline_desc = context.describe_pipeline(desc);
 
     pipeline_desc.vertex_input = vertex_input;
@@ -598,7 +544,6 @@ ogfx::GraphicsPipeline* SelectionHighlightFeature::get_mask_pipeline(orendergrap
     {
         // Render the complete projected geometry,
         // ignoring scene occlusion
-
         pipeline_desc.depth_stencil.depth_test_enable = false;
 
         pipeline_desc.depth_stencil.depth_write_enable = false;
@@ -606,7 +551,6 @@ ogfx::GraphicsPipeline* SelectionHighlightFeature::get_mask_pipeline(orendergrap
         pipeline_desc.depth_stencil.depth_compare_op = ogfx::CompareOp::Always;
 
         // Only modify the green channel
-
         pipeline_desc.color_blend.attachments[0].write_mask = ogfx::ColorComponent::Green;
     }
 
@@ -635,11 +579,9 @@ void SelectionHighlightFeature::on_swapchain_recreated(orenderer::RenderFeatureC
     release_line_pipeline_variants(rg);
 
     // Recreate the selection mask
-
     create_mask_resources(rg);
 
     // Update mask framebuffer and pipeline
-
     {
         auto& context = m_mask_node->context();
 
@@ -653,7 +595,6 @@ void SelectionHighlightFeature::on_swapchain_recreated(orenderer::RenderFeatureC
     }
 
     // Update outline compute descriptors
-
     {
         auto& context = m_outline_node->context();
 
@@ -667,7 +608,6 @@ void SelectionHighlightFeature::on_swapchain_recreated(orenderer::RenderFeatureC
     }
 
     // Update line framebuffer and pipeline
-
     {
         auto& context = m_line_node->context();
 
@@ -687,7 +627,6 @@ void SelectionHighlightFeature::set_viewport_size(uint32_t width, uint32_t heigh
 {
     m_viewport_width = width;
     m_viewport_height = height;
-
 }
 
 void SelectionHighlightFeature::prepare(omega::AssetUsageContext& usage)
@@ -730,7 +669,8 @@ void SelectionHighlightFeature::prepare(omega::AssetUsageContext& usage)
             m_outline_color = highlight.color;
         }
 
-        m_prepared_meshes.push_back({.mesh = *mesh.view, .model = highlight.model, .vertex_input = std::move(*vertex_input)});
+        m_prepared_meshes.push_back(
+            {.mesh = *mesh.view, .model = highlight.model, .vertex_input = std::move(*vertex_input)});
     }
 }
 
@@ -785,7 +725,8 @@ void SelectionHighlightFeature::describe_mask_pipeline(orendergraph::RasterConte
 
     desc.vertex_shader_desc.entry_point = "VSMain";
 
-    desc.vertex_shader_desc.bytecode = load_shader(shader_dir / ("highlight/selection_mask.vert." OGRAPHICS_SHADER_FORMAT));
+    desc.vertex_shader_desc.bytecode =
+        load_shader(shader_dir / ("highlight/selection_mask.vert." OGRAPHICS_SHADER_FORMAT));
 
     desc.fragment_shader_desc.stage = ogfx::ShaderStage::Fragment;
 
@@ -795,11 +736,9 @@ void SelectionHighlightFeature::describe_mask_pipeline(orendergraph::RasterConte
         load_shader(shader_dir / ("highlight/selection_mask.frag." OGRAPHICS_SHADER_FORMAT));
 
     // Mesh vertex input
-
     desc.vertex_input = omega::position_vertex_layout(omega::standard_vertex_layout()).value();
 
     // Inline constants
-
     ogfx::InlineConstantRange constants_range{};
 
     constants_range.stages = ogfx::ShaderStageFlags::Vertex;
@@ -811,13 +750,11 @@ void SelectionHighlightFeature::describe_mask_pipeline(orendergraph::RasterConte
     desc.inline_constants_ranges = {constants_range};
 
     // Input assembly
-
     desc.input_assembly.topology = ogfx::PrimitiveTopology::TriangleList;
 
     desc.input_assembly.primitive_restart_enable = false;
 
     // Rasterization settings
-
     desc.rasterization.polygon_mode = ogfx::PolygonMode::Fill;
 
     desc.rasterization.cull_mode = ogfx::CullMode::Back;
@@ -827,7 +764,6 @@ void SelectionHighlightFeature::describe_mask_pipeline(orendergraph::RasterConte
     desc.multisampling.rasterization_samples = ogfx::SampleCount::Count1;
 
     // Preserve the scene depth
-
     desc.depth_stencil.depth_test_enable = true;
     desc.depth_stencil.depth_write_enable = false;
 
@@ -836,7 +772,6 @@ void SelectionHighlightFeature::describe_mask_pipeline(orendergraph::RasterConte
     desc.depth_stencil.stencil_test_enable = false;
 
     // Binary mask: no blending
-
     ogfx::ColorBlendAttachmentDesc blend{};
 
     blend.blend_enable = false;
@@ -854,16 +789,13 @@ void SelectionHighlightFeature::add_mask_node(orendergraph::RenderGraph& rg)
         [this](orendergraph::RenderGraph& rg, orendergraph::RasterContext::Desc& desc)
         {
             // Write the selection mask
-
             rg.write(m_selection_mask, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color},
                      ogfx::ImageState::RenderTarget, true);
 
             // Reuse the original scene depth
-
             rg.read(m_desc.depth_image, ogfx::ImageState::DepthStencil, {ogfx::ImageAspect::Depth});
 
             // Mask attachment
-
             ogfx::RenderPassAttachmentDesc mask{};
             mask.format = ogfx::Format::RG8_UNORM;
             mask.load_op = ogfx::LoadOp::Clear;
@@ -873,7 +805,6 @@ void SelectionHighlightFeature::add_mask_node(orendergraph::RenderGraph& rg)
             mask.image_aspect = ogfx::ImageAspect::Color;
 
             // Depth attachment
-
             ogfx::RenderPassAttachmentDesc depth{};
 
             depth.format = ogfx::Format::D32_FLOAT;
@@ -891,7 +822,6 @@ void SelectionHighlightFeature::add_mask_node(orendergraph::RenderGraph& rg)
             desc.render_pass_desc.attachments = {mask, depth};
 
             // Clear the mask, but not the scene depth
-
             ogfx::ClearValue clear{};
 
             clear.type = ogfx::ClearValueType::Color;
@@ -929,8 +859,7 @@ void SelectionHighlightFeature::draw_mask(orendergraph::RenderGraph& rg, ogfx::C
     push.data = &constants;
 
     // The raster execution policy has already
-    // bound the default visible pipeline.
-
+    // bound the default visible pipeline
     const ogfx::GraphicsPipeline* bound_pipeline = context.pipeline;
 
     const auto draw_pass = [&](MaskPass pass)
@@ -1025,15 +954,12 @@ void SelectionHighlightFeature::add_outline_node(orendergraph::RenderGraph& rg)
         [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
         {
             // Read the selection mask
-
             rg.read(m_selection_mask, ogfx::ImageState::ShaderRead, {ogfx::ImageAspect::Color});
 
             // Read and modify the post-processed color
-
             rg.write(m_desc.color_image, ogfx::ImageState::Common, {ogfx::ImageAspect::Color});
 
             // Compute shader
-
             desc.compute_shader_desc.stage = ogfx::ShaderStage::Compute;
 
             desc.compute_shader_desc.entry_point = "CSMain";
@@ -1042,7 +968,6 @@ void SelectionHighlightFeature::add_outline_node(orendergraph::RenderGraph& rg)
                                                             ("selection_outline.comp." OGRAPHICS_SHADER_FORMAT));
 
             // Resource set layout
-
             ogfx::ResourceBindingDesc mask_binding{};
 
             mask_binding.binding = 0;
@@ -1066,7 +991,6 @@ void SelectionHighlightFeature::add_outline_node(orendergraph::RenderGraph& rg)
             desc.resource_set_layouts_desc = {layout};
 
             // Resource set
-
             orendergraph::ResourceSetDesc set{};
 
             set.resource_set_layout_idx = 0;
@@ -1076,7 +1000,6 @@ void SelectionHighlightFeature::add_outline_node(orendergraph::RenderGraph& rg)
             desc.resource_writes_desc = {outline_resource_write()};
 
             // Inline constants
-
             ogfx::InlineConstantRange constants{};
 
             constants.stages = ogfx::ShaderStageFlags::Compute;
@@ -1098,21 +1021,20 @@ void SelectionHighlightFeature::add_outline_node(orendergraph::RenderGraph& rg)
 void SelectionHighlightFeature::compose_outline(ogfx::CommandBuffer& cmd, orendergraph::ComputeContext& context,
                                                 const orendergraph::ComputeContext::Desc& desc)
 {
-    if (m_prepared_meshes.empty() || m_viewport_width == 0 || m_viewport_height == 0 || m_desc.settings.outline_thickness <= 0.0f)
+    if (m_prepared_meshes.empty() || m_viewport_width == 0 || m_viewport_height == 0 ||
+        m_desc.settings.outline_thickness <= 0.0f)
     {
         return;
     }
 
     // Outline parameters
-
     OutlineConstants constants{};
     constants.color = m_outline_color;
     constants.viewport_params = {static_cast<float>(m_viewport_width), static_cast<float>(m_viewport_height),
                                  m_desc.settings.outline_thickness, m_desc.settings.occluded_opacity};
     constants.depth_mode = static_cast<uint32_t>(m_desc.settings.depth_mode);
     constants.dash_params = {m_desc.settings.dash_length, m_desc.settings.gap_length,
-                             m_desc.settings.occluded_dashed ? 1.0f : 0.0f,
-                             0.0f};
+                             m_desc.settings.occluded_dashed ? 1.0f : 0.0f, 0.0f};
 
     ogfx::InlineConstantsInfo push{};
 
@@ -1127,7 +1049,6 @@ void SelectionHighlightFeature::compose_outline(ogfx::CommandBuffer& cmd, orende
     cmd.set_inline_constants(push);
 
     // Bind mask and scene color
-
     ogfx::ResourceSetBindInfo bind{};
     bind.layout = context.pipeline_layout;
     bind.pipeline_type = ogfx::PipelineType::Compute;
@@ -1148,7 +1069,6 @@ void SelectionHighlightFeature::create_line_pipeline_variants(orendergraph::Rend
     const auto base = context.describe_pipeline(desc);
 
     // Occluded fragments only
-
     {
         auto pipeline_desc = base;
 
@@ -1161,7 +1081,6 @@ void SelectionHighlightFeature::create_line_pipeline_variants(orendergraph::Rend
     }
 
     // Ignore scene depth completely
-
     {
         auto pipeline_desc = base;
 

@@ -27,8 +27,7 @@ struct MaterialTextureSlot
     std::optional<TextureViewDesc> view;
 };
 
-template <typename T>
-struct MaterialTraits
+template <typename T> struct MaterialTraits
 {
     static constexpr MaterialTextureFallback fallback_texture() { return {}; }
     static auto texture_slots(const T&) { return std::array<MaterialTextureSlot, 0>{}; }
@@ -37,4 +36,4 @@ struct MaterialTraits
 
 } // namespace omega
 
-#endif // OMEGA_GPU_MATERIAL_TRAITS_HPP
+#endif // OMEGA_MATERIAL_TRAITS_HPP

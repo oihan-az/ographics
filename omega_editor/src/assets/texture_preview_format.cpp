@@ -8,8 +8,7 @@
 namespace
 {
 
-template <typename T>
-T read_component(const std::byte* data)
+template <typename T> T read_component(const std::byte* data)
 {
     T value{};
     std::memcpy(&value, data, sizeof(T));
@@ -225,7 +224,8 @@ PreviewPixel decode_preview_pixel(const std::byte* data, const PreviewFormat& fo
 
     for (uint32_t channel = 0; channel < format.channels; ++channel)
     {
-        const double value = decode_component(data + channel * format.component_size, format.component_size, format.type);
+        const double value =
+            decode_component(data + channel * format.component_size, format.component_size, format.type);
         result[channel] = to_preview_component(value);
     }
 

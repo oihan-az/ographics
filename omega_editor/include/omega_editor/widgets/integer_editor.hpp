@@ -31,4 +31,4 @@ inline bool edit_count(const char* id, uint32_t& value, uint32_t minimum, uint32
 
 } // namespace omega_editor::widgets
 
-#endif
+#endif // OMEGA_EDITOR_INTEGER_EDITOR_HPP

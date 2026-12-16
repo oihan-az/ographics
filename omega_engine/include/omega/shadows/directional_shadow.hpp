@@ -2,7 +2,7 @@
 #define OMEGA_DIRECTIONAL_SHADOW_HPP
 
 #include <omega/core/component/component_traits.hpp>
-#include <omega/lighting/directional_light.hpp> 
+#include <omega/lighting/directional_light.hpp>
 #include <omega/shadows/shadow_map.hpp>
 #include <omega/shadows/shadow_compare.hpp>
 #include <omega/shadows/shadow_filter.hpp>
@@ -21,8 +21,7 @@ struct DirectionalShadow
     ShadowCascadeSettings cascades{};
 };
 
-template<>
-struct ComponentTraits<DirectionalShadow>
+template <> struct ComponentTraits<DirectionalShadow>
 {
     using Dependencies = TypeList<DirectionalLight>;
 };

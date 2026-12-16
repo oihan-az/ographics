@@ -3,7 +3,8 @@
 namespace omega
 {
 
-EntityIterator::EntityIterator(const std::vector<EntitySlot>& entities, uint32_t index) : m_entities(entities), m_index(index)
+EntityIterator::EntityIterator(const std::vector<EntitySlot>& entities, uint32_t index)
+    : m_entities(entities), m_index(index)
 {
     skip_retired();
 }

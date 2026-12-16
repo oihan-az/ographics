@@ -43,7 +43,8 @@ void draw_native_window_button(const ImVec2& position, const ImVec2& size, icons
     // Centered icon
     const float icon_size = ImGui::GetTextLineHeight();
     const ImVec2 icon_position{position.x + (size.x - icon_size) * 0.5f, position.y + (size.y - icon_size) * 0.5f};
-    const ImU32 color = ImGui::GetColorU32(state == oplatform::TitleBarButtonState::Normal ? ImGuiCol_TextDisabled : ImGuiCol_Text);
+    const ImU32 color =
+        ImGui::GetColorU32(state == oplatform::TitleBarButtonState::Normal ? ImGuiCol_TextDisabled : ImGuiCol_Text);
     icon(draw, icon_position, icon_size, color);
 }
 

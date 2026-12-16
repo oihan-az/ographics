@@ -26,8 +26,7 @@ struct IResourceAccess
     virtual void transition(ogfx::CommandBuffer& cmd, ResourcePoolRegistry& registry) = 0;
 };
 
-template <typename T> 
-struct ResourceAccess : public IResourceAccess
+template <typename T> struct ResourceAccess : public IResourceAccess
 {
     using Traits = ResourceTraits<T>;
     using StateType = typename Traits::StateType;
@@ -41,10 +40,8 @@ struct ResourceAccess : public IResourceAccess
     bool m_update_state = false;
     bool m_active = true;
 
-
-
-    ResourceAccess(ResourceHandle<T> handle, StateType requested_state, DataType data, 
-                   StateType final_state = {}, bool update_state = false);
+    ResourceAccess(ResourceHandle<T> handle, StateType requested_state, DataType data, StateType final_state = {},
+                   bool update_state = false);
 
     uint32_t resource_id() const override;
     std::type_index resource_type_idx() const override;

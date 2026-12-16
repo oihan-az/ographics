@@ -21,7 +21,7 @@ template <typename Key, typename Hash> void ThumbnailCache<Key, Hash>::begin_fra
 
     m_frame_index = frame_index;
 
-    // The engine has already waited for this frame slot.
+    // The engine has already waited for this frame slot
     for (auto& [key, entry] : m_entries)
     {
         if (entry.image)
@@ -55,8 +55,7 @@ std::optional<ImTextureID> ThumbnailCache<Key, Hash>::get_thumbnail(const Key& k
     return entry.image->texture_id;
 }
 
-template <typename Key, typename Hash>
-std::vector<Key> ThumbnailCache<Key, Hash>::pending_requests() const
+template <typename Key, typename Hash> std::vector<Key> ThumbnailCache<Key, Hash>::pending_requests() const
 {
     std::vector<Key> requests;
 
@@ -74,16 +73,14 @@ std::vector<Key> ThumbnailCache<Key, Hash>::pending_requests() const
     return requests;
 }
 
-template <typename Key, typename Hash>
-void ThumbnailCache<Key, Hash>::mark_unsupported(const Key& key)
+template <typename Key, typename Hash> void ThumbnailCache<Key, Hash>::mark_unsupported(const Key& key)
 {
     const auto it = m_entries.find(key);
     if (it != m_entries.end())
         it->second.unsupported = true;
 }
 
-template <typename Key, typename Hash>
-bool ThumbnailCache<Key, Hash>::can_evict(const Entry& entry) const
+template <typename Key, typename Hash> bool ThumbnailCache<Key, Hash>::can_evict(const Entry& entry) const
 {
     if (entry.last_requested == m_frame)
         return false;
@@ -91,8 +88,7 @@ bool ThumbnailCache<Key, Hash>::can_evict(const Entry& entry) const
     return !entry.image || !entry.image->is_in_flight();
 }
 
-template <typename Key, typename Hash>
-bool ThumbnailCache<Key, Hash>::evict_one(const Key& protected_key)
+template <typename Key, typename Hash> bool ThumbnailCache<Key, Hash>::evict_one(const Key& protected_key)
 {
     auto candidate = m_entries.end();
 
@@ -106,8 +102,7 @@ bool ThumbnailCache<Key, Hash>::evict_one(const Key& protected_key)
         if (!entry.image || !can_evict(entry))
             continue;
 
-        if (candidate == m_entries.end() ||
-            entry.last_requested < candidate->second.last_requested)
+        if (candidate == m_entries.end() || entry.last_requested < candidate->second.last_requested)
         {
             candidate = it;
         }
@@ -123,8 +118,7 @@ bool ThumbnailCache<Key, Hash>::evict_one(const Key& protected_key)
     return true;
 }
 
-template <typename Key, typename Hash>
-bool ThumbnailCache<Key, Hash>::make_room(const Key& protected_key)
+template <typename Key, typename Hash> bool ThumbnailCache<Key, Hash>::make_room(const Key& protected_key)
 {
     while (m_thumbnail_count >= m_max_thumbnails)
     {
@@ -190,8 +184,7 @@ bool ThumbnailCache<Key, Hash>::publish(const Key& key, std::unique_ptr<Thumbnai
     return true;
 }
 
-template <typename Key, typename Hash>
-void ThumbnailCache<Key, Hash>::collect_retired()
+template <typename Key, typename Hash> void ThumbnailCache<Key, Hash>::collect_retired()
 {
     for (auto it = m_retired.begin(); it != m_retired.end();)
     {
@@ -233,8 +226,7 @@ void ThumbnailCache<Key, Hash>::collect_unused(IsValid&& is_valid)
     }
 }
 
-template <typename Key, typename Hash>
-void ThumbnailCache<Key, Hash>::clear()
+template <typename Key, typename Hash> void ThumbnailCache<Key, Hash>::clear()
 {
     m_entries.clear();
     m_retired.clear();

@@ -26,7 +26,8 @@ ComputePipeline::ComputePipeline(const Device& device, const ComputePipelineDesc
 
     if (desc.shader->shader_stage() != ShaderStage::Compute)
     {
-        OGFX_LOG_ERROR("Cannot create compute pipeline: shader stage is " + to_string_enum(desc.shader->shader_stage()));
+        OGFX_LOG_ERROR("Cannot create compute pipeline: shader stage is " +
+                       to_string_enum(desc.shader->shader_stage()));
         throw std::invalid_argument("Compute pipeline requires a compute shader.");
     }
 

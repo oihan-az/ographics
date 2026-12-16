@@ -27,7 +27,7 @@ namespace glfw
 
 class GLFWAccess;
 
-} // namespace glfw;
+} // namespace glfw
 
 struct WindowDesc
 {
@@ -95,7 +95,6 @@ enum class TitleBarButtonState
 class Window
 {
   public:
-
     /**
      * @brief Creates a window from the given description.
      *
@@ -132,7 +131,6 @@ class Window
     [[nodiscard]] TitleBarButtonState title_bar_maximize_button_state() const;
 
     // Runtime configuration
-
     void configure(const WindowConfig& config);
 
     void center();

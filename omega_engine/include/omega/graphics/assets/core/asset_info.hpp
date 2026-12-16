@@ -11,7 +11,14 @@
 namespace omega
 {
 
-enum class AssetJobState { Idle, Queued, Loading, Uploading, Failed };
+enum class AssetJobState
+{
+    Idle,
+    Queued,
+    Loading,
+    Uploading,
+    Failed
+};
 
 struct AssetOptions
 {
@@ -37,10 +44,7 @@ struct AssetInfo
     uint64_t representation_version = 0;
     uint32_t references = 0;
     std::array<uint32_t, static_cast<size_t>(AssetReferenceKind::Count)> references_by_kind{};
-    uint32_t reference_count(AssetReferenceKind kind) const
-    {
-        return references_by_kind[static_cast<size_t>(kind)];
-    }
+    uint32_t reference_count(AssetReferenceKind kind) const { return references_by_kind[static_cast<size_t>(kind)]; }
 
     bool cpu_resident = false;
     bool gpu_resident = false;
@@ -57,4 +61,4 @@ struct AssetInfo
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_INFO_HPP
+#endif // OMEGA_GRAPHICS_ASSET_INFO_HPP

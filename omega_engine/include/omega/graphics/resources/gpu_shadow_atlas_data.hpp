@@ -20,7 +20,7 @@ struct GpuAtlasShadowLookup
 
 struct GpuAtlasShadowHeader
 {
-    // x = first entry in the shared shadow atlas buffer.
+    // x = first entry in the shared shadow atlas buffer
     // y = 0 for an unavailable shadow, N for directional, 1 for spot, or 6 for point lights
     std::array<uint32_t, 4> view_range{};
 

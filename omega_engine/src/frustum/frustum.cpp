@@ -10,10 +10,11 @@
 namespace omega
 {
 
-Frustum calculate_frustum(const Matrix4& camera_world, const Matrix4& camera_projection, 
-                         float near_distance, float far_distance)
+Frustum calculate_frustum(const Matrix4& camera_world, const Matrix4& camera_projection, float near_distance,
+                          float far_distance)
 {
-    if (!std::isfinite(near_distance) || !std::isfinite(far_distance) || near_distance <= 0.0f || far_distance <= near_distance)
+    if (!std::isfinite(near_distance) || !std::isfinite(far_distance) || near_distance <= 0.0f ||
+        far_distance <= near_distance)
     {
         throw std::invalid_argument("Invalid frustum depth range");
     }

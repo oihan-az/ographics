@@ -11,7 +11,6 @@ namespace ogfx
 VkShaderStageFlagBits to_vk_shader_stage(ShaderStage stage);
 ShaderStage from_vk_shader_stage(VkShaderStageFlagBits stage);
 
-
 VkShaderStageFlags to_vk_shader_stage_flags(ShaderStageFlags stages);
 ShaderStageFlags from_vk_shader_stage_flags(VkShaderStageFlags stages);
 

@@ -10,12 +10,13 @@ namespace omega
 {
 
 template <typename Handle, typename Hash>
-ResourceSetCache<Handle, Hash>::ResourceSetCache(const ogfx::Device& device, ogfx::ResourceAllocator& allocator, const ogfx::ResourceSetLayout& layout)
+ResourceSetCache<Handle, Hash>::ResourceSetCache(const ogfx::Device& device, ogfx::ResourceAllocator& allocator,
+                                                 const ogfx::ResourceSetLayout& layout)
     : m_device(device), m_allocator(allocator), m_layout(layout)
-{}
+{
+}
 
-template <typename Handle, typename Hash>
-bool ResourceSetCache<Handle, Hash>::acquire(Handle handle)
+template <typename Handle, typename Hash> bool ResourceSetCache<Handle, Hash>::acquire(Handle handle)
 {
     if (!handle.is_valid())
         return false;
@@ -47,8 +48,7 @@ bool ResourceSetCache<Handle, Hash>::acquire(Handle handle)
     return true;
 }
 
-template <typename Handle, typename Hash>
-bool ResourceSetCache<Handle, Hash>::release(Handle handle)
+template <typename Handle, typename Hash> bool ResourceSetCache<Handle, Hash>::release(Handle handle)
 {
     auto it = m_entries.find(handle);
     if (it == m_entries.end())
@@ -74,8 +74,7 @@ bool ResourceSetCache<Handle, Hash>::update(const Handle& handle, const ogfx::Re
     return true;
 }
 
-template <typename Handle, typename Hash>
-ogfx::ResourceSet* ResourceSetCache<Handle, Hash>::get(Handle handle)
+template <typename Handle, typename Hash> ogfx::ResourceSet* ResourceSetCache<Handle, Hash>::get(Handle handle)
 {
     auto it = m_entries.find(handle);
     if (it == m_entries.end())
@@ -94,27 +93,23 @@ const ogfx::ResourceSet* ResourceSetCache<Handle, Hash>::get(Handle handle) cons
     return it->second.resource_set.get();
 }
 
-template <typename Handle, typename Hash>
-bool ResourceSetCache<Handle, Hash>::contains(Handle handle) const
+template <typename Handle, typename Hash> bool ResourceSetCache<Handle, Hash>::contains(Handle handle) const
 {
     return m_entries.contains(handle);
 }
 
-template <typename Handle, typename Hash>
-uint32_t ResourceSetCache<Handle, Hash>::reference_count(Handle handle) const
+template <typename Handle, typename Hash> uint32_t ResourceSetCache<Handle, Hash>::reference_count(Handle handle) const
 {
     const auto it = m_entries.find(handle);
     return it != m_entries.end() ? it->second.reference_count : 0;
 }
 
-template <typename Handle, typename Hash>
-uint32_t ResourceSetCache<Handle, Hash>::size() const
+template <typename Handle, typename Hash> uint32_t ResourceSetCache<Handle, Hash>::size() const
 {
     return static_cast<uint32_t>(m_entries.size());
 }
 
-template <typename Handle, typename Hash> 
-void ResourceSetCache<Handle, Hash>::clear()
+template <typename Handle, typename Hash> void ResourceSetCache<Handle, Hash>::clear()
 {
     m_entries.clear();
 }

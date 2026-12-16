@@ -52,7 +52,7 @@ CascadePreview make_cascade_preview(const omega::ShadowCascadeSettings& settings
     if (!valid_depth_range(range, settings.max_shadow_distance) || settings.count == 0u)
         return result;
 
-    // The engine validates settings in place. Never mutate the component just to draw a preview.
+    // The engine validates settings in place. Never mutate the component just to draw a preview
     try
     {
         result.cascades =
@@ -114,7 +114,7 @@ ImU32 cascade_color_u32(uint32_t index, float opacity = 1.0f)
     return ImGui::GetColorU32(color);
 }
 
-// Both direct manipulation and exact numeric edits use the same strict bounds.
+// Both direct manipulation and exact numeric edits use the same strict bounds
 bool set_manual_split(omega::ShadowCascadeSettings& settings, uint32_t index, float depth, const DepthAxis& axis)
 {
     auto& splits = settings.manual_splits;
@@ -123,7 +123,7 @@ bool set_manual_split(omega::ShadowCascadeSettings& settings, uint32_t index, fl
 
     const float previous = index == 0u ? axis.near_depth : splits[index - 1u];
     const float next = index + 1u == splits.size() ? axis.far_depth : splits[index + 1u];
-    // Use representable float neighbors instead of a fixed world-space epsilon.
+    // Use representable float neighbors instead of a fixed world-space epsilon
     const float lower = std::nextafter(previous, next);
     const float upper = std::nextafter(next, previous);
     if (!(previous < lower && lower <= upper && upper < next))
@@ -231,7 +231,7 @@ bool render_cascade_ranges(omega::ShadowCascadeSettings& settings, CascadePrevie
         {
             plot.draw->AddLine(ImVec2(x1, y - half_height - 2.0f), ImVec2(x1, y + half_height + 2.0f),
                                ImGui::GetColorU32(ImGuiCol_Text), 1.0f);
-            // Display the split as a normalized depth fraction above its handle.
+            // Display the split as a normalized depth fraction above its handle
             char split_label[24]{};
             std::snprintf(split_label, sizeof(split_label), "%.4g", axis.fraction(c.far_distance));
             const ImVec2 label_size = ImGui::CalcTextSize(split_label);
@@ -317,7 +317,7 @@ void render_cascade_blending(const CascadePreview& preview, const DepthAxis& axi
         plot.draw->AddText(ImVec2(p.x - size.x - 6.0f, p.y - size.y * 0.5f), label_color, label);
     }
 
-    // A linear depth axis makes the blend ramps straight lines.
+    // A linear depth axis makes the blend ramps straight lines
     const auto draw_segment = [&](float a, float b, float wa, float wb, ImU32 color)
     {
         if (b < a)
@@ -460,14 +460,15 @@ bool edit_shadow_cascades(omega::ShadowCascadeSettings& cascades, uint32_t base_
         }
         property("Blend Fraction");
         changed |= edit_percentage("##Blend", settings.blend_fraction);
-        ImGui::SetItemTooltip("Each cascade extends into the following cascade by this fraction of its logical interval.");
+        ImGui::SetItemTooltip(
+            "Each cascade extends into the following cascade by this fraction of its logical interval.");
         ImGui::EndTable();
     }
 
     bool manual = settings.split_mode == omega::CascadeSplitMode::Manual;
     if (manual && topology_changed && !reset_manual_splits(settings, base_resolution, range))
     {
-        // Do not commit an unusable topology when the preview range cannot contain the new splits.
+        // Do not commit an unusable topology when the preview range cannot contain the new splits
         settings.count = cascades.count;
         settings.split_mode = cascades.split_mode;
         settings.manual_splits = cascades.manual_splits;
@@ -475,12 +476,12 @@ bool edit_shadow_cascades(omega::ShadowCascadeSettings& cascades, uint32_t base_
         ImGui::TextDisabled("Cannot initialize manual splits for this camera range.");
     }
 
-    // Repair manual boundaries only when a real max-distance edit requires it, never on a preview-only change.
+    // Repair manual boundaries only when a real max-distance edit requires it, never on a preview-only change
     CascadePreview preview = make_cascade_preview(settings, base_resolution, range);
     if (manual && settings.max_shadow_distance != cascades.max_shadow_distance && !preview.cascades.empty() &&
         (settings.manual_splits != preview.settings.manual_splits || settings.count != preview.settings.count))
     {
-        // Redistribute using the practical scheme rather than compressing invalid splits against each other.
+        // Redistribute using the practical scheme rather than compressing invalid splits against each other
         if (reset_manual_splits(settings, base_resolution, range))
             preview = make_cascade_preview(settings, base_resolution, range);
     }
@@ -500,8 +501,8 @@ bool edit_shadow_cascades(omega::ShadowCascadeSettings& cascades, uint32_t base_
         ImGui::BeginDisabled(!valid_depth_range(range, settings.max_shadow_distance));
 
         if (omega_editor::widgets::reset_button_right("##ResetPracticalSplits",
-                                        "Initialize manual splits using the current practical lambda "
-                                        "and depth range."))
+                                                      "Initialize manual splits using the current practical lambda "
+                                                      "and depth range."))
         {
             if (reset_manual_splits(settings, base_resolution, range))
             {

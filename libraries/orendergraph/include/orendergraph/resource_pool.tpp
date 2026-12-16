@@ -4,14 +4,12 @@
 namespace orendergraph
 {
 
-template <typename T>
-ResourcePool<T>::~ResourcePool()
+template <typename T> ResourcePool<T>::~ResourcePool()
 {
     reset();
 }
 
-template <typename T> 
-void ResourcePool<T>::reset()
+template <typename T> void ResourcePool<T>::reset()
 {
     for (auto& slot : m_slots)
     {
@@ -24,8 +22,7 @@ void ResourcePool<T>::reset()
     m_slots.clear();
 }
 
-template <typename T>
-typename ResourceHandle<T> ResourcePool<T>::add_slot(T* resource, bool is_imported)
+template <typename T> typename ResourceHandle<T> ResourcePool<T>::add_slot(T* resource, bool is_imported)
 {
     uint32_t assigned_id = static_cast<uint32_t>(m_slots.size());
     m_slots.push_back({resource, is_imported});
@@ -36,8 +33,7 @@ typename ResourceHandle<T> ResourcePool<T>::add_slot(T* resource, bool is_import
     return handle;
 }
 
-template <typename T>
-bool ResourcePool<T>::remove_slot(ResourceHandle<T> handle)
+template <typename T> bool ResourcePool<T>::remove_slot(ResourceHandle<T> handle)
 {
     if (!handle.is_valid() || handle.id >= m_slots.size())
         return false;
@@ -57,8 +53,7 @@ bool ResourcePool<T>::remove_slot(ResourceHandle<T> handle)
     return true;
 }
 
-template <typename T>
-bool ResourcePool<T>::replace_resource(typename ResourceHandle<T> handle, T* new_resource)
+template <typename T> bool ResourcePool<T>::replace_resource(typename ResourceHandle<T> handle, T* new_resource)
 {
     if (!handle.is_valid())
         return false;
@@ -76,26 +71,22 @@ bool ResourcePool<T>::replace_resource(typename ResourceHandle<T> handle, T* new
     return true;
 }
 
-template <typename T>
-typename ResourcePool<T>::ResourceSlot& ResourcePool<T>::slot(uint32_t resource_id)
+template <typename T> typename ResourcePool<T>::ResourceSlot& ResourcePool<T>::slot(uint32_t resource_id)
 {
     return m_slots.at(resource_id);
 }
 
-template <typename T>
-const typename ResourcePool<T>::ResourceSlot& ResourcePool<T>::slot(uint32_t resource_id) const
+template <typename T> const typename ResourcePool<T>::ResourceSlot& ResourcePool<T>::slot(uint32_t resource_id) const
 {
     return m_slots.at(resource_id);
 }
 
-template <typename T>
-uint32_t ResourcePool<T>::slot_count()
+template <typename T> uint32_t ResourcePool<T>::slot_count()
 {
     return static_cast<uint32_t>(m_slots.size());
 }
 
-template <typename T>
-typename ResourcePool<T>::StateType ResourcePool<T>::get_current_state(uint32_t id) const
+template <typename T> typename ResourcePool<T>::StateType ResourcePool<T>::get_current_state(uint32_t id) const
 {
     return m_slots[id].current_state;
 }

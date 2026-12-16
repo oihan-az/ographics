@@ -18,7 +18,8 @@ namespace omega
 
 class StagingBudgetDeferred : public std::runtime_error
 {
-  public: using std::runtime_error::runtime_error;
+  public:
+    using std::runtime_error::runtime_error;
 };
 
 class GpuUploadManager
@@ -36,19 +37,21 @@ class GpuUploadManager
         ogfx::CommandBuffer& commands;
         AssetUsageContext& usage;
         StagingSlice stage(std::span<const std::byte> bytes, uint64_t alignment = 4);
-        void copy_buffer(std::span<const std::byte> bytes, ogfx::Buffer& destination, uint64_t offset, const ogfx::MemoryBarrierInfo& barrier);
+        void copy_buffer(std::span<const std::byte> bytes, ogfx::Buffer& destination, uint64_t offset,
+                         const ogfx::MemoryBarrierInfo& barrier);
 
       private:
         friend class GpuUploadManager;
         Batch(GpuUploadManager& owner, ogfx::CommandBuffer& cmd, AssetUsageContext& ctx)
-            : commands(cmd), usage(ctx), m_owner(owner) {}
+            : commands(cmd), usage(ctx), m_owner(owner)
+        {
+        }
 
         GpuUploadManager& m_owner;
     };
 
-    GpuUploadManager(const ogfx::PhysicalDevice&, ogfx::Device&, GpuSubmissionTracker&,
-                     uint32_t contexts = 8, uint64_t page_size = 8ull * 1024 * 1024,
-                     uint64_t staging_limit = 256ull  * 1024 * 1024);
+    GpuUploadManager(const ogfx::PhysicalDevice&, ogfx::Device&, GpuSubmissionTracker&, uint32_t contexts = 8,
+                     uint64_t page_size = 8ull * 1024 * 1024, uint64_t staging_limit = 256ull * 1024 * 1024);
     ~GpuUploadManager();
 
     // Opens a new batch and its first recording
@@ -109,4 +112,4 @@ class GpuUploadManager
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_GPU_UPLOAD_MANAGER_HPP
+#endif // OMEGA_GRAPHICS_ASSET_GPU_UPLOAD_MANAGER_HPP

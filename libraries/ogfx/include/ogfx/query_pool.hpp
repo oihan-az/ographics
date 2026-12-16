@@ -44,14 +44,8 @@ class QueryPool
 
     bool read(const QueryPoolReadInfo& info) const;
 
-    QueryType type() const
-    {
-        return m_desc.type;
-    }
-    uint32_t query_count() const
-    {
-        return m_desc.query_count;
-    }
+    QueryType type() const { return m_desc.type; }
+    uint32_t query_count() const { return m_desc.query_count; }
 
   private:
     friend class vulkan::VulkanAccess;

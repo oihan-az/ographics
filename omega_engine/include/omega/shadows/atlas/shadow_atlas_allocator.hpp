@@ -1,4 +1,3 @@
-
 #ifndef OMEGA_SHADOW_ATLAS_ALLOCATOR_HPP
 #define OMEGA_SHADOW_ATLAS_ALLOCATOR_HPP
 
@@ -33,7 +32,7 @@ class ShadowAtlasPageAllocator
     uint32_t resolution() const { return m_resolution; }
     uint32_t allocation_count() const { return m_allocation_count; }
 
-    uint64_t used_area() const { return m_used_area;}
+    uint64_t used_area() const { return m_used_area; }
     uint64_t free_area() const;
 
     uint32_t largest_free_tile() const;

@@ -21,4 +21,4 @@ ogfx::VertexInputStateDesc standard_vertex_layout();
 
 } // namespace omega
 
-#endif
+#endif // OMEGA_VERTEX_HPP

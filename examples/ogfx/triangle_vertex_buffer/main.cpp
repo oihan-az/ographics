@@ -30,12 +30,9 @@ struct Vertex
     float color[3];
 };
 
-const std::vector<Vertex> vertices =
-{
-    {{ 0.0f, -0.5f, 0.0f }, { 1.0f, 0.0f, 0.0f }},
-    {{ 0.5f,  0.5f, 0.0f }, { 0.0f, 1.0f, 0.0f }},
-    {{-0.5f,  0.5f, 0.0f }, { 0.0f, 0.0f, 1.0f }}
-};
+const std::vector<Vertex> vertices = {{{0.0f, -0.5f, 0.0f}, {1.0f, 0.0f, 0.0f}},
+                                      {{0.5f, 0.5f, 0.0f}, {0.0f, 1.0f, 0.0f}},
+                                      {{-0.5f, 0.5f, 0.0f}, {0.0f, 0.0f, 1.0f}}};
 
 std::vector<uint8_t> load_shader(const std::filesystem::path& path)
 {
@@ -99,14 +96,8 @@ int main()
 
     ogfx::Device device(physicalDevice, deviceDesc, &surface);
 
-
-
-
     ogfx::PipelineLayoutDesc pipeline_layout_desc{};
     ogfx::PipelineLayout pipeline_layout(device, pipeline_layout_desc);
-
-
-
 
     ogfx::BufferDesc vertex_buffer_desc;
     vertex_buffer_desc.size = sizeof(Vertex) * vertices.size();
@@ -123,9 +114,6 @@ int main()
     write_info.size = vertex_buffer_desc.size;
 
     vertex_buffer.write(write_info);
-
-
-
 
     const std::filesystem::path shader_dir = "shaders/";
     const std::filesystem::path vertex_shader_path = shader_dir / ("vertex_buffer.vert." OGRAPHICS_SHADER_FORMAT);
@@ -147,8 +135,6 @@ int main()
     ogfx::Shader vertex_shader(device, vertex_shader_desc);
     ogfx::Shader fragment_shader(device, fragment_shader_desc);
 
-
-
     ogfx::SwapchainDesc swapchainDesc;
     swapchainDesc.width = window.width();
     swapchainDesc.height = window.height();
@@ -157,8 +143,6 @@ int main()
     swapchainDesc.image_count = 3;
 
     ogfx::Swapchain swapchain(physicalDevice, device, surface, swapchainDesc);
-
-
 
     // Render pass
     ogfx::RenderPassAttachmentDesc color_attachment;
@@ -172,9 +156,6 @@ int main()
     renderPassDesc.attachments.push_back(color_attachment);
 
     ogfx::RenderPass renderPass(device, renderPassDesc);
-
-
-
 
     // Framebuffers
     std::vector<ogfx::Framebuffer> framebuffers;
@@ -191,9 +172,6 @@ int main()
 
         framebuffers.emplace_back(device, framebuffer_desc);
     }
-
-
-
 
     // Graphics pipeline
     ogfx::GraphicsPipelineDesc graphicsPipelineDesc;
@@ -273,9 +251,6 @@ int main()
     graphicsPipelineDesc.color_blend.attachments = {colorBlendAttachment};
 
     ogfx::GraphicsPipeline graphicsPipeline(device, graphicsPipelineDesc);
-
-
-
 
     // Command pool
     ogfx::Queue& graphicsQueue = device.queue(ogfx::QueueType::Graphics);

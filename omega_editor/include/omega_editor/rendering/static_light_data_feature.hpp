@@ -24,8 +24,7 @@ struct ResourceSetContext;
 namespace omega_editor
 {
 
-template <typename T>
-struct StaticLight
+template <typename T> struct StaticLight
 {
     T light{};
     omega::Matrix4 m2w{1.0f};
@@ -45,15 +44,9 @@ class StaticLightDataFeature : public orenderer::IRenderFeature, public omega::I
 
     void build(orenderer::RenderFeatureContext& ctx) override;
 
-    orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>* node() const
-    {
-        return m_node;
-    }
+    orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>* node() const { return m_node; }
 
-    const ogfx::ResourceSetLayoutDesc& resource_set_layout_desc() const override
-    {
-        return m_resource_set_layout_desc;
-    }
+    const ogfx::ResourceSetLayoutDesc& resource_set_layout_desc() const override { return m_resource_set_layout_desc; }
 
     ogfx::ResourceSet* resource_set(uint32_t frame_index) const override;
 

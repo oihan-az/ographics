@@ -106,7 +106,7 @@ struct AccelerationStructureAABBGeometry
     uint32_t primitive_count = 1;
 };
 
-struct AccelerationStructureInstanceDesc    
+struct AccelerationStructureInstanceDesc
 {
     ResourceHandle<ogfx::BLAS> blas;
 

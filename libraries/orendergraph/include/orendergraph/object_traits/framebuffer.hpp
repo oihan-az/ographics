@@ -12,12 +12,11 @@
 namespace orendergraph
 {
 
-template <> 
-struct ObjectTraits<ogfx::Framebuffer>
+template <> struct ObjectTraits<ogfx::Framebuffer>
 {
     using DescType = ogfx::FramebufferDesc;
 
-    static std::unique_ptr<ogfx::Framebuffer> create(const ogfx::PhysicalDevice&, const ogfx::Device& device, 
+    static std::unique_ptr<ogfx::Framebuffer> create(const ogfx::PhysicalDevice&, const ogfx::Device& device,
                                                      const DescType& desc)
     {
         return std::make_unique<ogfx::Framebuffer>(device, desc);
@@ -25,11 +24,8 @@ struct ObjectTraits<ogfx::Framebuffer>
 
     static bool matches(const DescType& lhs, const DescType& rhs)
     {
-        return lhs.render_pass == rhs.render_pass &&
-               lhs.attachments == rhs.attachments &&
-               lhs.width == rhs.width &&
-               lhs.height == rhs.height &&
-               lhs.layers == rhs.layers;
+        return lhs.render_pass == rhs.render_pass && lhs.attachments == rhs.attachments && lhs.width == rhs.width &&
+               lhs.height == rhs.height && lhs.layers == rhs.layers;
     }
 };
 

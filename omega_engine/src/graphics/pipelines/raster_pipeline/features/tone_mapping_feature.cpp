@@ -118,8 +118,7 @@ void ToneMappingFeature::create_resources(orendergraph::RenderGraph& rg)
 
 void ToneMappingFeature::add_node(orendergraph::RenderGraph& rg)
 {
-    m_tone_mapping_node = rg.add_node<orendergraph::ComputeContext>
-    (
+    m_tone_mapping_node = rg.add_node<orendergraph::ComputeContext>(
         "Tone Mapping",
         [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
         {
@@ -127,7 +126,9 @@ void ToneMappingFeature::add_node(orendergraph::RenderGraph& rg)
             rg.read(m_desc.exposure_buffer, {ogfx::AccessFlags::ShaderRead, ogfx::PipelineStage::ComputeShader});
             rg.write(m_out_image, ogfx::ImageState::Common, {ogfx::ImageAspect::Color});
 
-            const std::filesystem::path shader_path = std::filesystem::path("shaders/") / ("post_processing/tone_mapping/tone_mapping.comp." OGRAPHICS_SHADER_FORMAT);
+            const std::filesystem::path shader_path =
+                std::filesystem::path("shaders/") /
+                ("post_processing/tone_mapping/tone_mapping.comp." OGRAPHICS_SHADER_FORMAT);
 
             ogfx::ShaderDesc shader_desc{};
             shader_desc.stage = ogfx::ShaderStage::Compute;
@@ -220,11 +221,9 @@ void ToneMappingFeature::add_node(orendergraph::RenderGraph& rg)
             desc.group_count_x = (input->width() + workgroup_size - 1) / workgroup_size;
             desc.group_count_y = (input->height() + workgroup_size - 1) / workgroup_size;
             desc.group_count_z = 1;
-        }
-    );
+        });
 
-    m_tone_mapping_node->set_execute
-    (
+    m_tone_mapping_node->set_execute(
         [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
                orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
         {
@@ -251,8 +250,7 @@ void ToneMappingFeature::add_node(orendergraph::RenderGraph& rg)
             cmd.set_inline_constants(constants_info);
 
             cmd.dispatch({desc.group_count_x, desc.group_count_y, desc.group_count_z});
-        }
-    );
+        });
 }
 
 void ToneMappingFeature::on_swapchain_recreated(orenderer::RenderFeatureContext& ctx)
@@ -282,7 +280,7 @@ void ToneMappingFeature::on_swapchain_recreated(orenderer::RenderFeatureContext&
     compute_desc.resource_writes_desc[0] = write_desc;
     compute_ctx.update_resource_set(rg, write_desc);
 
-    // Update dispatch dimensions.
+    // Update dispatch dimensions
     const ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
     compute_desc.group_count_x = (swapchain.width() + workgroup_size - 1) / workgroup_size;
     compute_desc.group_count_y = (swapchain.height() + workgroup_size - 1) / workgroup_size;

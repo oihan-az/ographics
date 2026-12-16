@@ -26,8 +26,7 @@ const PhysicalDeviceDesc& PhysicalDevice::desc() const
 {
     const auto format_version = [](uint32_t version)
     {
-        return std::to_string(VK_VERSION_MAJOR(version)) + "." + 
-               std::to_string(VK_VERSION_MINOR(version)) + "." +
+        return std::to_string(VK_VERSION_MAJOR(version)) + "." + std::to_string(VK_VERSION_MINOR(version)) + "." +
                std::to_string(VK_VERSION_PATCH(version));
     };
 
@@ -58,8 +57,7 @@ const PhysicalDeviceDesc& PhysicalDevice::desc() const
 
     OGFX_LOG("Physical device:");
     OGFX_LOG("  Name: " + m_desc.name);
-    OGFX_LOG("  Vendor: " + vendor_name(m_desc.vendor_id) + 
-             " (0x" + format_hex(m_desc.vendor_id) + ")");
+    OGFX_LOG("  Vendor: " + vendor_name(m_desc.vendor_id) + " (0x" + format_hex(m_desc.vendor_id) + ")");
     OGFX_LOG("  Device ID: 0x" + format_hex(m_desc.device_id));
     OGFX_LOG("  API Version: " + format_version(m_desc.api_version));
     OGFX_LOG("  Driver Version: " + format_version(m_desc.driver_version));
@@ -118,8 +116,9 @@ QueueFamilyIndices PhysicalDevice::FindQueueFamilies(const Surface* surface) con
         if (surface != nullptr)
         {
             VkBool32 present_support = VK_FALSE;
-            
-            vkGetPhysicalDeviceSurfaceSupportKHR(m_impl->m_physical_device, i, vulkan::VulkanAccess::surface(*surface), &present_support);
+
+            vkGetPhysicalDeviceSurfaceSupportKHR(m_impl->m_physical_device, i, vulkan::VulkanAccess::surface(*surface),
+                                                 &present_support);
 
             if (present_support && !indices.present_family.has_value())
             {

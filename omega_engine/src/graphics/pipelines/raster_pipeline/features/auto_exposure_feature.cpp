@@ -1,4 +1,3 @@
-
 #include <omega/graphics/pipelines/raster_pipeline/features/auto_exposure_feature.hpp>
 
 #include <orenderer/render_feature_context.hpp>
@@ -58,10 +57,7 @@ struct ExposureConstants
 
 } // namespace
 
-AutoExposureFeature::AutoExposureFeature(const AutoExposureFeatureDesc& desc)
-    : m_desc(desc)
-{
-}
+AutoExposureFeature::AutoExposureFeature(const AutoExposureFeatureDesc& desc) : m_desc(desc) {}
 
 void AutoExposureFeature::build(orenderer::RenderFeatureContext& ctx)
 {
@@ -100,16 +96,16 @@ void AutoExposureFeature::create_resources(orendergraph::RenderGraph& rg)
 
 void AutoExposureFeature::add_histogram_node(orendergraph::RenderGraph& rg)
 {
-    m_histogram_node = rg.add_node<orendergraph::ComputeContext>
-    (
+    m_histogram_node = rg.add_node<orendergraph::ComputeContext>(
         "Luminance Histogram",
-        [this](orendergraph::RenderGraph& rg,
-               orendergraph::ComputeContext::Desc& desc)
+        [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
         {
             rg.read(m_desc.input_image, ogfx::ImageState::ShaderRead, {ogfx::ImageAspect::Color});
             rg.write(m_histogram_buffer, {ogfx::AccessFlags::ShaderWrite, ogfx::PipelineStage::ComputeShader});
 
-            const std::filesystem::path shader_path = std::filesystem::path("shaders/") / ("post_processing/tone_mapping/luminance_histogram.comp." OGRAPHICS_SHADER_FORMAT);
+            const std::filesystem::path shader_path =
+                std::filesystem::path("shaders/") /
+                ("post_processing/tone_mapping/luminance_histogram.comp." OGRAPHICS_SHADER_FORMAT);
 
             ogfx::ShaderDesc shader_desc{};
             shader_desc.stage = ogfx::ShaderStage::Compute;
@@ -176,13 +172,10 @@ void AutoExposureFeature::add_histogram_node(orendergraph::RenderGraph& rg)
             desc.group_count_x = (input->width() + tile_size - 1) / tile_size;
             desc.group_count_y = (input->height() + tile_size - 1) / tile_size;
             desc.group_count_z = 1;
-        }
-    );
+        });
 
-    m_histogram_node->set_execute
-    (
-        [this](orendergraph::RenderGraph& rg,
-               ogfx::CommandBuffer& cmd,
+    m_histogram_node->set_execute(
+        [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
                orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
         {
             auto& ctx = node.context();
@@ -232,22 +225,22 @@ void AutoExposureFeature::add_histogram_node(orendergraph::RenderGraph& rg)
             cmd.set_inline_constants(constants_info);
 
             cmd.dispatch({desc.group_count_x, desc.group_count_y, desc.group_count_z});
-        }
-    );
+        });
 }
 
 void AutoExposureFeature::add_exposure_node(orendergraph::RenderGraph& rg)
 {
-    m_exposure_node = rg.add_node<orendergraph::ComputeContext>
-    (
+    m_exposure_node = rg.add_node<orendergraph::ComputeContext>(
         "Auto Exposure",
-        [this](orendergraph::RenderGraph& rg,
-               orendergraph::ComputeContext::Desc& desc)
+        [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
         {
             rg.read(m_histogram_buffer, {ogfx::AccessFlags::ShaderRead, ogfx::PipelineStage::ComputeShader});
-            rg.write(m_exposure_buffer, {ogfx::AccessFlags::ShaderRead | ogfx::AccessFlags::ShaderWrite, ogfx::PipelineStage::ComputeShader});
+            rg.write(m_exposure_buffer, {ogfx::AccessFlags::ShaderRead | ogfx::AccessFlags::ShaderWrite,
+                                         ogfx::PipelineStage::ComputeShader});
 
-            const std::filesystem::path shader_path = std::filesystem::path("shaders/") / ("post_processing/tone_mapping/auto_exposure.comp." OGRAPHICS_SHADER_FORMAT);
+            const std::filesystem::path shader_path =
+                std::filesystem::path("shaders/") /
+                ("post_processing/tone_mapping/auto_exposure.comp." OGRAPHICS_SHADER_FORMAT);
 
             ogfx::ShaderDesc shader_desc{};
             shader_desc.stage = ogfx::ShaderStage::Compute;
@@ -271,11 +264,7 @@ void AutoExposureFeature::add_exposure_node(orendergraph::RenderGraph& rg)
             exposure_binding.stages = ogfx::ShaderStageFlags::Compute;
 
             ogfx::ResourceSetLayoutDesc layout_desc{};
-            layout_desc.bindings =
-            {
-                histogram_binding,
-                exposure_binding
-            };
+            layout_desc.bindings = {histogram_binding, exposure_binding};
 
             desc.resource_set_layouts_desc.push_back(layout_desc);
 
@@ -309,24 +298,17 @@ void AutoExposureFeature::add_exposure_node(orendergraph::RenderGraph& rg)
 
             orendergraph::ResourceWriteDesc write_desc{};
             write_desc.resource_set_idx = 0;
-            write_desc.write_info.buffers =
-            {
-                histogram_buffer_binding,
-                exposure_buffer_binding
-            };
+            write_desc.write_info.buffers = {histogram_buffer_binding, exposure_buffer_binding};
 
             desc.resource_writes_desc.push_back(write_desc);
 
             desc.group_count_x = 1;
             desc.group_count_y = 1;
             desc.group_count_z = 1;
-        }
-    );
+        });
 
-    m_exposure_node->set_execute
-    (
-        [this](orendergraph::RenderGraph& rg,
-               ogfx::CommandBuffer& cmd,
+    m_exposure_node->set_execute(
+        [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
                orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
         {
             auto& ctx = node.context();
@@ -340,24 +322,21 @@ void AutoExposureFeature::add_exposure_node(orendergraph::RenderGraph& rg)
 
             cmd.bind_resource_set(bind_info);
 
-            const ExposureConstants constants
-            {
-                m_desc.min_log_luminance,
-                m_desc.max_log_luminance,
-                m_desc.low_percentile,
-                m_desc.high_percentile,
+            const ExposureConstants constants{m_desc.min_log_luminance,
+                                              m_desc.max_log_luminance,
+                                              m_desc.low_percentile,
+                                              m_desc.high_percentile,
 
-                m_desc.highlight_weight,
+                                              m_desc.highlight_weight,
 
-                m_desc.middle_gray,
-                m_desc.min_exposure,
-                m_desc.max_exposure,
-                m_delta_time,
+                                              m_desc.middle_gray,
+                                              m_desc.min_exposure,
+                                              m_desc.max_exposure,
+                                              m_delta_time,
 
-                m_desc.speed_up,
-                m_desc.speed_down,
-                m_has_exposure_history ? 1u : 0u
-            };
+                                              m_desc.speed_up,
+                                              m_desc.speed_down,
+                                              m_has_exposure_history ? 1u : 0u};
 
             ogfx::InlineConstantsInfo constants_info{};
             constants_info.layout = ctx.pipeline_layout;
@@ -371,8 +350,7 @@ void AutoExposureFeature::add_exposure_node(orendergraph::RenderGraph& rg)
             cmd.dispatch({desc.group_count_x, desc.group_count_y, desc.group_count_z});
 
             m_has_exposure_history = true;
-        }
-    );
+        });
 }
 
 void AutoExposureFeature::on_swapchain_recreated(orenderer::RenderFeatureContext& ctx)

@@ -12,8 +12,7 @@
 namespace orendergraph
 {
 
-template <> 
-struct NodePreExecute<RasterContext>
+template <> struct NodePreExecute<RasterContext>
 {
     static void execute(RenderGraph&, ogfx::CommandBuffer& cmd, RenderGraphNode<RasterContext>& node)
     {
@@ -36,8 +35,7 @@ struct NodePreExecute<RasterContext>
     }
 };
 
-template <> 
-struct NodePostExecute<RasterContext>
+template <> struct NodePostExecute<RasterContext>
 {
     static void execute(RenderGraph& rg, ogfx::CommandBuffer& cmd, RenderGraphNode<RasterContext>& node)
     {

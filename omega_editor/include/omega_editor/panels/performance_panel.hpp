@@ -28,9 +28,8 @@ namespace omega_editor
 class PerformancePanel : public PanelContent
 {
   public:
-    PerformancePanel(const omega::PerformanceSystem& performance, 
-                     const orenderer::Renderer& renderer, const omega::GpuMemoryMonitor& gpu_memory_monitor,
-                     const omega::GraphicsAssetSystem& assets);
+    PerformancePanel(const omega::PerformanceSystem& performance, const orenderer::Renderer& renderer,
+                     const omega::GpuMemoryMonitor& gpu_memory_monitor, const omega::GraphicsAssetSystem& assets);
 
     const char* title() const override;
     void render() override;

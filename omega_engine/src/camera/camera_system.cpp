@@ -10,14 +10,13 @@
 namespace omega
 {
 
-CameraSystem::CameraSystem(EventSystem& events, ComponentSystem& components, 
-                           HierarchySystem& hierarchy, EntitySystem& entities,
-                           TransformSystem& transforms)
+CameraSystem::CameraSystem(EventSystem& events, ComponentSystem& components, HierarchySystem& hierarchy,
+                           EntitySystem& entities, TransformSystem& transforms)
     : m_events(events), m_components(components), m_hierarchy(hierarchy), m_entities(entities), m_transforms(transforms)
 {
 }
 
-void CameraSystem::update() 
+void CameraSystem::update()
 {
     // Process camera component events
     const auto& perspective_events = m_events.get_queue<ComponentEvent<PerspectiveCamera>>().get_events();

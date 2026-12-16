@@ -57,7 +57,6 @@ ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon, 
     // =========================================================
     // Component header
     // =========================================================
-
     if (ImGui::Button("##Header", ImVec2(header_width, height)))
     {
         result.opened = !result.opened;
@@ -65,7 +64,7 @@ ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon, 
         storage->SetBool(open_id, result.opened);
     }
 
-    // Draw custom header content over the button.
+    // Draw custom header content over the button
     if (ImGui::IsItemVisible())
     {
         ImDrawList* draw_list = ImGui::GetWindowDrawList();
@@ -109,7 +108,6 @@ ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon, 
     // =========================================================
     // Remove button
     // =========================================================
-
     ImGui::SameLine(0.0f, spacing);
 
     result.remove_requested = ImGui::Button("##Remove", ImVec2(remove_width, height));
@@ -128,9 +126,9 @@ ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon, 
 
         const float close_size = std::min(disclosure_size, remove_width);
 
-        const ImU32 color = ImGui::GetColorU32(remove_hovered || remove_active 
-                            ? ImVec4(0.85f, 0.35f, 0.35f, 1.0f)
-                            : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        const ImU32 color =
+            ImGui::GetColorU32(remove_hovered || remove_active ? ImVec4(0.85f, 0.35f, 0.35f, 1.0f)
+                                                               : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
 
         draw_list->PushClipRect(min, max, true);
 

@@ -29,25 +29,13 @@ template <typename T> class AssetSource
     {
     }
 
-    explicit operator bool() const
-    {
-        return static_cast<bool>(m_loader);
-    }
+    explicit operator bool() const { return static_cast<bool>(m_loader); }
 
-    T operator()() const
-    {
-        return m_loader();
-    }
+    T operator()() const { return m_loader(); }
 
-    bool supports_ranges() const
-    {
-        return static_cast<bool>(m_ranges);
-    }
+    bool supports_ranges() const { return static_cast<bool>(m_ranges); }
 
-    std::shared_ptr<const AssetRangeSource> ranges() const
-    {
-        return m_ranges;
-    }
+    std::shared_ptr<const AssetRangeSource> ranges() const { return m_ranges; }
 
   private:
     Loader m_loader;
@@ -55,8 +43,7 @@ template <typename T> class AssetSource
     std::shared_ptr<const AssetRangeSource> m_ranges;
 };
 
-template <typename M, typename P> 
-void validate_asset_source(const M& metadata, const AssetSource<P>& source)
+template <typename M, typename P> void validate_asset_source(const M& metadata, const AssetSource<P>& source)
 {
     if (!source.supports_ranges())
         return;
@@ -80,4 +67,4 @@ void validate_asset_source(const M& metadata, const AssetSource<P>& source)
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_SOURCE_HPP
+#endif // OMEGA_GRAPHICS_ASSET_SOURCE_HPP

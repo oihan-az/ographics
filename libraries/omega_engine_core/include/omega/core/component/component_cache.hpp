@@ -10,8 +10,7 @@
 namespace omega
 {
 
-template <typename T, typename TData> 
-class ComponentCache
+template <typename T, typename TData> class ComponentCache
 {
   public:
     void clear();

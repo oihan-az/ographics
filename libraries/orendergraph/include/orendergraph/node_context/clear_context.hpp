@@ -25,4 +25,4 @@ struct ClearContext
 
 } // namespace orendergraph
 
-#endif
+#endif // ORENDERGRAPH_CLEAR_CONTEXT_HPP

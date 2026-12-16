@@ -20,10 +20,7 @@ struct ShadowViewRange
     uint32_t first = std::numeric_limits<uint32_t>::max();
     uint32_t count = 0;
 
-    bool is_valid() const
-    {
-        return first != std::numeric_limits<uint32_t>::max() && count > 0;
-    }
+    bool is_valid() const { return first != std::numeric_limits<uint32_t>::max() && count > 0; }
 
     bool operator==(const ShadowViewRange&) const = default;
 };
@@ -57,7 +54,7 @@ class ShadowViewRangeTable
     bool release(ShadowMapType type, Entity light);
 
     uint32_t capacity() const { return m_ranges.capacity(); }
-    uint32_t used() const { return m_ranges.capacity() - m_ranges.available();}
+    uint32_t used() const { return m_ranges.capacity() - m_ranges.available(); }
 
   private:
     bool allocate_block(uint32_t count, uint32_t& offset);

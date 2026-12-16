@@ -51,8 +51,8 @@ void CommandBuffer::copy_buffer_to_buffer(const BufferToBufferCopyInfo& info)
     copy_region.dstOffset = info.dst_offset;
     copy_region.size = info.size;
 
-    vkCmdCopyBuffer(m_impl->m_command_buffer, vulkan::VulkanAccess::buffer(*info.src_buffer), vulkan::VulkanAccess::buffer(*info.dst_buffer), 1,
-                    &copy_region);
+    vkCmdCopyBuffer(m_impl->m_command_buffer, vulkan::VulkanAccess::buffer(*info.src_buffer),
+                    vulkan::VulkanAccess::buffer(*info.dst_buffer), 1, &copy_region);
 
     OGFX_LOG("Recorded Vulkan buffer-to-buffer copy:");
     OGFX_LOG("  Source offset: " + std::to_string(info.src_offset));
@@ -80,7 +80,10 @@ void CommandBuffer::copy_buffer_to_image(const BufferToImageCopyInfo& info)
     const uint32_t mip_height = std::max(1u, info.image->height() >> info.mip_level);
     const uint32_t mip_depth = std::max(1u, info.image->depth() >> info.mip_level);
 
-    const auto within_bounds = [](int32_t offset, uint32_t extent, uint32_t limit) { return offset >= 0 && static_cast<uint64_t>(offset) + extent <= limit; };
+    const auto within_bounds = [](int32_t offset, uint32_t extent, uint32_t limit)
+    {
+        return offset >= 0 && static_cast<uint64_t>(offset) + extent <= limit;
+    };
     if (!within_bounds(info.image_offset_x, info.width, mip_width) ||
         !within_bounds(info.image_offset_y, info.height, mip_height) ||
         !within_bounds(info.image_offset_z, info.depth, mip_depth))
@@ -102,8 +105,9 @@ void CommandBuffer::copy_buffer_to_image(const BufferToImageCopyInfo& info)
     copy_region.imageOffset = {info.image_offset_x, info.image_offset_y, info.image_offset_z};
     copy_region.imageExtent = {info.width, info.height, info.depth};
 
-    vkCmdCopyBufferToImage(m_impl->m_command_buffer, vulkan::VulkanAccess::buffer(*info.buffer), vulkan::VulkanAccess::image(*info.image),
-                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy_region);
+    vkCmdCopyBufferToImage(m_impl->m_command_buffer, vulkan::VulkanAccess::buffer(*info.buffer),
+                           vulkan::VulkanAccess::image(*info.image), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+                           &copy_region);
 
     OGFX_LOG("Recorded Vulkan buffer-to-image copy:");
     OGFX_LOG("  Buffer offset: " + std::to_string(info.buffer_offset));
@@ -112,7 +116,8 @@ void CommandBuffer::copy_buffer_to_image(const BufferToImageCopyInfo& info)
     OGFX_LOG("  Mip level: " + std::to_string(info.mip_level));
     OGFX_LOG("  Base array layer: " + std::to_string(info.base_array_layer));
     OGFX_LOG("  Array layer count: " + std::to_string(info.array_layer_count));
-    OGFX_LOG("  Extent: " + std::to_string(info.width) + "x" + std::to_string(info.height) + "x" + std::to_string(info.depth));
+    OGFX_LOG("  Extent: " + std::to_string(info.width) + "x" + std::to_string(info.height) + "x" +
+             std::to_string(info.depth));
     OGFX_LOG("  Aspect: " + to_string_bitmask(info.aspect));
 }
 
@@ -172,8 +177,9 @@ void CommandBuffer::copy_image_to_image(const ImageToImageCopyInfo& info)
 
     copy_region.extent = {info.width, info.height, info.depth};
 
-    vkCmdCopyImage(m_impl->m_command_buffer, vulkan::VulkanAccess::image(*info.src_image), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                   vulkan::VulkanAccess::image(*info.dst_image), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy_region);
+    vkCmdCopyImage(m_impl->m_command_buffer, vulkan::VulkanAccess::image(*info.src_image),
+                   VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, vulkan::VulkanAccess::image(*info.dst_image),
+                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy_region);
 
     OGFX_LOG("Recorded Vulkan image-to-image copy:");
     OGFX_LOG("  Src Mip level: " + std::to_string(info.src_mip_level) +
@@ -183,7 +189,8 @@ void CommandBuffer::copy_image_to_image(const ImageToImageCopyInfo& info)
              ", Dst Base Layer: " + std::to_string(info.dst_base_array_layer));
     OGFX_LOG("  Dst Aspect: " + to_string_bitmask(info.dst_aspect));
     OGFX_LOG("  Layer count:   " + std::to_string(info.array_layer_count));
-    OGFX_LOG("  Extent:        " + std::to_string(info.width) + "x" + std::to_string(info.height) + "x" + std::to_string(info.depth));
+    OGFX_LOG("  Extent:        " + std::to_string(info.width) + "x" + std::to_string(info.height) + "x" +
+             std::to_string(info.depth));
 }
 
 void CommandBuffer::blit_image(const ImageBlitInfo& info)
@@ -224,7 +231,9 @@ void CommandBuffer::blit_image(const ImageBlitInfo& info)
 
     // Validate offsets and extents
     auto within_bounds = [](int32_t offset, uint32_t extent, uint32_t limit)
-    { return offset >= 0 && static_cast<uint64_t>(offset) + extent <= limit; };
+    {
+        return offset >= 0 && static_cast<uint64_t>(offset) + extent <= limit;
+    };
 
     if (!within_bounds(info.src_x, info.src_width, src_width) ||
         !within_bounds(info.src_y, info.src_height, src_height) ||
@@ -253,26 +262,26 @@ void CommandBuffer::blit_image(const ImageBlitInfo& info)
     region.dstOffsets[1] = {info.dst_x + static_cast<int32_t>(info.dst_width),
                             info.dst_y + static_cast<int32_t>(info.dst_height), static_cast<int32_t>(info.depth)};
 
-    vkCmdBlitImage(m_impl->m_command_buffer, vulkan::VulkanAccess::image(*info.src_image), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                   vulkan::VulkanAccess::image(*info.dst_image), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region,
-                   VK_FILTER_NEAREST);
+    vkCmdBlitImage(m_impl->m_command_buffer, vulkan::VulkanAccess::image(*info.src_image),
+                   VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, vulkan::VulkanAccess::image(*info.dst_image),
+                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, VK_FILTER_NEAREST);
 
     OGFX_LOG("Recorded Vulkan image-to-image blit:");
-    
+
     OGFX_LOG("  Source:");
     OGFX_LOG("    Mip level: " + std::to_string(info.src_mip_level));
     OGFX_LOG("    Base array layer: " + std::to_string(info.src_base_array_layer));
     OGFX_LOG("    Aspect: " + to_string_bitmask(info.src_aspect));
     OGFX_LOG("    Offset: (" + std::to_string(info.src_x) + ", " + std::to_string(info.src_y) + ")");
     OGFX_LOG("    Extent: " + std::to_string(info.src_width) + "x" + std::to_string(info.src_height));
-    
+
     OGFX_LOG("  Destination:");
     OGFX_LOG("    Mip level: " + std::to_string(info.dst_mip_level));
     OGFX_LOG("    Base array layer: " + std::to_string(info.dst_base_array_layer));
     OGFX_LOG("    Aspect: " + to_string_bitmask(info.dst_aspect));
     OGFX_LOG("    Offset: (" + std::to_string(info.dst_x) + ", " + std::to_string(info.dst_y) + ")");
     OGFX_LOG("    Extent: " + std::to_string(info.dst_width) + "x" + std::to_string(info.dst_height));
-    
+
     OGFX_LOG("  Depth: " + std::to_string(info.depth));
     OGFX_LOG("  Array layer count: " + std::to_string(info.array_layer_count));
 }
@@ -286,7 +295,8 @@ void CommandBuffer::clear_image(const ImageClearInfo& info)
     }
 
     if (info.mip_level_count == 0 || info.array_layer_count == 0 || info.base_mip_level >= info.image->mip_levels() ||
-        info.base_array_layer >= info.image->array_layers() || info.mip_level_count > info.image->mip_levels() - info.base_mip_level ||
+        info.base_array_layer >= info.image->array_layers() ||
+        info.mip_level_count > info.image->mip_levels() - info.base_mip_level ||
         info.array_layer_count > info.image->array_layers() - info.base_array_layer)
     {
         OGFX_LOG_ERROR("Cannot clear image: subresource range out of bounds");
@@ -306,12 +316,14 @@ void CommandBuffer::clear_image(const ImageClearInfo& info)
     range.baseArrayLayer = info.base_array_layer;
     range.layerCount = info.array_layer_count;
 
-    vkCmdClearColorImage(m_impl->m_command_buffer, vulkan::VulkanAccess::image(*info.image), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                         &color, 1, &range);
+    vkCmdClearColorImage(m_impl->m_command_buffer, vulkan::VulkanAccess::image(*info.image),
+                         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &color, 1, &range);
 
     OGFX_LOG("Recorded Vulkan image clear:");
-    OGFX_LOG("  Image extent: " + std::to_string(info.image->width()) + "x" + std::to_string(info.image->height()) + "x" + std::to_string(info.image->depth()));
-    OGFX_LOG("  Color: (" + std::to_string(info.color[0]) + ", " + std::to_string(info.color[1]) + ", " + std::to_string(info.color[2]) + ", " + std::to_string(info.color[3]) + ")");
+    OGFX_LOG("  Image extent: " + std::to_string(info.image->width()) + "x" + std::to_string(info.image->height()) +
+             "x" + std::to_string(info.image->depth()));
+    OGFX_LOG("  Color: (" + std::to_string(info.color[0]) + ", " + std::to_string(info.color[1]) + ", " +
+             std::to_string(info.color[2]) + ", " + std::to_string(info.color[3]) + ")");
     OGFX_LOG("  Base mip level: " + std::to_string(info.base_mip_level));
     OGFX_LOG("  Mip level count: " + std::to_string(info.mip_level_count));
     OGFX_LOG("  Base array layer: " + std::to_string(info.base_array_layer));

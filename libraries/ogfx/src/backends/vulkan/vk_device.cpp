@@ -14,7 +14,8 @@ namespace ogfx
 void check_device_features_support(VkPhysicalDevice physical_device, ogfx::DeviceFeature features)
 {
     const bool request_multi_draw_indirect = ogfx::has_flag(features, ogfx::DeviceFeature::MultiDrawIndirect);
-    const bool request_draw_indirect_first_instance = ogfx::has_flag(features, ogfx::DeviceFeature::DrawIndirectFirstInstance);
+    const bool request_draw_indirect_first_instance =
+        ogfx::has_flag(features, ogfx::DeviceFeature::DrawIndirectFirstInstance);
     const bool request_sampler_anisotropy = ogfx::has_flag(features, ogfx::DeviceFeature::SamplerAnisotropy);
     const bool request_ray_tracing = ogfx::has_flag(features, ogfx::DeviceFeature::RayTracing);
     const bool request_descriptor_indexing = ogfx::has_flag(features, ogfx::DeviceFeature::DescriptorIndexing);
@@ -176,7 +177,8 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
 
     // Requested features
     const bool request_multi_draw_indirect = ogfx::has_flag(desc.features, ogfx::DeviceFeature::MultiDrawIndirect);
-    const bool request_draw_indirect_first_instance = ogfx::has_flag(desc.features, ogfx::DeviceFeature::DrawIndirectFirstInstance);
+    const bool request_draw_indirect_first_instance =
+        ogfx::has_flag(desc.features, ogfx::DeviceFeature::DrawIndirectFirstInstance);
     const bool request_sampler_anisotropy = ogfx::has_flag(desc.features, ogfx::DeviceFeature::SamplerAnisotropy);
     const bool request_ray_tracing = ogfx::has_flag(desc.features, ogfx::DeviceFeature::RayTracing);
     const bool request_descriptor_indexing = ogfx::has_flag(desc.features, ogfx::DeviceFeature::DescriptorIndexing);
@@ -368,7 +370,7 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
     }
 }
 
-Device::~Device() 
+Device::~Device()
 {
     if (m_impl && m_impl->m_device != VK_NULL_HANDLE)
     {

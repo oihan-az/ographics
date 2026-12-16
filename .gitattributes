@@ -1,0 +1,35 @@
+# Automatic text detection
+* text=auto
+
+# C and C++ source files
+*.c text eol=lf
+*.cc text eol=lf
+*.cpp text eol=lf
+*.cxx text eol=lf
+
+# Headers and template implementation files
+*.h text eol=lf
+*.hh text eol=lf
+*.hpp text eol=lf
+*.hxx text eol=lf
+*.inl text eol=lf
+*.tpp text eol=lf
+
+# Build configuration
+*.cmake text eol=lf
+CMakeLists.txt text eol=lf
+CMakePresets.json text eol=lf
+
+# Shaders
+*.hlsl text eol=lf
+*.hlsli text eol=lf
+*.glsl text eol=lf
+
+# Documentation and development tools
+*.md text eol=lf
+*.py text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+
+.clang-format text eol=lf
+.clang-tidy text eol=lf

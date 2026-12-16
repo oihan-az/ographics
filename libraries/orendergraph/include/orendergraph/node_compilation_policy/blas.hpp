@@ -7,8 +7,7 @@
 namespace orendergraph
 {
 
-template <> 
-struct NodeCompile<BLASContext>
+template <> struct NodeCompile<BLASContext>
 {
     static void compile(RenderGraph& graph, BLASContext& context, const BLASContext::Desc& desc)
     {

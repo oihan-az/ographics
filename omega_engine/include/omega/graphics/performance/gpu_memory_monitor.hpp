@@ -46,15 +46,9 @@ class GpuMemoryMonitor
 
     void update(const ogfx::PhysicalDevice& physical_device);
 
-    const GpuMemoryMetrics& metrics() const
-    {
-        return m_metrics;
-    }
+    const GpuMemoryMetrics& metrics() const { return m_metrics; }
 
-    const std::deque<GpuMemoryHistorySample>& history() const
-    {
-        return m_history;
-    }
+    const std::deque<GpuMemoryHistorySample>& history() const { return m_history; }
 
   private:
     using Clock = std::chrono::steady_clock;

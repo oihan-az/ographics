@@ -8,24 +8,28 @@ class PhysicalDevice;
 class Device;
 class CommandBuffer;
 
-}
+} // namespace ogfx
 
 namespace orendergraph
 {
 
-struct EmptyResourceDesc {};
-struct EmptyResourceState {};
-struct EmptyResourceData {};
+struct EmptyResourceDesc
+{
+};
+struct EmptyResourceState
+{
+};
+struct EmptyResourceData
+{
+};
 
-template <typename T> 
-struct DefaultResourceTraits
+template <typename T> struct DefaultResourceTraits
 {
     using DescType = EmptyResourceDesc;
     using DataType = EmptyResourceState;
     using StateType = EmptyResourceData;
 
-    static T* create(const ogfx::PhysicalDevice& physical_device, const ogfx::Device& device, 
-                           DescType desc)
+    static T* create(const ogfx::PhysicalDevice& physical_device, const ogfx::Device& device, DescType desc)
     {
         return nullptr;
     }
@@ -35,17 +39,16 @@ struct DefaultResourceTraits
         // Empty
     }
 
-    static void transition(ogfx::CommandBuffer& cmd, 
-                           T* resource, 
-                           StateType old_state, StateType new_state,
+    static void transition(ogfx::CommandBuffer& cmd, T* resource, StateType old_state, StateType new_state,
                            DataType data)
     {
         // Empty
     }
 };
 
-template <typename T>
-struct ResourceTraits : DefaultResourceTraits<T> {};
+template <typename T> struct ResourceTraits : DefaultResourceTraits<T>
+{
+};
 
 } // namespace orendergraph
 

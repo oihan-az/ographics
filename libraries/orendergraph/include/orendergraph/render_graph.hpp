@@ -6,4 +6,4 @@
 #include <orendergraph/node_compilation_policy/all.hpp>
 #include <orendergraph/node_execution_policy/all.hpp>
 
-#endif
+#endif // ORENDERGRAPH_RENDER_GRAPH_HPP

@@ -1,4 +1,3 @@
-
 #include <orendergraph/node_context/blas_context.hpp>
 
 #include <orendergraph/render_graph_core.hpp>

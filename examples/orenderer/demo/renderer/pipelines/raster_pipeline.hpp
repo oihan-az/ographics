@@ -18,7 +18,7 @@ namespace ogfx
 
 class Swapchain;
 
-}
+} // namespace ogfx
 
 struct RasterPipelineDesc
 {

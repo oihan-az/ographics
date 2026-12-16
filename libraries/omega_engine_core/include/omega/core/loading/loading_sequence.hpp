@@ -29,10 +29,7 @@ class LoadingSequence
         m_stages.push_back(std::move(stage));
     }
 
-    [[nodiscard]] const std::vector<LoadingStage>& stages() const
-    {
-        return m_stages;
-    }
+    [[nodiscard]] const std::vector<LoadingStage>& stages() const { return m_stages; }
 
   private:
     std::vector<LoadingStage> m_stages;

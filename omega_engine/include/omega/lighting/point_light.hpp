@@ -4,7 +4,7 @@
 #include <omega/core/math/vector3.hpp>
 
 #include <omega/core/component/component_traits.hpp>
-#include <omega/transform/transform.hpp> 
+#include <omega/transform/transform.hpp>
 
 namespace omega
 {
@@ -16,8 +16,7 @@ struct PointLight
     float range = 10.0f;
 };
 
-template<>
-struct ComponentTraits<PointLight>
+template <> struct ComponentTraits<PointLight>
 {
     using Dependencies = TypeList<Transform>;
 };

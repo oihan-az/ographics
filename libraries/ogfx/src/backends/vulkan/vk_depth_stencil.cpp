@@ -33,5 +33,4 @@ StencilOpState from_vk_stencil_op_state(const VkStencilOpState& state)
     return desc;
 }
 
-
 } // namespace ogfx

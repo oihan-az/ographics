@@ -37,7 +37,6 @@ constexpr ImGuiTableFlags profiler_table_flags = ImGuiTableFlags_RowBg | ImGuiTa
 constexpr ImGuiTreeNodeFlags profiler_node_flags = ImGuiTreeNodeFlags_SpanAvailWidth;
 
 // Visualization color
-
 namespace VC = omega_editor::VisualizationColors;
 namespace SC = omega_editor::SemanticColors;
 
@@ -47,7 +46,6 @@ constexpr ImVec4 memory_usage_color = VC::cyan;
 constexpr ImVec4 budget_reference_color = VC::neutral;
 
 // Common visualization helpers
-
 void performance_heading(const char* label)
 {
     ImGui::Spacing();
@@ -219,7 +217,7 @@ void draw_dashed_line(ImDrawList& draw, ImVec2 from, ImVec2 to, ImU32 color, flo
 
 void fill_plot_segment(const PlotArea& plot, const ImVec2& previous, const ImVec2& current, ImU32 color)
 {
-    // Avoid antialiasing internal edges between adjacent fill segments.
+    // Avoid antialiasing internal edges between adjacent fill segments
     const ImDrawListFlags flags = plot.draw->Flags;
     plot.draw->Flags &= ~ImDrawListFlags_AntiAliasedFill;
     plot.draw->AddQuadFilled(previous, current, ImVec2(current.x, plot.max.y), ImVec2(previous.x, plot.max.y), color);
@@ -270,7 +268,9 @@ void render_history_plot(const char* id, const float* values, std::size_t count,
     const ImU32 budget_color = VC::u32(budget_reference_color, 0.85f);
 
     const auto sample_point = [&](std::size_t index)
-    { return plot.point(float(index) / x_max, std::clamp(values[index] / graph_max, 0.0f, 1.0f)); };
+    {
+        return plot.point(float(index) / x_max, std::clamp(values[index] / graph_max, 0.0f, 1.0f));
+    };
 
     plot.draw->PushClipRect(plot.min, plot.max, true);
 
@@ -280,7 +280,7 @@ void render_history_plot(const char* id, const float* values, std::size_t count,
     const float budget_fraction = frame_budget_ms / graph_max;
     draw_dashed_line(*plot.draw, plot.point(0.0f, budget_fraction), plot.point(1.0f, budget_fraction), budget_color);
 
-    // Connect actual samples without smoothing or synthesizing measurements.
+    // Connect actual samples without smoothing or synthesizing measurements
     for (std::size_t i = 1; i < count; ++i)
         plot.draw->AddLine(sample_point(i - 1), sample_point(i), curve_color, 1.8f);
 
@@ -315,7 +315,6 @@ void render_history_plot(const char* id, const float* values, std::size_t count,
 }
 
 // CPU profiling
-
 using CpuChildren = std::vector<std::vector<omega::CpuScopeId>>;
 
 void render_cpu_scope(omega::CpuScopeId id, const std::vector<omega::CpuMetric>& scopes, const CpuChildren& children,
@@ -365,7 +364,6 @@ void render_cpu_scope(omega::CpuScopeId id, const std::vector<omega::CpuMetric>&
 }
 
 // GPU profiling
-
 void render_gpu_node(const orendergraph::RenderGraphNodeTiming& node, double accumulated_ms, ImU32 feature_color)
 {
     ImGui::TableNextRow();
@@ -434,7 +432,6 @@ void render_gpu_group(const char* name, double time_ms, const std::vector<uint32
 }
 
 // GPU execution timeline
-
 constexpr float timeline_min_zoom = 1.0f;
 constexpr float timeline_max_zoom = 32.0f;
 
@@ -498,7 +495,6 @@ void render_timeline_node_tooltip(const orendergraph::RenderGraphNodeTiming& nod
 }
 
 // Memory
-
 constexpr double bytes_per_kib = 1024.0;
 constexpr double bytes_per_mib = 1024.0 * bytes_per_kib;
 constexpr double bytes_per_gib = 1024.0 * bytes_per_mib;
@@ -612,7 +608,9 @@ void render_memory_history(const char* id, const THistory& history, TUsageAt usa
     const ImU32 fill_color = VC::u32(memory_usage_color, 0.14f);
 
     const auto point = [&](std::size_t index, uint64_t bytes)
-    { return plot.point(float(index) / x_max, float(double(bytes) / graph_max)); };
+    {
+        return plot.point(float(index) / x_max, float(double(bytes) / graph_max));
+    };
 
     const auto draw_series = [&](const auto& value_at, ImU32 color, bool dashed = false)
     {
@@ -659,7 +657,7 @@ void render_memory_history(const char* id, const THistory& history, TUsageAt usa
 
     plot.draw->PushClipRect(plot.min, plot.max, true);
 
-    // Only fill contiguous, available measurements.
+    // Only fill contiguous, available measurements
     for (std::size_t i = 1; i < history.size(); ++i)
     {
         const auto previous = usage_at(history[i - 1]);
@@ -929,7 +927,7 @@ void PerformancePanel::render_cpu_metrics()
         return;
     }
 
-    // Construct the hierarchy once.
+    // Construct the hierarchy once
     CpuChildren children(scopes.size());
     std::vector<omega::CpuScopeId> roots;
 
@@ -949,7 +947,7 @@ void PerformancePanel::render_cpu_metrics()
 
     performance_heading("Scope Hierarchy");
 
-    // Leave space for the scope names when the panel is narrow.
+    // Leave space for the scope names when the panel is narrow
     const float time_width = std::min(ImGui::GetFontSize() * 6.0f, ImGui::GetContentRegionAvail().x * 0.25f);
 
     const ImGuiStyle& style = ImGui::GetStyle();
@@ -988,7 +986,7 @@ void PerformancePanel::update_gpu_history(const orenderer::RenderPipelineTimings
 
     const std::size_t pipeline_index = m_renderer.active_pipeline_index();
 
-    // Do not mix measurements from different pipelines.
+    // Do not mix measurements from different pipelines
     if (!m_gpu_pipeline_index || *m_gpu_pipeline_index != pipeline_index)
     {
         m_gpu_pipeline_index = pipeline_index;
@@ -999,7 +997,7 @@ void PerformancePanel::update_gpu_history(const orenderer::RenderPipelineTimings
         m_timeline_selected_node.reset();
     }
 
-    // Only append newly observed completed frames.
+    // Only append newly observed completed frames
     if (m_last_gpu_frame_index && timings->frame_index == *m_last_gpu_frame_index)
         return;
 
@@ -1074,7 +1072,7 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
         ImGui::EndTable();
     }
 
-    // Keep a non-zero range even if the measured duration is zero.
+    // Keep a non-zero range even if the measured duration is zero
     const double duration = std::max(timings.gpu_time_ms, 0.001);
     const double visible_duration = duration / double(m_timeline_zoom);
     const double max_offset = std::max(0.0, duration - visible_duration);
@@ -1102,7 +1100,7 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
     const double visible_end = visible_begin + visible_duration;
     const auto feature_indices = make_timeline_feature_indices(timings);
 
-    // Determine the visible rows.
+    // Determine the visible rows
     std::vector<std::size_t> visible_nodes;
     visible_nodes.reserve(nodes.size());
 
@@ -1151,7 +1149,7 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
         return timeline_left + float(fraction) * timeline_width;
     };
 
-    // Register the complete timeline as an interactive widget.
+    // Register the complete timeline as an interactive widget
     ImGui::InvisibleButton("##ExecutionTimeline", ImVec2(width, height));
 
     const bool hovered = ImGui::IsItemHovered();
@@ -1172,7 +1170,7 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
     draw->AddRectFilled(origin, ImVec2(end.x, rows_top), ImGui::GetColorU32(ImGuiCol_TableHeaderBg), rounding,
                         ImDrawFlags_RoundCornersTop);
 
-    // Time axis. Skip labels that would overlap at narrow widths.
+    // Time axis. Skip labels that would overlap at narrow widths
     const int tick_count = std::clamp(static_cast<int>(timeline_width / (font_size * 5.0f)), 1, 10);
     const float header_text_y = origin.y + (header_height - font_size) * 0.5f;
     const double tick_interval = visible_duration / double(tick_count);
@@ -1218,7 +1216,7 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
 
     std::optional<std::size_t> hovered_node;
 
-    // Render node rows.
+    // Render node rows
     for (std::size_t row = 0; row < visible_nodes.size(); ++row)
     {
         const std::size_t index = visible_nodes[row];
@@ -1242,7 +1240,7 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
 
         const bool selected = m_timeline_selected_node && *m_timeline_selected_node == node.node_index;
 
-        // Avoid drawing off-screen rows in long render graphs.
+        // Avoid drawing off-screen rows in long render graphs
         if (!ImGui::IsRectVisible(row_min, row_max))
             continue;
 
@@ -1262,13 +1260,13 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
             draw->AddRectFilled(row_min, row_max, ImGui::GetColorU32(ImGuiCol_HeaderHovered, 0.35f));
         }
 
-        // Keep the grid visible above alternating and selected backgrounds.
+        // Keep the grid visible above alternating and selected backgrounds
         for (float x : tick_positions)
             draw->AddLine(ImVec2(x, row_min.y), ImVec2(x, row_max.y), grid_color);
 
         const float text_y = y + (row_height - font_size) * 0.5f;
 
-        // Node label and feature color marker.
+        // Node label and feature color marker
         draw->PushClipRect(row_min, ImVec2(timeline_left - 3.0f, row_max.y), true);
 
         constexpr float marker_size = 6.0f;
@@ -1286,7 +1284,7 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
 
         draw->PopClipRect();
 
-        // Timestamp interval.
+        // Timestamp interval
         draw->PushClipRect(ImVec2(timeline_left, row_min.y), ImVec2(timeline_right, row_max.y), true);
 
         if (!node.executed)
@@ -1326,12 +1324,12 @@ void PerformancePanel::render_gpu_timeline(const orenderer::RenderPipelineTiming
         draw->PopClipRect();
     }
 
-    // Outline and column separators.
+    // Outline and column separators
     draw->AddLine(ImVec2(origin.x, rows_top), ImVec2(end.x, rows_top), border_color);
     draw->AddLine(ImVec2(timeline_left, origin.y), ImVec2(timeline_left, end.y), border_color);
     draw->AddRect(origin, end, border_color, rounding);
 
-    // Draw a cursor over the shared time axis.
+    // Draw a cursor over the shared time axis
     if (hovered && mouse.x >= timeline_left && mouse.x <= timeline_right)
     {
         draw->AddLine(ImVec2(mouse.x, rows_top), ImVec2(mouse.x, end.y), ImGui::GetColorU32(ImGuiCol_Text, 0.45f));
@@ -1447,7 +1445,7 @@ void PerformancePanel::render_gpu_metrics(const orenderer::RenderPipelineTimings
 
     performance_heading("Render Feature Hierarchy");
 
-    // Identify nodes that are not associated with a feature.
+    // Identify nodes that are not associated with a feature
     std::vector<bool> assigned_nodes(nodes.size(), false);
 
     for (const auto& feature : timings->features)

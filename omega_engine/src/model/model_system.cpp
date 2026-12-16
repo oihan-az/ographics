@@ -21,10 +21,9 @@
 namespace omega
 {
 
-ModelSystem::ModelSystem(EntitySystem& entities, HierarchySystem& hierarchy, ComponentSystem& components, GraphicsSystem& graphics, 
-                         ModelImporter& importer)
-    : m_entities(entities), m_hierarchy(hierarchy), m_components(components), m_graphics(graphics),
-      m_importer(importer)
+ModelSystem::ModelSystem(EntitySystem& entities, HierarchySystem& hierarchy, ComponentSystem& components,
+                         GraphicsSystem& graphics, ModelImporter& importer)
+    : m_entities(entities), m_hierarchy(hierarchy), m_components(components), m_graphics(graphics), m_importer(importer)
 {
 }
 
@@ -56,11 +55,11 @@ PreparedModel ModelSystem::prepare(ImportedModel imported)
     prepared.textures.reserve(imported.textures.size());
     for (auto& texture : imported.textures)
     {
-        prepared.textures.push_back({.metadata = describe_texture(texture.texture), .source = m_store.store(texture.texture)});
+        prepared.textures.push_back(
+            {.metadata = describe_texture(texture.texture), .source = m_store.store(texture.texture)});
 
         // Release the original CPU payload as soon as
         // the processed asset source has been created
-
         texture.texture = {};
     }
 
@@ -128,7 +127,9 @@ ModelHandle ModelSystem::register_model(PreparedModel prepared)
         }
 
         auto resolve_texture = [&](uint32_t index)
-        { return index == invalid_imported_index ? TextureHandle{} : textures.at(index); };
+        {
+            return index == invalid_imported_index ? TextureHandle{} : textures.at(index);
+        };
 
         // Register materials
         std::vector<MaterialHandle<PbrOpaqueMaterial>> materials;
@@ -158,7 +159,6 @@ ModelHandle ModelSystem::register_model(PreparedModel prepared)
         }
 
         // Register meshes
-
         model.meshes.reserve(prepared.meshes.size());
 
         for (auto& mesh : prepared.meshes)
@@ -183,7 +183,6 @@ ModelHandle ModelSystem::register_model(PreparedModel prepared)
         }
 
         // Register the loaded model
-
         uint32_t index;
 
         if (!m_free_indices.empty())
@@ -303,7 +302,6 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root, Entity parent)
         {
             m_entities.destroy_entity(*it);
         }
-
     };
 
     // Create node entities and their transforms
@@ -379,7 +377,7 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root, Entity parent)
                 renderable.material = primitive.material;
 
                 // Components are committed on the next ECS update. The
-                // model may be unloaded before that happens.
+                // model may be unloaded before that happens
                 auto& usage = m_graphics.asset_usage();
                 usage.hold_until_update(AssetId::from(renderable.mesh));
                 usage.hold_until_update(AssetId::from(renderable.material));
@@ -410,7 +408,8 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root, Entity parent)
     {
         for (uint32_t child_index : imported_model->nodes[i].children)
         {
-            if (!m_hierarchy.set_parent(node_entities[child_index], node_entities[i], HierarchyTransformMode::KeepLocal))
+            if (!m_hierarchy.set_parent(node_entities[child_index], node_entities[i],
+                                        HierarchyTransformMode::KeepLocal))
             {
                 rollback();
                 return false;

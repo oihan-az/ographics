@@ -20,8 +20,7 @@
 namespace omega_editor
 {
 
-MeshAssetsPanel::MeshAssetsPanel(const omega::GraphicsAssetSystem& assets,
-                                 EditorSelection& selection)
+MeshAssetsPanel::MeshAssetsPanel(const omega::GraphicsAssetSystem& assets, EditorSelection& selection)
     : m_assets(assets), m_selection(selection)
 {
 }
@@ -101,8 +100,7 @@ void MeshAssetsPanel::render()
             const omega::MeshHandle mesh{key.index, key.generation};
 
             widgets::begin_mesh_drag(mesh);
-        }
-    );
+        });
 
     if (result && result != selection)
     {
@@ -175,22 +173,19 @@ std::vector<widgets::AssetBrowserItem> MeshAssetsPanel::collect_assets() const
 
             item.visible = widgets::matches_asset_filter(m_filter, info, scene);
 
-            item.cells = 
-            {
-                {std::to_string(mesh.vertex_count)},
+            item.cells = {{std::to_string(mesh.vertex_count)},
 
-                {std::to_string(mesh.index_count)},
+                          {std::to_string(mesh.index_count)},
 
-                {widgets::acquisition_state(scene.gpu), widgets::acquisition_color(scene.gpu)},
+                          {widgets::acquisition_state(scene.gpu), widgets::acquisition_color(scene.gpu)},
 
-                {widgets::gpu_asset_status(info, streaming), widgets::gpu_asset_color(info)},
+                          {widgets::gpu_asset_status(info, streaming), widgets::gpu_asset_color(info)},
 
-                {widgets::cpu_asset_state(info)},
+                          {widgets::cpu_asset_state(info)},
 
-                {editor.was_requested() ? "Yes" : "No"},
+                          {editor.was_requested() ? "Yes" : "No"},
 
-                {std::to_string(info.references)}
-            };
+                          {std::to_string(info.references)}};
 
             items.push_back(std::move(item));
         });

@@ -19,4 +19,4 @@ struct TextureSubresourceMetadata
 
 } // namespace omega
 
-#endif #define OMEGA_GRAPHICS_ASSET_TEXTURE_SUBRESOURCE_METADATA_HPP
+#endif // OMEGA_GRAPHICS_ASSET_TEXTURE_SUBRESOURCE_METADATA_HPP

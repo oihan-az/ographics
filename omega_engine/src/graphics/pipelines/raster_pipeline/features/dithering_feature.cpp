@@ -95,8 +95,7 @@ void DitheringFeature::create_resources(orendergraph::RenderGraph& rg)
 
 void DitheringFeature::add_node(orendergraph::RenderGraph& rg)
 {
-    m_dithering_node = rg.add_node<orendergraph::ComputeContext>
-    (
+    m_dithering_node = rg.add_node<orendergraph::ComputeContext>(
         "Dithering",
         [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
         {
@@ -104,7 +103,9 @@ void DitheringFeature::add_node(orendergraph::RenderGraph& rg)
             rg.write(m_out_image, ogfx::ImageState::Common, {ogfx::ImageAspect::Color});
 
             // Compute shader
-            const std::filesystem::path shader_path = std::filesystem::path("shaders/") / ("post_processing/dithering/dithering.comp." OGRAPHICS_SHADER_FORMAT);
+            const std::filesystem::path shader_path =
+                std::filesystem::path("shaders/") /
+                ("post_processing/dithering/dithering.comp." OGRAPHICS_SHADER_FORMAT);
 
             ogfx::ShaderDesc shader_desc{};
             shader_desc.stage = ogfx::ShaderStage::Compute;
@@ -162,8 +163,7 @@ void DitheringFeature::add_node(orendergraph::RenderGraph& rg)
             desc.group_count_z = 1;
         });
 
-    m_dithering_node->set_execute
-    (
+    m_dithering_node->set_execute(
         [](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
            orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
         {
@@ -209,7 +209,7 @@ void DitheringFeature::on_swapchain_recreated(orenderer::RenderFeatureContext& c
     compute_desc.resource_writes_desc[0] = write_desc;
     compute_ctx.update_resource_set(rg, write_desc);
 
-    // Update dispatch dimensions.
+    // Update dispatch dimensions
     const ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
     compute_desc.group_count_x = (swapchain.width() + workgroup_size - 1) / workgroup_size;
     compute_desc.group_count_y = (swapchain.height() + workgroup_size - 1) / workgroup_size;

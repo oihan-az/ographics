@@ -29,7 +29,6 @@ bool edit_atmosphere(omega::Atmosphere& atmosphere)
     constexpr float max_radius = max_float * 0.25f;
 
     // Planet geometry
-
     ImGui::SeparatorText("Planet Geometry");
 
     if (begin_properties("PlanetProperties"))
@@ -45,7 +44,8 @@ bool edit_atmosphere(omega::Atmosphere& atmosphere)
 
         property("Atmosphere Thickness");
 
-        geometry_changed |= edit_scaled_float("##Thickness", thickness, meters_to_kilometers, 0.1f, 1.0f, max_radius, "%.3f km");
+        geometry_changed |=
+            edit_scaled_float("##Thickness", thickness, meters_to_kilometers, 0.1f, 1.0f, max_radius, "%.3f km");
 
         if (geometry_changed || atmosphere.atmosphere_radius <= atmosphere.planet_radius)
         {
@@ -68,7 +68,6 @@ bool edit_atmosphere(omega::Atmosphere& atmosphere)
     }
 
     // Atmospheric density
-
     ImGui::SeparatorText("Density");
 
     if (begin_properties("DensityProperties"))
@@ -87,7 +86,6 @@ bool edit_atmosphere(omega::Atmosphere& atmosphere)
     }
 
     // Scattering coefficients
-
     ImGui::SeparatorText("Scattering");
 
     VectorEditorOptions scattering_options{};

@@ -83,7 +83,7 @@ struct RasterContext : public PipelineContext
 
     ogfx::GraphicsPipelineDesc describe_pipeline(const Desc& desc) const;
 
-private:
+  private:
     ogfx::Framebuffer* acquire_framebuffer(RenderGraph& graph, const ogfx::FramebufferDesc& framebuffer_desc);
     void release_framebuffer_slot(RenderGraph& graph, uint32_t index);
 };

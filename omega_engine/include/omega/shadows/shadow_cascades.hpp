@@ -28,7 +28,7 @@ struct ShadowCascadeSettings
     // 0 = linear, 1 = logarithmic
     float split_lambda = 0.5f;
 
-    // Camera-space distances.
+    // Camera-space distances
     // For N cascades: N - 1 internal split distances
     std::vector<float> manual_splits;
 
@@ -66,8 +66,8 @@ struct ShadowCascadeProjection
     float half_extent = 0.0f;
 };
 
-ShadowCascadeProjection calculate_shadow_cascade_projection(const ShadowCascade& cascade, 
-                                                            const Matrix4& camera_world, const Matrix4& camera_projection,
+ShadowCascadeProjection calculate_shadow_cascade_projection(const ShadowCascade& cascade, const Matrix4& camera_world,
+                                                            const Matrix4& camera_projection,
                                                             const Quaternion& light_rotation,
                                                             float max_occluder_distance);
 

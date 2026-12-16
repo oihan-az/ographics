@@ -84,4 +84,4 @@ template <std::size_t N> bool edit_segmented(const char* id, int& selected, cons
 
 } // namespace omega_editor::widgets
 
-#endif
+#endif // OMEGA_EDITOR_SEGMENTED_CONTROL_HPP

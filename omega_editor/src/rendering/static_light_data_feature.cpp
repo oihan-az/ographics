@@ -32,7 +32,7 @@ void create_light_buffer(orendergraph::RenderGraph& rg, omega::DynamicBuffer& bu
         gpu_lights.push_back(gpu_component_data(light.light, light.m2w));
     }
 
-    // Ensure the storage buffer descriptor is valid even without lights.
+    // Ensure the storage buffer descriptor is valid even without lights
     if (gpu_lights.empty())
         gpu_lights.emplace_back();
 
@@ -68,14 +68,11 @@ orendergraph::BufferBinding buffer_binding(uint32_t binding, const omega::Dynami
 StaticLightDataFeature::StaticLightDataFeature(const StaticLightDataFeatureDesc& desc)
     : m_desc(desc), m_resource_set_layout_desc(omega::make_light_data_layout())
 {
-    m_light_counts.directional_light_count =
-        static_cast<uint32_t>(desc.directional_lights.size());
+    m_light_counts.directional_light_count = static_cast<uint32_t>(desc.directional_lights.size());
 
-    m_light_counts.point_light_count =
-        static_cast<uint32_t>(desc.point_lights.size());
+    m_light_counts.point_light_count = static_cast<uint32_t>(desc.point_lights.size());
 
-    m_light_counts.spot_light_count =
-        static_cast<uint32_t>(desc.spot_lights.size());
+    m_light_counts.spot_light_count = static_cast<uint32_t>(desc.spot_lights.size());
 }
 
 void StaticLightDataFeature::build(orenderer::RenderFeatureContext& ctx)
@@ -105,26 +102,17 @@ void StaticLightDataFeature::describe_resource_sets(orendergraph::ResourceSetCon
     orendergraph::ResourceWriteDesc write{};
     write.resource_set_idx = 0;
 
-    write.write_info.buffers =
-    {
-        buffer_binding(0, m_directional_lights),
-        buffer_binding(1, m_point_lights),
-        buffer_binding(2, m_spot_lights)
-    };
+    write.write_info.buffers = {buffer_binding(0, m_directional_lights), buffer_binding(1, m_point_lights),
+                                buffer_binding(2, m_spot_lights)};
 
     desc.resource_writes_desc.push_back(write);
 }
 
 void StaticLightDataFeature::add_node(orendergraph::RenderGraph& rg)
 {
-    m_node = rg.add_node<orendergraph::ResourceSetContext>
-    (
-        "Static Light Data",
-        [this](orendergraph::RenderGraph&, orendergraph::ResourceSetContext::Desc& desc)
-        {
-            describe_resource_sets(desc);
-        }
-    );
+    m_node = rg.add_node<orendergraph::ResourceSetContext>(
+        "Static Light Data", [this](orendergraph::RenderGraph&, orendergraph::ResourceSetContext::Desc& desc)
+        { describe_resource_sets(desc); });
 }
 
 ogfx::ResourceSet* StaticLightDataFeature::resource_set(uint32_t) const

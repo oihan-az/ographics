@@ -30,7 +30,6 @@ VkShaderStageFlagBits to_vk_shader_stage(ShaderStage stage)
 
     case ShaderStage::Intersection:
         return VK_SHADER_STAGE_INTERSECTION_BIT_KHR;
-
     }
 
     return static_cast<VkShaderStageFlagBits>(0);

@@ -52,7 +52,7 @@ class PanelSlot
 
     const PanelBounds& bounds() const;
 
-private:
+  private:
     static constexpr float splitter_hit_size = 5.0f;
 
     PanelAnchor m_anchor;

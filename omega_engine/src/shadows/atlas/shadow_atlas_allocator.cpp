@@ -1,4 +1,3 @@
-
 #include <omega/shadows/atlas/shadow_atlas_allocator.hpp>
 
 #include <algorithm>
@@ -58,7 +57,7 @@ void ShadowAtlasPageAllocator::split_node(uint32_t index)
 
     std::array<uint32_t, 4> children{};
 
-    // Top-left, top-right, bottom-left, bottom-right.
+    // Top-left, top-right, bottom-left, bottom-right
     children[0] = create_node(x, y, half, index);
     children[1] = create_node(x + half, y, half, index);
     children[2] = create_node(x, y + half, half, index);

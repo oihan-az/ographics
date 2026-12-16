@@ -26,10 +26,7 @@ struct MeshMetadata
     std::optional<MeshBounds> bounds;
 
     std::vector<uint64_t> vertex_stream_bytes;
-    size_t region_count() const
-    {
-        return vertex_stream_bytes.size() + (index_count != 0 ? 1 : 0);
-    }
+    size_t region_count() const { return vertex_stream_bytes.size() + (index_count != 0 ? 1 : 0); }
 
     uint64_t region_size(size_t region) const
     {
@@ -43,7 +40,6 @@ struct MeshMetadata
 
         throw std::out_of_range("Invalid mesh region");
     }
-
 };
 
 MeshMetadata describe_mesh(const MeshAsset&);
@@ -53,4 +49,4 @@ std::optional<ogfx::VertexInputStateDesc> position_vertex_layout(const ogfx::Ver
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_MESH_METADATA_HPP
+#endif // OMEGA_GRAPHICS_ASSET_MESH_METADATA_HPP

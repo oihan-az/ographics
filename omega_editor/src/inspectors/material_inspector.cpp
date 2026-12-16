@@ -74,9 +74,15 @@ void MaterialInspector::render(widgets::AssetBrowserKey selected)
 
     MaterialEditorContext ctx = context;
 
-    ctx.select_material = [&](const widgets::AssetBrowserKey& key) { material_navigation = key; };
+    ctx.select_material = [&](const widgets::AssetBrowserKey& key)
+    {
+        material_navigation = key;
+    };
 
-    ctx.select_texture = [&](omega::TextureHandle handle) { texture_navigation = handle; };
+    ctx.select_texture = [&](omega::TextureHandle handle)
+    {
+        texture_navigation = handle;
+    };
 
     editor->edit(selected, m_materials, ctx);
 

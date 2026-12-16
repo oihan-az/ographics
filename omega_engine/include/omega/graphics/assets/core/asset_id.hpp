@@ -16,8 +16,7 @@ struct AssetId
     uint32_t generation = 0;
     bool operator==(const AssetId&) const = default;
 
-    template <typename H>
-    static AssetId from(H handle) { return {typeid(H), handle.index, handle.generation}; }
+    template <typename H> static AssetId from(H handle) { return {typeid(H), handle.index, handle.generation}; }
 };
 
 struct AssetIdHash
@@ -30,4 +29,4 @@ struct AssetIdHash
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_ID_HPP
+#endif // OMEGA_GRAPHICS_ASSET_ID_HPP

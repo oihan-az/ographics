@@ -21,4 +21,4 @@ struct ResourceAllocator::Impl
 
 } // namespace ogfx
 
-#endif
+#endif // OGFX_VK_RESOURCE_ALLOCATOR_HPP

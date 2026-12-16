@@ -22,7 +22,8 @@ struct Frustum
     std::array<Vector3, 8> corners{};
 };
 
-Frustum calculate_frustum(const Matrix4& camera_world, const Matrix4& camera_view_projection, float near_distance, float far_distance);
+Frustum calculate_frustum(const Matrix4& camera_world, const Matrix4& camera_view_projection, float near_distance,
+                          float far_distance);
 
 } // namespace omega
 

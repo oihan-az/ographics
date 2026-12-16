@@ -20,10 +20,14 @@ InspectorPanel::InspectorPanel(const EditorSelection& selection, const omega::En
                                EntityInspector& entity_inspector, EditorCameraInspector& camera_inspector,
                                MeshInspector& mesh_inspector, TextureInspector& texture_inspector,
                                MaterialInspector& material_inspector, ModelInspector& model_inspector)
-    : m_selection(selection), m_camera_entity(camera_entity), m_entity_inspector(entity_inspector),
-      m_camera_inspector(camera_inspector), 
-      m_mesh_inspector(mesh_inspector), m_texture_inspector(texture_inspector), 
-      m_material_inspector(material_inspector), m_model_inspector(model_inspector)
+    : m_selection(selection),
+      m_camera_entity(camera_entity),
+      m_entity_inspector(entity_inspector),
+      m_camera_inspector(camera_inspector),
+      m_mesh_inspector(mesh_inspector),
+      m_texture_inspector(texture_inspector),
+      m_material_inspector(material_inspector),
+      m_model_inspector(model_inspector)
 {
 }
 
@@ -35,14 +39,14 @@ const char* InspectorPanel::title() const
 void InspectorPanel::render()
 {
     // Snapshot the selection because inspection can
-    // trigger navigation to another object.
+    // trigger navigation to another object
     const Selection selection = m_selection.get();
 
     const auto* entity = std::get_if<omega::Entity>(&selection);
 
     const std::optional<omega::Entity> current_entity = entity ? std::optional<omega::Entity>{*entity} : std::nullopt;
 
-    // Reset temporary scene entity inspection state.
+    // Reset temporary scene entity inspection state
     ImGui::PushID("EntityInspector");
 
     if (current_entity != m_last_entity)

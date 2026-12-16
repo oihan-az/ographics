@@ -5,7 +5,7 @@
 
 #ifndef GLFW_INCLUDE_NONE
 #define GLFW_INCLUDE_NONE
-#endif
+#endif // !defined(GLFW_INCLUDE_NONE)
 
 #include <GLFW/glfw3.h>
 

@@ -10,28 +10,31 @@ namespace omega::asset_detail
 
 namespace
 {
-uint64_t aligned(uint64_t n) { return (n + 3) & ~uint64_t(3); }
+uint64_t aligned(uint64_t n)
+{
+    return (n + 3) & ~uint64_t(3);
+}
 constexpr ogfx::MemoryBarrierInfo mesh_barrier{
-    ogfx::PipelineStage::Transfer, ogfx::PipelineStage::AllCommands,
-    ogfx::AccessFlags::TransferWrite, ogfx::AccessFlags::VertexAttributeRead |
-    ogfx::AccessFlags::IndexRead | ogfx::AccessFlags::ShaderRead};
+    ogfx::PipelineStage::Transfer, ogfx::PipelineStage::AllCommands, ogfx::AccessFlags::TransferWrite,
+    ogfx::AccessFlags::VertexAttributeRead | ogfx::AccessFlags::IndexRead | ogfx::AccessFlags::ShaderRead};
 } // namespace
 
 std::shared_ptr<MeshBackend::Range> MeshBackend::allocate(uint64_t size, uint64_t budget)
 {
     for (auto& page : m_pages)
     {
-        std::erase_if(page->ranges, [](const auto& range){ return range.expired(); });
+        std::erase_if(page->ranges, [](const auto& range) { return range.expired(); });
         std::vector<std::shared_ptr<Range>> live;
-        for (auto& weak : page->ranges) 
-            if (auto range = weak.lock()) 
+        for (auto& weak : page->ranges)
+            if (auto range = weak.lock())
                 live.push_back(std::move(range));
 
-        std::sort(live.begin(), live.end(), [](const auto& a, const auto& b){ return a->offset < b->offset; });
+        std::sort(live.begin(), live.end(), [](const auto& a, const auto& b) { return a->offset < b->offset; });
         uint64_t offset = 0;
         for (const auto& range : live)
         {
-            if (size <= range->offset - offset) break;
+            if (size <= range->offset - offset)
+                break;
             offset = range->offset + range->size;
         }
 
@@ -44,23 +47,21 @@ std::shared_ptr<MeshBackend::Range> MeshBackend::allocate(uint64_t size, uint64_
     }
 
     const uint64_t capacity = std::min(std::max(m_page_size, size), budget);
-    if (size > budget) 
+    if (size > budget)
         throw BudgetDeferred("Mesh page budget exhausted");
 
     auto page = std::make_shared<Page>();
-    page->buffer = std::make_unique<ogfx::Buffer>(m_physical, m_device, 
-    ogfx::BufferDesc
-    {
-        capacity, 
-        ogfx::BufferUsage::Vertex | ogfx::BufferUsage::Index |
-        ogfx::BufferUsage::Storage | ogfx::BufferUsage::TransferDst, 
-        ogfx::MemoryProperty::DeviceLocal}
-    );
+    page->buffer =
+        std::make_unique<ogfx::Buffer>(m_physical, m_device,
+                                       ogfx::BufferDesc{capacity,
+                                                        ogfx::BufferUsage::Vertex | ogfx::BufferUsage::Index |
+                                                            ogfx::BufferUsage::Storage | ogfx::BufferUsage::TransferDst,
+                                                        ogfx::MemoryProperty::DeviceLocal});
 
     page->buffer->allocate_memory();
     page->buffer->bind_memory();
 
-    if (page->buffer->allocation_size() > budget) 
+    if (page->buffer->allocation_size() > budget)
         throw BudgetDeferred("Mesh allocation exceeds budget");
 
     auto range = std::make_shared<Range>(Range{page, 0, size});
@@ -160,7 +161,8 @@ UploadChunk MeshBackend::plan_chunk(const MeshMetadata& meta, UploadCursor curso
     return chunk;
 }
 
-void MeshBackend::record_chunk(const MeshUploadState& state, const UploadChunk& chunk, std::span<const std::byte> bytes, GpuUploadManager::Batch& batch)
+void MeshBackend::record_chunk(const MeshUploadState& state, const UploadChunk& chunk, std::span<const std::byte> bytes,
+                               GpuUploadManager::Batch& batch)
 {
     if (bytes.size() != chunk.source_bytes)
     {
@@ -196,7 +198,7 @@ void MeshBackend::record_chunk(const MeshUploadState& state, const UploadChunk& 
 uint64_t MeshBackend::committed_bytes() const
 {
     uint64_t result = 0;
-    for (const auto& page : m_pages) 
+    for (const auto& page : m_pages)
         result += page->buffer->allocation_size();
 
     return result;
@@ -204,7 +206,7 @@ uint64_t MeshBackend::committed_bytes() const
 
 void MeshBackend::trim()
 {
-    std::erase_if(m_pages, [](const auto& page){ return page.use_count() == 1; });
+    std::erase_if(m_pages, [](const auto& page) { return page.use_count() == 1; });
 }
 
 } // namespace omega::asset_detail

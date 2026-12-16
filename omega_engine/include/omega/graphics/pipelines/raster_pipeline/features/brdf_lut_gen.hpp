@@ -20,7 +20,9 @@ struct ComputeContext;
 namespace omega
 {
 
-struct BrdfLutGenDesc {};
+struct BrdfLutGenDesc
+{
+};
 
 class BrdfLutGen : public orenderer::IRenderFeature
 {
@@ -29,15 +31,9 @@ class BrdfLutGen : public orenderer::IRenderFeature
 
     void build(orenderer::RenderFeatureContext& ctx) override;
 
-    orendergraph::ResourceHandle<ogfx::Image> brdf_lut() const
-    {
-        return m_brdf_lut;
-    }
+    orendergraph::ResourceHandle<ogfx::Image> brdf_lut() const { return m_brdf_lut; }
 
-    orendergraph::ResourceHandle<ogfx::ImageView> brdf_lut_view() const
-    {
-        return m_brdf_lut_view;
-    }
+    orendergraph::ResourceHandle<ogfx::ImageView> brdf_lut_view() const { return m_brdf_lut_view; }
 
   private:
     void create_resources(orendergraph::RenderGraph& rg);

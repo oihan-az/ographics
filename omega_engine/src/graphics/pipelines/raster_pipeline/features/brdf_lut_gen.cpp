@@ -60,14 +60,14 @@ void BrdfLutGen::create_resources(orendergraph::RenderGraph& rg)
 
 void BrdfLutGen::add_node(orendergraph::RenderGraph& rg)
 {
-    m_brdf_lut_node = rg.add_node<orendergraph::ComputeContext>
-    (
+    m_brdf_lut_node = rg.add_node<orendergraph::ComputeContext>(
         "BRDF LUT Generation",
         [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
         {
             rg.write(m_brdf_lut, ogfx::ImageState::Common, {ogfx::ImageAspect::Color});
 
-            const std::filesystem::path shader_path = std::filesystem::path("shaders/") / ("pbr/brdf_lut_gen.comp." OGRAPHICS_SHADER_FORMAT);
+            const std::filesystem::path shader_path =
+                std::filesystem::path("shaders/") / ("pbr/brdf_lut_gen.comp." OGRAPHICS_SHADER_FORMAT);
 
             ogfx::ShaderDesc shader_desc{};
             shader_desc.stage = ogfx::ShaderStage::Compute;
@@ -109,13 +109,11 @@ void BrdfLutGen::add_node(orendergraph::RenderGraph& rg)
             desc.group_count_x = (lut_resolution + workgroup_size - 1) / workgroup_size;
             desc.group_count_y = (lut_resolution + workgroup_size - 1) / workgroup_size;
             desc.group_count_z = 1;
-        }
-    );
+        });
 
     m_brdf_lut_node->set_execution_frequency(orendergraph::ExecutionFrequency::Once);
 
-    m_brdf_lut_node->set_execute
-    (
+    m_brdf_lut_node->set_execute(
         [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
                orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
         {

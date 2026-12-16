@@ -24,15 +24,9 @@ class MemoryMonitor
 
     void update();
 
-    const ProcessMemoryInfo& metrics() const
-    {
-        return m_metrics;
-    }
+    const ProcessMemoryInfo& metrics() const { return m_metrics; }
 
-    const std::deque<MemoryHistorySample>& history() const
-    {
-        return m_history;
-    }
+    const std::deque<MemoryHistorySample>& history() const { return m_history; }
 
   private:
     using Clock = std::chrono::steady_clock;

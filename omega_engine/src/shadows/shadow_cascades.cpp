@@ -66,7 +66,8 @@ void validate_cascade_settings(ShadowCascadeSettings& settings, uint32_t& base_r
         for (uint32_t i = 1; i < settings.count; ++i)
         {
             const double t = static_cast<double>(i) / settings.count;
-            settings.manual_splits[i - 1] = static_cast<float>( static_cast<double>(camera_near_plane) + (static_cast<double>(far_plane) - camera_near_plane) * t);
+            settings.manual_splits[i - 1] = static_cast<float>(
+                static_cast<double>(camera_near_plane) + (static_cast<double>(far_plane) - camera_near_plane) * t);
         }
     }
 
@@ -123,7 +124,8 @@ float practical_split(float near_plane, float far_plane, uint32_t index, uint32_
 
 uint32_t cascade_resolution(uint32_t base_resolution, float scale, uint32_t index)
 {
-    const double scaled = static_cast<double>(base_resolution) * std::pow(static_cast<double>(scale), static_cast<double>(index));
+    const double scaled =
+        static_cast<double>(base_resolution) * std::pow(static_cast<double>(scale), static_cast<double>(index));
     if (scaled <= 1.0)
         return 1;
 
@@ -149,8 +151,8 @@ std::vector<ShadowCascade> calculate_shadow_cascades(ShadowCascadeSettings& sett
     for (uint32_t i = 1; i < count; ++i)
     {
         const float split = settings.split_mode == CascadeSplitMode::Manual
-                            ? settings.manual_splits[i - 1]
-                            : practical_split(camera_near_plane, far_plane, i, count, settings.split_lambda);
+                                ? settings.manual_splits[i - 1]
+                                : practical_split(camera_near_plane, far_plane, i, count, settings.split_lambda);
 
         if (!std::isfinite(split) || split <= boundaries.back() || split >= far_plane)
             throw std::invalid_argument("Cascade split boundaries are not strictly increasing");
@@ -187,8 +189,8 @@ std::vector<ShadowCascade> calculate_shadow_cascades(ShadowCascadeSettings& sett
     return cascades;
 }
 
-ShadowCascadeProjection calculate_shadow_cascade_projection(const ShadowCascade& cascade, 
-                                                            const Matrix4& camera_world, const Matrix4& camera_projection,
+ShadowCascadeProjection calculate_shadow_cascade_projection(const ShadowCascade& cascade, const Matrix4& camera_world,
+                                                            const Matrix4& camera_projection,
                                                             const Quaternion& light_rotation,
                                                             float max_occluder_distance)
 {
@@ -200,7 +202,8 @@ ShadowCascadeProjection calculate_shadow_cascade_projection(const ShadowCascade&
         throw std::invalid_argument("Invalid maximum occluder distance");
     }
 
-    const Frustum frustum = calculate_frustum(camera_world, camera_projection, cascade.near_distance, cascade.render_far_distance);
+    const Frustum frustum =
+        calculate_frustum(camera_world, camera_projection, cascade.near_distance, cascade.render_far_distance);
     const auto& corners = frustum.corners;
 
     // Bounding sphere of the extended camera-frustum slice to avoid
@@ -261,7 +264,7 @@ ShadowCascadeProjection calculate_shadow_cascade_projection(const ShadowCascade&
     const float near_plane = std::max(0.001f, -max_z - max_occluder_distance);
     const float far_plane = std::max(near_plane + 0.01f, -min_z);
 
-    // Create the orthographic projection.
+    // Create the orthographic projection
     OrthogonalProjection projection{};
     projection.left = -extent;
     projection.right = extent;

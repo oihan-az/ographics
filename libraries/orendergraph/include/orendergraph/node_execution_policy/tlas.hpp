@@ -11,8 +11,7 @@
 namespace orendergraph
 {
 
-template <> 
-struct NodeExecute<TLASContext>
+template <> struct NodeExecute<TLASContext>
 {
     static void execute(RenderGraph&, ogfx::CommandBuffer& cmd, RenderGraphNode<TLASContext>& node)
     {
@@ -24,8 +23,7 @@ struct NodeExecute<TLASContext>
     }
 };
 
-template <> 
-struct NodePostExecute<TLASContext>
+template <> struct NodePostExecute<TLASContext>
 {
     static void execute(RenderGraph&, ogfx::CommandBuffer& cmd, RenderGraphNode<TLASContext>& node)
     {

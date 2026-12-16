@@ -8,11 +8,12 @@ namespace omega
 
 void register_renderables(GraphicsAssetUsageSystem& usage)
 {
-    usage.register_component<PbrOpaqueRenderable>([](const auto& renderable, auto&& visit)
-    {
-        visit(renderable.mesh);
-        visit(renderable.material);
-    });
+    usage.register_component<PbrOpaqueRenderable>(
+        [](const auto& renderable, auto&& visit)
+        {
+            visit(renderable.mesh);
+            visit(renderable.material);
+        });
 }
 
 } // namespace omega

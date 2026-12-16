@@ -9,9 +9,14 @@
 namespace omega
 {
 
-uint64_t entity_unique_key(Entity entity) { return (static_cast<uint64_t>(entity.generation) << 32) | entity.index; }
+uint64_t entity_unique_key(Entity entity)
+{
+    return (static_cast<uint64_t>(entity.generation) << 32) | entity.index;
+}
 
-HierarchySystem::HierarchySystem(EventSystem& events, EntitySystem& entities) : m_events(events), m_entities(entities) {}
+HierarchySystem::HierarchySystem(EventSystem& events, EntitySystem& entities) : m_events(events), m_entities(entities)
+{
+}
 
 void HierarchySystem::update()
 {
@@ -79,7 +84,10 @@ void HierarchySystem::update()
                     add_child_to_parent(child, new_parent);
                 }
 
-                m_events.publish_current(HierarchyModifiedEvent{.entity = child, .old_parent = previous_parent, .new_parent = new_parent, .mode = HierarchyTransformMode::KeepWorld});
+                m_events.publish_current(HierarchyModifiedEvent{.entity = child,
+                                                                .old_parent = previous_parent,
+                                                                .new_parent = new_parent,
+                                                                .mode = HierarchyTransformMode::KeepWorld});
             }
 
             // Remove the destroyed entity from its own parent's child list
@@ -257,7 +265,8 @@ void HierarchySystem::apply_parent_change(const PendingParentChange& change)
         m_parents.erase(child);
     }
 
-    m_events.publish_current(HierarchyModifiedEvent{.entity = child, .old_parent = old_parent, .new_parent = new_parent, .mode = change.mode});
+    m_events.publish_current(HierarchyModifiedEvent{
+        .entity = child, .old_parent = old_parent, .new_parent = new_parent, .mode = change.mode});
 }
 
 } // namespace omega

@@ -13,7 +13,7 @@
 namespace orendergraph
 {
 class RenderGraph;
-}
+} // namespace orendergraph
 
 struct SceneGeometry;
 struct DirectionalLight;

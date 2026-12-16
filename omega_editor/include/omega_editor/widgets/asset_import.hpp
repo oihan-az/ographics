@@ -36,4 +36,4 @@ inline void render_asset_import_hint(omega::AssetFileType type)
 
 } // namespace omega_editor::widgets
 
-#endif
+#endif // OMEGA_EDITOR_ASSET_IMPORT_HPP

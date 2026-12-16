@@ -49,7 +49,8 @@ void CommandBuffer::build_acceleration_structure(const AccelerationStructureBuil
     size_t geometry_index = 0;
     for (const uint32_t primitive_count : vulkan::VulkanAccess::primitive_counts(*info.destination))
     {
-        OGFX_LOG("    Geometry [" + std::to_string(geometry_index++) + "] Primitive count: " + std::to_string(primitive_count));
+        OGFX_LOG("    Geometry [" + std::to_string(geometry_index++) +
+                 "] Primitive count: " + std::to_string(primitive_count));
 
         VkAccelerationStructureBuildRangeInfoKHR range{};
         range.primitiveCount = primitive_count;

@@ -24,8 +24,8 @@ float determinant(const Matrix4& matrix)
     return glm::determinant(matrix);
 }
 
-bool decompose(const Matrix4& matrix, Vector3& scale, Quaternion& rotation, Vector3& position,
-               Vector3& skew, Vector4& perspective)
+bool decompose(const Matrix4& matrix, Vector3& scale, Quaternion& rotation, Vector3& position, Vector3& skew,
+               Vector4& perspective)
 {
     return glm::decompose(matrix, scale, rotation, position, skew, perspective);
 }

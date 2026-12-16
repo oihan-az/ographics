@@ -39,7 +39,7 @@ std::optional<omega::Matrix4> make_preview_normalization(const omega::MeshBounds
         half_extent[axis] = (maximum[axis] - minimum[axis]) * 0.5;
     }
 
-    // Radius of the sphere enclosing the bounding box.
+    // Radius of the sphere enclosing the bounding box
     const double radius = std::hypot(half_extent[0], half_extent[1], half_extent[2]);
 
     if (!std::isfinite(radius) || radius <= 0.0)
@@ -70,7 +70,7 @@ std::optional<omega::Matrix4> make_preview_normalization(const omega::MeshBounds
         normalization[3][axis] = static_cast<float>(translation);
     }
 
-    // Three-quarter view.
+    // Three-quarter view
     const float yaw_angle = omega::radians(35.0f);
     const float pitch_angle = omega::radians(20.0f);
 

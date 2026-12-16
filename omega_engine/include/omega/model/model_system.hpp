@@ -55,8 +55,8 @@ struct LoadedModel
 class ModelSystem
 {
   public:
-    ModelSystem(EntitySystem& entities, HierarchySystem& hierarchy, ComponentSystem& components, GraphicsSystem& graphics, 
-                ModelImporter& importer);
+    ModelSystem(EntitySystem& entities, HierarchySystem& hierarchy, ComponentSystem& components,
+                GraphicsSystem& graphics, ModelImporter& importer);
 
     ~ModelSystem();
 
@@ -108,4 +108,4 @@ class ModelSystem
 
 } // namespace omega
 
-#endif
+#endif // OMEGA_MODEL_SYSTEM_HPP

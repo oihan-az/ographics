@@ -5,7 +5,9 @@
 namespace omega
 {
 
-ComponentSystem::ComponentSystem(EventSystem& events, EntitySystem& entities) : m_events(events), m_entities(entities) {}
+ComponentSystem::ComponentSystem(EventSystem& events, EntitySystem& entities) : m_events(events), m_entities(entities)
+{
+}
 
 void ComponentSystem::update()
 {
@@ -22,7 +24,7 @@ void ComponentSystem::update()
         }
     }
 
-    // Commit pending component structural changes.
+    // Commit pending component structural changes
     const auto& requests = m_events.get_queue<ComponentStructuralRequestEvent>().get_events();
     for (const auto& request : requests)
     {

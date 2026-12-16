@@ -31,12 +31,8 @@ void log(LogLevel level, std::string_view message, std::string_view file, int li
 
     const std::filesystem::path path(file);
 
-    std::cout 
-        << "[ogfx][" << level_name << "] " 
-        << path.lexically_relative(OGFX_SOURCE_DIR).string() 
-        << ':' 
-        << line        
-        << " - " << message << '\n';
+    std::cout << "[ogfx][" << level_name << "] " << path.lexically_relative(OGFX_SOURCE_DIR).string() << ':' << line
+              << " - " << message << '\n';
 }
 
 } // namespace ogfx

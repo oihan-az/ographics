@@ -19,8 +19,7 @@ float full_screen_extent(const ShadowLodCamera& camera)
     return static_cast<float>(std::max(camera.width, camera.height));
 }
 
-template <size_t N> 
-float projected_extent(const ShadowLodCamera& camera, const std::array<Vector3, N>& view_points)
+template <size_t N> float projected_extent(const ShadowLodCamera& camera, const std::array<Vector3, N>& view_points)
 {
     const float full_extent = full_screen_extent(camera);
 
@@ -144,7 +143,8 @@ float projected_point_light_extent(const ShadowLodCamera& camera, const Vector3&
     return projected_extent(camera, points);
 }
 
-float projected_spot_light_extent(const ShadowLodCamera& camera, const Matrix4& light_world, float range, float outer_angle)
+float projected_spot_light_extent(const ShadowLodCamera& camera, const Matrix4& light_world, float range,
+                                  float outer_angle)
 {
     if (range <= 0.0f)
         return 0.0f;
@@ -157,14 +157,9 @@ float projected_spot_light_extent(const ShadowLodCamera& camera, const Matrix4& 
 
     // Bounding pyramid
     // A square encloses the circular cone base
-    std::array<Vector3, 5> points
-    {
-        Vector3(0.0f, 0.0f, 0.0f),
-        Vector3(-radius, -radius, -range), 
-        Vector3(radius, -radius, -range),
-        Vector3(radius, radius, -range), 
-        Vector3(-radius, radius, -range)
-    };
+    std::array<Vector3, 5> points{Vector3(0.0f, 0.0f, 0.0f), Vector3(-radius, -radius, -range),
+                                  Vector3(radius, -radius, -range), Vector3(radius, radius, -range),
+                                  Vector3(-radius, radius, -range)};
 
     const Matrix4 light_to_view = camera.view * light_world;
     for (Vector3& point : points)
@@ -200,7 +195,8 @@ uint32_t update_shadow_lod(ShadowLodState& state, const ShadowLodSettings& setti
     const float demand = std::isfinite(raw_demand) ? std::clamp(raw_demand, 0.0f, static_cast<float>(max_resolution))
                                                    : static_cast<float>(max_resolution);
 
-    const uint32_t target = std::clamp(std::bit_ceil(static_cast<uint32_t>(std::ceil(demand))), min_resolution, max_resolution);
+    const uint32_t target =
+        std::clamp(std::bit_ceil(static_cast<uint32_t>(std::ceil(demand))), min_resolution, max_resolution);
     const uint32_t current = state.desired_resolution;
 
     // Shadow culling

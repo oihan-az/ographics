@@ -41,7 +41,6 @@ struct ShadowChangeBatch
 class ShadowChangeJournal
 {
   public:
-
     uint64_t latest_sequence() const { return m_latest_sequence; }
     uint64_t pruned_through() const { return m_pruned_through; }
 

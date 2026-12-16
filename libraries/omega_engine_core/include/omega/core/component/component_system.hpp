@@ -18,7 +18,6 @@ namespace omega
 class ComponentSystem
 {
   public:
-
     ComponentSystem(EventSystem& events, EntitySystem& entities);
 
     void update();
@@ -32,7 +31,8 @@ class ComponentSystem
 
     template <typename T> bool add(Entity entity, T component);
     template <typename T> bool remove(Entity entity);
-    template <typename T> bool mark_dirty(Entity entity, ComponentModifiedOrigin origin = ComponentModifiedOrigin::Direct);
+    template <typename T>
+    bool mark_dirty(Entity entity, ComponentModifiedOrigin origin = ComponentModifiedOrigin::Direct);
     template <typename T> bool has(Entity entity) const;
     template <typename T> bool has_derived(Entity entity) const;
 

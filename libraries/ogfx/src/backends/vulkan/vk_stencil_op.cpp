@@ -55,5 +55,4 @@ StencilOp from_vk_stencil_op(VkStencilOp op)
     }
 }
 
-
 } // namespace ogfx

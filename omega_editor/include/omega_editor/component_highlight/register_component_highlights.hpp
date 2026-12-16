@@ -10,4 +10,4 @@ void register_component_highlights(ComponentHighlightRegistry& registry);
 
 } // namespace omega_editor
 
-#endif
+#endif // OMEGA_EDITOR_REGISTER_COMPONENT_HIGHLIGHTS_HPP

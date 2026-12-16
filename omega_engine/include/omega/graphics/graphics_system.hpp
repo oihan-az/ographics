@@ -36,9 +36,8 @@ class ComponentSystem;
 class GraphicsSystem
 {
   public:
-    GraphicsSystem(const std::string& application_name, uint32_t max_frames_in_flight,
-                   PlatformSystem& platform, EventSystem& events, ComponentSystem& components, 
-                   PerformanceSystem& performance);
+    GraphicsSystem(const std::string& application_name, uint32_t max_frames_in_flight, PlatformSystem& platform,
+                   EventSystem& events, ComponentSystem& components, PerformanceSystem& performance);
     ~GraphicsSystem();
 
     bool start_frame();

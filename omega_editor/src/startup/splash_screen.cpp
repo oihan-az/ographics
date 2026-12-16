@@ -31,16 +31,14 @@ bool SplashScreen::initialize(const std::filesystem::path& image_path)
 {
     shutdown();
 
-    // Load the CPU-side image.
-
+    // Load the CPU-side image
     omega::TextureAsset texture;
 
     if (!omega::TextureLoader::load(image_path, texture))
         return false;
 
     // Splash artwork is expected to be an ordinary
-    // 8-bit RGB or RGBA image.
-
+    // 8-bit RGB or RGBA image
     if (texture.format != ogfx::Format::RGBA8_UNORM || texture.width == 0 || texture.height == 0 ||
         texture.subresources.empty())
     {
@@ -52,8 +50,7 @@ bool SplashScreen::initialize(const std::filesystem::path& image_path)
     if (pixels.empty())
         return false;
 
-    // Create the GPU image.
-
+    // Create the GPU image
     ogfx::ImageDesc image_desc{};
 
     image_desc.type = ogfx::ImageType::Image2D;
@@ -74,8 +71,7 @@ bool SplashScreen::initialize(const std::filesystem::path& image_path)
     image->allocate_memory();
     image->bind_memory();
 
-    // Upload the image.
-
+    // Upload the image
     auto& uploads = m_graphics.assets().uploads();
 
     auto* batch = uploads.begin();
@@ -90,14 +86,12 @@ bool SplashScreen::initialize(const std::filesystem::path& image_path)
     try
     {
         // Keep the destination image alive until the
-        // upload submission has completed.
-
+        // upload submission has completed
         batch->usage.protect(image);
 
         const auto source = batch->stage(pixels, 4);
 
         // Undefined -> TransferDst
-
         ogfx::ImageTransitionInfo transition{};
 
         transition.image = image.get();
@@ -113,8 +107,7 @@ bool SplashScreen::initialize(const std::filesystem::path& image_path)
 
         batch->commands.transition_image(transition);
 
-        // Copy staging data into the image.
-
+        // Copy staging data into the image
         ogfx::BufferToImageCopyInfo copy{};
 
         copy.buffer = source.buffer;
@@ -132,7 +125,6 @@ bool SplashScreen::initialize(const std::filesystem::path& image_path)
         batch->commands.copy_buffer_to_image(copy);
 
         // TransferDst -> ShaderRead
-
         transition.old_state = ogfx::ImageState::TransferDst;
 
         transition.new_state = ogfx::ImageState::ShaderRead;
@@ -149,12 +141,10 @@ bool SplashScreen::initialize(const std::filesystem::path& image_path)
     }
 
     // The branding image must be available before
-    // displaying the first splash frame.
-
+    // displaying the first splash frame
     m_graphics.submissions().wait(submission);
 
-    // Create the image view.
-
+    // Create the image view
     ogfx::ImageViewDesc view_desc{};
 
     view_desc.image = image.get();
@@ -170,8 +160,7 @@ bool SplashScreen::initialize(const std::filesystem::path& image_path)
 
     auto image_view = std::make_unique<ogfx::ImageView>(view_desc);
 
-    // Register the image with ImGui.
-
+    // Register the image with ImGui
     auto texture_id = m_imgui.register_image(*image_view);
 
     if (!texture_id)
@@ -180,8 +169,7 @@ bool SplashScreen::initialize(const std::filesystem::path& image_path)
     }
 
     // Transfer ownership only after initialization
-    // has completed successfully.
-
+    // has completed successfully
     m_image = std::move(image);
     m_image_view = std::move(image_view);
     m_texture_id = texture_id;
@@ -197,8 +185,7 @@ void SplashScreen::shutdown()
         return;
 
     // The image and its descriptor may still be
-    // referenced by an in-flight splash frame.
-
+    // referenced by an in-flight splash frame
     m_graphics.device().wait_idle();
 
     if (m_texture_id)
@@ -230,11 +217,9 @@ void SplashScreen::render(const omega::LoadingSnapshot& loading)
     const ImVec2 max{min.x + viewport->Size.x, min.y + viewport->Size.y};
 
     // Background
-
     draw.AddRectFilled(min, max, ImGui::GetColorU32(ImGuiCol_WindowBg));
 
-    // Reserve a small bottom area for loading information.
-
+    // Reserve a small bottom area for loading information
     const float loading_height = std::min(68.0f, viewport->Size.y);
 
     const float loading_y = max.y - loading_height;
@@ -259,8 +244,7 @@ void SplashScreen::render_branding(ImDrawList& draw, const ImVec2& min, const Im
     if (m_texture_id)
     {
         // Fit the image inside the branding region
-        // without changing its aspect ratio.
-
+        // without changing its aspect ratio
         const float region_aspect = width / height;
 
         float image_width = width;
@@ -275,8 +259,7 @@ void SplashScreen::render_branding(ImDrawList& draw, const ImVec2& min, const Im
             image_width = image_height * m_image_aspect;
         }
 
-        // Center the image.
-
+        // Center the image
         const ImVec2 image_min{min.x + (width - image_width) * 0.5f, min.y + (height - image_height) * 0.5f};
 
         const ImVec2 image_max{image_min.x + image_width, image_min.y + image_height};
@@ -286,8 +269,7 @@ void SplashScreen::render_branding(ImDrawList& draw, const ImVec2& min, const Im
         return;
     }
 
-    // Fallback branding when the image is unavailable.
-
+    // Fallback branding when the image is unavailable
     const Fonts::ScopedFont font(Fonts::semibold(), 32.0f);
 
     constexpr const char* title = "OMEGA ENGINE";
@@ -317,14 +299,12 @@ void SplashScreen::render_loading(ImDrawList& draw, const ImVec2& min, const ImV
     if (width <= horizontal_padding * 2.0f)
         return;
 
-    // Loading region background.
-
+    // Loading region background
     draw.AddRectFilled(min, max, ImGui::GetColorU32(ImGuiCol_WindowBg));
 
     draw.PushClipRect(min, max, true);
 
-    // Progress bar geometry.
-
+    // Progress bar geometry
     const ImVec2 bar_min{min.x + horizontal_padding, max.y - bottom_padding - bar_height};
 
     const ImVec2 bar_max{max.x - horizontal_padding, bar_min.y + bar_height};
@@ -336,7 +316,6 @@ void SplashScreen::render_loading(ImDrawList& draw, const ImVec2& min, const ImV
     const float progress_x = bar_min.x + bar_width * progress;
 
     // Colors
-
     const ImU32 track_color = ImGui::GetColorU32(ImGuiCol_FrameBg);
 
     const ImU32 accent_color = ImGui::GetColorU32(ImGuiCol_SliderGrab);
@@ -345,22 +324,19 @@ void SplashScreen::render_loading(ImDrawList& draw, const ImVec2& min, const ImV
 
     const ImU32 secondary_color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
 
-    // Progress track.
-
+    // Progress track
     draw.AddRectFilled(bar_min, bar_max, track_color);
 
-    // Completed progress.
-
+    // Completed progress
     if (progress > 0.0f)
     {
         draw.AddRectFilled(bar_min, ImVec2(progress_x, bar_max.y), accent_color);
     }
 
-    // Indeterminate animation.
+    // Indeterminate animation
     //
     // The animated segment remains entirely inside
-    // the unfinished portion of the progress bar.
-
+    // the unfinished portion of the progress bar
     if (loading.state == omega::LoadingState::Running && loading.indeterminate && progress < 1.0f)
     {
         const float remaining_width = bar_max.x - progress_x;
@@ -373,8 +349,7 @@ void SplashScreen::render_loading(ImDrawList& draw, const ImVec2& min, const ImV
         {
             const float phase = static_cast<float>(std::fmod(ImGui::GetTime(), 1.6) / 1.6);
 
-            // Ping-pong movement.
-
+            // Ping-pong movement
             const float t = 1.0f - std::abs(phase * 2.0f - 1.0f);
 
             const float segment_x = progress_x + animation_range * t;
@@ -384,13 +359,11 @@ void SplashScreen::render_loading(ImDrawList& draw, const ImVec2& min, const ImV
         }
     }
 
-    // Loading status.
-
+    // Loading status
     const char* status = loading.status.empty() ? "Starting..." : loading.status.c_str();
 
     // Display the actual reported progress,
-    // not the indeterminate animation.
-
+    // not the indeterminate animation
     char percentage[16];
 
     std::snprintf(percentage, sizeof(percentage), "%d%%", static_cast<int>(progress * 100.0f));
@@ -404,12 +377,10 @@ void SplashScreen::render_loading(ImDrawList& draw, const ImVec2& min, const ImV
     const ImVec2 percentage_position{bar_max.x - percentage_size.x, text_y};
 
     // Percentage
-
     draw.AddText(percentage_position, secondary_color, percentage);
 
     // Status text is clipped before the percentage
-    // so that long loading messages cannot overlap it.
-
+    // so that long loading messages cannot overlap it
     const float status_max_x = percentage_position.x - 12.0f;
 
     if (status_max_x > bar_min.x)

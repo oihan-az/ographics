@@ -13,8 +13,7 @@ int main()
 {
     omega::EngineDesc desc;
     desc.application_name = "Omega Demo";
-    desc.window = 
-    {
+    desc.window = {
         .width = 1280,
         .height = 720,
         .title = desc.application_name,
@@ -47,7 +46,8 @@ int main()
         engine.components().add(camera_entity, transform);
 
         omega::PerspectiveCamera perspective_camera;
-        perspective_camera.proj.aspect_ratio = static_cast<float>(engine.graphics().swapchain().width()) / static_cast<float>(engine.graphics().swapchain().height());
+        perspective_camera.proj.aspect_ratio = static_cast<float>(engine.graphics().swapchain().width()) /
+                                               static_cast<float>(engine.graphics().swapchain().height());
         perspective_camera.proj.field_of_view = omega::radians(60.0f);
         perspective_camera.proj.near_plane = 0.1f;
         perspective_camera.proj.far_plane = 100.0f;
@@ -60,7 +60,7 @@ int main()
         omega::Transform transform;
         transform.rotation = omega::Quaternion{0.70710678f, -0.2, 0.0f, 0.0f};
         engine.components().add(directional_light_entity, transform);
-    
+
         omega::DirectionalLight directional_light;
         directional_light.color = {0.2f, 1.0f, 0.2f};
         directional_light.intensity = 1.0f;
@@ -73,7 +73,7 @@ int main()
         omega::Transform transform;
         transform.position = {6.0f, 1.0f, 0.0f};
         engine.components().add(point_light_entity, transform);
-    
+
         omega::PointLight point_light;
         point_light.color = {1.0f, 0.2f, 0.2f};
         point_light.intensity = 5.0f;
@@ -88,7 +88,7 @@ int main()
         transform.position = {5.0f, 1.4f, 0.0f};
         transform.rotation = omega::Quaternion{1.0f, 0.0f, 0.0f, 0.0f};
         engine.components().add(spot_light_entity, transform);
-    
+
         omega::SpotLight spot_light;
         spot_light.color = {0.2f, 0.2f, 1.0f};
         spot_light.intensity = 8.0f;
@@ -102,14 +102,9 @@ int main()
     {
         // Pipelines
         {
-            omega::RasterPipelineDesc pipeline_desc
-            {
-                camera_entity, 
-                engine.components(),
-                engine.events(),
-                engine.transforms(),
-                engine.cameras(),
-                engine.graphics(),
+            omega::RasterPipelineDesc pipeline_desc{
+                camera_entity,       engine.components(), engine.events(),
+                engine.transforms(), engine.cameras(),    engine.graphics(),
             };
 
             engine.graphics().renderer().create_pipeline<omega::RasterPipeline>();

@@ -120,8 +120,7 @@ void EnvironmentPrefilterFeature::create_resources(orendergraph::RenderGraph& rg
 
 void EnvironmentPrefilterFeature::add_node(orendergraph::RenderGraph& rg)
 {
-    m_prefilter_node = rg.add_node<orendergraph::ComputeContext>
-    (
+    m_prefilter_node = rg.add_node<orendergraph::ComputeContext>(
         "Environment Prefilter",
         [this](orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
         {
@@ -129,7 +128,8 @@ void EnvironmentPrefilterFeature::add_node(orendergraph::RenderGraph& rg)
             rg.write(m_out_image, ogfx::ImageState::Common, {ogfx::ImageAspect::Color});
 
             // Shader
-            const std::filesystem::path shader_path = std::filesystem::path("shaders/") / ("pbr/environment_prefilter.comp." OGRAPHICS_SHADER_FORMAT);
+            const std::filesystem::path shader_path =
+                std::filesystem::path("shaders/") / ("pbr/environment_prefilter.comp." OGRAPHICS_SHADER_FORMAT);
 
             ogfx::ShaderDesc shader_desc{};
             shader_desc.stage = ogfx::ShaderStage::Compute;
@@ -204,8 +204,7 @@ void EnvironmentPrefilterFeature::add_node(orendergraph::RenderGraph& rg)
             desc.group_count_z = cubemap_face_count;
         });
 
-    m_prefilter_node->set_execute
-    (
+    m_prefilter_node->set_execute(
         [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
                orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
         {

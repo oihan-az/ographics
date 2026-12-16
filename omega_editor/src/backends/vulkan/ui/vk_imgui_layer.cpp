@@ -28,7 +28,8 @@ ImGuiLayer::~ImGuiLayer()
     shutdown();
 }
 
-void ImGuiLayer::initialize(omega::PlatformSystem& platform, omega::GraphicsSystem& graphics, UIFeature& ui_render_feature)
+void ImGuiLayer::initialize(omega::PlatformSystem& platform, omega::GraphicsSystem& graphics,
+                            UIFeature& ui_render_feature)
 {
     if (m_initialized)
         return;
@@ -138,7 +139,8 @@ std::optional<ImTextureID> ImGuiLayer::register_image(const ogfx::ImageView& vie
     if (!m_initialized)
         return std::nullopt;
 
-    const VkDescriptorSet descriptor = ImGui_ImplVulkan_AddTexture(m_impl->image_sampler, ogfx::vulkan::VulkanAccess::image_view(view), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    const VkDescriptorSet descriptor = ImGui_ImplVulkan_AddTexture(
+        m_impl->image_sampler, ogfx::vulkan::VulkanAccess::image_view(view), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
     if (descriptor == VK_NULL_HANDLE)
         return std::nullopt;

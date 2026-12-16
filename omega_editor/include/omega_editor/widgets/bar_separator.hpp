@@ -35,4 +35,4 @@ inline void bar_separator()
 
 } // namespace omega_editor::widgets
 
-#endif
+#endif // OMEGA_EDITOR_BAR_SEPARATOR_HPP

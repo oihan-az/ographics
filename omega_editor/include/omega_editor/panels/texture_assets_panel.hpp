@@ -23,8 +23,7 @@ class TextureThumbnailCache;
 class TextureAssetsPanel : public PanelContent
 {
   public:
-    TextureAssetsPanel(const omega::GraphicsAssetSystem& assets,
-                       EditorSelection& selection);
+    TextureAssetsPanel(const omega::GraphicsAssetSystem& assets, EditorSelection& selection);
 
     const char* title() const override;
 

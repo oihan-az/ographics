@@ -10,46 +10,42 @@ namespace omega_editor::Style
 namespace Colors
 {
 
-    inline ImVec4 from_hex(uint32_t hex, float alpha = 1.0f)
-    {
-        return ImVec4(
-            static_cast<float>((hex >> 16) & 0xFF) / 255.0f,
-            static_cast<float>((hex >> 8)  & 0xFF) / 255.0f,
-            static_cast<float>( hex        & 0xFF) / 255.0f,
-            alpha
-        );
-    }
+inline ImVec4 from_hex(uint32_t hex, float alpha = 1.0f)
+{
+    return ImVec4(static_cast<float>((hex >> 16) & 0xFF) / 255.0f, static_cast<float>((hex >> 8) & 0xFF) / 255.0f,
+                  static_cast<float>(hex & 0xFF) / 255.0f, alpha);
+}
 
-    // Surfaces
-    inline const ImVec4 Background      = from_hex(0x141619);
-    inline const ImVec4 Panel           = from_hex(0x1B1E22);
-    inline const ImVec4 Surface         = from_hex(0x23262B);
-    inline const ImVec4 Elevated        = from_hex(0x2B2F35);
-    inline const ImVec4 Hovered         = from_hex(0x343940);
-    inline const ImVec4 Active          = from_hex(0x3E454E);
+// Surfaces
+inline const ImVec4 Background = from_hex(0x141619);
+inline const ImVec4 Panel = from_hex(0x1B1E22);
+inline const ImVec4 Surface = from_hex(0x23262B);
+inline const ImVec4 Elevated = from_hex(0x2B2F35);
+inline const ImVec4 Hovered = from_hex(0x343940);
+inline const ImVec4 Active = from_hex(0x3E454E);
 
-    // Borders
-    inline const ImVec4 Border          = from_hex(0x363B43);
-    inline const ImVec4 BorderStrong    = from_hex(0x494F59);
-    inline const ImVec4 Separator       = from_hex(0x30343A);
+// Borders
+inline const ImVec4 Border = from_hex(0x363B43);
+inline const ImVec4 BorderStrong = from_hex(0x494F59);
+inline const ImVec4 Separator = from_hex(0x30343A);
 
-    // Typography
-    inline const ImVec4 Text            = from_hex(0xE1E4E9);
-    inline const ImVec4 TextSecondary   = from_hex(0xA0A7B2);
-    inline const ImVec4 TextDisabled    = from_hex(0x626973);
+// Typography
+inline const ImVec4 Text = from_hex(0xE1E4E9);
+inline const ImVec4 TextSecondary = from_hex(0xA0A7B2);
+inline const ImVec4 TextDisabled = from_hex(0x626973);
 
-    // Accent
-    inline const ImVec4 Accent          = from_hex(0xD6A653);
-    inline const ImVec4 AccentHovered   = from_hex(0xFABD49);
-    inline const ImVec4 AccentActive    = from_hex(0xB88B42);
+// Accent
+inline const ImVec4 Accent = from_hex(0xD6A653);
+inline const ImVec4 AccentHovered = from_hex(0xFABD49);
+inline const ImVec4 AccentActive = from_hex(0xB88B42);
 
-    // Selection
-    inline const ImVec4 Selection       = from_hex(0x55432B);
-    inline const ImVec4 SelectionActive = from_hex(0x695233);
-    inline const ImVec4 SelectionDimmed = from_hex(0x463924);
+// Selection
+inline const ImVec4 Selection = from_hex(0x55432B);
+inline const ImVec4 SelectionActive = from_hex(0x695233);
+inline const ImVec4 SelectionDimmed = from_hex(0x463924);
 
-    // Miscellaneous
-    inline const ImVec4 Transparent     = from_hex(0x000000, 0.0f);
+// Miscellaneous
+inline const ImVec4 Transparent = from_hex(0x000000, 0.0f);
 
 } // namespace Colors
 
@@ -58,14 +54,12 @@ void apply(ImGuiStyle& style)
     // =========================================================
     // Opacity
     // =========================================================
-
     style.Alpha = 1.0f;
     style.DisabledAlpha = 0.50f;
 
     // =========================================================
     // Windows
     // =========================================================
-
     style.WindowPadding = ImVec2(10.0f, 8.0f);
     style.WindowRounding = 0.0f;
     style.WindowBorderSize = 0.0f;
@@ -77,21 +71,18 @@ void apply(ImGuiStyle& style)
     // =========================================================
     // Child windows
     // =========================================================
-
     style.ChildRounding = 5.0f;
     style.ChildBorderSize = 1.0f;
 
     // =========================================================
     // Popups
     // =========================================================
-
     style.PopupRounding = 6.0f;
     style.PopupBorderSize = 1.0f;
 
     // =========================================================
     // Frames and widgets
     // =========================================================
-
     style.FramePadding = ImVec2(8.0f, 4.0f);
     style.FrameRounding = 5.0f;
     style.FrameBorderSize = 0.0f;
@@ -107,7 +98,6 @@ void apply(ImGuiStyle& style)
     // =========================================================
     // Scrollbars
     // =========================================================
-
     style.ScrollbarSize = 12.0f;
     style.ScrollbarRounding = 5.0f;
     style.ScrollbarPadding = 2.0f;
@@ -115,7 +105,6 @@ void apply(ImGuiStyle& style)
     // =========================================================
     // Sliders and grabs
     // =========================================================
-
     style.GrabMinSize = 10.0f;
     style.GrabRounding = 5.0f;
     style.LogSliderDeadzone = 4.0f;
@@ -123,13 +112,11 @@ void apply(ImGuiStyle& style)
     // =========================================================
     // Images
     // =========================================================
-
     style.ImageBorderSize = 0.0f;
 
     // =========================================================
     // Tabs
     // =========================================================
-
     style.TabRounding = 5.0f;
     style.TabBorderSize = 0.0f;
     style.TabMinWidthBase = 0.0f;
@@ -142,21 +129,18 @@ void apply(ImGuiStyle& style)
     // =========================================================
     // Selectables
     // =========================================================
-
     style.SelectableRounding = 5.0f;
     style.MenuItemRounding = 5.0f;
 
     // =========================================================
     // Tables
     // =========================================================
-
     style.TableAngledHeadersAngle = 0.610865f;
     style.TableAngledHeadersTextAlign = ImVec2(0.5f, 0.0f);
 
     // =========================================================
     // Alignment
     // =========================================================
-
     style.ColorButtonPosition = ImGuiDir_Right;
     style.ButtonTextAlign = ImVec2(0.5f, 0.5f);
     style.SelectableTextAlign = ImVec2(0.0f, 0.5f);
@@ -164,7 +148,6 @@ void apply(ImGuiStyle& style)
     // =========================================================
     // Separators
     // =========================================================
-
     style.SeparatorTextBorderSize = 1.0f;
     style.SeparatorTextAlign = ImVec2(0.0f, 0.5f);
     style.SeparatorTextPadding = ImVec2(10.0f, 4.0f);
@@ -172,7 +155,6 @@ void apply(ImGuiStyle& style)
     // =========================================================
     // Display
     // =========================================================
-
     style.DisplayWindowPadding = ImVec2(16.0f, 16.0f);
     style.DisplaySafeAreaPadding = ImVec2(4.0f, 4.0f);
 
@@ -181,7 +163,6 @@ void apply(ImGuiStyle& style)
     // =========================================================
     // Rendering quality
     // =========================================================
-
     style.AntiAliasedLines = true;
     style.AntiAliasedLinesUseTex = true;
     style.AntiAliasedFill = true;
@@ -192,18 +173,17 @@ void apply(ImGuiStyle& style)
     // =========================================================
     // Interaction behavior
     // =========================================================
-
     style.HoverStationaryDelay = 0.15f;
     style.HoverDelayShort = 0.20f;
     style.HoverDelayNormal = 0.45f;
 
-    style.HoverFlagsForTooltipMouse = ImGuiHoveredFlags_Stationary | ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled;
+    style.HoverFlagsForTooltipMouse =
+        ImGuiHoveredFlags_Stationary | ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled;
     style.HoverFlagsForTooltipNav = ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled;
 
     // =========================================================
     // Colors
     // =========================================================
-
     auto& colors = style.Colors;
 
     // Text
@@ -308,4 +288,4 @@ void apply(ImGuiStyle& style)
     colors[ImGuiCol_ModalWindowDimBg] = Colors::from_hex(0x000000, 0.65f);
 }
 
-} // namespace omega_editor
+} // namespace omega_editor::Style

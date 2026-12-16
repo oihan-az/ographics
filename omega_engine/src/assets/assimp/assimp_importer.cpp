@@ -370,7 +370,8 @@ ImportedPbrOpaqueMaterial convert_material(const aiMaterial& source, const Textu
     if (result.base_color_texture == invalid_imported_index)
         result.base_color_texture = textures.find(source, aiTextureType_DIFFUSE, MaterialTextureColorSpace::SRGB);
 
-    result.metallic_roughness_texture = textures.find(source, aiTextureType_METALNESS, MaterialTextureColorSpace::Linear);
+    result.metallic_roughness_texture =
+        textures.find(source, aiTextureType_METALNESS, MaterialTextureColorSpace::Linear);
 
     result.normal_texture = textures.find(source, aiTextureType_NORMALS, MaterialTextureColorSpace::Linear);
 

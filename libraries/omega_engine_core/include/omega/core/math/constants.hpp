@@ -6,8 +6,14 @@
 namespace omega
 {
 
-template <typename T> constexpr T pi() { return glm::pi<T>(); }
-template <typename T> constexpr T half_pi() { return glm::half_pi<T>(); }
+template <typename T> constexpr T pi()
+{
+    return glm::pi<T>();
+}
+template <typename T> constexpr T half_pi()
+{
+    return glm::half_pi<T>();
+}
 
 } // namespace omega
 

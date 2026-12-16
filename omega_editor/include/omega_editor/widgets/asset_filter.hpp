@@ -77,7 +77,8 @@ inline bool matches_asset_filter(AssetFilter filter, const omega::AssetInfo& inf
         return info.gpu_resident;
 
     case AssetFilter::Failed:
-        return info.cpu_job == omega::AssetJobState::Failed || info.gpu_job == omega::AssetJobState::Failed || !info.error.empty();
+        return info.cpu_job == omega::AssetJobState::Failed || info.gpu_job == omega::AssetJobState::Failed ||
+               !info.error.empty();
     }
 
     return true;
@@ -85,4 +86,4 @@ inline bool matches_asset_filter(AssetFilter filter, const omega::AssetInfo& inf
 
 } // namespace omega_editor::widgets
 
-#endif OMEGA_EDITOR_WIDGET_ASSET_FILTER_HPP
+#endif // OMEGA_EDITOR_WIDGET_ASSET_FILTER_HPP

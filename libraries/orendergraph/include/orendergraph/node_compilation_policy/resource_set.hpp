@@ -7,8 +7,7 @@
 namespace orendergraph
 {
 
-template <> 
-struct NodeCompile<ResourceSetContext>
+template <> struct NodeCompile<ResourceSetContext>
 {
     static void compile(RenderGraph& graph, ResourceSetContext& context, const ResourceSetContext::Desc& desc)
     {
@@ -18,4 +17,4 @@ struct NodeCompile<ResourceSetContext>
 
 } // namespace orendergraph
 
-#endif // ORENDERGRAPH_NODE_COMPILE_RASTER_HPP
+#endif // ORENDERGRAPH_NODE_COMPILE_RESOURCE_SET_HPP

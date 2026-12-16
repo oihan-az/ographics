@@ -17,4 +17,4 @@ void inspect_asset(omega::GraphicsAssetSystem& assets, omega::AssetId id, bool s
 
 } // namespace omega_editor::widgets
 
-#endif OMEGA_EDITOR_WIDGET_ASSET_INSPECTION_HPP
+#endif // OMEGA_EDITOR_WIDGET_ASSET_INSPECTION_HPP

@@ -14,7 +14,8 @@
 namespace ogfx
 {
 
-ResourceSet::ResourceSet(const Device& device, const ResourceSetDesc& desc) : m_desc(desc), m_impl(std::make_unique<Impl>()) 
+ResourceSet::ResourceSet(const Device& device, const ResourceSetDesc& desc)
+    : m_desc(desc), m_impl(std::make_unique<Impl>())
 {
     m_impl->m_device = vulkan::VulkanAccess::device(device);
 }
@@ -142,12 +143,13 @@ void ResourceSet::write(const ResourceSetWriteInfo& info)
         OGFX_LOG("    Binding: " + std::to_string(binding.binding));
 
         const VkDescriptorType descriptor_type = to_vk_descriptor_type(m_desc.layout->bindings()[binding.binding].type);
-        
+
         VkWriteDescriptorSetAccelerationStructureKHR as_write_info{};
         as_write_info.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR;
         as_write_info.pNext = nullptr;
         as_write_info.accelerationStructureCount = 1;
-        VkAccelerationStructureKHR vk_acc_struct = vulkan::VulkanAccess::acceleration_structure(*binding.acceleration_structure);
+        VkAccelerationStructureKHR vk_acc_struct =
+            vulkan::VulkanAccess::acceleration_structure(*binding.acceleration_structure);
         as_write_info.pAccelerationStructures = &vk_acc_struct;
 
         as_infos.push_back(as_write_info);

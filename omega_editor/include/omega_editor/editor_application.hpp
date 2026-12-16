@@ -34,7 +34,6 @@ class EditorApplication
 
   private:
     // Application resources
-
     omega::Engine m_engine;
 
     omega::ModelImporter m_importer;
@@ -48,7 +47,6 @@ class EditorApplication
     UIPipeline* m_pipeline = nullptr;
 
     // Startup resources
-
     std::filesystem::path m_asset_directory;
 
     std::optional<omega::PreparedModel> m_prepared_model;
@@ -58,7 +56,6 @@ class EditorApplication
     bool m_splash_active = false;
 
     // Startup configuration
-
     static omega::EngineDesc make_engine_desc();
 
     void initialize_splash();
@@ -70,7 +67,6 @@ class EditorApplication
     void render_splash(const omega::LoadingSnapshot& loading);
 
     // Loading operations
-
     void initialize_engine();
 
     void prepare_initial_scene(omega::LoadingContext& context);
@@ -84,11 +80,9 @@ class EditorApplication
     void initialize_editor_pipeline();
 
     // Application state transition
-
     void transition_to_editor();
 
     // Normal editor execution
-
     void run_editor();
 };
 

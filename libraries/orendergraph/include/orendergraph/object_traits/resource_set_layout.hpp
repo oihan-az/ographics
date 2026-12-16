@@ -16,7 +16,7 @@ template <> struct ObjectTraits<ogfx::ResourceSetLayout>
 {
     using DescType = ogfx::ResourceSetLayoutDesc;
 
-    static std::unique_ptr<ogfx::ResourceSetLayout> create(const ogfx::PhysicalDevice&, const ogfx::Device& device, 
+    static std::unique_ptr<ogfx::ResourceSetLayout> create(const ogfx::PhysicalDevice&, const ogfx::Device& device,
                                                            const DescType& desc)
     {
         return std::make_unique<ogfx::ResourceSetLayout>(device, desc);
@@ -26,19 +26,16 @@ template <> struct ObjectTraits<ogfx::ResourceSetLayout>
     {
         if (lhs.bindings.size() != rhs.bindings.size())
             return false;
-    
+
         for (size_t i = 0; i < lhs.bindings.size(); ++i)
         {
             const auto& a = lhs.bindings[i];
             const auto& b = rhs.bindings[i];
-    
-            if (a.binding != b.binding ||
-                a.type != b.type ||
-                a.array_count != b.array_count ||
-                a.stages != b.stages)
+
+            if (a.binding != b.binding || a.type != b.type || a.array_count != b.array_count || a.stages != b.stages)
                 return false;
         }
-    
+
         return true;
     }
 };

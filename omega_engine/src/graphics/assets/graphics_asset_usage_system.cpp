@@ -3,20 +3,20 @@
 namespace omega
 {
 
-GraphicsAssetUsageSystem::~GraphicsAssetUsageSystem() 
+GraphicsAssetUsageSystem::~GraphicsAssetUsageSystem()
 {
     clear();
 }
 
-void GraphicsAssetUsageSystem::update() 
+void GraphicsAssetUsageSystem::update()
 {
-    for (auto& [type,tracker] : m_trackers) 
+    for (auto& [type, tracker] : m_trackers)
         tracker.update();
 }
 
-void GraphicsAssetUsageSystem::clear() 
+void GraphicsAssetUsageSystem::clear()
 {
-    for (auto& [type,tracker] : m_trackers) 
+    for (auto& [type, tracker] : m_trackers)
         tracker.clear();
 }
 

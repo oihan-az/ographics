@@ -67,13 +67,11 @@ class LoadingExecutor
     std::exception_ptr m_error;
 
     // Progress tracking
-
     double m_total_weight = 0.0;
     double m_completed_weight = 0.0;
     double m_stage_weight = 0.0;
 
     // Main-thread stage dispatch
-
     const LoadingStage* m_pending_main_stage = nullptr;
 
     bool m_main_stage_running = false;
@@ -83,7 +81,6 @@ class LoadingExecutor
 
     // Keep the worker last so it is destroyed before
     // synchronization objects and shared state
-
     std::jthread m_worker;
 };
 

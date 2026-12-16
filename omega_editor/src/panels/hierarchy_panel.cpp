@@ -40,7 +40,8 @@ bool is_in_subtree(omega::HierarchySystem& hierarchy, omega::Entity root, omega:
     return false;
 }
 
-icons::DrawIcon resolve_entity_icon(omega::Entity entity, omega::ComponentSystem& components, ComponentEditorRegistry& component_editors)
+icons::DrawIcon resolve_entity_icon(omega::Entity entity, omega::ComponentSystem& components,
+                                    ComponentEditorRegistry& component_editors)
 {
     icons::DrawIcon icon = icons::draw_entity;
 
@@ -151,7 +152,10 @@ bool entity_menu_item(const char* label, omega_editor::icons::DrawIcon icon, flo
 
 HierarchyPanel::HierarchyPanel(omega::Engine& engine, omega::ModelSystem& models, EditorSelection& selection,
                                omega::Entity& excluded_entity, ComponentEditorRegistry& registry)
-    : m_engine(engine), m_selection(selection), m_excluded_entity(excluded_entity), m_models(models),
+    : m_engine(engine),
+      m_selection(selection),
+      m_excluded_entity(excluded_entity),
+      m_models(models),
       m_registry(registry)
 {
 }
@@ -316,7 +320,8 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
 
     const bool searching = !m_search_query.empty();
 
-    const bool has_children = std::any_of(children.begin(), children.end(), [this](omega::Entity child) { return is_entity_visible(child); });
+    const bool has_children =
+        std::any_of(children.begin(), children.end(), [this](omega::Entity child) { return is_entity_visible(child); });
 
     ImGui::PushID(static_cast<int>(entity.index));
     ImGui::PushID(static_cast<int>(entity.generation));
@@ -367,7 +372,7 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
     if (renaming)
     {
         // Reserve the usual row space without creating
-        // a selectable behind the rename input.
+        // a selectable behind the rename input
         ImGui::Dummy(ImVec2(row_width, row_height));
     }
     else
@@ -383,7 +388,7 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
             if (disclosure_clicked)
             {
                 // Search results remain expanded without
-                // modifying the stored expansion state.
+                // modifying the stored expansion state
                 if (!searching)
                 {
                     opened = !opened;
@@ -408,7 +413,7 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
 
         draw->PushClipRect(row_min, row_max, true);
 
-        // The rename row has no Selectable background.
+        // The rename row has no Selectable background
         if (renaming && selected)
         {
             draw->AddRectFilled(row_min, row_max, ImGui::GetColorU32(ImGuiCol_Header), style.FrameRounding);
@@ -438,8 +443,9 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
         x += icon_size + spacing;
 
         // Component-aware entity icon
-        resolve_entity_icon(entity, m_engine.components(), m_registry)(draw, ImVec2(x, center_y - icon_size * 0.5f), icon_size,
-                                    ImGui::GetColorU32(selected ? ImGuiCol_Text : ImGuiCol_TextDisabled));
+        resolve_entity_icon(entity, m_engine.components(),
+                            m_registry)(draw, ImVec2(x, center_y - icon_size * 0.5f), icon_size,
+                                        ImGui::GetColorU32(selected ? ImGuiCol_Text : ImGuiCol_TextDisabled));
 
         // Entity name
         if (!renaming)
@@ -480,7 +486,7 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
     }
     else
     {
-        // F2 — rename selected entity
+        // F2 - rename selected entity
         if (selected && row_visible && !m_rename.active() && ImGui::IsWindowFocused() && !ImGui::IsAnyItemActive() &&
             ImGui::IsKeyPressed(ImGuiKey_F2, false))
         {
@@ -501,7 +507,7 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
 
                 resolve_entity_icon(entity, m_engine.components(),
                                     m_registry)(ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), preview_icon_size,
-                                            ImGui::GetColorU32(ImGuiCol_Text));
+                                                ImGui::GetColorU32(ImGuiCol_Text));
 
                 ImGui::SameLine(0.0f, style.ItemInnerSpacing.x);
 

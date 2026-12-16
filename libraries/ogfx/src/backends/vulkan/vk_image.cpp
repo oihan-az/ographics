@@ -108,7 +108,7 @@ Image::Image(const PhysicalDevice& physical_device, const Device& device, const 
     OGFX_LOG("Vulkan image created");
 }
 
-Image::~Image() 
+Image::~Image()
 {
     if (m_desc.owned && m_impl)
     {

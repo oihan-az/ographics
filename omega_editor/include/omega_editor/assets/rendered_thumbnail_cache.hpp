@@ -10,10 +10,10 @@
 #include <optional>
 #include <unordered_map>
 
-namespace omega 
-{ 
+namespace omega
+{
 
-    class GraphicsSystem; 
+class GraphicsSystem;
 
 } // namespace omega
 
@@ -69,4 +69,4 @@ class RenderedThumbnailCache
 
 } // namespace omega_editor
 
-#endif OMEGA_EDITOR_RENDERED_THUMBNAIL_CACHE_HPP
+#endif // OMEGA_EDITOR_RENDERED_THUMBNAIL_CACHE_HPP

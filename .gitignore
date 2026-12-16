@@ -76,4 +76,9 @@ Testing/
 *.userosscache
 *.sln.docstates
 
+# Python development tools
+.venv/
+__pycache__/
+*.pyc
+
 **/models/

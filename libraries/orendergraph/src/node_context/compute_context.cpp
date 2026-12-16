@@ -27,8 +27,8 @@ void ComputeContext::create_shader(RenderGraph& graph, const Desc& desc)
     release_shader(graph);
 
     compute_shader = desc.compute_shader_desc.bytecode.empty()
-                     ? nullptr
-                     : graph.get_or_create_object<ogfx::Shader>(desc.compute_shader_desc);
+                         ? nullptr
+                         : graph.get_or_create_object<ogfx::Shader>(desc.compute_shader_desc);
 }
 
 void ComputeContext::release_pipeline(RenderGraph& graph)

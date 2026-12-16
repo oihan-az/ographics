@@ -123,12 +123,14 @@ void ResourceSetContext::update_resource_set(RenderGraph& graph, const ResourceW
 
     for (const auto& binding : desc.write_info.blases)
     {
-        result.acceleration_structures.push_back({binding.binding, binding.array_element, graph.get_resource(binding.blas)});
+        result.acceleration_structures.push_back(
+            {binding.binding, binding.array_element, graph.get_resource(binding.blas)});
     }
 
     for (const auto& binding : desc.write_info.tlases)
     {
-        result.acceleration_structures.push_back({binding.binding, binding.array_element, graph.get_resource(binding.tlas)});
+        result.acceleration_structures.push_back(
+            {binding.binding, binding.array_element, graph.get_resource(binding.tlas)});
     }
 
     resource_sets[desc.resource_set_idx]->write(result);

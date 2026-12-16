@@ -6,18 +6,24 @@
 namespace omega
 {
 
-enum class AssetAvailability { Ready, Degraded, Fallback, Pending, Failed, Invalid };
+enum class AssetAvailability
+{
+    Ready,
+    Degraded,
+    Fallback,
+    Pending,
+    Failed,
+    Invalid
+};
 
-template <typename T>
-struct AssetAcquisition
+template <typename T> struct AssetAcquisition
 {
     AssetAvailability availability = AssetAvailability::Invalid;
     const T* view = nullptr;
     explicit operator bool() const noexcept { return view != nullptr; }
 };
 
-template <typename T>
-struct AssetCpuAcquisition
+template <typename T> struct AssetCpuAcquisition
 {
     AssetAvailability availability = AssetAvailability::Invalid;
     std::shared_ptr<const T> payload;
@@ -26,4 +32,4 @@ struct AssetCpuAcquisition
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_ACQUISITION_HPP
+#endif // OMEGA_GRAPHICS_ASSET_ACQUISITION_HPP

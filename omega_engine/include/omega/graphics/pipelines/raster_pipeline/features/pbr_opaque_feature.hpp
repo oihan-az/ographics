@@ -82,7 +82,6 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
     orendergraph::ResourceHandle<ogfx::ImageView> depth_image_view() const { return m_depth_image_view; }
 
   private:
-
     PbrOpaqueRenderFeatureDesc m_desc;
 
     RenderExtent m_extent;

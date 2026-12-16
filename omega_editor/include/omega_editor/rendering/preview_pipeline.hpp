@@ -61,7 +61,6 @@ class PreviewPipeline : public omega::AssetPreparedPipeline
     orendergraph::ResourceHandle<ogfx::ImageView> out_image_view() const;
 
   private:
-
     omega::MeshHandle m_mesh;
 
     omega::GraphicsSystem* m_graphics = nullptr;

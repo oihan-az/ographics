@@ -31,10 +31,7 @@ class ComputePipeline : public Pipeline
     ComputePipeline(ComputePipeline&&) noexcept;
     ComputePipeline& operator=(ComputePipeline&&) noexcept;
 
-    PipelineType type() const noexcept override
-    {
-        return PipelineType::Compute;
-    }
+    PipelineType type() const noexcept override { return PipelineType::Compute; }
 };
 
 } // namespace ogfx

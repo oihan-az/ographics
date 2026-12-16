@@ -1,4 +1,3 @@
-
 #include "vk_instance_extensions.hpp"
 
 #include <vulkan/vulkan.h>
@@ -6,30 +5,30 @@
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
 #include <Windows.h>
 #include <vulkan/vulkan_win32.h>
-#endif
+#endif // defined(VK_USE_PLATFORM_WIN32_KHR)
 
 #if defined(VK_USE_PLATFORM_XLIB_KHR)
 #include <X11/Xlib.h>
 #include <vulkan/vulkan_xlib.h>
-#endif
+#endif // defined(VK_USE_PLATFORM_XLIB_KHR)
 
 #if defined(VK_USE_PLATFORM_XCB_KHR)
 #include <vulkan/vulkan_xcb.h>
 #include <xcb/xcb.h>
-#endif
+#endif // defined(VK_USE_PLATFORM_XCB_KHR)
 
 #if defined(VK_USE_PLATFORM_WAYLAND_KHR)
 #include <vulkan/vulkan_wayland.h>
 #include <wayland-client.h>
-#endif
+#endif // defined(VK_USE_PLATFORM_WAYLAND_KHR)
 
 #if defined(VK_USE_PLATFORM_ANDROID_KHR)
 #include <vulkan/vulkan_android.h>
-#endif
+#endif // defined(VK_USE_PLATFORM_ANDROID_KHR)
 
 #if defined(VK_USE_PLATFORM_METAL_EXT)
 #include <vulkan/vulkan_metal.h>
-#endif
+#endif // defined(VK_USE_PLATFORM_METAL_EXT)
 
 namespace ogfx
 {
@@ -42,38 +41,38 @@ std::vector<const char*> to_vk_instance_extensions(InstanceExtension extensions)
     if (has_flag(extensions, InstanceExtension::Surface))
         result.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
 
-if (has_flag(extensions, InstanceExtension::Surface))
+    if (has_flag(extensions, InstanceExtension::Surface))
         result.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
 
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
     if (has_flag(extensions, InstanceExtension::Win32Surface))
         result.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
-#endif
+#endif // defined(VK_USE_PLATFORM_WIN32_KHR)
 
 #if defined(VK_USE_PLATFORM_XLIB_KHR)
     if (has_flag(extensions, InstanceExtension::XlibSurface))
         result.push_back(VK_KHR_XLIB_SURFACE_EXTENSION_NAME);
-#endif
+#endif // defined(VK_USE_PLATFORM_XLIB_KHR)
 
 #if defined(VK_USE_PLATFORM_XCB_KHR)
     if (has_flag(extensions, InstanceExtension::XcbSurface))
         result.push_back(VK_KHR_XCB_SURFACE_EXTENSION_NAME);
-#endif
+#endif // defined(VK_USE_PLATFORM_XCB_KHR)
 
 #if defined(VK_USE_PLATFORM_WAYLAND_KHR)
     if (has_flag(extensions, InstanceExtension::WaylandSurface))
         result.push_back(VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME);
-#endif
+#endif // defined(VK_USE_PLATFORM_WAYLAND_KHR)
 
 #if defined(VK_USE_PLATFORM_ANDROID_KHR)
     if (has_flag(extensions, InstanceExtension::AndroidSurface))
         result.push_back(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME);
-#endif
+#endif // defined(VK_USE_PLATFORM_ANDROID_KHR)
 
 #if defined(VK_USE_PLATFORM_METAL_EXT)
     if (has_flag(extensions, InstanceExtension::MetalSurface))
         result.push_back(VK_EXT_METAL_SURFACE_EXTENSION_NAME);
-#endif
+#endif // defined(VK_USE_PLATFORM_METAL_EXT)
 
     if (has_flag(extensions, InstanceExtension::HeadlessSurface))
         result.push_back(VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME);

@@ -67,4 +67,4 @@ class HighlightDrawList
 
 } // namespace omega_editor
 
-#endif
+#endif // OMEGA_EDITOR_HIGHLIGHT_DRAW_LIST_HPP

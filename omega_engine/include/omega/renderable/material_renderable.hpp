@@ -9,8 +9,7 @@
 namespace omega
 {
 
-template <typename T, typename TBase = Renderable>
-struct MaterialRenderable : public TBase
+template <typename T, typename TBase = Renderable> struct MaterialRenderable : public TBase
 {
     static_assert(std::is_base_of_v<Renderable, TBase>);
 

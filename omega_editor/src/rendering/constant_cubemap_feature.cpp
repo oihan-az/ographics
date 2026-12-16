@@ -54,7 +54,9 @@ void ConstantCubemapFeature::create_resources(orendergraph::RenderGraph& rg)
 
     // Encode linear color
     const auto encode = [](float value)
-    { return static_cast<uint8_t>(std::round(std::clamp(value, 0.0f, 1.0f) * 255.0f)); };
+    {
+        return static_cast<uint8_t>(std::round(std::clamp(value, 0.0f, 1.0f) * 255.0f));
+    };
 
     const std::array<uint8_t, 4> pixel{encode(m_desc.color.x), encode(m_desc.color.y), encode(m_desc.color.z), 255};
 
@@ -84,27 +86,17 @@ void ConstantCubemapFeature::create_resources(orendergraph::RenderGraph& rg)
 
 void ConstantCubemapFeature::add_node(orendergraph::RenderGraph& rg)
 {
-    m_node = rg.add_node<orendergraph::ResourceSetContext>
-    (
+    m_node = rg.add_node<orendergraph::ResourceSetContext>(
         "Constant Cubemap",
         [this](orendergraph::RenderGraph& graph, orendergraph::ResourceSetContext::Desc&)
         {
-            graph.write(
-                m_image,
-                ogfx::ImageState::TransferDst,
-                {ogfx::ImageAspect::Color},
-                ogfx::ImageState::TransferDst);
-        }
-    );
+            graph.write(m_image, ogfx::ImageState::TransferDst, {ogfx::ImageAspect::Color},
+                        ogfx::ImageState::TransferDst);
+        });
 
-    m_node->set_execute
-    (
-        [this](orendergraph::RenderGraph& graph, ogfx::CommandBuffer& cmd,
-               orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>&)
-        {
-            execute(graph, cmd);
-        }
-    );
+    m_node->set_execute([this](orendergraph::RenderGraph& graph, ogfx::CommandBuffer& cmd,
+                               orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>&)
+                        { execute(graph, cmd); });
 }
 
 void ConstantCubemapFeature::execute(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd)

@@ -20,27 +20,21 @@ namespace omega
 {
 
 GraphicsSystem::GraphicsSystem(const std::string& application_name, uint32_t max_frames_in_flight,
-                               PlatformSystem& platform, EventSystem& events, ComponentSystem& components, 
+                               PlatformSystem& platform, EventSystem& events, ComponentSystem& components,
                                PerformanceSystem& performance)
-    : m_instance(
-      ogfx::InstanceDesc
-      {
-          .application_name = application_name.c_str(),
-          .engine_name = "Omega Engine",
-          .extensions = ogfx::InstanceExtension::DebugUtils | platform.runtime().required_instance_extensions()
-      }),
-      m_surface(platform.window().create_surface(m_instance)), 
+    : m_instance(ogfx::InstanceDesc{.application_name = application_name.c_str(),
+                                    .engine_name = "Omega Engine",
+                                    .extensions = ogfx::InstanceExtension::DebugUtils |
+                                                  platform.runtime().required_instance_extensions()}),
+      m_surface(platform.window().create_surface(m_instance)),
       m_physical_device(m_instance.pick_physical_device(m_instance.enumerate_physical_devices())),
-      m_device(m_physical_device, ogfx::DeviceDesc{.features = ogfx::DeviceFeature::DescriptorIndexing}, &m_surface), 
+      m_device(m_physical_device, ogfx::DeviceDesc{.features = ogfx::DeviceFeature::DescriptorIndexing}, &m_surface),
       m_swapchain(m_physical_device, m_device, m_surface,
-      ogfx::SwapchainDesc
-      {
-          .width = platform.window().width(),
-          .height = platform.window().height(),
-          .format = ogfx::Format::RGBA8_UNORM,
-          .present_mode = ogfx::PresentMode::Immediate,
-          .image_count = 3
-      }),
+                  ogfx::SwapchainDesc{.width = platform.window().width(),
+                                      .height = platform.window().height(),
+                                      .format = ogfx::Format::RGBA8_UNORM,
+                                      .present_mode = ogfx::PresentMode::Immediate,
+                                      .image_count = 3}),
       m_resource_allocator(m_device),
       m_max_frames_in_flight(std::max(max_frames_in_flight, 1u)),
       m_submissions(m_device),
@@ -57,7 +51,8 @@ GraphicsSystem::GraphicsSystem(const std::string& application_name, uint32_t max
         pool_desc.transient = false;
         pool_desc.resettable = true;
 
-        frame.command_pool = std::make_unique<ogfx::CommandPool>(m_device, m_device.queue(ogfx::QueueType::Graphics), pool_desc);
+        frame.command_pool =
+            std::make_unique<ogfx::CommandPool>(m_device, m_device.queue(ogfx::QueueType::Graphics), pool_desc);
         frame.command_buffer = std::make_unique<ogfx::CommandBuffer>(*frame.command_pool);
         frame.image_available = std::make_unique<ogfx::Semaphore>(m_device);
     }
@@ -72,11 +67,15 @@ GraphicsSystem::GraphicsSystem(const std::string& application_name, uint32_t max
     register_renderables(m_asset_usage);
 
     // Profiling
-    const auto timestamp_properties = m_physical_device.timestamp_properties(m_device.queue_index(ogfx::QueueType::Graphics));
+    const auto timestamp_properties =
+        m_physical_device.timestamp_properties(m_device.queue_index(ogfx::QueueType::Graphics));
     m_renderer.configure_profiling(m_max_frames_in_flight, timestamp_properties);
 }
 
-GraphicsSystem::~GraphicsSystem() { wait(); }
+GraphicsSystem::~GraphicsSystem()
+{
+    wait();
+}
 
 bool GraphicsSystem::start_frame()
 {
@@ -128,7 +127,7 @@ void GraphicsSystem::maintain_assets()
     m_assets.update();
 }
 
-void GraphicsSystem::end_frame() 
+void GraphicsSystem::end_frame()
 {
     m_current_frame = (m_current_frame + 1) % m_max_frames_in_flight;
 }
@@ -185,8 +184,8 @@ void GraphicsSystem::render()
         submitDesc.command_buffers.push_back(frame.command_buffer.get());
         submitDesc.wait_semaphores.push_back({frame.image_available.get(), ogfx::PipelineStage::ColorAttachmentOutput});
         submitDesc.signal_semaphores.push_back(m_render_finished[m_current_image_index].get());
-        frame.in_flight = m_submissions.submit(m_device.queue(ogfx::QueueType::Graphics),
-                                              std::move(submitDesc), std::move(usage));
+        frame.in_flight =
+            m_submissions.submit(m_device.queue(ogfx::QueueType::Graphics), std::move(submitDesc), std::move(usage));
 
         ++m_frame_index;
     }
@@ -194,10 +193,11 @@ void GraphicsSystem::render()
     {
         ScopedCpuTimer timer(m_performance, "Graphics Present");
 
-        ogfx::PresentResult present_result = m_device.queue(ogfx::QueueType::Present).present(m_swapchain, m_current_image_index, *m_render_finished[m_current_image_index]);
+        ogfx::PresentResult present_result =
+            m_device.queue(ogfx::QueueType::Present)
+                .present(m_swapchain, m_current_image_index, *m_render_finished[m_current_image_index]);
 
-        if (present_result == ogfx::PresentResult::OutOfDate ||
-            present_result == ogfx::PresentResult::Suboptimal ||
+        if (present_result == ogfx::PresentResult::OutOfDate || present_result == ogfx::PresentResult::Suboptimal ||
             m_frame_acquired.status == ogfx::PresentResult::Suboptimal)
         {
             m_recreate_swapchain = true;
@@ -216,7 +216,7 @@ void GraphicsSystem::wait_frame()
     m_submissions.wait(m_frames[m_current_frame].in_flight);
 }
 
-uint32_t GraphicsSystem::current_frame() const 
+uint32_t GraphicsSystem::current_frame() const
 {
     return m_current_frame;
 }

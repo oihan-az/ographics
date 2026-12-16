@@ -12,8 +12,7 @@
 namespace omega
 {
 
-template <> 
-struct GpuComponentData<Atmosphere>
+template <> struct GpuComponentData<Atmosphere>
 {
     Vector4 camera_position{0.0f};
     Vector4 sun_direction{0.0f};
@@ -23,8 +22,7 @@ struct GpuComponentData<Atmosphere>
     Vector4 settings{0.0f};
 };
 
-inline GpuComponentData<Atmosphere> 
-gpu_component_data(const Atmosphere& atmosphere, const DirectionalLight& sun,
+inline GpuComponentData<Atmosphere> gpu_component_data(const Atmosphere& atmosphere, const DirectionalLight& sun,
                                                        Entity atmosphere_entity, Entity camera_entity,
                                                        TransformSystem& transforms)
 {
@@ -38,18 +36,21 @@ gpu_component_data(const Atmosphere& atmosphere, const DirectionalLight& sun,
     // Camera
     const Matrix4& camera_world = transforms.get_world_matrix(camera_entity);
     const Vector3 camera_position = Vector3(camera_world[3]);
-    Vector3 atmosphere_position = camera_position + Vector3(0.0f, atmosphere.planet_radius + atmosphere.ground_offset, 0.0f);
+    Vector3 atmosphere_position =
+        camera_position + Vector3(0.0f, atmosphere.planet_radius + atmosphere.ground_offset, 0.0f);
     const float min_radius = atmosphere.planet_radius + 1.0f;
     const float radius = length(atmosphere_position);
     if (radius < min_radius)
     {
-        atmosphere_position = radius > 0.0001f ? atmosphere_position * (min_radius / radius) : Vector3(0.0f, min_radius, 0.0f);
+        atmosphere_position =
+            radius > 0.0001f ? atmosphere_position * (min_radius / radius) : Vector3(0.0f, min_radius, 0.0f);
     }
 
     result.camera_position = Vector4(atmosphere_position, 0.0f);
 
     // Planet
-    result.planet = Vector4(atmosphere.planet_radius, atmosphere.atmosphere_radius, atmosphere.rayleigh_scale_height, atmosphere.mie_scale_height);
+    result.planet = Vector4(atmosphere.planet_radius, atmosphere.atmosphere_radius, atmosphere.rayleigh_scale_height,
+                            atmosphere.mie_scale_height);
 
     // Scattering
     result.scattering = Vector4(atmosphere.rayleigh_scattering, atmosphere.mie_scattering);

@@ -2,7 +2,6 @@
 #ifndef OMEGA_EDITOR_TEXTURE_DRAG_DROP_HPP
 #define OMEGA_EDITOR_TEXTURE_DRAG_DROP_HPP
 
-
 #include <imgui.h>
 
 #include <cstring>
@@ -92,4 +91,4 @@ inline std::optional<omega::TextureHandle> accept_texture_drop(const omega::Grap
 
 } // namespace omega_editor::widgets
 
-#endif // OMEGA_EDITOR_TEXTURE_DRAG_DROP_HPP
+#endif // !defined(OMEGA_EDITOR_TEXTURE_DRAG_DROP_HPP)

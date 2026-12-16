@@ -37,28 +37,16 @@ class EmptyShadowDataFeature : public orenderer::IRenderFeature, public omega::I
 
     void build(orenderer::RenderFeatureContext& ctx) override;
 
-    orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>* node() const
-    {
-        return m_node;
-    }
+    orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>* node() const { return m_node; }
 
-    const ogfx::ResourceSetLayoutDesc& shadow_data_layout_desc() const override
-    {
-        return m_shadow_data_layout_desc;
-    }
+    const ogfx::ResourceSetLayoutDesc& shadow_data_layout_desc() const override { return m_shadow_data_layout_desc; }
 
-    const ogfx::ResourceSetLayoutDesc& atlas_layout_desc() const override
-    {
-        return m_atlas_layout_desc;
-    }
+    const ogfx::ResourceSetLayoutDesc& atlas_layout_desc() const override { return m_atlas_layout_desc; }
 
     ogfx::ResourceSet* shadow_data_set(uint32_t frame_index) const override;
     ogfx::ResourceSet* atlas_set(uint32_t frame_index) const override;
 
-    uint32_t max_atlas_descriptors() const override
-    {
-        return 1;
-    }
+    uint32_t max_atlas_descriptors() const override { return 1; }
 
   private:
     EmptyShadowDataFeatureDesc m_desc;

@@ -15,10 +15,7 @@
 namespace omega_editor
 {
 
-TextureInspector::TextureInspector(omega::GraphicsAssetSystem& assets)
-    : m_assets(assets)
-{
-}
+TextureInspector::TextureInspector(omega::GraphicsAssetSystem& assets) : m_assets(assets) {}
 
 void TextureInspector::set_thumbnail_cache(TextureThumbnailCache& cache)
 {

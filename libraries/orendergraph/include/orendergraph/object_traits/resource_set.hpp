@@ -16,16 +16,13 @@ template <> struct ObjectTraits<ogfx::ResourceSet>
 {
     using DescType = ogfx::ResourceSetDesc;
 
-    static std::unique_ptr<ogfx::ResourceSet> create(const ogfx::PhysicalDevice&, const ogfx::Device& device, 
+    static std::unique_ptr<ogfx::ResourceSet> create(const ogfx::PhysicalDevice&, const ogfx::Device& device,
                                                      const DescType& desc)
     {
         return std::make_unique<ogfx::ResourceSet>(device, desc);
     }
 
-    static bool matches(const DescType& lhs, const DescType& rhs)
-    {
-        return lhs.layout == rhs.layout;
-    }
+    static bool matches(const DescType& lhs, const DescType& rhs) { return lhs.layout == rhs.layout; }
 };
 
 } // namespace orendergraph

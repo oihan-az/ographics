@@ -35,20 +35,11 @@ class ConstantCubemapFeature : public orenderer::IRenderFeature
 
     void build(orenderer::RenderFeatureContext& ctx) override;
 
-    orendergraph::ResourceHandle<ogfx::Image> out_image() const
-    {
-        return m_image;
-    }
+    orendergraph::ResourceHandle<ogfx::Image> out_image() const { return m_image; }
 
-    orendergraph::ResourceHandle<ogfx::ImageView> out_image_view() const
-    {
-        return m_image_view;
-    }
+    orendergraph::ResourceHandle<ogfx::ImageView> out_image_view() const { return m_image_view; }
 
-    orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>* node() const
-    {
-        return m_node;
-    }
+    orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>* node() const { return m_node; }
 
   private:
     ConstantCubemapFeatureDesc m_desc;

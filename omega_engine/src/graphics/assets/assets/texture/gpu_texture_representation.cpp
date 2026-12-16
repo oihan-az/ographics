@@ -6,7 +6,8 @@ const GpuTextureView* GpuTextureRepresentation::get_view(const TextureMetadata& 
 {
     if (desc.aspect != ogfx::ImageAspect::Color || !desc.mip_level_count || !desc.array_layer_count ||
         desc.base_mip_level >= meta.mip_levels || desc.mip_level_count > meta.mip_levels - desc.base_mip_level ||
-        desc.base_array_layer >= meta.array_layers || desc.array_layer_count > meta.array_layers - desc.base_array_layer)
+        desc.base_array_layer >= meta.array_layers ||
+        desc.array_layer_count > meta.array_layers - desc.base_array_layer)
         return nullptr;
 
     const auto type = desc.type;
@@ -15,32 +16,34 @@ const GpuTextureView* GpuTextureRepresentation::get_view(const TextureMetadata& 
     switch (meta.type)
     {
     case ogfx::ImageType::Image1D:
-        compatible = (type == ogfx::ImageViewType::View1D && layers == 1) || type == ogfx::ImageViewType::View1DArray; break;
+        compatible = (type == ogfx::ImageViewType::View1D && layers == 1) || type == ogfx::ImageViewType::View1DArray;
+        break;
     case ogfx::ImageType::Image2D:
     case ogfx::ImageType::Cube:
         compatible = (type == ogfx::ImageViewType::View2D && layers == 1) || type == ogfx::ImageViewType::View2DArray;
         if (meta.type == ogfx::ImageType::Cube)
-            compatible |= (type == ogfx::ImageViewType::Cube && layers == 6) || (type == ogfx::ImageViewType::CubeArray && layers % 6 == 0);
+            compatible |= (type == ogfx::ImageViewType::Cube && layers == 6) ||
+                          (type == ogfx::ImageViewType::CubeArray && layers % 6 == 0);
         break;
-    case ogfx::ImageType::Image3D: compatible = type == ogfx::ImageViewType::View3D && layers == 1; break;
-    default: break;
+    case ogfx::ImageType::Image3D:
+        compatible = type == ogfx::ImageViewType::View3D && layers == 1;
+        break;
+    default:
+        break;
     }
 
-    if (!compatible) 
+    if (!compatible)
         return nullptr;
 
-    for (const auto& entry : m_views) 
-        if (entry->desc == desc) 
+    for (const auto& entry : m_views)
+        if (entry->desc == desc)
             return &entry->view;
 
     auto entry = std::make_unique<Entry>();
     entry->desc = desc;
     entry->owner = std::make_unique<ogfx::ImageView>(
-    ogfx::ImageViewDesc
-    {
-        image.get(), desc.type, desc.aspect, desc.base_mip_level, desc.mip_level_count,
-        desc.base_array_layer, desc.array_layer_count
-    });
+        ogfx::ImageViewDesc{image.get(), desc.type, desc.aspect, desc.base_mip_level, desc.mip_level_count,
+                            desc.base_array_layer, desc.array_layer_count});
 
     entry->view = {image.get(), entry->owner.get(), version};
     auto* result = &entry->view;

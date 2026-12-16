@@ -1,5 +1,5 @@
-#ifndef OMEGA_GRAPHICS_PROCESSES_ASSET_STORE_HPP
-#define OMEGA_GRAPHICS_PROCESSES_ASSET_STORE_HPP
+#ifndef OMEGA_GRAPHICS_PROCESSED_ASSET_STORE_HPP
+#define OMEGA_GRAPHICS_PROCESSED_ASSET_STORE_HPP
 
 #include <omega/graphics/assets/assets/mesh/mesh_metadata.hpp>
 #include <omega/graphics/assets/assets/texture/texture_metadata.hpp>
@@ -29,4 +29,4 @@ class ProcessedAssetStore
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_PROCESSES_ASSET_STORE_HPP
+#endif // OMEGA_GRAPHICS_PROCESSED_ASSET_STORE_HPP

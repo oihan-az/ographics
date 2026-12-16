@@ -18,4 +18,4 @@ struct TextureUploadState
 
 } // namespace omega::asset_detail
 
-#endif
+#endif // OMEGA_GRAPHICS_TEXTURE_UPLOAD_STATE_HPP

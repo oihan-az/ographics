@@ -201,7 +201,7 @@ void StatusBar::render(const PanelBounds& bounds, const StatusBarData& data) con
             has_right_item = true;
         };
 
-        // Render from right to left, in priority order.
+        // Render from right to left, in priority order
         draw_right({"", fps_text});
         draw_right({"", frame_time_text});
         draw_right({"Viewport", viewport_text});

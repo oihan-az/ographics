@@ -85,7 +85,8 @@ void transition_depth_image(ogfx::CommandBuffer& cmd, ogfx::Image* image, ogfx::
 } // namespace
 
 ShadowMapGen::ShadowMapGen(const ShadowMapGenDesc& desc)
-    : m_desc(desc), m_atlases(desc.atlas_settings), 
+    : m_desc(desc),
+      m_atlases(desc.atlas_settings),
       m_directional_shadow_events(desc.graphics.max_frames_in_flight()),
       m_spot_shadow_events(desc.graphics.max_frames_in_flight()),
       m_point_shadow_events(desc.graphics.max_frames_in_flight()),
@@ -112,9 +113,12 @@ const ShadowMapGen::ShadowRegistry& ShadowMapGen::registry(ShadowMapType type) c
 {
     switch (type)
     {
-    case ShadowMapType::Directional: return m_directional_views;
-    case ShadowMapType::Spot:        return m_spot_views;
-    case ShadowMapType::Point:       return m_point_views;
+    case ShadowMapType::Directional:
+        return m_directional_views;
+    case ShadowMapType::Spot:
+        return m_spot_views;
+    case ShadowMapType::Point:
+        return m_point_views;
     }
     throw std::runtime_error("ShadowMapGen: Invalid shadow map type");
 }
@@ -126,7 +130,8 @@ uint32_t ShadowMapGen::view_count(ShadowMapType type, Entity light) const
     return it == views.end() ? 0u : static_cast<uint32_t>(it->second.size());
 }
 
-std::optional<ShadowMapGen::ShadowViewInfo> ShadowMapGen::shadow_view(ShadowMapType type, Entity light, uint32_t index) const
+std::optional<ShadowMapGen::ShadowViewInfo> ShadowMapGen::shadow_view(ShadowMapType type, Entity light,
+                                                                      uint32_t index) const
 {
     const auto& views = registry(type);
     const auto it = views.find(light);
@@ -170,7 +175,8 @@ std::vector<ShadowMapGen::AtlasPageInfo> ShadowMapGen::atlas_pages() const
     {
         result.push_back(AtlasPageInfo{page.handle, page.image, page.sampled_view, page.resolution});
     }
-    std::sort(result.begin(), result.end(), [](const AtlasPageInfo& a, const AtlasPageInfo& b) { return a.handle.index < b.handle.index; });
+    std::sort(result.begin(), result.end(),
+              [](const AtlasPageInfo& a, const AtlasPageInfo& b) { return a.handle.index < b.handle.index; });
     return result;
 }
 
@@ -196,7 +202,8 @@ orendergraph::ResourceHandle<ogfx::Image> ShadowMapGen::image(ShadowMapType type
     return page ? page->image : orendergraph::ResourceHandle<ogfx::Image>{};
 }
 
-orendergraph::ResourceHandle<ogfx::ImageView> ShadowMapGen::sampled_view(ShadowMapType type, Entity light, uint32_t index) const
+orendergraph::ResourceHandle<ogfx::ImageView> ShadowMapGen::sampled_view(ShadowMapType type, Entity light,
+                                                                         uint32_t index) const
 {
     const auto view = shadow_view(type, light, index);
     if (!view)
@@ -249,7 +256,8 @@ bool ShadowMapGen::is_pending(ShadowMapType type, Entity light) const
     return false;
 }
 
-ShadowMapGen::AtlasPageResource ShadowMapGen::create_atlas_page_resource(orendergraph::RenderGraph& rg, uint32_t resolution)
+ShadowMapGen::AtlasPageResource ShadowMapGen::create_atlas_page_resource(orendergraph::RenderGraph& rg,
+                                                                         uint32_t resolution)
 {
     AtlasPageResource page{};
     page.resolution = resolution;
@@ -278,7 +286,8 @@ ShadowMapGen::AtlasPageResource ShadowMapGen::create_atlas_page_resource(orender
     framebuffer_desc.attachments = {rg.get_resource(page.sampled_view)};
     framebuffer_desc.width = resolution;
     framebuffer_desc.height = resolution;
-    page.framebuffer_index = m_shadow_node->context().add_framebuffer(rg, m_shadow_node->descriptor(), framebuffer_desc);
+    page.framebuffer_index =
+        m_shadow_node->context().add_framebuffer(rg, m_shadow_node->descriptor(), framebuffer_desc);
 
     return page;
 }
@@ -419,13 +428,13 @@ void ShadowMapGen::compact_atlas()
 
     // Pack lower-index pages first, prioritizing larger allocations
     std::sort(candidates.begin(), candidates.end(),
-    [](const Candidate& a, const Candidate& b)
-    {
-        if (a.page_index != b.page_index)
-            return a.page_index < b.page_index;
+              [](const Candidate& a, const Candidate& b)
+              {
+                  if (a.page_index != b.page_index)
+                      return a.page_index < b.page_index;
 
-        return a.resolution > b.resolution;
-    });
+                  return a.resolution > b.resolution;
+              });
 
     const auto registry_for = [this](ShadowMapType type) -> ShadowRegistry&
     {
@@ -575,12 +584,12 @@ bool ShadowMapGen::synchronize_directional(orendergraph::RenderGraph& rg, Entity
     }
 
     const PerspectiveCamera* perspective = m_desc.camera_type == CameraType::Perspective
-                                           ? m_desc.components.get<PerspectiveCamera>(m_desc.camera)
-                                           : nullptr;
+                                               ? m_desc.components.get<PerspectiveCamera>(m_desc.camera)
+                                               : nullptr;
 
     const OrthogonalCamera* orthogonal = m_desc.camera_type == CameraType::Orthographic
-                                         ? m_desc.components.get<OrthogonalCamera>(m_desc.camera)
-                                         : nullptr;
+                                             ? m_desc.components.get<OrthogonalCamera>(m_desc.camera)
+                                             : nullptr;
     if (!perspective && !orthogonal)
     {
         remove_views(m_directional_views, light);
@@ -600,7 +609,8 @@ bool ShadowMapGen::synchronize_directional(orendergraph::RenderGraph& rg, Entity
 
     ShadowCascadeSettings settings = shadow->cascades;
     const uint32_t base_resolution = tile_resolution(shadow->map.resolution, m_atlases.settings());
-    const std::vector<ShadowCascade> cascades = calculate_shadow_cascades(settings, base_resolution, camera_near, camera_far);
+    const std::vector<ShadowCascade> cascades =
+        calculate_shadow_cascades(settings, base_resolution, camera_near, camera_far);
 
     std::vector<RequestedView> requests;
     requests.reserve(cascades.size());
@@ -609,9 +619,8 @@ bool ShadowMapGen::synchronize_directional(orendergraph::RenderGraph& rg, Entity
         // The split function can produce non-power-of-two resolutions
         // Quantize BEFORE calculating texel snapping/projection
         cascade.resolution = tile_resolution(cascade.resolution, m_atlases.settings());
-        const ShadowCascadeProjection projection = calculate_shadow_cascade_projection(cascade, camera_world, camera_data.projection, 
-                                                                                       light_rotation, 
-                                                                                       settings.max_occluder_distance);
+        const ShadowCascadeProjection projection = calculate_shadow_cascade_projection(
+            cascade, camera_world, camera_data.projection, light_rotation, settings.max_occluder_distance);
 
         RequestedView request{};
         request.resolution = cascade.resolution;
@@ -819,9 +828,11 @@ void ShadowMapGen::process_events(orendergraph::RenderGraph& rg, bool retry_pend
         }
     };
 
-    synchronize_dirty(ShadowMapType::Directional, directional_dirty, m_directional_views, m_pending_directional, &ShadowMapGen::synchronize_directional);
+    synchronize_dirty(ShadowMapType::Directional, directional_dirty, m_directional_views, m_pending_directional,
+                      &ShadowMapGen::synchronize_directional);
     synchronize_dirty(ShadowMapType::Spot, spot_dirty, m_spot_views, m_pending_spot, &ShadowMapGen::synchronize_spot);
-    synchronize_dirty(ShadowMapType::Point, point_dirty, m_point_views, m_pending_point, &ShadowMapGen::synchronize_point);
+    synchronize_dirty(ShadowMapType::Point, point_dirty, m_point_views, m_pending_point,
+                      &ShadowMapGen::synchronize_point);
 
     m_directional_shadow_events.clear(frame);
     m_spot_shadow_events.clear(frame);
@@ -850,7 +861,8 @@ void ShadowMapGen::initialize_atlas_fallback(orendergraph::RenderGraph& rg, ogfx
     if (!framebuffer)
         throw std::runtime_error("ShadowMapGen: Missing fallback framebuffer");
 
-    transition_depth_image(cmd, rg.get_resource(m_atlas_fallback.image), ogfx::ImageState::Undefined, ogfx::ImageState::DepthStencil);
+    transition_depth_image(cmd, rg.get_resource(m_atlas_fallback.image), ogfx::ImageState::Undefined,
+                           ogfx::ImageState::DepthStencil);
 
     ogfx::RenderPassBeginInfo begin{};
     begin.render_pass = ctx.render_pass;
@@ -863,7 +875,8 @@ void ShadowMapGen::initialize_atlas_fallback(orendergraph::RenderGraph& rg, ogfx
     cmd.begin_render_pass(begin);
     cmd.end_render_pass();
 
-    transition_depth_image(cmd, rg.get_resource(m_atlas_fallback.image), ogfx::ImageState::DepthStencil, ogfx::ImageState::ShaderRead);
+    transition_depth_image(cmd, rg.get_resource(m_atlas_fallback.image), ogfx::ImageState::DepthStencil,
+                           ogfx::ImageState::ShaderRead);
 
     m_atlas_fallback.initialized = true;
 }
@@ -914,7 +927,7 @@ void ShadowMapGen::draw_shadow_casters(ogfx::CommandBuffer& cmd, const Matrix4& 
             cmd.bind_index_buffer(bind);
         }
 
-        // Bind the opaque material resource set when necessary.
+        // Bind the opaque material resource set when necessary
         if (bound_material != caster.material_set)
         {
             ogfx::ResourceSetBindInfo bind{};
@@ -1062,7 +1075,7 @@ void ShadowMapGen::add_node(orendergraph::RenderGraph& rg)
             vertex.entry_point = "VSMain";
             vertex.bytecode = load_shader(shader_dir / ("shadows/shadow_map.vert." OGRAPHICS_SHADER_FORMAT));
             desc.vertex_shader_desc = vertex;
-            
+
             ogfx::ShaderDesc fragment{};
             fragment.stage = ogfx::ShaderStage::Fragment;
             fragment.entry_point = "PSMain";
@@ -1128,7 +1141,6 @@ void ShadowMapGen::add_node(orendergraph::RenderGraph& rg)
 
             retire_empty_atlas_pages();
             collect_retired_atlas_pages(rg);
-
 
             initialize_atlas_fallback(rg, cmd);
             transition_all(rg, cmd, true);
@@ -1205,7 +1217,8 @@ void ShadowMapGen::evaluate_local_shadow_lod(DirtyLights& spot_dirty, DirtyLight
     if (!camera)
         settings.enabled = false;
 
-    const auto evaluate = [&](Entity light, uint32_t configured_resolution, float extent, ShadowLodRegistry& registry, DirtyLights& dirty)
+    const auto evaluate =
+        [&](Entity light, uint32_t configured_resolution, float extent, ShadowLodRegistry& registry, DirtyLights& dirty)
     {
         const uint32_t maximum = tile_resolution(configured_resolution, atlas);
         const uint32_t minimum = std::min(maximum, tile_resolution(settings.min_resolution, atlas));
@@ -1255,7 +1268,8 @@ void ShadowMapGen::evaluate_local_shadow_lod(DirtyLights& spot_dirty, DirtyLight
     }
 }
 
-uint32_t ShadowMapGen::local_shadow_resolution(const ShadowLodRegistry& registry, Entity light, uint32_t configured_resolution) const
+uint32_t ShadowMapGen::local_shadow_resolution(const ShadowLodRegistry& registry, Entity light,
+                                               uint32_t configured_resolution) const
 {
     const auto it = registry.find(light);
     if (it != registry.end() && it->second.initialized)
@@ -1299,8 +1313,8 @@ void ShadowMapGen::collect_shadow_casters(AssetUsageContext& usage)
             if (!mesh || !mesh.view->is_valid() || !resolved.usable() || !material)
                 continue;
             const bool textured_mask = material->alpha_mask && material->base_color_texture.is_valid();
-            const auto* material_set = bind_material<OpaqueMaterial>(*m_bindings, resolved,
-                *context.resource_set_layouts.at(0), usage, m_material_sampler);
+            const auto* material_set = bind_material<OpaqueMaterial>(
+                *m_bindings, resolved, *context.resource_set_layouts.at(0), usage, m_material_sampler);
             if (!material_set)
                 continue;
 

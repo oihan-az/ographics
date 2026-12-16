@@ -12,12 +12,11 @@
 namespace orendergraph
 {
 
-template <> 
-struct ObjectTraits<ogfx::ComputePipeline>
+template <> struct ObjectTraits<ogfx::ComputePipeline>
 {
     using DescType = ogfx::ComputePipelineDesc;
 
-    static std::unique_ptr<ogfx::ComputePipeline> create(const ogfx::PhysicalDevice&, const ogfx::Device& device, 
+    static std::unique_ptr<ogfx::ComputePipeline> create(const ogfx::PhysicalDevice&, const ogfx::Device& device,
                                                          const DescType& desc)
     {
         return std::make_unique<ogfx::ComputePipeline>(device, desc);
@@ -25,8 +24,7 @@ struct ObjectTraits<ogfx::ComputePipeline>
 
     static bool matches(const DescType& lhs, const DescType& rhs)
     {
-        return lhs.layout == rhs.layout &&
-               lhs.shader == rhs.shader;
+        return lhs.layout == rhs.layout && lhs.shader == rhs.shader;
     }
 };
 

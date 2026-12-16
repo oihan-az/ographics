@@ -8,7 +8,8 @@
 namespace omega
 {
 
-ShadowAtlasManager::ShadowAtlasManager(const ShadowAtlasSettings& settings) : m_settings(settings), m_page_budget(m_settings.max_atlases)
+ShadowAtlasManager::ShadowAtlasManager(const ShadowAtlasSettings& settings)
+    : m_settings(settings), m_page_budget(m_settings.max_atlases)
 {
     if (!std::has_single_bit(settings.resolution) || !std::has_single_bit(settings.min_tile_resolution) ||
         !std::has_single_bit(settings.max_tile_resolution) || settings.max_atlases == 0 ||
@@ -22,14 +23,14 @@ ShadowAtlasManager::ShadowAtlasManager(const ShadowAtlasSettings& settings) : m_
 bool ShadowAtlasManager::valid_page(ShadowAtlasPageHandle handle) const
 {
     return handle.is_valid() && handle.index < m_pages.size() &&
-           m_pages[handle.index].generation == handle.generation && 
-           m_pages[handle.index].allocator.has_value();
+           m_pages[handle.index].generation == handle.generation && m_pages[handle.index].allocator.has_value();
 }
 
 ShadowAtlasPageHandle ShadowAtlasManager::create_page()
 {
     // Construct the allocator before modifying the page registry
-    ShadowAtlasPageAllocator allocator(m_settings.resolution, m_settings.min_tile_resolution, m_settings.max_tile_resolution);
+    ShadowAtlasPageAllocator allocator(m_settings.resolution, m_settings.min_tile_resolution,
+                                       m_settings.max_tile_resolution);
 
     uint32_t index;
     if (!m_free_page_indices.empty())
@@ -85,8 +86,9 @@ std::optional<ShadowAtlasPlacement> ShadowAtlasManager::allocate(uint32_t tile_r
         if (!allocation)
             continue;
 
-        return ShadowAtlasPlacement{ShadowAtlasRegionHandle{ShadowAtlasPageHandle{i, page.generation}, allocation->handle}, 
-                                    allocation->tile, false};
+        return ShadowAtlasPlacement{
+            ShadowAtlasRegionHandle{ShadowAtlasPageHandle{i, page.generation}, allocation->handle}, allocation->tile,
+            false};
     }
 
     // No existing page can fit the requested tile
@@ -113,7 +115,6 @@ bool ShadowAtlasManager::release(ShadowAtlasRegionHandle handle)
 
     return m_pages[handle.page.index].allocator->release(handle.tile);
 }
-
 
 std::optional<ShadowAtlasPlacement> ShadowAtlasManager::relocate_to_lower_page(ShadowAtlasRegionHandle handle)
 {
@@ -153,14 +154,14 @@ std::optional<ShadowAtlasPlacement> ShadowAtlasManager::relocate_to_lower_page(S
             throw std::logic_error("Failed to release relocated shadow atlas region");
         }
 
-        return ShadowAtlasPlacement{ShadowAtlasRegionHandle{ShadowAtlasPageHandle{i, destination.generation}, allocation->handle},
-                                    allocation->tile, false};
+        return ShadowAtlasPlacement{
+            ShadowAtlasRegionHandle{ShadowAtlasPageHandle{i, destination.generation}, allocation->handle},
+            allocation->tile, false};
     }
 
     // No suitable lower-index page. Keep the original allocation
     return std::nullopt;
 }
-
 
 std::optional<ShadowAtlasTile> ShadowAtlasManager::tile(ShadowAtlasRegionHandle handle) const
 {
@@ -231,7 +232,7 @@ bool ShadowAtlasManager::set_page_budget(uint32_t budget)
     if (budget == 0 || budget > m_settings.max_atlases)
         return false;
 
-    // Reject reductions that would exclude an existing page.
+    // Reject reductions that would exclude an existing page
     for (const auto& page : pages())
     {
         if (page.page.index >= budget)

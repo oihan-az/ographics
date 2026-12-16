@@ -43,4 +43,4 @@ struct GpuMeshRepresentation
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_MESH_GPU_REPRESENTATION_HPP
+#endif // OMEGA_GRAPHICS_ASSET_MESH_GPU_REPRESENTATION_HPP

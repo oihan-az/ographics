@@ -61,7 +61,8 @@ orendergraph::ImageBinding atlas_binding(uint32_t index, orendergraph::ResourceH
 } // namespace
 
 ShadowDataFeature::ShadowDataFeature(const ShadowDataFeatureDesc& desc)
-    : m_desc(desc), m_directional_light_events(desc.graphics.max_frames_in_flight()),
+    : m_desc(desc),
+      m_directional_light_events(desc.graphics.max_frames_in_flight()),
       m_point_light_events(desc.graphics.max_frames_in_flight()),
       m_spot_light_events(desc.graphics.max_frames_in_flight()),
       m_directional_shadow_events(desc.graphics.max_frames_in_flight()),
@@ -180,7 +181,7 @@ void ShadowDataFeature::describe_resource_sets(orendergraph::ResourceSetContext:
         frame.directional_shadow_write = single_buffer_write(frame.shadow_data_set_index, directional);
         frame.spot_shadow_write = single_buffer_write(frame.shadow_data_set_index, spot);
         frame.point_shadow_write = single_buffer_write(frame.shadow_data_set_index, point);
-        
+
         frame.directional_lookup_write = single_buffer_write(frame.shadow_data_set_index, directional_lookup);
         frame.spot_lookup_write = single_buffer_write(frame.shadow_data_set_index, spot_lookup);
         frame.point_lookup_write = single_buffer_write(frame.shadow_data_set_index, point_lookup);
@@ -198,9 +199,8 @@ void ShadowDataFeature::describe_resource_sets(orendergraph::ResourceSetContext:
         orendergraph::ResourceWriteDesc data_write{};
         data_write.resource_set_idx = frame.shadow_data_set_index;
 
-        data_write.write_info.buffers = {directional, spot, point, 
-                                         directional_lookup, spot_lookup, point_lookup, 
-                                         views};
+        data_write.write_info.buffers = {directional, spot,         point, directional_lookup,
+                                         spot_lookup, point_lookup, views};
 
         data_write.write_info.samplers = {comparison_sampler, depth_sampler};
 
@@ -573,7 +573,8 @@ void ShadowDataFeature::update_shadows(orendergraph::RenderGraph& rg, FrameResou
         }
     };
 
-    collect_shadow_removals(directional_events, ShadowMapType::Directional, m_desc.components.get_storage<DirectionalShadow>());
+    collect_shadow_removals(directional_events, ShadowMapType::Directional,
+                            m_desc.components.get_storage<DirectionalShadow>());
     collect_shadow_removals(spot_events, ShadowMapType::Spot, m_desc.components.get_storage<SpotShadow>());
     collect_shadow_removals(point_events, ShadowMapType::Point, m_desc.components.get_storage<PointShadow>());
 
@@ -632,8 +633,9 @@ void ShadowDataFeature::update_shadows(orendergraph::RenderGraph& rg, FrameResou
         const auto current = frame.shadow_view_ranges.find(owner.type, owner.light);
 
         const bool availability_changed = previous.has_value() != current.has_value();
-        const bool range_changed = availability_changed ||
-                                   (previous && current && (previous->first != current->first || previous->count != current->count));
+        const bool range_changed =
+            availability_changed ||
+            (previous && current && (previous->first != current->first || previous->count != current->count));
         if (range_changed)
         {
             dirty_views.insert(owner);

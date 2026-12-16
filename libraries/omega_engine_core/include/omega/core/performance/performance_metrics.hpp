@@ -50,4 +50,4 @@ struct PerformanceMetrics
 
 } // namespace omega
 
-#endif
+#endif // OMEGA_CORE_PERFORMANCE_METRICS_HPP

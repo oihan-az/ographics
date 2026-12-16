@@ -54,7 +54,6 @@ inline void draw_angle_preview(float outer_degrees, float inner_degrees = -1.0f)
         const float end = direction + half_angle;
 
         // Filled angular sector
-
         draw->PathLineTo(origin);
 
         draw->PathArcTo(origin, radius, start, end, 32);
@@ -62,7 +61,6 @@ inline void draw_angle_preview(float outer_degrees, float inner_degrees = -1.0f)
         draw->PathFillConvex(VC::u32(color, opacity));
 
         // Sector outline
-
         draw->PathLineTo(origin);
 
         draw->PathArcTo(origin, radius, start, end, 32);
@@ -72,8 +70,7 @@ inline void draw_angle_preview(float outer_degrees, float inner_degrees = -1.0f)
 
     draw->PushClipRect(min, max, true);
 
-    // Central direction.
-
+    // Central direction
     draw->AddLine(origin, ImVec2(origin.x, origin.y + radius), VC::u32(VC::neutral, 0.4f));
 
     draw_sector(outer_degrees, VC::blue, 0.15f);
@@ -148,4 +145,4 @@ inline bool edit_spot_cone(const char* id, float& inner_radians, float& outer_ra
 
 } // namespace omega_editor::widgets
 
-#endif
+#endif // OMEGA_EDITOR_ANGLE_EDITOR_HPP

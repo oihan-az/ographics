@@ -4,12 +4,12 @@
 
 #ifndef NOMINMAX
 #define NOMINMAX
-#endif
+#endif // !defined(NOMINMAX)
 
 #include <Windows.h>
 #include <Psapi.h>
 
-#endif
+#endif // _WIN32
 
 namespace omega
 {
@@ -44,7 +44,7 @@ ProcessMemoryInfo query_process_memory()
         result.available_physical = status.ullAvailPhys;
     }
 
-#endif
+#endif // _WIN32
 
     return result;
 }

@@ -12,7 +12,7 @@ constexpr float TWO_PI = 2.0f * PI;
 
 } // namespace
 
-void random_color(uint32_t index, float (&color)[4]) 
+void random_color(uint32_t index, float (&color)[4])
 {
     const float hue = static_cast<float>(index % 12) / 12.0f;
     color[0] = 0.5f + 0.5f * std::sin(hue * TWO_PI);
@@ -65,14 +65,15 @@ void generate_sphere(SceneGeometry& geometry, uint32_t slices, uint32_t stacks, 
     }
 
     // A cell produces two triangles
-    const uint32_t cells_per_patch = std::max(1u, static_cast<uint32_t>(std::sqrt(static_cast<float>(triangles_per_cluster) / 2.0f)));
+    const uint32_t cells_per_patch =
+        std::max(1u, static_cast<uint32_t>(std::sqrt(static_cast<float>(triangles_per_cluster) / 2.0f)));
 
     const uint32_t patch_slices = cells_per_patch;
     const uint32_t patch_stacks = cells_per_patch;
 
     const uint32_t row_size = slices + 1;
 
-    // Generate index ranges patch by patch.
+    // Generate index ranges patch by patch
     for (uint32_t stack_start = 0; stack_start < stacks; stack_start += patch_stacks)
     {
         const uint32_t stack_end = std::min(stack_start + patch_stacks, stacks);

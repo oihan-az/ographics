@@ -18,20 +18,17 @@ bool ObjectCacheEntry<TObject>::matches(const std::type_info& object_type, const
            ObjectTraits<TObject>::matches(m_desc, *static_cast<const DescType*>(desc));
 }
 
-template <typename TObject> 
-void* ObjectCacheEntry<TObject>::get() const
+template <typename TObject> void* ObjectCacheEntry<TObject>::get() const
 {
     return m_object.get();
 }
 
-template <typename TObject>
-void ObjectCacheEntry<TObject>::add_reference()
+template <typename TObject> void ObjectCacheEntry<TObject>::add_reference()
 {
     ++m_reference_count;
 }
 
-template <typename TObject>
-bool ObjectCacheEntry<TObject>::release_reference()
+template <typename TObject> bool ObjectCacheEntry<TObject>::release_reference()
 {
     if (m_reference_count == 0)
         return false;
@@ -39,14 +36,12 @@ bool ObjectCacheEntry<TObject>::release_reference()
     return --m_reference_count == 0;
 }
 
-template <typename TObject>
-uint32_t ObjectCacheEntry<TObject>::reference_count() const
+template <typename TObject> uint32_t ObjectCacheEntry<TObject>::reference_count() const
 {
     return m_reference_count;
 }
 
-template <typename TObject> 
-TObject* ObjectCache::create(const typename ObjectTraits<TObject>::DescType& desc)
+template <typename TObject> TObject* ObjectCache::create(const typename ObjectTraits<TObject>::DescType& desc)
 {
     auto object = ObjectTraits<TObject>::create(m_physical_device, m_device, desc);
 
@@ -62,8 +57,7 @@ TObject* ObjectCache::create(const typename ObjectTraits<TObject>::DescType& des
     return result;
 }
 
-template <typename TObject> 
-TObject* ObjectCache::get_or_create(const typename ObjectTraits<TObject>::DescType& desc)
+template <typename TObject> TObject* ObjectCache::get_or_create(const typename ObjectTraits<TObject>::DescType& desc)
 {
     using DescType = typename ObjectTraits<TObject>::DescType;
 
@@ -79,8 +73,7 @@ TObject* ObjectCache::get_or_create(const typename ObjectTraits<TObject>::DescTy
     return create<TObject>(desc);
 }
 
-template <typename TObject>
-bool ObjectCache::release(TObject* object)
+template <typename TObject> bool ObjectCache::release(TObject* object)
 {
     if (!object)
         return false;

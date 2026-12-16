@@ -4,8 +4,9 @@
 namespace omega
 {
 
-template <typename T> 
-struct GpuComponentData {};
+template <typename T> struct GpuComponentData
+{
+};
 
 } // namespace omega
 

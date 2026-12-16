@@ -222,11 +222,7 @@ int main()
     deviceDesc.features = ogfx::DeviceFeature::RayTracing;
     ogfx::Device device(physicalDevice, deviceDesc, &surface);
 
-
-
     std::array<Frame, MAX_FRAMES_IN_FLIGHT> frames;
-
-
 
     ogfx::SwapchainDesc swapchainDesc;
     swapchainDesc.width = window.width();
@@ -237,13 +233,7 @@ int main()
 
     ogfx::Swapchain swapchain(physicalDevice, device, surface, swapchainDesc);
 
-
-
-
     ogfx::ResourceAllocator resource_allocator(device);
-
-
-
 
     orendergraph::RenderGraph graph(physicalDevice, device, resource_allocator);
 
@@ -330,9 +320,6 @@ int main()
 
     auto cluster_buffer_handle = graph.import_resource<ogfx::Buffer>(&cluster_buffer);
 
-
-
-
     ogfx::DescriptorPoolDesc pool_desc;
     pool_desc.max_sets = 4;
     pool_desc.sizes = {{ogfx::ResourceType::StorageTexture, 1},
@@ -340,9 +327,6 @@ int main()
                        {ogfx::ResourceType::StorageBuffer, 3}};
 
     resource_allocator.create_pool(pool_desc);
-
-
-
 
     const std::filesystem::path shader_dir = "shaders/";
     const std::filesystem::path raygen_shader_path = shader_dir / ("raygen.rgen." OGRAPHICS_SHADER_FORMAT);
@@ -367,9 +351,6 @@ int main()
     closesthit_desc.stage = ogfx::ShaderStage::ClosestHit;
     closesthit_desc.entry_point = "CHMain";
     closesthit_desc.bytecode = closesthit_bytecode;
-
-
-
 
     ogfx::Queue& graphicsQueue = device.queue(ogfx::QueueType::Graphics);
     ogfx::Queue& presentQueue = device.queue(ogfx::QueueType::Present);
@@ -397,9 +378,6 @@ int main()
         render_finished.push_back(std::make_unique<ogfx::Semaphore>(device));
     }
 
-
-
-
     const auto start_time = std::chrono::steady_clock::now();
 
     constexpr uint32_t workgroup_size_x = 8;
@@ -408,8 +386,7 @@ int main()
     ogfx::AcquireResult acq_result;
     acq_result.image_index = 0;
 
-    auto* blas_node = graph.add_node<orendergraph::BLASContext>
-    (
+    auto* blas_node = graph.add_node<orendergraph::BLASContext>(
         "Build BLAS",
         [&](orendergraph::RenderGraph& rg, orendergraph::BLASContext::Desc& desc)
         {
@@ -434,13 +411,11 @@ int main()
 
                 desc.geometries_desc.push_back(std::move(geometry_desc));
             }
-        }
-    );
+        });
 
     blas_node->set_execution_frequency(orendergraph::ExecutionFrequency::Once);
 
-    auto* tlas_node = graph.add_node<orendergraph::TLASContext>
-    (
+    auto* tlas_node = graph.add_node<orendergraph::TLASContext>(
         "Build TLAS",
         [&](orendergraph::RenderGraph& rg, orendergraph::TLASContext::Desc& desc)
         {
@@ -478,13 +453,11 @@ int main()
 
                 rg.read(ctx.blas_handles[i], {});
             }
-        }
-    );
+        });
 
     tlas_node->set_execution_frequency(orendergraph::ExecutionFrequency::Once);
-    
-    auto* ray_tracing_node = graph.add_node<orendergraph::RayTracingContext>
-    (
+
+    auto* ray_tracing_node = graph.add_node<orendergraph::RayTracingContext>(
         "Ray Tracing",
         [&](orendergraph::RenderGraph& rg, orendergraph::RayTracingContext::Desc& desc)
         {
@@ -531,14 +504,8 @@ int main()
             clusters_binding.stages = ogfx::ShaderStageFlags::ClosestHit;
 
             ogfx::ResourceSetLayoutDesc rt_set_layout_desc{};
-            rt_set_layout_desc.bindings = 
-            {
-                tlas_binding, 
-                output_image_binding, 
-                vertices_binding, 
-                indices_binding,
-                clusters_binding
-            };
+            rt_set_layout_desc.bindings = {tlas_binding, output_image_binding, vertices_binding, indices_binding,
+                                           clusters_binding};
 
             desc.resource_set_layouts_desc.push_back(rt_set_layout_desc);
 
@@ -578,18 +545,18 @@ int main()
 
             resource_write_desc.write_info.textures = {rt_output_image_write};
             resource_write_desc.write_info.tlases = {rt_tlas_write};
-            resource_write_desc.write_info.buffers = {rt_vertex_buffer_write, rt_index_buffer_write, rt_clusters_buffer_write};
+            resource_write_desc.write_info.buffers = {rt_vertex_buffer_write, rt_index_buffer_write,
+                                                      rt_clusters_buffer_write};
 
             desc.resource_writes_desc.push_back(resource_write_desc);
 
             rg.read(tlas_node->context().tlas_handle, {});
             rg.write(rt_output_image, {}, {});
-        }
-    );
+        });
 
-    ray_tracing_node->set_execute
-    (
-        [](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd, orendergraph::RenderGraphNode<orendergraph::RayTracingContext>& node)
+    ray_tracing_node->set_execute(
+        [](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
+           orendergraph::RenderGraphNode<orendergraph::RayTracingContext>& node)
         {
             auto& ctx = node.context();
             auto& desc = node.descriptor();
@@ -609,11 +576,9 @@ int main()
             trace_rays_info.sbt_buffer = ctx.sbt_buffer;
 
             cmd.trace_rays(trace_rays_info);
-        }
-    );
+        });
 
-    auto* blit_node = graph.add_node<orendergraph::BlitContext>
-    (
+    auto* blit_node = graph.add_node<orendergraph::BlitContext>(
         "Blit to Swapchain",
         [&](orendergraph::RenderGraph& rg, orendergraph::BlitContext::Desc& desc)
         {
@@ -636,24 +601,23 @@ int main()
             {
                 rg.write(image, ogfx::ImageState::TransferDst);
             }
-        }
-    );
+        });
 
     blit_node->set_pre_execute(
-    [&](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, orendergraph::RenderGraphNode<orendergraph::BlitContext>& node)
-    {
-        orendergraph::BlitContext::Desc& desc = node.descriptor();
+        [&](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
+            orendergraph::RenderGraphNode<orendergraph::BlitContext>& node)
+        {
+            orendergraph::BlitContext::Desc& desc = node.descriptor();
             desc.destination_image_index = acq_result.image_index;
 
-        orendergraph::NodePreExecute<orendergraph::BlitContext>::execute(graph, cmd, *blit_node);
-    });
+            orendergraph::NodePreExecute<orendergraph::BlitContext>::execute(graph, cmd, *blit_node);
+        });
 
     graph.add_begin_frame_transition(rt_output_image, ogfx::ImageState::Common);
     for (const auto& image : swapchain_image_handles)
     {
         graph.add_end_frame_transition(image, ogfx::ImageState::Present);
     }
-
 
     graph.compile();
 
@@ -675,13 +639,15 @@ int main()
         {
             ogfx::SubmitDesc submitDesc;
             submitDesc.command_buffers.push_back(&cmd);
-            submitDesc.wait_semaphores.push_back({frame.image_available.get(), ogfx::PipelineStage::ColorAttachmentOutput});
+            submitDesc.wait_semaphores.push_back(
+                {frame.image_available.get(), ogfx::PipelineStage::ColorAttachmentOutput});
             submitDesc.signal_semaphores.push_back(render_finished[acq_result.image_index].get());
             submitDesc.fence = frame.in_flight.get();
 
             graphicsQueue.submit(submitDesc);
 
-            ogfx::PresentResult presentResult = presentQueue.present(swapchain, acq_result.image_index, *render_finished[acq_result.image_index]);
+            ogfx::PresentResult presentResult =
+                presentQueue.present(swapchain, acq_result.image_index, *render_finished[acq_result.image_index]);
 
             current_frame = (current_frame + 1) % MAX_FRAMES_IN_FLIGHT;
         }

@@ -26,7 +26,8 @@ inline SplitBar draw_split_bar(const char* id, float fraction, float height, ImU
     ImDrawList* draw = ImGui::GetWindowDrawList();
     draw->AddRectFilled(origin, end, second_color, 3.0f);
     if (fraction > 0.0f)
-        draw->AddRectFilled(origin, ImVec2(split, end.y), first_color, 3.0f, fraction >= 1.0f ? ImDrawFlags_RoundCornersAll : ImDrawFlags_RoundCornersLeft);
+        draw->AddRectFilled(origin, ImVec2(split, end.y), first_color, 3.0f,
+                            fraction >= 1.0f ? ImDrawFlags_RoundCornersAll : ImDrawFlags_RoundCornersLeft);
 
     draw->AddRect(origin, end, ImGui::GetColorU32(ImGuiCol_Border), 3.0f);
 
@@ -36,4 +37,4 @@ inline SplitBar draw_split_bar(const char* id, float fraction, float height, ImU
 
 } // namespace omega_editor::widgets
 
-#endif
+#endif // OMEGA_EDITOR_SPLIT_BAR_HPP

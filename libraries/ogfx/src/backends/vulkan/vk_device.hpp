@@ -18,4 +18,4 @@ struct Device::Impl
 
 } // namespace ogfx
 
-#endif // OGFX_VK_PHYSICAL_DEVICE_HPP
+#endif // OGFX_VKL_DEVICE_HPP

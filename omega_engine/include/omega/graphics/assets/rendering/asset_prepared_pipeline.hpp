@@ -16,4 +16,4 @@ class AssetPreparedPipeline : public orenderer::RenderPipeline
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_PREPARED_PIPELINE_HPP
+#endif // OMEGA_GRAPHICS_ASSET_PREPARED_PIPELINE_HPP

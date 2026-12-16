@@ -62,7 +62,8 @@ orendergraph::BufferBinding buffer_binding(uint32_t binding, const omega::Dynami
 } // namespace
 
 EmptyShadowDataFeature::EmptyShadowDataFeature(const EmptyShadowDataFeatureDesc& desc)
-    : m_desc(desc), m_shadow_data_layout_desc(omega::make_shadow_data_layout()),
+    : m_desc(desc),
+      m_shadow_data_layout_desc(omega::make_shadow_data_layout()),
       m_atlas_layout_desc(omega::make_shadow_atlas_layout(max_atlas_descriptors()))
 {
 }
@@ -221,26 +222,18 @@ void EmptyShadowDataFeature::describe_resource_sets(orendergraph::ResourceSetCon
 
 void EmptyShadowDataFeature::add_node(orendergraph::RenderGraph& rg)
 {
-    m_node = rg.add_node<orendergraph::ResourceSetContext>
-    (
-        "Empty Shadow Data",
-        [this](orendergraph::RenderGraph&, orendergraph::ResourceSetContext::Desc& desc)
-        {
-            describe_resource_sets(desc);
-        }
-    );
+    m_node = rg.add_node<orendergraph::ResourceSetContext>(
+        "Empty Shadow Data", [this](orendergraph::RenderGraph&, orendergraph::ResourceSetContext::Desc& desc)
+        { describe_resource_sets(desc); });
 
-    m_node->set_pre_execute
-    (
+    m_node->set_pre_execute(
         [this](orendergraph::RenderGraph& graph, ogfx::CommandBuffer& cmd,
                orendergraph::RenderGraphNode<orendergraph::ResourceSetContext>& node)
         {
             initialize_fallback(graph, cmd);
 
-            orendergraph::NodePreExecute<orendergraph::ResourceSetContext>::execute(
-                graph, cmd, node);
-        }
-    );
+            orendergraph::NodePreExecute<orendergraph::ResourceSetContext>::execute(graph, cmd, node);
+        });
 }
 
 ogfx::ResourceSet* EmptyShadowDataFeature::shadow_data_set(uint32_t) const

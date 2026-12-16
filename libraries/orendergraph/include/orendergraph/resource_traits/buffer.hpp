@@ -16,8 +16,7 @@
 namespace orendergraph
 {
 
-template <> 
-struct ResourceTraits<ogfx::Buffer> : DefaultResourceTraits<ogfx::Buffer>
+template <> struct ResourceTraits<ogfx::Buffer> : DefaultResourceTraits<ogfx::Buffer>
 {
     using DescType = ogfx::BufferDesc;
 
@@ -44,9 +43,7 @@ struct ResourceTraits<ogfx::Buffer> : DefaultResourceTraits<ogfx::Buffer>
         resource->bind_memory();
     }
 
-    static void transition(ogfx::CommandBuffer& cmd, 
-                           ogfx::Buffer* resource, 
-                           StateType old_state, StateType new_state,
+    static void transition(ogfx::CommandBuffer& cmd, ogfx::Buffer* resource, StateType old_state, StateType new_state,
                            DataType data)
     {
         ogfx::BufferBarrierInfo barrier{};

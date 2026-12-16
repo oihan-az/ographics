@@ -14,16 +14,16 @@ class ResourceSet;
 class ResourceSetWriteInfo;
 class Device;
 
-}
+} // namespace ogfx
 
 namespace omega
 {
 
-template <typename Handle, typename Hash> 
-class ResourceSetCache
+template <typename Handle, typename Hash> class ResourceSetCache
 {
   public:
-    ResourceSetCache(const ogfx::Device& device, ogfx::ResourceAllocator& allocator, const ogfx::ResourceSetLayout& layout);
+    ResourceSetCache(const ogfx::Device& device, ogfx::ResourceAllocator& allocator,
+                     const ogfx::ResourceSetLayout& layout);
 
     ~ResourceSetCache() = default;
 
@@ -41,7 +41,7 @@ class ResourceSetCache
 
     void clear();
 
-private:
+  private:
     struct Entry
     {
         uint32_t reference_count = 0;

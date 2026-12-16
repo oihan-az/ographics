@@ -40,8 +40,10 @@ class EditorCameraController
     bool update_rotation(omega::Transform& transform, const EditorCameraControls& controls);
     bool update_movement(omega::Transform& transform, const EditorCameraControls& controls, float delta_time);
     bool update_orbit(omega::Transform& transform, const EditorCameraControls& controls);
-    bool update_pan(omega::Transform& transform, const CameraViewport& viewport, const EditorCameraControls& controls, omega::Engine& engine);
-    bool update_dolly(omega::Transform& transform, const CameraViewport& viewport, const EditorCameraControls& controls, omega::Engine& engine, float amount);
+    bool update_pan(omega::Transform& transform, const CameraViewport& viewport, const EditorCameraControls& controls,
+                    omega::Engine& engine);
+    bool update_dolly(omega::Transform& transform, const CameraViewport& viewport, const EditorCameraControls& controls,
+                      omega::Engine& engine, float amount);
 
     void initialize_pivot(const omega::Transform& transform);
     bool focus_entity(omega::Transform& camera_transform, omega::Engine& engine, omega::Entity selected_entity);

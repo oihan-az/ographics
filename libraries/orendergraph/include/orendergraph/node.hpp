@@ -42,19 +42,18 @@ class IRenderGraphNode
     virtual void execute(RenderGraph& rg, ogfx::CommandBuffer& cmd) = 0;
     virtual void post_execute(RenderGraph& rg, ogfx::CommandBuffer& cmd) = 0;
 
-protected:
+  protected:
     std::string m_name;
-  ExecutionFrequency m_exe_frec = ExecutionFrequency::EveryExecution;
+    ExecutionFrequency m_exe_frec = ExecutionFrequency::EveryExecution;
     bool m_executed{false};
 
     std::vector<std::unique_ptr<IResourceAccess>> m_reads;
     std::vector<std::unique_ptr<IResourceAccess>> m_writes;
 };
 
-template <typename TContext>
-class RenderGraphNode : public IRenderGraphNode
+template <typename TContext> class RenderGraphNode : public IRenderGraphNode
 {
-public:
+  public:
     using TDesc = typename TContext::Desc;
     using SetupCallback = std::function<void(RenderGraph&, TDesc&)>;
     using PrepareCallback = std::function<void(RenderGraph&)>;
@@ -80,7 +79,7 @@ public:
     void execute(RenderGraph& graph, ogfx::CommandBuffer& cmd) override;
     void post_execute(RenderGraph& graph, ogfx::CommandBuffer& cmd) override;
 
-private:
+  private:
     TContext m_ctx{};
     TDesc m_desc{};
 

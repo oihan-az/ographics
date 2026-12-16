@@ -60,25 +60,13 @@ class Swapchain
     AcquireResult acquire_next_image(Semaphore& signal_semaphore);
     void recreate(uint32_t width, uint32_t height);
 
-    [[nodiscard]] Format format() const
-    {
-        return m_desc.format;
-    }
+    [[nodiscard]] Format format() const { return m_desc.format; }
 
-    [[nodiscard]] uint32_t width() const
-    {
-        return m_desc.width;
-    }
+    [[nodiscard]] uint32_t width() const { return m_desc.width; }
 
-    [[nodiscard]] uint32_t height() const
-    {
-        return m_desc.height;
-    }
+    [[nodiscard]] uint32_t height() const { return m_desc.height; }
 
-    [[nodiscard]] uint32_t image_count() const
-    {
-        return static_cast<uint32_t>(m_image_views.size());
-    }
+    [[nodiscard]] uint32_t image_count() const { return static_cast<uint32_t>(m_image_views.size()); }
 
     [[nodiscard]] Image& image(uint32_t index)
     {

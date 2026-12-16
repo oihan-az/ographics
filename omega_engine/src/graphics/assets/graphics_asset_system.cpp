@@ -11,9 +11,9 @@ namespace omega
 namespace
 {
 
-uint64_t available(uint64_t budget, uint64_t used) 
-{ 
-    return used >= budget ? 0 : budget - used; 
+uint64_t available(uint64_t budget, uint64_t used)
+{
+    return used >= budget ? 0 : budget - used;
 }
 
 // Every 2 seconds of continuous waiting raises effective scheduling priority
@@ -26,9 +26,14 @@ int score(AssetPriority priority, AssetClock::time_point start)
 } // namespace
 
 GraphicsAssetSystem::GraphicsAssetSystem(const ogfx::PhysicalDevice& physical, ogfx::Device& device,
-    GpuSubmissionTracker& tracker, AssetBudget budget)
-    : m_tracker(tracker), m_budget(budget), m_uploads(physical, device, tracker),
-      m_mesh_backend(physical, device), m_texture_backend(physical, device) {}
+                                         GpuSubmissionTracker& tracker, AssetBudget budget)
+    : m_tracker(tracker),
+      m_budget(budget),
+      m_uploads(physical, device, tracker),
+      m_mesh_backend(physical, device),
+      m_texture_backend(physical, device)
+{
+}
 
 GraphicsAssetSystem::~GraphicsAssetSystem()
 {
@@ -45,8 +50,8 @@ MeshHandle GraphicsAssetSystem::create(MeshAsset payload, AssetOptions options, 
 {
     auto r = std::make_unique<MeshRecord>();
     r->metadata = describe_mesh(payload);
-    r->info.options = std::move(options); 
-    r->info.reloadable = bool(source); 
+    r->info.options = std::move(options);
+    r->info.reloadable = bool(source);
     validate_asset_source(r->metadata, source);
     r->source = std::move(source);
     install_cpu(*r, std::move(payload));
@@ -57,7 +62,7 @@ TextureHandle GraphicsAssetSystem::create(TextureAsset payload, AssetOptions opt
 {
     auto r = std::make_unique<TextureRecord>();
     r->metadata = describe_texture(payload);
-    r->info.options = std::move(options); 
+    r->info.options = std::move(options);
     r->info.reloadable = bool(source);
     validate_asset_source(r->metadata, source);
     r->source = std::move(source);
@@ -71,61 +76,63 @@ MeshHandle GraphicsAssetSystem::create(MeshMetadata metadata, AssetSource<MeshAs
         throw std::invalid_argument("Missing mesh metadata or source");
 
     auto r = std::make_unique<MeshRecord>();
-    r->metadata = std::move(metadata); 
+    r->metadata = std::move(metadata);
     validate_asset_source(r->metadata, source);
     r->source = std::move(source);
-    r->info.options = std::move(options); 
+    r->info.options = std::move(options);
     r->info.reloadable = true;
     return m_meshes.insert(std::move(r));
 }
 
-TextureHandle GraphicsAssetSystem::create(TextureMetadata metadata, AssetSource<TextureAsset> source, AssetOptions options)
+TextureHandle GraphicsAssetSystem::create(TextureMetadata metadata, AssetSource<TextureAsset> source,
+                                          AssetOptions options)
 {
-    if (!source || !metadata.payload_bytes || !metadata.width || !metadata.height || !metadata.depth || !metadata.array_layers || !metadata.mip_levels)
+    if (!source || !metadata.payload_bytes || !metadata.width || !metadata.height || !metadata.depth ||
+        !metadata.array_layers || !metadata.mip_levels)
         throw std::invalid_argument("Missing texture metadata or source");
 
     auto r = std::make_unique<TextureRecord>();
-    r->metadata = std::move(metadata); 
+    r->metadata = std::move(metadata);
     validate_asset_source(r->metadata, source);
     r->source = std::move(source);
-    r->info.options = std::move(options); 
+    r->info.options = std::move(options);
     r->info.reloadable = true;
     return m_textures.insert(std::move(r));
 }
 
 asset_detail::IPool* GraphicsAssetSystem::find_pool(std::type_index type)
-{ 
-    return const_cast<asset_detail::IPool*>(std::as_const(*this).find_pool(type)); 
+{
+    return const_cast<asset_detail::IPool*>(std::as_const(*this).find_pool(type));
 }
 
 const asset_detail::IPool* GraphicsAssetSystem::find_pool(std::type_index type) const
 {
-    if (type == typeid(MeshHandle)) 
+    if (type == typeid(MeshHandle))
         return &m_meshes;
 
-    if (type == typeid(TextureHandle)) 
+    if (type == typeid(TextureHandle))
         return &m_textures;
 
-    auto it = m_materials.find(type); 
+    auto it = m_materials.find(type);
     return it == m_materials.end() ? nullptr : it->second.get();
 }
 
 auto GraphicsAssetSystem::find(AssetId id) -> Record*
-{ 
-    auto* pool = find_pool(id.type); 
-    return pool ? pool->find(id) : nullptr; 
+{
+    auto* pool = find_pool(id.type);
+    return pool ? pool->find(id) : nullptr;
 }
 
 auto GraphicsAssetSystem::find(AssetId id) const -> const Record*
-{ 
-    auto* pool = find_pool(id.type); 
-    return pool ? pool->find(id) : nullptr; 
+{
+    auto* pool = find_pool(id.type);
+    return pool ? pool->find(id) : nullptr;
 }
 
 const AssetInfo* GraphicsAssetSystem::inspect(AssetId id) const
-{ 
-    auto* r = find(id); 
-    return r ? &r->info : nullptr; 
+{
+    auto* r = find(id);
+    return r ? &r->info : nullptr;
 }
 
 uint64_t GraphicsAssetSystem::dependency_revision(AssetId id) const
@@ -145,15 +152,15 @@ uint64_t GraphicsAssetSystem::dependency_revision(AssetId id) const
 }
 
 const MeshMetadata* GraphicsAssetSystem::metadata(MeshHandle h) const
-{ 
-    auto* r = m_meshes.get(h); 
-    return r ? &r->metadata : nullptr; 
+{
+    auto* r = m_meshes.get(h);
+    return r ? &r->metadata : nullptr;
 }
 
 const TextureMetadata* GraphicsAssetSystem::metadata(TextureHandle h) const
-{ 
-    auto* r = m_textures.get(h); 
-    return r ? &r->metadata : nullptr; 
+{
+    auto* r = m_textures.get(h);
+    return r ? &r->metadata : nullptr;
 }
 
 bool GraphicsAssetSystem::retain(AssetId id, AssetReferenceKind kind)
@@ -202,7 +209,7 @@ bool GraphicsAssetSystem::release(AssetId id, AssetReferenceKind kind)
 bool GraphicsAssetSystem::destroy(AssetId id)
 {
     auto* r = find(id);
-    if (!r || r->info.references || r->info.options.policy == ResidencyPolicy::Pinned) 
+    if (!r || r->info.references || r->info.options.policy == ResidencyPolicy::Pinned)
         return false;
 
     if (id.type == typeid(MeshHandle))
@@ -216,7 +223,7 @@ bool GraphicsAssetSystem::destroy(AssetId id)
 
     auto deps = r->dependencies;
 
-    if (!find_pool(id.type)->erase(id)) 
+    if (!find_pool(id.type)->erase(id))
         return false;
 
     for (auto dep : deps)
@@ -228,7 +235,7 @@ bool GraphicsAssetSystem::destroy(AssetId id)
 bool GraphicsAssetSystem::set_policy(AssetId id, ResidencyPolicy policy)
 {
     auto* r = find(id);
-    if (!r) 
+    if (!r)
         return false;
 
     for (const auto& [_, h] : m_fallbacks)
@@ -237,31 +244,36 @@ bool GraphicsAssetSystem::set_policy(AssetId id, ResidencyPolicy policy)
             return false;
     }
 
-    r->info.options.policy = policy; return true;
+    r->info.options.policy = policy;
+    return true;
 }
 
 bool GraphicsAssetSystem::retry(AssetId id)
 {
-    auto* r = find(id); if (!r) return false;
-    if (r->info.cpu_job == AssetJobState::Failed) 
+    auto* r = find(id);
+    if (!r)
+        return false;
+    if (r->info.cpu_job == AssetJobState::Failed)
         r->info.cpu_job = AssetJobState::Idle;
 
-    if (r->info.gpu_job == AssetJobState::Failed) 
+    if (r->info.gpu_job == AssetJobState::Failed)
         r->info.gpu_job = AssetJobState::Idle;
 
-    r->info.error.clear(); return true;
+    r->info.error.clear();
+    return true;
 }
 
-bool GraphicsAssetSystem::depends_on(AssetId from, AssetId target, std::unordered_set<AssetId,AssetIdHash>& visited) const
+bool GraphicsAssetSystem::depends_on(AssetId from, AssetId target,
+                                     std::unordered_set<AssetId, AssetIdHash>& visited) const
 {
-    if (from == target) 
+    if (from == target)
         return true;
 
-    if (!visited.insert(from).second) 
+    if (!visited.insert(from).second)
         return false;
 
-    auto* r = find(from); 
-    if (!r) 
+    auto* r = find(from);
+    if (!r)
         return false;
 
     for (auto dep : r->dependencies)
@@ -276,15 +288,16 @@ bool GraphicsAssetSystem::depends_on(AssetId from, AssetId target, std::unordere
 bool GraphicsAssetSystem::change_dependencies(Record& r, std::vector<AssetId> deps)
 {
     // One edge per distinct resource per owner, regardless of slot count
-    std::unordered_set<AssetId,AssetIdHash> unique;
-    std::erase_if(deps, [&](AssetId id){return !unique.insert(id).second;});
+    std::unordered_set<AssetId, AssetIdHash> unique;
+    std::erase_if(deps, [&](AssetId id) { return !unique.insert(id).second; });
     for (auto id : deps)
     {
-        std::unordered_set<AssetId,AssetIdHash> visited;
+        std::unordered_set<AssetId, AssetIdHash> visited;
         auto* child = find(id);
-        if (!child || depends_on(id,r.info.id,visited)) 
+        if (!child || depends_on(id, r.info.id, visited))
             return false;
-        if (std::find(r.dependencies.begin(),r.dependencies.end(),id) == r.dependencies.end() && child->info.references == std::numeric_limits<uint32_t>::max()) 
+        if (std::find(r.dependencies.begin(), r.dependencies.end(), id) == r.dependencies.end() &&
+            child->info.references == std::numeric_limits<uint32_t>::max())
             return false;
     }
 
@@ -305,13 +318,13 @@ bool GraphicsAssetSystem::change_dependencies(Record& r, std::vector<AssetId> de
 }
 
 bool GraphicsAssetSystem::replace(MeshHandle h, MeshAsset p, AssetSource<MeshAsset> s)
-{ 
-    return replace_stream(h, m_meshes,std::move(p), std::move(s)); 
+{
+    return replace_stream(h, m_meshes, std::move(p), std::move(s));
 }
 
 bool GraphicsAssetSystem::replace(TextureHandle h, TextureAsset p, AssetSource<TextureAsset> s)
-{ 
-    return replace_stream(h, m_textures, std::move(p), std::move(s)); 
+{
+    return replace_stream(h, m_textures, std::move(p), std::move(s));
 }
 
 AssetAcquisition<GpuMeshDrawData> GraphicsAssetSystem::acquire(MeshHandle h, AssetUsageContext& ctx, AssetRequest req)
@@ -334,7 +347,8 @@ AssetAcquisition<GpuMeshDrawData> GraphicsAssetSystem::acquire(MeshHandle h, Ass
 
     return track_acquisition(r->info.id, ctx.consumer(), Result{AssetAvailability::Ready, &r->gpu->draw});
 }
-AssetAcquisition<GpuTextureView> GraphicsAssetSystem::acquire(TextureHandle h, AssetUsageContext& ctx, AssetRequest req, std::optional<TextureViewDesc> desc)
+AssetAcquisition<GpuTextureView> GraphicsAssetSystem::acquire(TextureHandle h, AssetUsageContext& ctx, AssetRequest req,
+                                                              std::optional<TextureViewDesc> desc)
 {
     auto* r = m_textures.get(h);
 
@@ -343,7 +357,10 @@ AssetAcquisition<GpuTextureView> GraphicsAssetSystem::acquire(TextureHandle h, A
 
     using Result = AssetAcquisition<GpuTextureView>;
 
-    const auto complete = [&](Result result) { return track_acquisition(r->info.id, ctx.consumer(), result); };
+    const auto complete = [&](Result result)
+    {
+        return track_acquisition(r->info.id, ctx.consumer(), result);
+    };
 
     demand_gpu(*r, req);
 
@@ -379,7 +396,8 @@ AssetCpuAcquisition<MeshAsset> GraphicsAssetSystem::acquire_cpu(MeshHandle h, As
     return track_acquisition(record->info.id, consumer, acquire_cpu_record(record, req), true);
 }
 
-AssetCpuAcquisition<TextureAsset> GraphicsAssetSystem::acquire_cpu(TextureHandle h, AssetRequest req, AssetConsumer consumer)
+AssetCpuAcquisition<TextureAsset> GraphicsAssetSystem::acquire_cpu(TextureHandle h, AssetRequest req,
+                                                                   AssetConsumer consumer)
 {
     auto* record = m_textures.get(h);
     if (!record)
@@ -389,15 +407,15 @@ AssetCpuAcquisition<TextureAsset> GraphicsAssetSystem::acquire_cpu(TextureHandle
 }
 
 void GraphicsAssetSystem::request(MeshHandle h, AssetRequest req)
-{ 
-    if (auto* r = m_meshes.get(h)) 
-        demand_gpu(*r,req); 
+{
+    if (auto* r = m_meshes.get(h))
+        demand_gpu(*r, req);
 }
 
 void GraphicsAssetSystem::request(TextureHandle h, AssetRequest req)
-{ 
-    if (auto* r = m_textures.get(h)) 
-        demand_gpu(*r,req); 
+{
+    if (auto* r = m_textures.get(h))
+        demand_gpu(*r, req);
 }
 
 AssetConsumerUsage GraphicsAssetSystem::consumer_usage(AssetId id, AssetConsumer consumer) const
@@ -437,28 +455,29 @@ std::optional<AssetStreamingInfo> GraphicsAssetSystem::streaming_info(AssetId id
 
 TextureHandle GraphicsAssetSystem::fallback_texture(MaterialTextureFallback desc)
 {
-    if (desc.texture.is_valid()) 
+    if (desc.texture.is_valid())
         return desc.texture;
 
     const auto& c = desc.rgba;
     const uint32_t key = uint32_t(c[0]) | uint32_t(c[1]) << 8 | uint32_t(c[2]) << 16 | uint32_t(c[3]) << 24;
-    if (auto it = m_fallbacks.find(key); it != m_fallbacks.end()) 
+    if (auto it = m_fallbacks.find(key); it != m_fallbacks.end())
         return it->second;
 
     TextureAsset asset;
-    asset.width = asset.height = 1; asset.format = ogfx::Format::RGBA8_UNORM;
+    asset.width = asset.height = 1;
+    asset.format = ogfx::Format::RGBA8_UNORM;
     TextureSubresource sub;
-    for (auto channel : c) 
+    for (auto channel : c)
         sub.data.push_back(static_cast<std::byte>(channel));
 
     asset.subresources.push_back(std::move(sub));
     auto handle = create(std::move(asset), {"Material fallback", ResidencyPolicy::Pinned});
-    m_fallbacks.emplace(key,handle);
+    m_fallbacks.emplace(key, handle);
     return handle;
 }
 uint64_t GraphicsAssetSystem::committed_gpu_bytes() const
-{ 
-    return m_mesh_backend.committed_bytes() + m_texture_backend.committed_bytes(); 
+{
+    return m_mesh_backend.committed_bytes() + m_texture_backend.committed_bytes();
 }
 
 uint64_t GraphicsAssetSystem::committed_cpu_bytes() const
@@ -474,10 +493,10 @@ uint64_t GraphicsAssetSystem::committed_cpu_bytes() const
 }
 uint64_t GraphicsAssetSystem::reserved_cpu_bytes() const
 {
-    uint64_t bytes = 0; 
-    for (const auto& job : m_cpu_jobs) 
-        bytes += job.reserved; 
-    
+    uint64_t bytes = 0;
+    for (const auto& job : m_cpu_jobs)
+        bytes += job.reserved;
+
     return bytes;
 }
 
@@ -498,9 +517,9 @@ void GraphicsAssetSystem::begin_frame()
 
     ++m_epoch;
     m_tracker.poll();
-    for_each_stream([this](auto& r){publish_upload(r);});
-    std::erase_if(m_cpu_jobs, [](auto& job){return job.collect();});
-    std::erase_if(m_cpu_allocations, [](const auto& a){return a.payload.expired();});
+    for_each_stream([this](auto& r) { publish_upload(r); });
+    std::erase_if(m_cpu_jobs, [](auto& job) { return job.collect(); });
+    std::erase_if(m_cpu_allocations, [](const auto& a) { return a.payload.expired(); });
     m_texture_backend.trim();
     m_mesh_backend.trim();
 }
@@ -534,7 +553,10 @@ void GraphicsAssetSystem::schedule_cpu()
 
                                   r.metadata.payload_bytes,
 
-                                  [this, &r] { return start_load(r); }});
+                                  [this, &r]
+                                  {
+                                      return start_load(r);
+                                  }});
         });
 
     std::stable_sort(candidates.begin(), candidates.end(),
@@ -711,7 +733,7 @@ void GraphicsAssetSystem::schedule_gpu()
                 r.upload_token = token;
                 r.info.gpu_job = AssetJobState::Uploading;
 
-                // Staging already owns a copy of the bytes.
+                // Staging already owns a copy of the bytes
                 // Temporary CPU data can go
                 while (consumed--)
                     r.reads.pop_front();
@@ -720,7 +742,10 @@ void GraphicsAssetSystem::schedule_gpu()
                     r.info.error.clear();
             };
 
-            candidate.abort = [&r] { abort_upload(r); };
+            candidate.abort = [&r]
+            {
+                abort_upload(r);
+            };
 
             candidates.push_back(std::move(candidate));
         });
@@ -876,7 +901,6 @@ void GraphicsAssetSystem::schedule_gpu()
 
         // Unsubmitted cursor changes and consumed-read
         // counts are local to the candidate collection
-
         m_mesh_backend.trim();
 
         m_texture_backend.trim();
@@ -888,56 +912,80 @@ void GraphicsAssetSystem::schedule_gpu()
 void GraphicsAssetSystem::evict()
 {
     const auto now = AssetClock::now();
-    auto threshold = [](uint64_t budget, uint64_t percent){return budget/100*percent;};
-    auto cpu_used = [&]{return committed_cpu_bytes()+reserved_cpu_bytes();};
-    auto gpu_used = [&]{return committed_gpu_bytes();};
-    if (cpu_used() >= threshold(m_budget.cpu_bytes,90)) 
-        m_pressure_cpu = true;
-    if (gpu_used() >= threshold(m_budget.gpu_bytes,90)) 
-        m_pressure_gpu = true;
-    struct Candidate { int tier; AssetClock::time_point last; bool expired; std::function<void()> evict; };
-    std::vector<Candidate> cpu,gpu;
-    for_each_stream([&](auto& r)
+    auto threshold = [](uint64_t budget, uint64_t percent)
     {
-        if (r.info.options.policy == ResidencyPolicy::Pinned) 
-            return;
-
-        bool minimum = r.info.references && r.info.options.policy == ResidencyPolicy::KeepMinimum;
-        const int tier = minimum ? 2 : r.info.references ? 1 : 0;
-        if (r.cpu && r.source && r.cpu_epoch != m_epoch && r.cpu.use_count() == 1 && (!r.uploading || r.source.supports_ranges()))
+        return budget / 100 * percent;
+    };
+    auto cpu_used = [&]
+    {
+        return committed_cpu_bytes() + reserved_cpu_bytes();
+    };
+    auto gpu_used = [&]
+    {
+        return committed_gpu_bytes();
+    };
+    if (cpu_used() >= threshold(m_budget.cpu_bytes, 90))
+        m_pressure_cpu = true;
+    if (gpu_used() >= threshold(m_budget.gpu_bytes, 90))
+        m_pressure_gpu = true;
+    struct Candidate
+    {
+        int tier;
+        AssetClock::time_point last;
+        bool expired;
+        std::function<void()> evict;
+    };
+    std::vector<Candidate> cpu, gpu;
+    for_each_stream(
+        [&](auto& r)
         {
-            cpu.push_back({tier, r.last_cpu, now - r.last_cpu >= m_budget.cpu_idle, [&r]
-                           {
-                               r.cpu.reset();
-                               r.info.cpu_resident = false;
-                               r.info.cpu_bytes = 0;
-                           }});
-        }
+            if (r.info.options.policy == ResidencyPolicy::Pinned)
+                return;
 
-        if (r.gpu && r.gpu_epoch != m_epoch && r.gpu.use_count() == 1)
-        {
-            gpu.push_back({tier, r.last_gpu, now - r.last_gpu >= (minimum ? m_budget.minimum_idle : m_budget.gpu_idle), [&r]
-                           {
-                               r.gpu.reset();
-                               r.info.gpu_resident = false;
-                               r.info.gpu_bytes = 0;
-                           }});
-        }
-        else if (r.uploading && !r.uploading->cursor.finished && r.gpu_epoch != m_epoch)
-        {
-            gpu.push_back({tier, r.last_gpu, now - r.last_gpu >= (minimum ? m_budget.minimum_idle : m_budget.gpu_idle), [&r]
-                           {
-                               abort_upload(r);
-                               r.info.gpu_job = AssetJobState::Idle;
-                           }});
-        }
-    });
+            bool minimum = r.info.references && r.info.options.policy == ResidencyPolicy::KeepMinimum;
+            const int tier = minimum ? 2 : r.info.references ? 1 : 0;
+            if (r.cpu && r.source && r.cpu_epoch != m_epoch && r.cpu.use_count() == 1 &&
+                (!r.uploading || r.source.supports_ranges()))
+            {
+                cpu.push_back({tier, r.last_cpu, now - r.last_cpu >= m_budget.cpu_idle, [&r]
+                               {
+                                   r.cpu.reset();
+                                   r.info.cpu_resident = false;
+                                   r.info.cpu_bytes = 0;
+                               }});
+            }
 
-    auto order = [](const Candidate& a, const Candidate& b) { return std::tie(a.tier, a.last) < std::tie(b.tier, b.last); };
+            if (r.gpu && r.gpu_epoch != m_epoch && r.gpu.use_count() == 1)
+            {
+                gpu.push_back({tier, r.last_gpu,
+                               now - r.last_gpu >= (minimum ? m_budget.minimum_idle : m_budget.gpu_idle), [&r]
+                               {
+                                   r.gpu.reset();
+                                   r.info.gpu_resident = false;
+                                   r.info.gpu_bytes = 0;
+                               }});
+            }
+            else if (r.uploading && !r.uploading->cursor.finished && r.gpu_epoch != m_epoch)
+            {
+                gpu.push_back({tier, r.last_gpu,
+                               now - r.last_gpu >= (minimum ? m_budget.minimum_idle : m_budget.gpu_idle), [&r]
+                               {
+                                   abort_upload(r);
+                                   r.info.gpu_job = AssetJobState::Idle;
+                               }});
+            }
+        });
+
+    auto order = [](const Candidate& a, const Candidate& b)
+    {
+        return std::tie(a.tier, a.last) < std::tie(b.tier, b.last);
+    };
     std::sort(cpu.begin(), cpu.end(), order);
     std::sort(gpu.begin(), gpu.end(), order);
-    const auto cpu_target = std::min(threshold(m_budget.cpu_bytes, 80), available(m_budget.cpu_bytes, m_cpu_admission_bytes));
-    const auto gpu_target = std::min(threshold(m_budget.gpu_bytes, 80), available(m_budget.gpu_bytes, m_gpu_admission_bytes));
+    const auto cpu_target =
+        std::min(threshold(m_budget.cpu_bytes, 80), available(m_budget.cpu_bytes, m_cpu_admission_bytes));
+    const auto gpu_target =
+        std::min(threshold(m_budget.gpu_bytes, 80), available(m_budget.gpu_bytes, m_gpu_admission_bytes));
     for (auto& c : cpu)
     {
         if (c.expired || (m_pressure_cpu && cpu_used() > cpu_target))
@@ -966,7 +1014,8 @@ void GraphicsAssetSystem::evict()
 }
 void GraphicsAssetSystem::update()
 {
-    const uint64_t chunk_limit = std::min({m_budget.upload_chunk_bytes, m_budget.upload_bytes_per_update, m_uploads.page_size()});
+    const uint64_t chunk_limit =
+        std::min({m_budget.upload_chunk_bytes, m_budget.upload_bytes_per_update, m_uploads.page_size()});
 
     for_each_stream(
         [this, chunk_limit](auto& r)
@@ -986,7 +1035,8 @@ void GraphicsAssetSystem::update()
                 r.info.gpu_job = AssetJobState::Idle;
             }
 
-            const bool invalid_chunk_size = std::any_of(r.reads.begin(), r.reads.end(), [chunk_limit](const auto& read) { return read->plan.transfer_bytes > chunk_limit; });
+            const bool invalid_chunk_size = std::any_of(r.reads.begin(), r.reads.end(), [chunk_limit](const auto& read)
+                                                        { return read->plan.transfer_bytes > chunk_limit; });
             if (r.cpu || r.gpu_epoch != m_epoch || invalid_chunk_size)
             {
                 clear_stream_reads(r);
@@ -1004,8 +1054,8 @@ void GraphicsAssetSystem::update()
 
 void GraphicsAssetSystem::drain()
 {
-    m_uploads.drain(); m_tracker.drain();
-
+    m_uploads.drain();
+    m_tracker.drain();
 }
 
 void GraphicsAssetSystem::schedule_stream_reads()
@@ -1034,9 +1084,7 @@ void GraphicsAssetSystem::schedule_stream_reads()
                 return;
             }
 
-            candidates.push_back({score(r.gpu_priority, r.first_gpu),
-                                  false,
-                                  [this, &r]
+            candidates.push_back({score(r.gpu_priority, r.first_gpu), false, [this, &r]
                                   {
                                       try
                                       {
@@ -1076,7 +1124,8 @@ void GraphicsAssetSystem::schedule_stream_reads()
                                   }});
         });
 
-    std::stable_sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) { return a.priority > b.priority; });
+    std::stable_sort(candidates.begin(), candidates.end(),
+                     [](const auto& a, const auto& b) { return a.priority > b.priority; });
 
     while (true)
     {

@@ -57,5 +57,4 @@ void CommandBuffer::trace_rays(const TraceRaysInfo& info)
     OGFX_LOG("Trace rays dispatch recorded");
 }
 
-
 } // namespace ogfx

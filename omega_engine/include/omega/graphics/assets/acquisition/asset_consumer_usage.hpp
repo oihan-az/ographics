@@ -35,15 +35,9 @@ struct AssetAcquisitionStats
         }
     }
 
-    bool was_requested() const
-    {
-        return requested != 0;
-    }
+    bool was_requested() const { return requested != 0; }
 
-    bool fully_ready() const
-    {
-        return requested != 0 && ready == requested;
-    }
+    bool fully_ready() const { return requested != 0 && ready == requested; }
 };
 
 struct AssetConsumerUsage
@@ -51,12 +45,9 @@ struct AssetConsumerUsage
     AssetAcquisitionStats cpu;
     AssetAcquisitionStats gpu;
 
-    bool was_requested() const
-    {
-        return cpu.was_requested() || gpu.was_requested();
-    }
+    bool was_requested() const { return cpu.was_requested() || gpu.was_requested(); }
 };
 
 } // namespace omega
 
-#endif OMEGA_GRAPHICS_ASSET_CONSUMER_USAGE_HPP
+#endif // OMEGA_GRAPHICS_ASSET_CONSUMER_USAGE_HPP

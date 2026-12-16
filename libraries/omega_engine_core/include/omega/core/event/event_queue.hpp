@@ -14,8 +14,7 @@ class IEventQueue
     virtual void swap_buffers() = 0;
 };
 
-template <typename Event> 
-class EventQueue : public IEventQueue
+template <typename Event> class EventQueue : public IEventQueue
 {
   public:
     void swap_buffers() override;

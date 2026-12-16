@@ -46,15 +46,9 @@ class ToneMappingFeature : public orenderer::IRenderFeature
 
     void set_exposure(float exposure);
 
-    orendergraph::ResourceHandle<ogfx::Image> out_image() const
-    {
-        return m_out_image;
-    }
+    orendergraph::ResourceHandle<ogfx::Image> out_image() const { return m_out_image; }
 
-    orendergraph::ResourceHandle<ogfx::ImageView> out_image_view() const
-    {
-        return m_out_image_view;
-    }
+    orendergraph::ResourceHandle<ogfx::ImageView> out_image_view() const { return m_out_image_view; }
 
   private:
     void create_resources(orendergraph::RenderGraph& rg);

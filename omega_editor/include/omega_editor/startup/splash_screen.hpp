@@ -49,7 +49,6 @@ class SplashScreen
     ImGuiLayer& m_imgui;
 
     // Branding image resources
-
     std::shared_ptr<ogfx::Image> m_image;
     std::unique_ptr<ogfx::ImageView> m_image_view;
 
@@ -58,7 +57,6 @@ class SplashScreen
     float m_image_aspect = 1.0f;
 
     // Rendering
-
     void render_branding(ImDrawList& draw, const ImVec2& min, const ImVec2& max);
 
     void render_loading(ImDrawList& draw, const ImVec2& min, const ImVec2& max, const omega::LoadingSnapshot& loading);

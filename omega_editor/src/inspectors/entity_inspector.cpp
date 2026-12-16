@@ -19,7 +19,8 @@ namespace
 
 using ComponentType = std::type_index;
 
-omega_editor::ComponentEditor* find_component_editor(std::type_index type, omega_editor::ComponentEditorRegistry& registry)
+omega_editor::ComponentEditor* find_component_editor(std::type_index type,
+                                                     omega_editor::ComponentEditorRegistry& registry)
 {
     for (omega_editor::ComponentEditor& editor : registry.editors())
     {
@@ -410,7 +411,8 @@ ConfirmationResult draw_component_confirmation(const omega_editor::ComponentEdit
     }
 
     const auto affected = affected_components(editor.type, entity, components, adding);
-    const bool can_confirm = !adding || components.dependency_graph().unsatisfied_alternatives(editor.type, entity).empty();
+    const bool can_confirm =
+        !adding || components.dependency_graph().unsatisfied_alternatives(editor.type, entity).empty();
 
     if (!can_confirm)
     {
@@ -598,7 +600,7 @@ void EntityInspector::render(omega::Entity entity)
 
                     const ImVec2 icon_position(max.x - padding - icon_size, center_y - icon_size * 0.5f);
 
-                    // Entity name — reserve space for the icon.
+                    // Entity name - reserve space for the icon
                     draw->PushClipRect(min, ImVec2(std::max(min.x, icon_position.x - spacing), max.y), true);
 
                     draw->AddText(ImVec2(min.x + padding, text_y), ImGui::GetColorU32(ImGuiCol_Text), name.c_str());
@@ -767,7 +769,8 @@ void EntityInspector::render(omega::Entity entity)
             }
         }
 
-        ComponentEditor* editor = m_pending_type.has_value() ? find_component_editor(*m_pending_type, m_registry) : nullptr;
+        ComponentEditor* editor =
+            m_pending_type.has_value() ? find_component_editor(*m_pending_type, m_registry) : nullptr;
 
         // Evaluate pending operation
         if (valid_selection && m_pending_action != ComponentAction::None && editor != nullptr && !m_confirmation_open)

@@ -7,16 +7,16 @@
 #include <ogfx/image.hpp>
 
 #include <vector>
- 
+
 namespace ogfx
 {
 class Swapchain;
-}
+} // namespace ogfx
 
 namespace orendergraph
 {
 class RenderGraph;
-}
+} // namespace orendergraph
 
 struct ToSwapchainDesc
 {

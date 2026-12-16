@@ -14,7 +14,9 @@ class GraphicsAssetUsageSystem
 {
   public:
     GraphicsAssetUsageSystem(ComponentSystem& components, EventSystem& events, GraphicsAssetSystem& assets)
-        : m_components(components), m_events(events), m_assets(assets) {}
+        : m_components(components), m_events(events), m_assets(assets)
+    {
+    }
     ~GraphicsAssetUsageSystem();
     template <typename T, typename Visitor> void register_component(Visitor visitor);
     void update();
@@ -38,4 +40,4 @@ class GraphicsAssetUsageSystem
 
 #include <omega/graphics/assets/graphics_asset_usage_system.tpp>
 
-#endif OMEGA_GRAPHICS_ASSET_USAGE_SYSTEM_HPP
+#endif // OMEGA_GRAPHICS_ASSET_USAGE_SYSTEM_HPP

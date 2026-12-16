@@ -6,7 +6,8 @@
 namespace omega_editor::widgets
 {
 
-inline void progress_bar(float fraction, const ImVec4& color, const ImVec2& size = ImVec2(-1.0f, 0.0f), const char* overlay = nullptr)
+inline void progress_bar(float fraction, const ImVec4& color, const ImVec2& size = ImVec2(-1.0f, 0.0f),
+                         const char* overlay = nullptr)
 {
     ImGui::PushStyleColor(ImGuiCol_PlotHistogram, color);
 

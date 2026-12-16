@@ -27,4 +27,4 @@ struct ComponentHighlight
 
 } // namespace omega_editor
 
-#endif
+#endif // OMEGA_EDITOR_COMPONENT_HIGHLIGHT_HPP

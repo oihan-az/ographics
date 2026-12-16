@@ -27,7 +27,8 @@ bool RenderGraphProfiler::enabled() const
     return !m_frames.empty();
 }
 
-void RenderGraphProfiler::begin(ogfx::CommandBuffer& cmd, uint32_t frame_slot, uint64_t frame_index, const std::vector<RenderGraphNodeTiming>& nodes)
+void RenderGraphProfiler::begin(ogfx::CommandBuffer& cmd, uint32_t frame_slot, uint64_t frame_index,
+                                const std::vector<RenderGraphNodeTiming>& nodes)
 {
     if (!enabled())
         return;
@@ -119,7 +120,8 @@ void RenderGraphProfiler::end_node(ogfx::CommandBuffer& cmd, uint32_t frame_slot
     write_timestamp(cmd, frame, query_index, ogfx::PipelineStage::BottomOfPipe);
 }
 
-void RenderGraphProfiler::write_timestamp(ogfx::CommandBuffer& cmd, FrameData& frame, uint32_t query, ogfx::PipelineStage stage)
+void RenderGraphProfiler::write_timestamp(ogfx::CommandBuffer& cmd, FrameData& frame, uint32_t query,
+                                          ogfx::PipelineStage stage)
 {
     ogfx::TimestampWriteInfo info{};
     info.query_pool = frame.query_pool.get();

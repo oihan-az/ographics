@@ -34,22 +34,13 @@ struct ComponentHighlightContext
 
     omega::Vector4 color{1.0f};
 
-    omega::Vector3 position() const
-    {
-        return omega::Vector3(world_matrix[3]);
-    }
+    omega::Vector3 position() const { return omega::Vector3(world_matrix[3]); }
 
-    omega::Vector3 forward() const
-    {
-        return omega::Vector3(-world_matrix[2]);
-    }
+    omega::Vector3 forward() const { return omega::Vector3(-world_matrix[2]); }
 
-    bool is_view_camera(omega::CameraType type) const
-    {
-        return entity == view_camera && type == view_camera_type;
-    }
+    bool is_view_camera(omega::CameraType type) const { return entity == view_camera && type == view_camera_type; }
 };
 
 } // namespace omega_editor
 
-#endif
+#endif // OMEGA_EDITOR_COMPONENT_HIGHLIGHT_CONTEXT_HPP

@@ -70,7 +70,8 @@ bool edit_asset_reference(const char* label, THandle& handle, const AssetReferen
         const ImVec2 preview_min(min.x + padding, min.y + padding);
         const ImVec2 preview_max(min.x + height - padding, max.y - padding);
 
-        draw_asset_preview(draw, preview_min, preview_max, presentation.preview, presentation.preview_aspect, presentation.preview_color);
+        draw_asset_preview(draw, preview_min, preview_max, presentation.preview, presentation.preview_aspect,
+                           presentation.preview_color);
 
         text_x = preview_max.x + 8.0f;
     }
@@ -82,17 +83,19 @@ bool edit_asset_reference(const char* label, THandle& handle, const AssetReferen
     const float text_y = min.y + (height - content_height) * 0.5f;
 
     // Asset name
-    draw.AddText(Fonts::medium(), ImGui::GetFontSize(), ImVec2(text_x, text_y), ImGui::GetColorU32(ImGuiCol_Text), presentation.name.c_str());
+    draw.AddText(Fonts::medium(), ImGui::GetFontSize(), ImVec2(text_x, text_y), ImGui::GetColorU32(ImGuiCol_Text),
+                 presentation.name.c_str());
 
     // Asset detail
     if (!presentation.detail.empty())
     {
-        draw.AddText(ImVec2(text_x, text_y + text_height), ImGui::GetColorU32(ImGuiCol_TextDisabled), presentation.detail.c_str());
+        draw.AddText(ImVec2(text_x, text_y + text_height), ImGui::GetColorU32(ImGuiCol_TextDisabled),
+                     presentation.detail.c_str());
     }
 
     draw.PopClipRect();
 
-    // The reference itself is the drop target.
+    // The reference itself is the drop target
     const auto dropped = accept_drop();
 
     bool changed = false;

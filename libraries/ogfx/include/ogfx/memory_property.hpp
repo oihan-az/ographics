@@ -9,13 +9,8 @@
 namespace ogfx
 {
 
-OGFX_BITMASK_ENUM(MemoryProperty, uint32_t,
-    None = 0,
-    DeviceLocal = 1u << 0,
-    HostVisible = 1u << 1,
-    HostCoherent = 1u << 2,
-    HostCached = 1u << 3
-);
+OGFX_BITMASK_ENUM(MemoryProperty, uint32_t, None = 0, DeviceLocal = 1u << 0, HostVisible = 1u << 1,
+                  HostCoherent = 1u << 2, HostCached = 1u << 3);
 
 } // namespace ogfx
 

@@ -155,7 +155,7 @@ GraphicsPipeline::GraphicsPipeline(const Device& device, const GraphicsPipelineD
     vertex_input.vertexAttributeDescriptionCount = static_cast<uint32_t>(vertex_attributes.size());
     vertex_input.pVertexAttributeDescriptions = vertex_attributes.empty() ? nullptr : vertex_attributes.data();
 
-    // Input assembly.
+    // Input assembly
     OGFX_LOG("Creating input assembly state:");
     OGFX_LOG("  Topology: " + to_string_enum(desc.input_assembly.topology));
     OGFX_LOG("  Primitive restart: " + std::string(desc.input_assembly.primitive_restart_enable ? "true" : "false"));

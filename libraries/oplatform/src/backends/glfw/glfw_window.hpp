@@ -3,7 +3,7 @@
 
 #ifdef _WIN32
 #include "backends/win32/window_chrome.hpp"
-#endif
+#endif // _WIN32
 
 struct GLFWwindow;
 
@@ -21,7 +21,7 @@ struct Window::Impl
 
 #ifdef _WIN32
     win32::WindowChromeState m_chrome;
-#endif
+#endif // _WIN32
 };
 
 } // namespace oplatform

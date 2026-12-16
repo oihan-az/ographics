@@ -25,8 +25,7 @@ void ToSwapchain::build(orenderer::RenderFeatureContext& ctx)
 
 void ToSwapchain::add_blit_node(orendergraph::RenderGraph& rg)
 {
-    auto* blit_node = rg.add_node<orendergraph::BlitContext>
-    (
+    auto* blit_node = rg.add_node<orendergraph::BlitContext>(
         "Blit to Swapchain",
         [this](orendergraph::RenderGraph& rg, orendergraph::BlitContext::Desc& desc)
         {
@@ -48,15 +47,15 @@ void ToSwapchain::add_blit_node(orendergraph::RenderGraph& rg)
             {
                 rg.write(image, ogfx::ImageState::TransferDst, {ogfx::ImageAspect::Color});
             }
-        }
-    );
+        });
 
     blit_node->set_pre_execute(
-    [this, &blit_node](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, orendergraph::RenderGraphNode<orendergraph::BlitContext>& node)
-    {
-        orendergraph::BlitContext::Desc& desc = node.descriptor();
-        desc.destination_image_index = *m_desc.image_index;
+        [this, &blit_node](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
+                           orendergraph::RenderGraphNode<orendergraph::BlitContext>& node)
+        {
+            orendergraph::BlitContext::Desc& desc = node.descriptor();
+            desc.destination_image_index = *m_desc.image_index;
 
-        orendergraph::NodePreExecute<orendergraph::BlitContext>::execute(rg, cmd, *blit_node);
-    });
+            orendergraph::NodePreExecute<orendergraph::BlitContext>::execute(rg, cmd, *blit_node);
+        });
 }

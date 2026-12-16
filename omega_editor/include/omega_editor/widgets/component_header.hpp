@@ -12,7 +12,8 @@ struct ComponentHeaderResult
     bool remove_requested = false;
 };
 
-ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon = nullptr, bool force_open = false, bool removable = true);
+ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon = nullptr, bool force_open = false,
+                                       bool removable = true);
 
 } // namespace omega_editor::widgets
 

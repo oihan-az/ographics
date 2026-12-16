@@ -7,8 +7,7 @@
 namespace orendergraph
 {
 
-template <> 
-struct NodeCompile<RayTracingContext>
+template <> struct NodeCompile<RayTracingContext>
 {
     static void compile(RenderGraph& graph, RayTracingContext& context, const RayTracingContext::Desc& desc)
     {

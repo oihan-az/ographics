@@ -23,8 +23,8 @@ class TextureThumbnailCache;
 class MaterialAssetsPanel : public PanelContent
 {
   public:
-    MaterialAssetsPanel(const omega::GraphicsAssetSystem& materials, 
-                        const MaterialEditorRegistry& editors, EditorSelection& selection);
+    MaterialAssetsPanel(const omega::GraphicsAssetSystem& materials, const MaterialEditorRegistry& editors,
+                        EditorSelection& selection);
 
     const char* title() const override;
 
@@ -39,7 +39,6 @@ class MaterialAssetsPanel : public PanelContent
 
   private:
     const omega::GraphicsAssetSystem& m_materials;
-    
 
     EditorSelection& m_selection;
 

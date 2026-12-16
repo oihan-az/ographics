@@ -11,8 +11,7 @@
 namespace orendergraph
 {
 
-template <> 
-struct NodeExecute<BlitContext>
+template <> struct NodeExecute<BlitContext>
 {
     static void execute(RenderGraph& graph, ogfx::CommandBuffer& cmd, RenderGraphNode<BlitContext>& node)
     {
