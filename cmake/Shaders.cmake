@@ -1,229 +1,107 @@
-function(ogfx_compile_shaders TARGET)
+include_guard(GLOBAL)
 
-    set(SHADER_DIR
-        "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders"
-    )
-
-    set(SHADER_OUTPUT_DIR
-        "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/shaders"
-    )
-
-    set(DXC_EXECUTABLE
-        "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/directx-dxc/dxc.exe"
-    )
-
-    if(NOT EXISTS "${DXC_EXECUTABLE}")
-        message(FATAL_ERROR
-            "DXC executable not found: ${DXC_EXECUTABLE}"
-        )
+function(og_compile_shaders target)
+    cmake_parse_arguments(ARG "" "SOURCE_DIR;BACKEND" "INCLUDE_DIRS" ${ARGN})
+    if(NOT ARG_SOURCE_DIR)
+        set(ARG_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders")
     endif()
-
-    message(STATUS "DXC executable: ${DXC_EXECUTABLE}")
-
-
-    if(OGRAPHICS_API STREQUAL "VULKAN")
-
-        set(SHADER_FORMAT "spv")
-
-    elseif(OGRAPHICS_API STREQUAL "D3D12")
-
-        set(SHADER_FORMAT "dxil")
-
-    elseif(OGRAPHICS_API STREQUAL "METAL")
-
-        message(FATAL_ERROR
-            "Metal shader compilation is not supported yet."
-        )
-
+    if(NOT ARG_BACKEND)
+        set(ARG_BACKEND VULKAN)
+    endif()
+    if(NOT ARG_BACKEND STREQUAL "VULKAN")
+        message(FATAL_ERROR "Unsupported shader backend: ${ARG_BACKEND}")
+    endif()
+    if(OG_DXC_EXECUTABLE)
+        set(_dxc "${OG_DXC_EXECUTABLE}")
     else()
-
-        message(FATAL_ERROR
-            "Unsupported graphics API: ${OGRAPHICS_API}"
-        )
-
+        if(VCPKG_INSTALLED_DIR AND VCPKG_HOST_TRIPLET)
+            find_program(_dxc NAMES dxc dxc.exe HINTS
+                "${VCPKG_INSTALLED_DIR}/${VCPKG_HOST_TRIPLET}/tools/directx-dxc" NO_DEFAULT_PATH NO_CACHE)
+        else()
+            find_program(_dxc NAMES dxc dxc.exe NO_CACHE)
+        endif()
     endif()
-
-
-    file(GLOB_RECURSE SHADER_SOURCES
-        CONFIGURE_DEPENDS
-        "${SHADER_DIR}/*.hlsl"
-    )
-
-    set(SHADER_OUTPUTS)
-
-
-    foreach(SHADER_SOURCE ${SHADER_SOURCES})
-
-        file(RELATIVE_PATH SHADER_RELATIVE
-            "${SHADER_DIR}"
-            "${SHADER_SOURCE}"
-        )
-
-        set(IS_RAY_TRACING FALSE)
-
-        if(SHADER_RELATIVE MATCHES "\\.vert\\.hlsl$")
-
-            set(SHADER_TYPE "vertex")
-            set(SHADER_PROFILE "vs_6_0")
-            set(SHADER_ENTRY_POINT "VSMain")
-
-        elseif(SHADER_RELATIVE MATCHES "\\.frag\\.hlsl$")
-
-            set(SHADER_TYPE "fragment")
-            set(SHADER_PROFILE "ps_6_0")
-            set(SHADER_ENTRY_POINT "PSMain")
-
-        elseif(SHADER_RELATIVE MATCHES "\\.comp\\.hlsl$")
-
-            set(SHADER_TYPE "compute")
-            set(SHADER_PROFILE "cs_6_0")
-            set(SHADER_ENTRY_POINT "CSMain")
-
-        elseif(SHADER_RELATIVE MATCHES "\\.rgen\\.hlsl$")
-
-            set(SHADER_TYPE "raygen")
-            set(SHADER_PROFILE "lib_6_3")
-            set(IS_RAY_TRACING TRUE)
-
-        elseif(SHADER_RELATIVE MATCHES "\\.rmiss\\.hlsl$")
-
-            set(SHADER_TYPE "miss")
-            set(SHADER_PROFILE "lib_6_3")
-            set(IS_RAY_TRACING TRUE)
-
-        elseif(SHADER_RELATIVE MATCHES "\\.rchit\\.hlsl$")
-
-            set(SHADER_TYPE "closesthit")
-            set(SHADER_PROFILE "lib_6_3")
-            set(IS_RAY_TRACING TRUE)
-
-        elseif(SHADER_RELATIVE MATCHES "\\.rahit\\.hlsl$")
-
-            set(SHADER_TYPE "anyhit")
-            set(SHADER_PROFILE "lib_6_3")
-            set(IS_RAY_TRACING TRUE)
-
-        elseif(SHADER_RELATIVE MATCHES "\\.rint\\.hlsl$")
-
-            set(SHADER_TYPE "intersection")
-            set(SHADER_PROFILE "lib_6_3")
-            set(IS_RAY_TRACING TRUE)
-
-        else()
-
-            message(FATAL_ERROR
-                "Unsupported shader file: ${SHADER_SOURCE}"
-            )
-
-        endif()
-
-
-        string(REGEX REPLACE
-            "\\.hlsl$"
-            ".${SHADER_FORMAT}"
-            SHADER_OUTPUT_RELATIVE
-            "${SHADER_RELATIVE}"
-        )
-
-
-        set(SHADER_OUTPUT
-            "${SHADER_OUTPUT_DIR}/${SHADER_OUTPUT_RELATIVE}"
-        )
-
-
-        get_filename_component(
-            SHADER_OUTPUT_DIR_ABSOLUTE
-            "${SHADER_OUTPUT}"
-            DIRECTORY
-        )
-
-
-        set(DXC_ARGUMENTS)
-
-        if(OGRAPHICS_API STREQUAL "VULKAN")
-
-            list(APPEND DXC_ARGUMENTS
-                -spirv
-                -fspv-target-env=vulkan1.2
-                -fspv-extension=SPV_KHR_ray_tracing
-                -fspv-extension=SPV_EXT_descriptor_indexing
-            )
-
-        endif()
-
-        if(IS_RAY_TRACING)
-            set(DXC_ENTRY_POINT_ARGS)
-        else()
-            set(DXC_ENTRY_POINT_ARGS -E "${SHADER_ENTRY_POINT}")
-        endif()
-
-        set(SHADER_DEPFILE "${SHADER_OUTPUT}.d")
-
-        add_custom_command(
-            OUTPUT
-                "${SHADER_OUTPUT}"
-        
-            COMMAND
-                ${CMAKE_COMMAND} -E make_directory
-                "${SHADER_OUTPUT_DIR_ABSOLUTE}"
-        
-            COMMAND
-                "${DXC_EXECUTABLE}"
-                ${DXC_ARGUMENTS}
-                -T "${SHADER_PROFILE}"
-                ${DXC_ENTRY_POINT_ARGS}
-                -M
-                -MF "${SHADER_DEPFILE}"
-                -Fo "${SHADER_OUTPUT}"
-                "${SHADER_SOURCE}"
-        
-            COMMAND
-                "${DXC_EXECUTABLE}"
-                ${DXC_ARGUMENTS}
-                -T "${SHADER_PROFILE}"
-                ${DXC_ENTRY_POINT_ARGS}
-                -Fo "${SHADER_OUTPUT}"
-                "${SHADER_SOURCE}"
-        
-            DEPENDS
-                "${SHADER_SOURCE}"
-                "${DXC_EXECUTABLE}"
-        
-            DEPFILE
-                "${SHADER_DEPFILE}"
-        
-            COMMENT
-                "Compiling ${SHADER_TYPE} HLSL shader: ${SHADER_RELATIVE}"
-        
-            VERBATIM
-        )
-
-
-        list(APPEND
-            SHADER_OUTPUTS
-            "${SHADER_OUTPUT}"
-        )
-
+    if(NOT _dxc OR NOT EXISTS "${_dxc}")
+        message(FATAL_ERROR "DXC host tool not found; install directx-dxc or set OG_DXC_EXECUTABLE")
+    endif()
+    set(_output_dir "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/shaders")
+    set(_flags -spirv -fspv-target-env=vulkan1.2 -fspv-extension=SPV_KHR_ray_tracing -fspv-extension=SPV_EXT_descriptor_indexing)
+    foreach(_include IN ITEMS "${ARG_SOURCE_DIR}" ${ARG_INCLUDE_DIRS})
+        list(APPEND _flags -I "${_include}")
     endforeach()
+    file(GLOB_RECURSE _sources CONFIGURE_DEPENDS "${ARG_SOURCE_DIR}/*.hlsl")
+    # A consumer must never shadow the canonical engine shader tree.
+    foreach(_include IN LISTS ARG_INCLUDE_DIRS)
+        file(GLOB_RECURSE _shared CONFIGURE_DEPENDS RELATIVE "${_include}" "${_include}/*.hlsl" "${_include}/*.hlsli")
+        foreach(_relative IN LISTS _shared)
+            if(EXISTS "${ARG_SOURCE_DIR}/${_relative}")
+                message(FATAL_ERROR "Duplicate shader ownership: ${_relative} exists in both ${ARG_SOURCE_DIR} and ${_include}")
+            endif()
+        endforeach()
+    endforeach()
+    set(_outputs)
+    set(_relative_outputs)
+    foreach(_source IN LISTS _sources)
+        file(RELATIVE_PATH _relative "${ARG_SOURCE_DIR}" "${_source}")
+        set(_entry)
+        if(_relative MATCHES "\\.vert\\.hlsl$")
+            set(_profile vs_6_0)
+            set(_entry -E VSMain)
+        elseif(_relative MATCHES "\\.frag\\.hlsl$")
+            set(_profile ps_6_0)
+            set(_entry -E PSMain)
+        elseif(_relative MATCHES "\\.comp\\.hlsl$")
+            set(_profile cs_6_0)
+            set(_entry -E CSMain)
+        elseif(_relative MATCHES "\\.(rgen|rmiss|rchit|rahit|rint)\\.hlsl$")
+            set(_profile lib_6_3)
+        else()
+            message(FATAL_ERROR "Unsupported shader stage: ${_source}")
+        endif()
+        string(REGEX REPLACE "\\.hlsl$" ".spv" _relative "${_relative}")
+        set(_output "${_output_dir}/${_relative}")
+        set(_depfile "${_output}.d")
+        get_filename_component(_parent "${_output}" DIRECTORY)
+        add_custom_command(OUTPUT "${_output}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${_parent}"
+            COMMAND "${_dxc}" ${_flags} -T "${_profile}" ${_entry} -M -MF "${_depfile}" -Fo "${_output}" "${_source}"
+            COMMAND "${_dxc}" ${_flags} -T "${_profile}" ${_entry} -Fo "${_output}" "${_source}"
+            DEPENDS "${_source}" "${_dxc}"
+            DEPFILE "${_depfile}" VERBATIM COMMENT "Compiling HLSL shader: ${_relative}")
+        list(APPEND _outputs "${_output}")
+        list(APPEND _relative_outputs "${_relative}")
+    endforeach()
+    add_custom_target(${target}_shaders DEPENDS ${_outputs})
+    add_dependencies(${target} ${target}_shaders)
+    set_target_properties(${target} PROPERTIES OG_SHADER_SOURCE_DIR "${ARG_SOURCE_DIR}" OG_SHADER_OUTPUT_DIR "${_output_dir}" OG_SHADER_RELATIVE_FILES "${_relative_outputs}")
+    target_compile_definitions(${target} PRIVATE OGRAPHICS_SHADER_FORMAT="spv")
+    get_target_property(_type ${target} TYPE)
+    if(_type STREQUAL "EXECUTABLE")
+        set_target_properties(
+            ${target}
+            PROPERTIES
+                RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>"
+        )
+    endif()
+endfunction()
 
+# Compatibility for existing example CMakeLists.
+function(ogfx_compile_shaders target)
+    og_compile_shaders(${target} BACKEND VULKAN)
+endfunction()
 
-    add_custom_target(
-        "${TARGET}_shaders"
-        DEPENDS
-            ${SHADER_OUTPUTS}
-    )
-
-
-    add_dependencies(
-        "${TARGET}"
-        "${TARGET}_shaders"
-    )
-
-
-    target_compile_definitions(
-        "${TARGET}"
-        PRIVATE
-            OGRAPHICS_SHADER_FORMAT="${SHADER_FORMAT}"
-    )
-
+function(og_stage_engine_shaders consumer)
+    get_target_property(_source omega_engine::omega_engine OG_SHADER_OUTPUT_DIR)
+    get_target_property(_destination ${consumer} OG_SHADER_OUTPUT_DIR)
+    get_target_property(_files omega_engine::omega_engine OG_SHADER_RELATIVE_FILES)
+    if(NOT _source OR NOT _destination OR NOT _files)
+        message(FATAL_ERROR "Missing engine or consumer shader output directory")
+    endif()
+    add_custom_target(${consumer}_engine_shaders
+        COMMAND ${CMAKE_COMMAND} "-DSOURCE=${_source}" "-DDESTINATION=${_destination}" "-DFILES=${_files}"
+            -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/StageShaders.cmake" VERBATIM)
+    if(TARGET omega_engine_shaders)
+        add_dependencies(${consumer}_engine_shaders omega_engine_shaders)
+    endif()
+    add_dependencies(${consumer} ${consumer}_engine_shaders)
 endfunction()

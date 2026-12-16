@@ -1,0 +1,13 @@
+@PACKAGE_INIT@
+set(_oplatform_prefix "${PACKAGE_PREFIX_DIR}")
+include(CMakeFindDependencyMacro)
+@OG_FIND_DEPENDENCIES@
+find_dependency(glfw3 CONFIG)
+find_dependency(Vulkan)
+include("${CMAKE_CURRENT_LIST_DIR}/oplatformTargets.cmake")
+set_target_properties(oplatform::oplatform PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")
+set_target_properties(oplatform::oplatform PROPERTIES OG_BACKEND "@OPLATFORM_GRAPHICS_BACKEND@" OG_PLATFORM_BACKEND "@OPLATFORM_BACKEND@")
+if(NOT TARGET ographics::oplatform)
+    add_library(ographics::oplatform ALIAS oplatform::oplatform)
+endif()
+check_required_components(oplatform)

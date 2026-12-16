@@ -1,0 +1,10 @@
+{
+  "name": "omega_engine_core",
+  "version": "0.1.0",
+  "internal": {},
+  "external": [
+    "glm"
+  ],
+  "example_internal": {},
+  "example_external": []
+}

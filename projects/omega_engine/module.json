@@ -1,0 +1,33 @@
+{
+  "name": "omega_engine",
+  "version": "0.1.0",
+  "internal": {
+    "ogfx": "0.1.0",
+    "oplatform": "0.1.0",
+    "orendergraph": "0.1.0",
+    "orenderer": "0.1.0",
+    "omega_engine_core": "0.1.0"
+  },
+  "external": [
+    "assimp",
+    "stb",
+    "glm",
+    {
+      "name": "directx-dxc",
+      "host": true
+    }
+  ],
+  "example_internal": {
+    "ogfx": "0.1.0",
+    "omega_engine_core": "0.1.0",
+    "oplatform": "0.1.0",
+    "orenderer": "0.1.0",
+    "orendergraph": "0.1.0"
+  },
+  "example_external": [
+    {
+      "name": "directx-dxc",
+      "host": true
+    }
+  ]
+}

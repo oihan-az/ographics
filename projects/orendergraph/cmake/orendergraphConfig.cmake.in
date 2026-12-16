@@ -1,0 +1,10 @@
+@PACKAGE_INIT@
+set(_orendergraph_prefix "${PACKAGE_PREFIX_DIR}")
+include(CMakeFindDependencyMacro)
+@OG_FIND_DEPENDENCIES@
+include("${CMAKE_CURRENT_LIST_DIR}/orendergraphTargets.cmake")
+set_target_properties(orendergraph::orendergraph PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")
+if(NOT TARGET ographics::orendergraph)
+    add_library(ographics::orendergraph ALIAS orendergraph::orendergraph)
+endif()
+check_required_components(orendergraph)

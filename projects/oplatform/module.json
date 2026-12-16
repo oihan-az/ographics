@@ -1,0 +1,13 @@
+{
+  "name": "oplatform",
+  "version": "0.1.0",
+  "internal": {
+    "ogfx": "0.1.0"
+  },
+  "external": [
+    "glfw3",
+    "vulkan"
+  ],
+  "example_internal": {},
+  "example_external": []
+}

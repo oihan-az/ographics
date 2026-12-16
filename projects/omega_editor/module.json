@@ -1,0 +1,31 @@
+{
+  "name": "omega_editor",
+  "version": "0.1.0",
+  "internal": {
+    "omega_engine": "0.1.0",
+    "ogfx": "0.1.0",
+    "oplatform": "0.1.0",
+    "orendergraph": "0.1.0",
+    "orenderer": "0.1.0",
+    "omega_engine_core": "0.1.0"
+  },
+  "external": [
+    "glm",
+    "glfw3",
+    "vulkan",
+    {
+      "name": "imgui",
+      "features": [
+        "glfw-binding",
+        "vulkan-binding"
+      ]
+    },
+    "imguizmo",
+    {
+      "name": "directx-dxc",
+      "host": true
+    }
+  ],
+  "example_internal": {},
+  "example_external": []
+}

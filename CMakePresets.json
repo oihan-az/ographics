@@ -1,72 +1,147 @@
 {
-    "version": 6,
-    "cmakeMinimumRequired": {
-        "major": 3,
-        "minor": 25,
-        "patch": 0
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "windows-base",
+      "hidden": true,
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "CMAKE_CXX_STANDARD": "20",
+        "CMAKE_CXX_STANDARD_REQUIRED": "ON",
+        "OGFX_ENABLE_LOGS": "OFF",
+        "OPLATFORM_ENABLE_LOGS": "OFF",
+        "VCPKG_TARGET_TRIPLET": "x64-windows",
+        "VCPKG_HOST_TRIPLET": "x64-windows"
+      }
     },
-
-    "configurePresets": [
-        {
-            "name": "windows-base",
-            "hidden": true,
-            "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
-            "cacheVariables": {
-                "CMAKE_CXX_STANDARD": "20",
-                "CMAKE_CXX_STANDARD_REQUIRED": "ON",
-                "OGRAPHICS_API": "VULKAN",
-                "OGFX_ENABLE_LOGS": "OFF",
-                "OPLATFORM_ENABLE_LOGS": "OFF"
-            }
-        },
-        {
-            "name": "windows-x64",
-            "displayName": "Windows x64",
-            "inherits": "windows-base",
-            "generator": "Visual Studio 17 2022",
-            "architecture": "x64",
-            "binaryDir": "${sourceDir}/build/windows"
-        },
-        {
-            "name": "windows-analysis",
-            "displayName": "Windows Static Analysis",
-            "inherits": "windows-base",
-            "generator": "Ninja",
-            "binaryDir": "${sourceDir}/build/analysis",
-            "cacheVariables": {
-                "CMAKE_CXX_COMPILER": "cl.exe",
-                "CMAKE_BUILD_TYPE": "Debug",
-                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-                "VCPKG_TARGET_TRIPLET": "x64-windows",
-                "VCPKG_HOST_TRIPLET": "x64-windows",
-                "OGRAPHICS_ENABLE_PCH": "OFF"
-            }
-        }
-    ],
-
-    "buildPresets": [
-        {
-            "name": "windows-debug",
-            "displayName": "Windows Debug",
-            "configurePreset": "windows-x64",
-            "configuration": "Debug"
-        },
-        {
-            "name": "windows-release",
-            "displayName": "Windows Release",
-            "configurePreset": "windows-x64",
-            "configuration": "Release"
-        },
-        {
-            "name": "windows-relwithdebinfo",
-            "displayName": "Windows Release With Debug Info",
-            "configurePreset": "windows-x64",
-            "configuration": "RelWithDebInfo"
-        },
-        {
-            "name": "windows-analysis",
-            "displayName": "Windows Static Analysis",
-            "configurePreset": "windows-analysis"
-        }
-    ]
+    {
+      "name": "windows-x64",
+      "displayName": "Windows x64",
+      "inherits": "windows-base",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/windows"
+    },
+    {
+      "name": "windows-analysis",
+      "displayName": "Windows Static Analysis",
+      "inherits": "windows-base",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/analysis",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "cl.exe",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "VCPKG_TARGET_TRIPLET": "x64-windows",
+        "VCPKG_HOST_TRIPLET": "x64-windows",
+        "OGRAPHICS_ENABLE_PCH": "OFF"
+      }
+    },
+    {
+      "name": "windows-engine",
+      "displayName": "windows-engine",
+      "inherits": "windows-x64",
+      "binaryDir": "${sourceDir}/build/windows-engine",
+      "cacheVariables": {
+        "OGRAPHICS_MODULE": "omega_engine"
+      }
+    },
+    {
+      "name": "windows-graphics",
+      "displayName": "windows-graphics",
+      "inherits": "windows-x64",
+      "binaryDir": "${sourceDir}/build/windows-graphics",
+      "cacheVariables": {
+        "OGRAPHICS_MODULE": "graphics"
+      }
+    },
+    {
+      "name": "windows-ogfx",
+      "displayName": "windows-ogfx",
+      "inherits": "windows-x64",
+      "binaryDir": "${sourceDir}/build/windows-ogfx",
+      "cacheVariables": {
+        "OGRAPHICS_MODULE": "ogfx"
+      }
+    },
+    {
+      "name": "windows-core",
+      "displayName": "windows-core",
+      "inherits": "windows-x64",
+      "binaryDir": "${sourceDir}/build/windows-core",
+      "cacheVariables": {
+        "OGRAPHICS_MODULE": "omega_engine_core"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "windows-debug",
+      "displayName": "Windows Debug",
+      "configurePreset": "windows-x64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-release",
+      "displayName": "Windows Release",
+      "configurePreset": "windows-x64",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-relwithdebinfo",
+      "displayName": "Windows Release With Debug Info",
+      "configurePreset": "windows-x64",
+      "configuration": "RelWithDebInfo"
+    },
+    {
+      "name": "windows-analysis",
+      "displayName": "Windows Static Analysis",
+      "configurePreset": "windows-analysis"
+    },
+    {
+      "name": "windows-engine-debug",
+      "configurePreset": "windows-engine",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-engine-release",
+      "configurePreset": "windows-engine",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-graphics-debug",
+      "configurePreset": "windows-graphics",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-graphics-release",
+      "configurePreset": "windows-graphics",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-ogfx-debug",
+      "configurePreset": "windows-ogfx",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-ogfx-release",
+      "configurePreset": "windows-ogfx",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-core-debug",
+      "configurePreset": "windows-core",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-core-release",
+      "configurePreset": "windows-core",
+      "configuration": "Release"
+    }
+  ]
 }

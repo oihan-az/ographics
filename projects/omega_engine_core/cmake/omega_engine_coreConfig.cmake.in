@@ -1,0 +1,13 @@
+@PACKAGE_INIT@
+set(_omega_engine_core_prefix "${PACKAGE_PREFIX_DIR}")
+include(CMakeFindDependencyMacro)
+@OG_FIND_DEPENDENCIES@
+find_dependency(glm CONFIG)
+find_dependency(Threads)
+include("${CMAKE_CURRENT_LIST_DIR}/omega_engine_coreTargets.cmake")
+set_target_properties(omega_engine_core::omega_engine_core PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")
+set_target_properties(omega_engine_core::omega_engine_core PROPERTIES OG_CLIP_DEPTH "@OMEGA_CLIP_DEPTH_ZERO_TO_ONE@" OG_FLIP_Y "@OMEGA_PROJECTION_FLIP_Y@" OG_LEFT_HANDED "@OMEGA_PROJECTION_LEFT_HANDED@")
+if(NOT TARGET ographics::omega_engine_core)
+    add_library(ographics::omega_engine_core ALIAS omega_engine_core::omega_engine_core)
+endif()
+check_required_components(omega_engine_core)

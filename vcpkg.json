@@ -1,33 +1,190 @@
 {
   "name": "ographics",
-  "version-string": "0.1.0",
-  "description": "A modular, API-agnostic C++ graphics and GPU framework",
-  "dependencies": [
-    "glfw3",
-    "vulkan",
-    {
-      "name": "directx-dxc",
-      "host": true
-    },
-    "magic-enum",
-    "gtest",
-    "glm",
-    "assimp",
-    "stb",
-    {
-      "name": "imgui",
-      "features": [
-        "glfw-binding",
-        "vulkan-binding"
+  "version": "0.1.0",
+  "builtin-baseline": "0170365f2ac2048e9ef5ab5faffa4064d803867d",
+  "dependencies": [],
+  "features": {
+    "tests": {
+      "description": "Unit-test dependencies",
+      "dependencies": [
+        "gtest"
       ]
     },
-    "imguizmo"
-  ],
-  "builtin-baseline": "0170365f2ac2048e9ef5ab5faffa4064d803867d",
+    "ogfx": {
+      "description": "ogfx dependency closure",
+      "dependencies": [
+        "magic-enum",
+        "vulkan"
+      ]
+    },
+    "ogfx-examples": {
+      "description": "ogfx example dependencies",
+      "dependencies": [
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "magic-enum",
+        "vulkan"
+      ]
+    },
+    "omega-editor": {
+      "description": "omega_editor dependency closure",
+      "dependencies": [
+        "assimp",
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "glm",
+        {
+          "name": "imgui",
+          "features": [
+            "glfw-binding",
+            "vulkan-binding"
+          ]
+        },
+        "imguizmo",
+        "magic-enum",
+        "stb",
+        "vulkan"
+      ]
+    },
+    "omega-editor-examples": {
+      "description": "omega_editor example dependencies",
+      "dependencies": []
+    },
+    "omega-engine": {
+      "description": "omega_engine dependency closure",
+      "dependencies": [
+        "assimp",
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "glm",
+        "magic-enum",
+        "stb",
+        "vulkan"
+      ]
+    },
+    "omega-engine-examples": {
+      "description": "omega_engine example dependencies",
+      "dependencies": [
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "glm",
+        "magic-enum",
+        "vulkan"
+      ]
+    },
+    "omega-engine-core": {
+      "description": "omega_engine_core dependency closure",
+      "dependencies": [
+        "glm"
+      ]
+    },
+    "omega-engine-core-examples": {
+      "description": "omega_engine_core example dependencies",
+      "dependencies": []
+    },
+    "oplatform": {
+      "description": "oplatform dependency closure",
+      "dependencies": [
+        "glfw3",
+        "magic-enum",
+        "vulkan"
+      ]
+    },
+    "oplatform-examples": {
+      "description": "oplatform example dependencies",
+      "dependencies": []
+    },
+    "orenderer": {
+      "description": "orenderer dependency closure",
+      "dependencies": [
+        "magic-enum",
+        "vulkan"
+      ]
+    },
+    "orenderer-examples": {
+      "description": "orenderer example dependencies",
+      "dependencies": [
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "magic-enum",
+        "vulkan"
+      ]
+    },
+    "orendergraph": {
+      "description": "orendergraph dependency closure",
+      "dependencies": [
+        "magic-enum",
+        "vulkan"
+      ]
+    },
+    "orendergraph-examples": {
+      "description": "orendergraph example dependencies",
+      "dependencies": [
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "magic-enum",
+        "vulkan"
+      ]
+    }
+  },
   "overrides": [
+    {
+      "name": "assimp",
+      "version": "6.0.6"
+    },
+    {
+      "name": "directx-dxc",
+      "version": "2026-11-26"
+    },
+    {
+      "name": "glfw3",
+      "version": "3.5.1"
+    },
+    {
+      "name": "glm",
+      "version": "1.0.3"
+    },
+    {
+      "name": "gtest",
+      "version": "1.18.0"
+    },
     {
       "name": "imgui",
       "version": "1.92.9"
+    },
+    {
+      "name": "imguizmo",
+      "version": "1.10"
+    },
+    {
+      "name": "magic-enum",
+      "version": "0.10.0"
+    },
+    {
+      "name": "stb",
+      "version": "2026-08-02"
+    },
+    {
+      "name": "vulkan",
+      "version": "2023-12-17"
     }
   ]
 }

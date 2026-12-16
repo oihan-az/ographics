@@ -1,0 +1,32 @@
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/Shaders.cmake")
+og_require_example_dependencies()
+
+add_executable(omega_egine_demo)
+
+target_compile_definitions(
+    omega_egine_demo 
+    PRIVATE
+        OMEGA_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets"
+)
+
+target_sources(
+    omega_egine_demo
+    PRIVATE
+        main.cpp
+ )
+
+target_link_libraries(
+    omega_egine_demo
+    PRIVATE
+        oplatform::oplatform
+        ogfx::ogfx
+        orendergraph::orendergraph
+        orenderer::orenderer
+        omega_engine_core::omega_engine_core
+        omega_engine::omega_engine
+)
+
+ogfx_compile_shaders(
+    omega_egine_demo
+)
+og_stage_engine_shaders(omega_egine_demo)
