@@ -1,10 +1,17 @@
 #ifndef OMEGA_EDITOR_VIEWPORT_TOOLBAR_HPP
 #define OMEGA_EDITOR_VIEWPORT_TOOLBAR_HPP
 
+#include <omega/core/entity/entity.hpp>
+
+#include <optional>
+#include <string>
+#include <string_view>
+
 namespace omega
 {
 
 class ComponentSystem;
+class ScenePipelineRegistry;
 
 } // namespace omega
 
@@ -30,7 +37,8 @@ class ViewportToolbar
     ViewportToolbar(omega::ComponentSystem& components, const omega::Entity& editor_camera);
 
     ViewportToolbarAction render(const ViewportRect& available, CameraViewport& viewport, TransformGizmo& gizmo,
-                                 SelectionHighlightSettings& highlights);
+                                 SelectionHighlightSettings& highlights, const omega::ScenePipelineRegistry& pipelines,
+                                 std::string_view active_pipeline, std::optional<std::string>& requested_pipeline);
 
     float height() const;
 
@@ -39,6 +47,8 @@ class ViewportToolbar
     const omega::Entity& m_editor_camera;
 
     void draw_camera_picker(CameraViewport& viewport, bool& changed);
+    void draw_scene_pipeline_picker(const omega::ScenePipelineRegistry& pipelines, std::string_view active_pipeline,
+                                    std::optional<std::string>& requested_pipeline);
     void draw_transform_tools(TransformGizmo& gizmo);
     void draw_overlay_tools(SelectionHighlightSettings& settings);
 };

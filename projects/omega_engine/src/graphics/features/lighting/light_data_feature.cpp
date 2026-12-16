@@ -144,7 +144,7 @@ void LightDataFeature::update_lights(orendergraph::RenderGraph& rg, FrameResourc
 
     auto process_component_buffer = [&](auto& component_buffer, auto& descriptor, const auto& events)
     {
-        if (!component_buffer.process_frame(rg, events, light_mapper))
+        if (!component_buffer.process_frame(rg, events, light_mapper, !frame.initialized))
             return;
 
         const auto& buffer = component_buffer.get_buffer();
@@ -159,6 +159,10 @@ void LightDataFeature::update_lights(orendergraph::RenderGraph& rg, FrameResourc
                              m_directional_light_events.get_events(frame_index));
     process_component_buffer(frame.point_lights, frame.point_light_write, m_point_light_events.get_events(frame_index));
     process_component_buffer(frame.spot_lights, frame.spot_light_write, m_spot_light_events.get_events(frame_index));
+
+    // A replacement pipeline starts with empty GPU buffers, but existing ECS
+    // components may no longer have corresponding Added events
+    frame.initialized = true;
 }
 
 ogfx::ResourceSet* LightDataFeature::resource_set(uint32_t frame_index) const

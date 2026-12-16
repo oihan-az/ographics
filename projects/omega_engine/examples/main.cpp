@@ -7,7 +7,6 @@
 #include <omega/lighting/spot_light.hpp>
 
 #include <omega/graphics/graphics_system.hpp>
-#include <omega/graphics/pipelines/pbr_pipeline/pbr_pipeline.hpp>
 #include <omega/graphics/pipelines/scene_presentation_pipeline.hpp>
 
 #include <omega/transform/transform.hpp>
@@ -151,15 +150,16 @@ int main(int argc, char** argv)
     auto& graphics = engine.graphics();
     auto& renderer = graphics.renderer();
 
-    omega::ScenePresentationPipelineDesc pipeline_desc{.scene = {.camera = camera_entity,
-                                                                 .camera_type = omega::CameraType::Perspective,
-                                                                 .atmosphere = directional_light_entity,
-                                                                 .components = engine.components(),
-                                                                 .events = engine.events(),
-                                                                 .transforms = engine.transforms(),
-                                                                 .cameras = engine.cameras(),
-                                                                 .graphics = graphics},
-                                                       .scene_pipeline = std::make_unique<omega::PbrPipeline>()};
+    omega::ScenePresentationPipelineDesc pipeline_desc{
+        .scene = {.camera = camera_entity,
+                  .camera_type = omega::CameraType::Perspective,
+                  .atmosphere = directional_light_entity,
+                  .components = engine.components(),
+                  .events = engine.events(),
+                  .transforms = engine.transforms(),
+                  .cameras = engine.cameras(),
+                  .graphics = graphics},
+        .scene_pipeline = graphics.scene_pipelines().create(omega::PBR_SCENE_PIPELINE_ID)};
 
     const auto pipeline_index = renderer.pipeline_count();
     auto& pipeline = renderer.create_pipeline<omega::ScenePresentationPipeline>();

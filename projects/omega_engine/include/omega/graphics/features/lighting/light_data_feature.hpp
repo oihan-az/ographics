@@ -72,6 +72,8 @@ class LightDataFeature : public orenderer::IRenderFeature, public ILightDataProv
         ComponentGpuBuffer<PointLight> point_lights;
         ComponentGpuBuffer<SpotLight> spot_lights;
 
+        bool initialized = false;
+
         orendergraph::ResourceWriteDesc directional_light_write;
         orendergraph::ResourceWriteDesc point_light_write;
         orendergraph::ResourceWriteDesc spot_light_write;

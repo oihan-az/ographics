@@ -53,6 +53,7 @@
 #include <omega/assets/asset_file_importer.hpp>
 
 #include <string>
+#include <string_view>
 #include <vector>
 #include <optional>
 
@@ -95,6 +96,11 @@ class Editor
 
     void set_pipeline(orenderer::RenderPipeline& pipeline);
 
+    std::string_view active_scene_pipeline() const;
+    void set_active_scene_pipeline(std::string id);
+    void request_scene_pipeline(std::string_view id);
+    std::optional<std::string> take_scene_pipeline_request();
+
     void set_imgui_layer(ImGuiLayer& imgui);
 
     omega::Entity editor_camera() const;
@@ -107,6 +113,9 @@ class Editor
   private:
     omega::Engine& m_engine;
     omega::ModelSystem& m_models;
+
+    std::string m_active_scene_pipeline;
+    std::optional<std::string> m_requested_scene_pipeline;
 
     oplatform::FileDropSource m_file_drops{m_engine.platform().window()};
     omega::AssetFileImporter m_asset_importer{m_engine.graphics().assets(), m_models};

@@ -19,7 +19,6 @@
 #include <omega/shadows/point_shadow.hpp>
 #include <omega/shadows/spot_shadow.hpp>
 
-#include <omega/graphics/pipelines/pbr_pipeline/pbr_pipeline.hpp>
 #include <omega/graphics/features/presentation/to_swapchain_feature.hpp>
 
 #include <ImGuizmo.h>
@@ -392,6 +391,12 @@ void EditorApplication::initialize_editor()
 
 void EditorApplication::initialize_editor_pipeline()
 {
+    install_editor_pipeline(std::string(omega::PBR_SCENE_PIPELINE_ID));
+    m_editor->set_imgui_layer(m_imgui_layer);
+}
+
+void EditorApplication::install_editor_pipeline(std::string id)
+{
     auto& graphics = m_engine.graphics();
 
     auto& renderer = graphics.renderer();
@@ -404,23 +409,49 @@ void EditorApplication::initialize_editor_pipeline()
                                       .transforms = m_engine.transforms(),
                                       .cameras = m_engine.cameras(),
                                       .graphics = graphics},
-                            .scene_pipeline = std::make_unique<omega::PbrPipeline>(),
+                            .scene_pipeline = graphics.scene_pipelines().create(id),
                             .imgui_layer = m_imgui_layer,
                             .platform = m_engine.platform(),
                             .highlight_draw_list = m_editor->highlight_draw_list(),
                             .highlight_settings = m_editor->highlight_settings()};
 
-    m_pipeline = &renderer.create_pipeline<EditorPipeline>();
+    if (renderer.has_active_pipeline())
+    {
+        // Requests are handled outside a frame. Finish all previous submissions
+        // before any graph, feature, or framebuffer is destroyed
+        m_engine.wait();
+        m_pipeline = &renderer.replace_active_pipeline<EditorPipeline>(desc);
+    }
+    else
+    {
+        const auto index = renderer.pipeline_count();
+        auto& pipeline = renderer.create_pipeline<EditorPipeline>();
+        renderer.set_active_pipeline(index);
+        renderer.setup<EditorPipeline>(desc);
+        renderer.compile();
+        m_pipeline = &pipeline;
+    }
 
-    renderer.set_active_pipeline(0);
-
-    renderer.setup<EditorPipeline>(desc);
-
-    renderer.compile();
-
+    // Rebind the panel only after a successful installation. Keep the existing
+    // ImGui layer, thumbnail caches, editor state, and preview renderer alive
     m_editor->set_pipeline(*m_pipeline);
+    m_editor->set_active_scene_pipeline(std::move(id));
+}
 
-    m_editor->set_imgui_layer(m_imgui_layer);
+void EditorApplication::apply_scene_pipeline_request()
+{
+    auto requested = m_editor->take_scene_pipeline_request();
+    if (!requested || *requested == m_editor->active_scene_pipeline())
+        return;
+
+    try
+    {
+        install_editor_pipeline(*requested);
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << "Failed to switch scene pipeline to " << *requested << ": " << error.what() << '\n';
+    }
 }
 
 // ============================================================
@@ -494,6 +525,10 @@ void EditorApplication::run_editor()
 
     while (!m_engine.should_close())
     {
+        // Process requests from the previous UI frame before acquiring another
+        // swapchain image or starting an ImGui frame
+        apply_scene_pipeline_request();
+
         if (!m_engine.start_frame())
             continue;
 

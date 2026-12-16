@@ -359,8 +359,13 @@ void Editor::render()
     {
         const float toolbar_height = m_viewport_toolbar.height();
 
-        const ViewportToolbarAction action =
-            m_viewport_toolbar.render(available, m_camera_viewport, m_transform_gizmo, m_highlight_settings);
+        std::optional<std::string> requested_pipeline;
+        const ViewportToolbarAction action = m_viewport_toolbar.render(
+            available, m_camera_viewport, m_transform_gizmo, m_highlight_settings,
+            m_engine.graphics().scene_pipelines(), active_scene_pipeline(), requested_pipeline);
+
+        if (requested_pipeline)
+            request_scene_pipeline(*requested_pipeline);
 
         // Reserve the toolbar space
         available.position.y += toolbar_height;
@@ -495,6 +500,29 @@ void Editor::update_texture_thumbnails()
 void Editor::set_pipeline(orenderer::RenderPipeline& pipeline)
 {
     m_render_features_content.set_pipeline(pipeline);
+}
+
+std::string_view Editor::active_scene_pipeline() const
+{
+    return m_active_scene_pipeline;
+}
+
+void Editor::set_active_scene_pipeline(std::string id)
+{
+    m_active_scene_pipeline = std::move(id);
+}
+
+void Editor::request_scene_pipeline(std::string_view id)
+{
+    if (id == m_active_scene_pipeline)
+        m_requested_scene_pipeline.reset();
+    else
+        m_requested_scene_pipeline = std::string(id);
+}
+
+std::optional<std::string> Editor::take_scene_pipeline_request()
+{
+    return std::exchange(m_requested_scene_pipeline, std::nullopt);
 }
 
 void Editor::set_imgui_layer(ImGuiLayer& imgui)

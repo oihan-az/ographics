@@ -6,13 +6,10 @@
 
 #include <orendergraph/resource_handle.hpp>
 
-#include <optional>
+#include <ogfx/image.hpp>
+#include <ogfx/image_view.hpp>
 
-namespace ogfx
-{
-class Image;
-class ImageView;
-} // namespace ogfx
+#include <optional>
 
 namespace orenderer
 {

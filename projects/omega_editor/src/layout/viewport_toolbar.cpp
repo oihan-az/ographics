@@ -9,6 +9,7 @@
 
 #include <omega/core/component/component_system.hpp>
 #include <omega/camera/camera.hpp>
+#include <omega/graphics/pipelines/scene_pipeline_registry.hpp>
 
 #include <imgui.h>
 
@@ -24,16 +25,32 @@ void center_vertically(float item_height)
     ImGui::SetCursorPosY((ImGui::GetWindowHeight() - item_height) * 0.5f);
 }
 
+constexpr float picker_padding_x = 8.0f;
+constexpr float picker_chevron_width = 12.0f;
+constexpr float picker_spacing = 5.0f;
+
+float flat_picker_width(const char* label)
+{
+    return ImGui::CalcTextSize(label).x + picker_padding_x * 2.0f + picker_spacing + picker_chevron_width;
+}
+
+const char* scene_pipeline_label(const omega::ScenePipelineRegistry& pipelines, std::string_view active_pipeline)
+{
+    const auto& entries = pipelines.entries();
+    const auto active = std::find_if(entries.begin(), entries.end(),
+                                     [active_pipeline](const auto& entry) { return entry.id == active_pipeline; });
+    return active == entries.end() ? "Pipeline" : active->name.c_str();
+}
+
 bool flat_picker_button(const char* id, const char* label)
 {
-    constexpr float padding_x = 8.0f;
-    constexpr float chevron_width = 12.0f;
-    constexpr float spacing = 5.0f;
+    constexpr float padding_x = picker_padding_x;
+    constexpr float chevron_width = picker_chevron_width;
     constexpr float height = 24.0f;
 
     const ImVec2 text_size = ImGui::CalcTextSize(label);
 
-    const ImVec2 size{text_size.x + padding_x * 2.0f + spacing + chevron_width, height};
+    const ImVec2 size{flat_picker_width(label), height};
 
     ImGui::InvisibleButton(id, size);
 
@@ -146,7 +163,10 @@ float ViewportToolbar::height() const
 }
 
 ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, CameraViewport& viewport,
-                                              TransformGizmo& gizmo, SelectionHighlightSettings& highlights)
+                                              TransformGizmo& gizmo, SelectionHighlightSettings& highlights,
+                                              const omega::ScenePipelineRegistry& pipelines,
+                                              std::string_view active_pipeline,
+                                              std::optional<std::string>& requested_pipeline)
 {
     const float toolbar_height = height();
 
@@ -257,13 +277,20 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
         // side of a 1px separator
         constexpr float separator_width = 8.0f + 1.0f + 8.0f;
 
-        // Overlay controls, separator, expanded and immersive buttons
-        constexpr float controls_width = overlay_width + separator_width + button_size * 2.0f + spacing;
+        // Scene pipeline picker, overlays, separator, expanded and immersive buttons
+        const float pipeline_picker_width = flat_picker_width(scene_pipeline_label(pipelines, active_pipeline));
+        const float controls_width =
+            pipeline_picker_width + spacing + overlay_width + separator_width + button_size * 2.0f + spacing;
 
         ImGui::SameLine();
 
         ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(),
                                       ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - controls_width));
+
+        // Scene rendering mode
+        draw_scene_pipeline_picker(pipelines, active_pipeline, requested_pipeline);
+
+        ImGui::SameLine(0.0f, spacing);
 
         // Overlay controls
         draw_overlay_tools(highlights);
@@ -383,6 +410,43 @@ void ViewportToolbar::draw_camera_picker(CameraViewport& viewport, bool& changed
     draw_cameras(m_components.entities_with<omega::PerspectiveCamera>(), omega::CameraType::Perspective);
 
     draw_cameras(m_components.entities_with<omega::OrthogonalCamera>(), omega::CameraType::Orthographic);
+
+    ImGui::EndPopup();
+}
+
+void ViewportToolbar::draw_scene_pipeline_picker(const omega::ScenePipelineRegistry& pipelines,
+                                                 std::string_view active_pipeline,
+                                                 std::optional<std::string>& requested_pipeline)
+{
+    const auto& entries = pipelines.entries();
+    const char* label = scene_pipeline_label(pipelines, active_pipeline);
+
+    center_vertically(24.0f);
+    if (flat_picker_button("##ScenePipelinePicker", label))
+        ImGui::OpenPopup("##ScenePipelineSelection");
+
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Select scene rendering pipeline");
+
+    if (!ImGui::BeginPopup("##ScenePipelineSelection"))
+        return;
+
+    if (entries.empty())
+        ImGui::TextDisabled("No scene pipelines registered");
+
+    for (const auto& entry : entries)
+    {
+        ImGui::PushID(entry.id.c_str());
+        const bool selected = entry.id == active_pipeline;
+
+        if (ImGui::Selectable(entry.name.c_str(), selected) && !selected)
+            requested_pipeline = entry.id;
+
+        if (selected)
+            ImGui::SetItemDefaultFocus();
+
+        ImGui::PopID();
+    }
 
     ImGui::EndPopup();
 }

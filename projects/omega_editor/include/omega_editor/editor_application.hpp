@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <string>
 
 namespace omega_editor
 {
@@ -78,6 +79,8 @@ class EditorApplication
     void initialize_editor();
 
     void initialize_editor_pipeline();
+    void install_editor_pipeline(std::string id);
+    void apply_scene_pipeline_request();
 
     // Application state transition
     void transition_to_editor();

@@ -25,6 +25,10 @@ class Renderer
 
     template <typename TPipeline> TPipeline& create_pipeline();
 
+    // The caller must ensure that no GPU work uses the active pipeline
+    // Build and compile the replacement before releasing the old pipeline
+    template <typename TPipeline, typename TDesc> TPipeline& replace_active_pipeline(TDesc& desc);
+
     bool set_active_pipeline(uint32_t index);
     bool has_active_pipeline() const;
 

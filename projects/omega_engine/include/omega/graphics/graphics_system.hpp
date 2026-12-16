@@ -12,6 +12,7 @@
 
 #include <omega/graphics/assets/graphics_asset_system.hpp>
 #include <omega/graphics/assets/graphics_asset_usage_system.hpp>
+#include <omega/graphics/pipelines/scene_pipeline_registry.hpp>
 
 #include <omega/core/performance/performance_system.hpp>
 #include <omega/graphics/performance/gpu_memory_monitor.hpp>
@@ -60,6 +61,9 @@ class GraphicsSystem
 
     orenderer::Renderer& renderer();
 
+    ScenePipelineRegistry& scene_pipelines() { return m_scene_pipelines; }
+    const ScenePipelineRegistry& scene_pipelines() const { return m_scene_pipelines; }
+
     GraphicsAssetSystem& assets() { return m_assets; }
     const GraphicsAssetSystem& assets() const { return m_assets; }
     GpuSubmissionTracker& submissions() { return m_submissions; }
@@ -107,6 +111,7 @@ class GraphicsSystem
     GpuSubmissionTracker m_submissions;
     GraphicsAssetSystem m_assets;
     GraphicsAssetUsageSystem m_asset_usage;
+    ScenePipelineRegistry m_scene_pipelines;
     orenderer::Renderer m_renderer;
     MeshHandle m_sphere_mesh;
 

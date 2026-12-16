@@ -31,8 +31,14 @@ ImGuiLayer::~ImGuiLayer()
 void ImGuiLayer::initialize(omega::PlatformSystem& platform, omega::GraphicsSystem& graphics,
                             UIFeature& ui_render_feature)
 {
+    // Every UIFeature uses a single color attachment with one sample
+    // Keep the existing backend and registered textures when replacing a graph
     if (m_initialized)
+    {
+        if (m_impl->render_pass_format != graphics.swapchain().format())
+            throw std::logic_error("Incompatible ImGui render pass format");
         return;
+    }
 
     // Create ImGui context
     IMGUI_CHECKVERSION();
@@ -68,7 +74,11 @@ void ImGuiLayer::initialize(omega::PlatformSystem& platform, omega::GraphicsSyst
 
     auto node = ui_render_feature.get_node();
 
-    init_info.PipelineInfoMain.RenderPass = ogfx::vulkan::VulkanAccess::render_pass(*node->context().render_pass);
+    // The backend can outlive the graph used to initialize it. Give it a
+    // compatible render pass with a stable lifetime, including on rebuilds
+    m_impl->render_pass = std::make_unique<ogfx::RenderPass>(device, node->descriptor().render_pass_desc);
+    m_impl->render_pass_format = graphics.swapchain().format();
+    init_info.PipelineInfoMain.RenderPass = ogfx::vulkan::VulkanAccess::render_pass(*m_impl->render_pass);
     init_info.PipelineInfoMain.Subpass = 0;
     init_info.PipelineInfoMain.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
 
@@ -119,6 +129,8 @@ void ImGuiLayer::shutdown()
     m_graphics->wait();
 
     ImGui_ImplVulkan_Shutdown();
+    m_impl->render_pass.reset();
+    m_impl->render_pass_format = ogfx::Format::Undefined;
 
     if (m_impl->image_sampler != VK_NULL_HANDLE)
     {
