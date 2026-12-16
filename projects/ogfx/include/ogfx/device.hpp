@@ -44,7 +44,7 @@ OGFX_BITMASK_ENUM(DeviceQueue, uint32_t, None = 0, Transfer = 1 << 0, Graphics =
                   Present = 1 << 3);
 
 OGFX_BITMASK_ENUM(DeviceFeature, uint32_t, None = 0, MultiDrawIndirect = 1 << 0, DrawIndirectFirstInstance = 1 << 1,
-                  SamplerAnisotropy = 1 << 2, RayTracing = 1 << 3, DescriptorIndexing = 1 << 4);
+                  SamplerAnisotropy = 1 << 2, RayTracing = 1 << 3, DescriptorIndexing = 1 << 4, NonSolidFill = 1 << 5);
 
 struct DeviceDesc
 {
@@ -68,6 +68,8 @@ class Device
 
     ResourceLimits resource_limits() const;
 
+    DeviceFeature enabled_features() const { return m_enabled_features; }
+
     [[nodiscard]] Queue& queue(QueueType type) { return m_queues[to_index(type)]; }
 
     [[nodiscard]] const Queue& queue(QueueType type) const { return m_queues[to_index(type)]; }
@@ -78,6 +80,7 @@ class Device
     friend class vulkan::VulkanAccess;
 
     std::array<Queue, to_index(QueueType::Count)> m_queues;
+    DeviceFeature m_enabled_features = DeviceFeature::None;
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

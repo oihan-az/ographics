@@ -4,6 +4,7 @@
 
 #include <omega_editor/rendering/splash_pipeline.hpp>
 #include <omega_editor/rendering/editor_pipeline.hpp>
+#include <omega_editor/rendering/wireframe_pipeline.hpp>
 
 #include <omega/core/loading/loading_executor.hpp>
 
@@ -43,6 +44,9 @@ EditorApplication::EditorApplication()
       m_splash(m_engine.graphics(), m_imgui_layer),
       m_asset_directory(OMEGA_ASSET_DIR)
 {
+    auto& graphics = m_engine.graphics();
+    if (ogfx::has_flag(graphics.device().enabled_features(), ogfx::DeviceFeature::NonSolidFill))
+        graphics.scene_pipelines().register_pipeline<WireframePipeline>("wireframe", "Wireframe");
 }
 
 EditorApplication::~EditorApplication() = default;

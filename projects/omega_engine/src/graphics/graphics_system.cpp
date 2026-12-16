@@ -19,6 +19,19 @@
 namespace omega
 {
 
+namespace
+{
+
+ogfx::DeviceFeature scene_device_features(const ogfx::PhysicalDevice& physical_device)
+{
+    auto features = ogfx::DeviceFeature::DescriptorIndexing;
+    if (physical_device.supports_non_solid_fill())
+        features |= ogfx::DeviceFeature::NonSolidFill;
+    return features;
+}
+
+} // namespace
+
 GraphicsSystem::GraphicsSystem(const std::string& application_name, uint32_t max_frames_in_flight,
                                PlatformSystem& platform, EventSystem& events, ComponentSystem& components,
                                PerformanceSystem& performance)
@@ -28,7 +41,7 @@ GraphicsSystem::GraphicsSystem(const std::string& application_name, uint32_t max
                                                   platform.runtime().required_instance_extensions()}),
       m_surface(platform.window().create_surface(m_instance)),
       m_physical_device(m_instance.pick_physical_device(m_instance.enumerate_physical_devices())),
-      m_device(m_physical_device, ogfx::DeviceDesc{.features = ogfx::DeviceFeature::DescriptorIndexing}, &m_surface),
+      m_device(m_physical_device, ogfx::DeviceDesc{.features = scene_device_features(m_physical_device)}, &m_surface),
       m_swapchain(m_physical_device, m_device, m_surface,
                   ogfx::SwapchainDesc{.width = platform.window().width(),
                                       .height = platform.window().height(),

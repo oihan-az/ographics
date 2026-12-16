@@ -20,11 +20,17 @@ void check_device_features_support(VkPhysicalDevice physical_device, ogfx::Devic
     const bool request_ray_tracing = ogfx::has_flag(features, ogfx::DeviceFeature::RayTracing);
     const bool request_descriptor_indexing = ogfx::has_flag(features, ogfx::DeviceFeature::DescriptorIndexing);
 
+    const bool request_non_solid_fill = ogfx::has_flag(features, ogfx::DeviceFeature::NonSolidFill);
+
     // Vulkan 1.0 features
-    if (request_multi_draw_indirect || request_draw_indirect_first_instance || request_sampler_anisotropy)
+    if (request_multi_draw_indirect || request_draw_indirect_first_instance || request_sampler_anisotropy ||
+        request_non_solid_fill)
     {
         VkPhysicalDeviceFeatures supported{};
         vkGetPhysicalDeviceFeatures(physical_device, &supported);
+
+        if (request_non_solid_fill && !supported.fillModeNonSolid)
+            throw std::runtime_error("Non-solid polygon fill is not supported");
 
         if (request_multi_draw_indirect && !supported.multiDrawIndirect)
             throw std::runtime_error("Multi draw indirect is not supported.");
@@ -202,12 +208,14 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
 
     // Verify supported features
     check_device_features_support(vk_physical_device, desc.features);
+    m_enabled_features = desc.features;
 
     // Vulkan 1.0 features
     VkPhysicalDeviceFeatures device_features{};
     device_features.multiDrawIndirect = request_multi_draw_indirect ? VK_TRUE : VK_FALSE;
     device_features.drawIndirectFirstInstance = request_draw_indirect_first_instance ? VK_TRUE : VK_FALSE;
     device_features.samplerAnisotropy = request_sampler_anisotropy ? VK_TRUE : VK_FALSE;
+    device_features.fillModeNonSolid = ogfx::has_flag(desc.features, ogfx::DeviceFeature::NonSolidFill);
 
     // Vulkan 1.2 features
     VkPhysicalDeviceVulkan12Features enabled12{};

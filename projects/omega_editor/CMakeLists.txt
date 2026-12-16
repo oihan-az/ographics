@@ -39,6 +39,8 @@ target_sources(
         "main.cpp"
         "src/editor.cpp"
         "src/rendering/editor_pipeline.cpp"
+        "src/rendering/wireframe_pipeline.cpp"
+        "src/rendering/wireframe_feature.cpp"
         "src/rendering/ui_feature.cpp"
 
         "src/rendering/preview_pipeline.cpp"

@@ -153,6 +153,13 @@ TimestampProperties PhysicalDevice::timestamp_properties(uint32_t queue_family_i
     return timestamp_properties;
 }
 
+bool PhysicalDevice::supports_non_solid_fill() const
+{
+    VkPhysicalDeviceFeatures features{};
+    vkGetPhysicalDeviceFeatures(m_impl->m_physical_device, &features);
+    return features.fillModeNonSolid == VK_TRUE;
+}
+
 MemoryInfo PhysicalDevice::memory_info() const
 {
     const VkPhysicalDevice physical_device = vulkan::VulkanAccess::physical_device(*this);

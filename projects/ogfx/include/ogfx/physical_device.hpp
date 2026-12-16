@@ -52,6 +52,8 @@ class PhysicalDevice
 
     MemoryInfo memory_info() const;
 
+    bool supports_non_solid_fill() const;
+
   private:
     friend class vulkan::VulkanAccess;
 
