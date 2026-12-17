@@ -1,6 +1,9 @@
 #include <omega_editor/editor_application.hpp>
 
 #include <omega_editor/editor.hpp>
+#include <omega_editor/scene/scene_dialog.hpp>
+
+#include <omega/core/filesystem/path.hpp>
 #include <omega_editor/layout/title_bar.hpp>
 
 #include <omega_editor/rendering/ui_only_pipeline.hpp>
@@ -38,6 +41,8 @@
 #include <system_error>
 #include <thread>
 #include <utility>
+#include <variant>
+#include <type_traits>
 
 namespace omega_editor
 {
@@ -48,6 +53,7 @@ namespace omega_editor
 EditorApplication::EditorApplication()
     : m_engine(make_engine_desc()),
       m_models(m_engine.entities(), m_engine.hierarchy(), m_engine.components(), m_engine.graphics(), m_importer),
+      m_scene(m_engine.entities(), m_engine.components(), m_engine.hierarchy(), m_engine.component_serializers()),
       m_splash(m_engine.graphics(), m_imgui_layer),
       m_asset_directory(OMEGA_ASSET_DIR)
 {
@@ -628,8 +634,17 @@ void EditorApplication::prepare_initial_scene(omega::LoadingContext& context, co
 void EditorApplication::create_initial_scene()
 {
     const auto* project = m_engine.projects().active_project();
-    if (project && project->desc().startup_scene)
-        std::cerr << "Startup scene loading is not implemented. Opening with a default scene.\n";
+    if (!project)
+        throw std::logic_error("Cannot initialize a scene without an active project");
+
+    if (project->desc().startup_scene)
+    {
+        open_scene(*project->desc().startup_scene);
+        m_engine.update();
+        finish_scene_open();
+        refresh_scene_atmosphere();
+        return;
+    }
 
     if (m_scene_template && !m_scene_template->model_asset.empty())
     {
@@ -660,6 +675,123 @@ void EditorApplication::create_initial_scene()
 
     if (m_scene_template && m_scene_template->id == SceneTemplateId::Sponza)
         create_sponza_lights();
+
+    // Choose a name without overwriting an existing scene in a legacy project
+    std::filesystem::path initial = std::filesystem::path("Scenes") / "Main.scene";
+    for (uint32_t index = 2; std::filesystem::exists(project->resolve_scene_path(initial)); ++index)
+        initial = std::filesystem::path("Scenes") / ("Main_" + std::to_string(index) + ".scene");
+
+    // There is no scene pipeline yet; commit the initial scene before capturing it
+    m_engine.update();
+    save_scene(initial);
+    refresh_scene_atmosphere();
+}
+
+void EditorApplication::open_scene(const std::filesystem::path& relative)
+{
+    const auto* project = m_engine.projects().active_project();
+    const auto path = project->resolve_scene_path(relative);
+
+    const auto desc = omega::SceneSerializer::load(path);
+    const omega::ComponentSerializationContext context{.assets = &m_engine.project_assets().registry()};
+
+    m_scene.replace(desc, context);
+    m_pending_scene_open = relative;
+    if (m_editor)
+        m_editor->reset_scene_selection();
+}
+
+void EditorApplication::finish_scene_open()
+{
+    if (auto relative = std::exchange(m_pending_scene_open, std::nullopt))
+    {
+        m_scene.mark_saved(*relative, m_scene.capture({.assets = &m_engine.project_assets().registry()}));
+        set_startup_scene(*relative);
+    }
+}
+
+void EditorApplication::save_scene(std::filesystem::path relative)
+{
+    const auto* project = m_engine.projects().active_project();
+    const auto path = project->resolve_scene_path(relative);
+    std::filesystem::create_directories(path.parent_path());
+
+    // The caller has committed the world with the normal engine update
+    auto& assets = m_engine.project_assets();
+    const omega::ComponentSerializationContext context{
+        .assets = &assets.registry(),
+        .write_asset = [&](omega::AssetId handle) -> omega::PersistentAssetId
+        {
+            if (const auto* id = assets.registry().find_id(handle))
+                return *id;
+
+            return assets.persist(handle, m_models);
+        }};
+
+    auto desc = m_scene.capture(context);
+    assets.save(m_models);
+    omega::SceneSerializer::save(path, desc);
+    m_scene.mark_saved(relative, std::move(desc));
+    set_startup_scene(relative);
+}
+
+void EditorApplication::new_scene()
+{
+    m_scene.replace({}, {.assets = &m_engine.project_assets().registry()});
+    m_editor->reset_scene_selection();
+}
+
+void EditorApplication::set_startup_scene(const std::filesystem::path& relative)
+{
+    auto& projects = m_engine.projects();
+    const auto previous = projects.active_project()->desc().startup_scene;
+    if (previous == relative)
+        return;
+
+    projects.set_startup_scene(relative);
+    try
+    {
+        projects.save();
+    }
+    catch (...)
+    {
+        projects.set_startup_scene(previous);
+        throw;
+    }
+}
+
+bool EditorApplication::has_unsaved_changes(bool include_project_assets)
+{
+    try
+    {
+        return m_scene.has_changes({.assets = &m_engine.project_assets().registry()}) ||
+               (include_project_assets && m_engine.project_assets().has_changes());
+    }
+    catch (const std::exception&)
+    {
+        // Unserializable or unregistered data must never be treated as saved
+        return true;
+    }
+}
+
+void EditorApplication::refresh_scene_atmosphere()
+{
+    const auto& components = m_engine.components();
+    const auto valid = [&](omega::Entity entity)
+    {
+        return m_engine.entities().is_alive(entity) && components.has<omega::Atmosphere>(entity) &&
+               components.has<omega::DirectionalLight>(entity);
+    };
+
+    if (valid(m_directional_light))
+        return;
+
+    m_directional_light = {};
+    for (const auto entity : components.entities_with<omega::Atmosphere>())
+    {
+        if (valid(entity) && (!m_directional_light.is_valid() || entity.index < m_directional_light.index))
+            m_directional_light = entity;
+    }
 }
 
 void EditorApplication::create_scene_lights()
@@ -754,6 +886,7 @@ void EditorApplication::initialize_editor()
     m_editor = std::make_unique<Editor>(m_engine, m_models);
 
     m_editor->initialize();
+    m_scene.exclude(m_editor->editor_camera());
 }
 
 void EditorApplication::initialize_editor_pipeline()
@@ -896,8 +1029,92 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
     std::optional<ProjectMenuRequest> menu_request;
     bool opening_switcher = false;
 
-    while (!m_engine.should_close())
+    struct NewScene
     {
+    };
+    struct OpenScene
+    {
+        std::filesystem::path path;
+    };
+    struct Exit
+    {
+    };
+    using Navigation = std::variant<NewScene, OpenScene, ProjectMenuRequest, Exit>;
+
+    SceneDialog scene_dialog;
+    std::optional<Navigation> pending;
+    std::optional<std::variant<NewScene, OpenScene>> transition;
+    std::optional<SceneDialogResult> dialog_result;
+    std::optional<SceneMenuAction> scene_request;
+    std::optional<ProjectMenuRequest> project_request;
+    bool close_requested = false;
+    bool exiting = false;
+
+    const auto perform = [&](Navigation navigation)
+    {
+        std::visit(
+            [&](auto&& action)
+            {
+                using T = std::decay_t<decltype(action)>;
+                if constexpr (std::is_same_v<T, NewScene> || std::is_same_v<T, OpenScene>)
+                    transition = std::move(action);
+                else if constexpr (std::is_same_v<T, ProjectMenuRequest>)
+                {
+                    menu_request = std::move(action);
+                    switcher.emplace(default_project_directory(), m_recent_projects);
+                    opening_switcher = true;
+                }
+                else if constexpr (std::is_same_v<T, Exit>)
+                    exiting = true;
+            },
+            std::move(navigation));
+    };
+
+    const auto navigate = [&](Navigation navigation)
+    {
+        const bool leaving_project =
+            std::holds_alternative<ProjectMenuRequest>(navigation) || std::holds_alternative<Exit>(navigation);
+        if (has_unsaved_changes(leaving_project))
+        {
+            pending = std::move(navigation);
+            scene_dialog.confirm_changes(leaving_project);
+        }
+        else
+            perform(std::move(navigation));
+    };
+
+    const auto save_as = [&]
+    {
+        scene_dialog.save_as(m_scene.path() ? omega::path_to_utf8(m_scene.path()->stem()) : "Untitled");
+    };
+
+    const auto finish_navigation = [&]
+    {
+        if (auto request = std::exchange(pending, std::nullopt))
+            perform(std::move(*request));
+    };
+
+    const auto show_error = [&](const std::exception& error)
+    {
+        pending.reset();
+        scene_dialog.show_error(error.what());
+    };
+
+    while (!exiting)
+    {
+        // A minimized window needs restoring in order to display the confirmation
+        if (m_engine.should_close())
+        {
+            m_engine.platform().window().cancel_close();
+            if (!scene_dialog.active() && !switcher)
+            {
+                close_requested = true;
+                auto& window = m_engine.platform().window();
+                if (window.width() == 0 || window.height() == 0)
+                    window.restore();
+            }
+        }
+
         // Process requests from the previous UI frame before acquiring another
         // swapchain image or starting an ImGui frame
         apply_scene_pipeline_request();
@@ -913,6 +1130,94 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
 
         m_engine.update();
 
+        if (m_engine.should_close())
+        {
+            m_engine.platform().window().cancel_close();
+            if (!scene_dialog.active() && !switcher)
+                close_requested = true;
+        }
+
+        // Requests from the previous UI frame see committed ECS changes
+        try
+        {
+            finish_scene_open();
+            if (close_requested && !scene_dialog.active() && !switcher)
+                navigate(Exit{});
+            else if (dialog_result)
+            {
+                switch (dialog_result->action)
+                {
+                case SceneDialogAction::Cancel:
+                    pending.reset();
+                    break;
+                case SceneDialogAction::Open:
+                    if (m_scene.path() != dialog_result->path)
+                        navigate(OpenScene{dialog_result->path});
+                    break;
+                case SceneDialogAction::SaveAs:
+                {
+                    const auto* project = m_engine.projects().active_project();
+                    if (std::filesystem::exists(project->resolve_scene_path(dialog_result->path)))
+                        throw std::runtime_error(
+                            "A scene with that name already exists. Use Save Scene to overwrite the current scene.");
+
+                    save_scene(dialog_result->path);
+                    finish_navigation();
+                    break;
+                }
+                case SceneDialogAction::SaveChanges:
+                    if (m_scene.path())
+                    {
+                        save_scene(*m_scene.path());
+                        finish_navigation();
+                    }
+                    else
+                        save_as();
+                    break;
+                case SceneDialogAction::DiscardChanges:
+                    finish_navigation();
+                    break;
+                }
+            }
+            else if (!scene_dialog.active() && !switcher && !close_requested)
+            {
+                if (project_request)
+                    navigate(std::move(*project_request));
+                else if (scene_request)
+                {
+                    switch (*scene_request)
+                    {
+                    case SceneMenuAction::NewScene:
+                        navigate(NewScene{});
+                        break;
+                    case SceneMenuAction::OpenScene:
+                        scene_dialog.open_scene(m_engine.projects().active_project()->root_directory());
+                        break;
+                    case SceneMenuAction::SaveScene:
+                        if (m_scene.path())
+                            save_scene(*m_scene.path());
+                        else
+                            save_as();
+                        break;
+                    case SceneMenuAction::SaveSceneAs:
+                        save_as();
+                        break;
+                    }
+                }
+            }
+        }
+        catch (const std::exception& error)
+        {
+            show_error(error);
+        }
+
+        close_requested = false;
+        dialog_result.reset();
+        scene_request.reset();
+        project_request.reset();
+
+        refresh_scene_atmosphere();
+
         {
             omega::ScopedCpuTimer timer(m_engine.performance(), "Editor");
 
@@ -920,7 +1225,12 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
 
             ImGuizmo::BeginFrame();
 
-            m_editor->render(m_recent_projects, switcher.has_value());
+            const auto scene_name = m_scene.path() ? omega::path_to_utf8(m_scene.path()->stem()) : "Untitled";
+            m_editor->render(m_recent_projects, scene_name,
+                             switcher.has_value() || scene_dialog.active() || transition.has_value() || exiting);
+
+            if (scene_dialog.active())
+                dialog_result = scene_dialog.render();
 
             if (switcher &&
                 !switcher->render_editor_dialog(*menu_request, oplatform::file_dialogs_supported(), opening_switcher))
@@ -932,7 +1242,7 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
             opening_switcher = false;
 
             const auto& camera = m_editor->camera_viewport().camera();
-            m_pipeline->update({camera.entity, camera.type, delta_time});
+            m_pipeline->update({camera.entity, camera.type, delta_time, m_directional_light});
 
             m_imgui_layer.end_frame();
 
@@ -954,15 +1264,34 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
 
         m_engine.end_frame();
 
-        if (m_engine.should_close())
-            break;
+        scene_request = m_editor->take_scene_request();
+        project_request = m_editor->take_project_request();
 
-        if (auto request = m_editor->take_project_request(); request && !switcher)
+        // Queue scene replacement only after submitting the previous scene
+        // The next normal update commits its creation and removal events
+        if (auto requested = std::exchange(transition, std::nullopt))
         {
-            menu_request = std::move(request);
-            switcher.emplace(default_project_directory(), m_recent_projects);
-            opening_switcher = true;
+            try
+            {
+                std::visit(
+                    [&](auto&& action)
+                    {
+                        using T = std::decay_t<decltype(action)>;
+                        if constexpr (std::is_same_v<T, NewScene>)
+                            new_scene();
+                        else
+                            open_scene(action.path);
+                    },
+                    std::move(*requested));
+            }
+            catch (const std::exception& error)
+            {
+                show_error(error);
+            }
         }
+
+        if (exiting)
+            break;
 
         // Validate or create the destination without changing the current project
         if (switcher)

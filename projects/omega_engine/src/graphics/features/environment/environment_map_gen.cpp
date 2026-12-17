@@ -215,11 +215,21 @@ void EnvironmentMapGen::add_node(orendergraph::RenderGraph& rg)
                 ogfx::ImageTransitionInfo source_transition{};
                 source_transition.image = image;
                 source_transition.old_state = ogfx::ImageState::Common;
-                source_transition.new_state = ogfx::ImageState::ShaderRead;
+                source_transition.new_state = ogfx::ImageState::TransferDst;
                 source_transition.base_mip_level = 0;
                 source_transition.mip_level_count = image->mip_levels();
                 source_transition.base_array_layer = 0;
                 source_transition.array_layer_count = image->array_layers();
+                cmd.transition_image(source_transition);
+
+                ogfx::ImageClearInfo clear{};
+                clear.image = image;
+                clear.mip_level_count = image->mip_levels();
+                clear.array_layer_count = image->array_layers();
+                cmd.clear_image(clear);
+
+                source_transition.old_state = ogfx::ImageState::TransferDst;
+                source_transition.new_state = ogfx::ImageState::ShaderRead;
                 cmd.transition_image(source_transition);
             }
         });

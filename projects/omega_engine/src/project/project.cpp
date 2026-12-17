@@ -1,5 +1,9 @@
 #include <omega/project/project.hpp>
 
+#include "project_validation.hpp"
+
+#include <stdexcept>
+
 #include <utility>
 
 namespace omega
@@ -33,6 +37,23 @@ std::filesystem::path Project::assets_directory() const
 std::filesystem::path Project::scenes_directory() const
 {
     return root_directory() / "Scenes";
+}
+
+std::filesystem::path Project::resolve_scene_path(const std::filesystem::path& relative) const
+{
+    project_detail::validate_startup_scene(relative);
+
+    const auto root = std::filesystem::canonical(root_directory());
+    const auto resolved = std::filesystem::weakly_canonical(root / relative);
+    const auto local = resolved.lexically_relative(root);
+    if (local.empty() || *local.begin() != "Scenes" || local == "Scenes")
+        throw std::invalid_argument("Scene path resolves outside the project Scenes directory");
+
+    // Reject aliases to another scene as well as symlinks outside the project
+    if (resolved != (root / relative).lexically_normal())
+        throw std::invalid_argument("Scene paths must not traverse symbolic links");
+
+    return resolved;
 }
 
 std::filesystem::path Project::settings_directory() const

@@ -258,7 +258,7 @@ void Editor::validate_selection()
     }
 }
 
-void Editor::render(const RecentProjects& recent_projects, bool input_blocked)
+void Editor::render(const RecentProjects& recent_projects, std::string_view scene_name, bool input_blocked)
 {
     auto& window = m_engine.platform().window();
 
@@ -284,6 +284,12 @@ void Editor::render(const RecentProjects& recent_projects, bool input_blocked)
         m_camera_viewport.set_display_mode(*m_pending_display_mode);
 
         m_pending_display_mode.reset();
+    }
+
+    if (!input_blocked && !ImGui::GetIO().WantTextInput && ImGui::GetIO().KeyCtrl &&
+        ImGui::IsKeyPressed(ImGuiKey_S, false))
+    {
+        m_scene_request = ImGui::GetIO().KeyShift ? SceneMenuAction::SaveSceneAs : SceneMenuAction::SaveScene;
     }
 
     // Display mode shortcuts
@@ -314,11 +320,14 @@ void Editor::render(const RecentProjects& recent_projects, bool input_blocked)
             .editor_camera_selected = selected_entity && *selected_entity == m_camera_entity,
             .recent_projects = recent_projects.entries(),
             .active_project = active_project ? active_project->manifest_path() : std::filesystem::path{},
+            .scene_name = scene_name,
         };
         auto result = m_main_menu_bar.render(window, data);
 
         if (result.project_request && !input_blocked)
             m_project_request = std::move(result.project_request);
+        if (result.scene_request && !input_blocked)
+            m_scene_request = result.scene_request;
         const float menu_height = std::clamp(result.height, 0.0f, work_area.height);
 
         work_area.y += menu_height;
@@ -360,7 +369,9 @@ void Editor::render(const RecentProjects& recent_projects, bool input_blocked)
     // Editor panels
     if (m_camera_viewport.is_workspace())
     {
+        ImGui::BeginDisabled(input_blocked);
         render_panels(work_area);
+        ImGui::EndDisabled();
     }
 
     // Available central viewport area
@@ -553,6 +564,19 @@ std::optional<std::string> Editor::take_scene_pipeline_request()
 std::optional<ProjectMenuRequest> Editor::take_project_request()
 {
     return std::exchange(m_project_request, std::nullopt);
+}
+
+std::optional<SceneMenuAction> Editor::take_scene_request()
+{
+    return std::exchange(m_scene_request, std::nullopt);
+}
+
+void Editor::reset_scene_selection()
+{
+    m_selection.clear();
+    m_last_selection = {};
+    m_camera_viewport.set_camera({m_camera_entity, omega::CameraType::Perspective});
+    m_editor_camera_controller.cancel_navigation();
 }
 
 void Editor::set_imgui_layer(ImGuiLayer& imgui)

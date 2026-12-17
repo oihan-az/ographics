@@ -11,6 +11,8 @@
 
 #include <imgui.h>
 
+#include <string>
+
 namespace
 {
 
@@ -125,6 +127,50 @@ MainMenuBarResult MainMenuBar::render(oplatform::Window& window, const MainMenuB
                 result.project_request = ProjectMenuRequest{ProjectMenuAction::ReturnToLauncher, {}};
 
             ImGui::EndMenu();
+        }
+
+        if (widgets::begin_icon_menu("Scene", icons::draw_entity))
+        {
+            if (widgets::icon_menu_item("New Scene", icons::draw_plus))
+                result.scene_request = SceneMenuAction::NewScene;
+
+            if (widgets::icon_menu_item("Open Scene...", icons::draw_open_folder))
+                result.scene_request = SceneMenuAction::OpenScene;
+
+            ImGui::Separator();
+
+            if (widgets::icon_menu_item("Save Scene", icons::draw_save))
+                result.scene_request = SceneMenuAction::SaveScene;
+
+            if (widgets::icon_menu_item("Save Scene As...", icons::draw_copy))
+                result.scene_request = SceneMenuAction::SaveSceneAs;
+
+            ImGui::EndMenu();
+        }
+
+        if (!data.scene_name.empty())
+        {
+            widgets::bar_separator();
+            std::string scene_name(data.scene_name);
+            const float max_width = 12.0f * ImGui::GetFontSize();
+            const bool truncated = ImGui::CalcTextSize(scene_name.c_str()).x > max_width;
+            if (truncated)
+            {
+                const float ellipsis_width = ImGui::CalcTextSize("...").x;
+                while (!scene_name.empty() && ImGui::CalcTextSize(scene_name.c_str()).x + ellipsis_width > max_width)
+                {
+                    size_t end = scene_name.size() - 1;
+                    while (end > 0 && (static_cast<unsigned char>(scene_name[end]) & 0xC0u) == 0x80u)
+                        --end;
+
+                    scene_name.resize(end);
+                }
+                scene_name += "...";
+            }
+
+            ImGui::TextDisabled("%s", scene_name.c_str());
+            if (truncated)
+                ImGui::SetItemTooltip("%.*s", static_cast<int>(data.scene_name.size()), data.scene_name.data());
         }
 
         // Editor camera shortcut

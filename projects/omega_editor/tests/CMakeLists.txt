@@ -26,3 +26,14 @@ target_link_libraries(omega_project_launcher_tests PRIVATE omega_engine::omega_e
 target_sources(omega_project_launcher_tests PRIVATE ${OMEGA_EDITOR_PROJECT_STATE_SOURCES})
 
 add_test(NAME omega_project_launcher_tests COMMAND omega_project_launcher_tests)
+
+add_executable(omega_editor_scene_tests
+    scene_document_tests.cpp
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/scene/scene_document.cpp"
+)
+
+target_compile_features(omega_editor_scene_tests PRIVATE cxx_std_20)
+target_include_directories(omega_editor_scene_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../include")
+target_link_libraries(omega_editor_scene_tests PRIVATE omega_engine::omega_engine nlohmann_json::nlohmann_json)
+
+add_test(NAME omega_editor_scene_tests COMMAND omega_editor_scene_tests)

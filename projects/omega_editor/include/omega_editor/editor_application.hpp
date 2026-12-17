@@ -9,6 +9,7 @@
 #include <omega/core/loading/loading_sequence.hpp>
 
 #include <omega_editor/startup/scene_templates.hpp>
+#include <omega_editor/scene/scene_document.hpp>
 #include <omega_editor/startup/project_startup.hpp>
 #include <omega_editor/startup/splash_screen.hpp>
 #include <omega_editor/project/recent_projects.hpp>
@@ -47,6 +48,8 @@ class EditorApplication
 
     omega::ModelImporter m_importer;
     omega::ModelSystem m_models;
+    SceneDocument m_scene;
+    std::optional<std::filesystem::path> m_pending_scene_open;
 
     ImGuiLayer m_imgui_layer;
     SplashScreen m_splash;
@@ -103,6 +106,14 @@ class EditorApplication
     void prepare_initial_scene(omega::LoadingContext& context, const std::filesystem::path& model_path);
 
     void create_initial_scene();
+
+    void open_scene(const std::filesystem::path& relative);
+    void finish_scene_open();
+    void save_scene(std::filesystem::path relative);
+    void new_scene();
+    void set_startup_scene(const std::filesystem::path& relative);
+    bool has_unsaved_changes(bool include_project_assets);
+    void refresh_scene_atmosphere();
 
     void create_scene_lights();
     void create_sponza_lights();

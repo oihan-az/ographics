@@ -15,6 +15,7 @@ class Project
     std::filesystem::path root_directory() const;
     std::filesystem::path assets_directory() const;
     std::filesystem::path scenes_directory() const;
+    std::filesystem::path resolve_scene_path(const std::filesystem::path& relative) const;
     std::filesystem::path settings_directory() const;
     std::filesystem::path cache_directory() const;
     std::filesystem::path editor_directory() const;

@@ -143,6 +143,11 @@ void Window::request_close()
     glfwSetWindowShouldClose(m_impl->m_handle, GLFW_TRUE);
 }
 
+void Window::cancel_close()
+{
+    glfwSetWindowShouldClose(m_impl->m_handle, GLFW_FALSE);
+}
+
 bool Window::is_maximized() const
 {
     return glfwGetWindowAttrib(m_impl->m_handle, GLFW_MAXIMIZED) == GLFW_TRUE;

@@ -191,6 +191,9 @@ void PbrPipeline::update(const SceneFrameContext& frame)
         m_volumetric_fog_feature->set_camera(m_camera, m_camera_type);
     }
 
+    if (frame.atmosphere)
+        m_environment_map_gen->set_atmosphere(*frame.atmosphere);
+
     m_auto_exposure_feature->set_delta_time(frame.delta_time);
 }
 

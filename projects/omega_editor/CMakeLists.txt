@@ -46,6 +46,8 @@ target_sources(
         ${OMEGA_EDITOR_PROJECT_STATE_SOURCES}
         "main.cpp"
         "src/editor.cpp"
+        "src/scene/scene_document.cpp"
+        "src/scene/scene_dialog.cpp"
         "src/rendering/editor_pipeline.cpp"
         "src/rendering/register_debug_visualizations.cpp"
         "src/rendering/shadow_cascade_visualization.cpp"

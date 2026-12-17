@@ -116,6 +116,22 @@ void draw_pin_filled(ImDrawList* draw_list, ImVec2 position, float size, ImU32 c
     draw_pushpin(draw_list, position, size, color, true);
 }
 
+void draw_save(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    path.move(4, 3);
+    path.line(17, 3);
+    path.line(21, 7);
+    path.line(21, 21);
+    path.line(4, 21);
+    path.line(4, 3);
+    path.stroke();
+
+    draw_list->AddRect(path.point(8, 3), path.point(16, 10), color, 0.0f, 0, path.thickness);
+    draw_list->AddRect(path.point(8, 14), path.point(17, 21), color, 0.0f, 0, path.thickness);
+}
+
 void draw_copy(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     IconPath path(draw_list, position, size, color);

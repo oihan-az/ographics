@@ -3,10 +3,12 @@
 
 #include <omega_editor/layout/title_bar.hpp>
 #include <omega_editor/project/project_menu_request.hpp>
+#include <omega_editor/scene/scene_menu_action.hpp>
 #include <omega_editor/project/recent_projects.hpp>
 
 #include <optional>
 #include <span>
+#include <string_view>
 
 namespace oplatform
 {
@@ -29,6 +31,7 @@ struct MainMenuBarData
     bool editor_camera_selected = false;
     std::span<const RecentProject> recent_projects;
     std::filesystem::path active_project;
+    std::string_view scene_name;
 };
 
 struct MainMenuBarResult
@@ -36,6 +39,7 @@ struct MainMenuBarResult
     MainMenuBarAction action = MainMenuBarAction::None;
     float height = 0.0f;
     std::optional<ProjectMenuRequest> project_request;
+    std::optional<SceneMenuAction> scene_request;
 };
 
 class MainMenuBar

@@ -1,0 +1,49 @@
+#ifndef OMEGA_EDITOR_SCENE_DOCUMENT_HPP
+#define OMEGA_EDITOR_SCENE_DOCUMENT_HPP
+
+#include <omega/scene/scene_serializer.hpp>
+
+#include <filesystem>
+#include <optional>
+#include <unordered_set>
+
+namespace omega_editor
+{
+
+// The editor currently owns one authoring world; all committed world entities
+// belong to its active scene except entities explicitly excluded by editor tools
+class SceneDocument
+{
+  public:
+    SceneDocument(omega::EntitySystem& entities, omega::ComponentSystem& components, omega::HierarchySystem& hierarchy,
+                  const omega::ComponentSerializationRegistry& serializers);
+
+    void exclude(omega::Entity entity);
+    void synchronize();
+
+    const std::optional<std::filesystem::path>& path() const;
+    const omega::Scene& scene() const;
+
+    omega::SceneDesc capture(const omega::ComponentSerializationContext& context);
+    bool has_changes(const omega::ComponentSerializationContext& context);
+
+    // All operations use committed world state; the caller advances ECS normally
+    // A replacement is decoded and queued before the old scene is destroyed
+    void replace(const omega::SceneDesc& desc, const omega::ComponentSerializationContext& context);
+    void mark_saved(std::filesystem::path path, omega::SceneDesc saved);
+
+  private:
+    omega::EntitySystem& m_entities;
+    omega::ComponentSystem& m_components;
+    omega::HierarchySystem& m_hierarchy;
+    const omega::ComponentSerializationRegistry& m_serializers;
+
+    omega::Scene m_scene;
+    std::unordered_set<omega::Entity, omega::EntityHash> m_excluded;
+    std::optional<std::filesystem::path> m_path;
+    std::optional<omega::SceneDesc> m_saved;
+};
+
+} // namespace omega_editor
+
+#endif // OMEGA_EDITOR_SCENE_DOCUMENT_HPP

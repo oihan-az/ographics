@@ -9,11 +9,14 @@ namespace omega
 nlohmann::json serialize_pbr_opaque_renderable(const PbrOpaqueRenderable& value,
                                                const ComponentSerializationContext& context)
 {
-    if (!context.assets)
-        throw std::invalid_argument("Renderable serialization requires a project asset registry");
+    if (!context.assets && !context.write_asset)
+        throw std::invalid_argument("Renderable serialization requires a project asset registry or writer");
 
     const AssetReferenceWriter write = [&](AssetId handle) -> PersistentAssetId
     {
+        if (context.write_asset)
+            return context.write_asset(handle);
+
         const auto* id = context.assets->find_id(handle);
         if (!id)
             throw std::invalid_argument("Renderable references an asset without a persistent identity");

@@ -123,6 +123,7 @@ class Window
     void maximize();
     void restore();
     void request_close();
+    void cancel_close();
 
     [[nodiscard]] bool is_maximized() const;
     [[nodiscard]] bool has_custom_title_bar() const;

@@ -31,6 +31,7 @@ class ProjectAssetSystem
 
     // Explicitly flush edits to previously registered assets
     void save(ModelSystem& models);
+    bool has_changes() const;
 
   private:
     void persist_assets(std::span<const AssetId> handles, ModelSystem& models, const std::string& source_key);

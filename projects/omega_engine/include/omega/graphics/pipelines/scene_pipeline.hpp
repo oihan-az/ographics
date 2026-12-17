@@ -45,6 +45,8 @@ struct SceneFrameContext
     Entity camera;
     CameraType camera_type;
     float delta_time = 0.0f;
+    // Omitted by callers that keep a fixed atmosphere; an invalid entity disables it
+    std::optional<Entity> atmosphere = std::nullopt;
 };
 
 struct ScenePipelineImage

@@ -204,6 +204,23 @@ void ProjectAssetSystem::save(ModelSystem& models)
     persist(handles, models);
 }
 
+bool ProjectAssetSystem::has_changes() const
+{
+    for (const auto& [id, desc] : m_registry.entries())
+    {
+        if (desc.type == ProjectAssetType::Model)
+            continue;
+
+        const auto handle = m_registry.find_handle(id);
+        const auto* info = handle ? m_assets.inspect(*handle) : nullptr;
+        if (!info || info->revision != m_registry.revision(id) || info->options.name != desc.name ||
+            desc.data.at("policy") != policy_key(info->options.policy))
+            return true;
+    }
+
+    return false;
+}
+
 void ProjectAssetSystem::persist_assets(std::span<const AssetId> handles, ModelSystem& models,
                                         const std::string& source_key)
 {
