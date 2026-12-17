@@ -104,9 +104,9 @@ void MaterialAssetsPanel::render()
 
     std::optional<widgets::AssetBrowserKey> selection;
 
-    if (const auto* material = std::get_if<MaterialSelection>(&m_selection.get()))
+    if (const auto* asset = m_selection.asset(); asset && m_editors.find(*asset))
     {
-        selection = material->key;
+        selection = *asset;
     }
 
     const auto result = m_browser.render(
@@ -119,7 +119,7 @@ void MaterialAssetsPanel::render()
     if (const auto authored = m_browser.take_authored_asset())
         select(*authored);
     else if (result && result != selection)
-        m_selection.set(MaterialSelection{*result});
+        m_selection.select_asset(*result);
 
     ImGui::PopID();
 }
@@ -141,7 +141,7 @@ bool MaterialAssetsPanel::select(const widgets::AssetBrowserKey& key)
 
     m_browser.clear_search();
 
-    m_selection.set(MaterialSelection{key});
+    m_selection.select_asset(key);
 
     return true;
 }

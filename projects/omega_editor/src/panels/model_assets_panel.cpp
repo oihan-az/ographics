@@ -47,7 +47,7 @@ bool ModelAssetsPanel::select(omega::ModelHandle handle)
 
     m_browser.clear_search();
 
-    m_selection.set(handle);
+    m_selection.select_asset(handle);
 
     return true;
 }
@@ -72,7 +72,7 @@ void ModelAssetsPanel::render()
 
     std::optional<widgets::AssetBrowserKey> selection;
 
-    if (const auto* model = std::get_if<omega::ModelHandle>(&m_selection.get()))
+    if (const auto model = m_selection.asset<omega::ModelHandle>())
     {
         if (m_models.is_valid(*model))
             selection = widgets::asset_browser_key(*model);
@@ -104,7 +104,7 @@ void ModelAssetsPanel::render()
         const omega::ModelHandle handle{result->index, result->generation};
 
         if (m_models.is_valid(handle))
-            m_selection.set(handle);
+            m_selection.select_asset(handle);
     }
 
     ImGui::PopID();

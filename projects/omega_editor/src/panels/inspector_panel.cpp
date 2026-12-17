@@ -1,11 +1,7 @@
 #include <omega_editor/panels/inspector_panel.hpp>
 
 #include <omega_editor/inspectors/entity_inspector.hpp>
-#include <omega_editor/inspectors/mesh_inspector.hpp>
-#include <omega_editor/inspectors/material_inspector.hpp>
-#include <omega_editor/inspectors/texture_inspector.hpp>
 #include <omega_editor/inspectors/editor_camera_inspector.hpp>
-#include <omega_editor/inspectors/model_inspector.hpp>
 
 #include <omega_editor/ui/fonts.hpp>
 
@@ -18,16 +14,12 @@ namespace omega_editor
 
 InspectorPanel::InspectorPanel(const EditorSelection& selection, const omega::Entity& camera_entity,
                                EntityInspector& entity_inspector, EditorCameraInspector& camera_inspector,
-                               MeshInspector& mesh_inspector, TextureInspector& texture_inspector,
-                               MaterialInspector& material_inspector, ModelInspector& model_inspector)
+                               const AssetSelectionRegistry& assets)
     : m_selection(selection),
       m_camera_entity(camera_entity),
       m_entity_inspector(entity_inspector),
       m_camera_inspector(camera_inspector),
-      m_mesh_inspector(mesh_inspector),
-      m_texture_inspector(texture_inspector),
-      m_material_inspector(material_inspector),
-      m_model_inspector(model_inspector)
+      m_assets(assets)
 {
 }
 
@@ -77,50 +69,22 @@ void InspectorPanel::render()
         return;
     }
 
-    // Mesh
-    if (const auto* mesh = std::get_if<omega::MeshHandle>(&selection))
+    if (const auto* asset = std::get_if<omega::AssetId>(&selection))
     {
-        ImGui::PushID("MeshInspector");
+        ImGui::PushID("AssetInspector");
+        ImGui::PushID(asset->type.name());
+        ImGui::PushID(static_cast<int>(asset->index));
+        ImGui::PushID(static_cast<int>(asset->generation));
 
-        m_mesh_inspector.render(*mesh);
+        const bool inspected = m_assets.inspect(*asset);
 
         ImGui::PopID();
-
-        return;
-    }
-
-    // Texture
-    if (const auto* texture = std::get_if<omega::TextureHandle>(&selection))
-    {
-        ImGui::PushID("TextureInspector");
-
-        m_texture_inspector.render(*texture);
-
         ImGui::PopID();
-        return;
-    }
-
-    // Material
-    if (const auto* material = std::get_if<MaterialSelection>(&selection))
-    {
-        ImGui::PushID("MaterialInspector");
-
-        m_material_inspector.render(material->key);
-
         ImGui::PopID();
-        return;
-    }
-
-    // Model
-    if (const auto* model = std::get_if<omega::ModelHandle>(&selection))
-    {
-        ImGui::PushID("ModelInspector");
-
-        m_model_inspector.render(*model);
-
         ImGui::PopID();
 
-        return;
+        if (inspected)
+            return;
     }
 
     render_empty_state();

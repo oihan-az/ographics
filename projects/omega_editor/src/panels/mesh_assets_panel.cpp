@@ -52,7 +52,7 @@ bool MeshAssetsPanel::select(omega::MeshHandle handle)
 
     m_browser.clear_search();
 
-    m_selection.set(handle);
+    m_selection.select_asset(handle);
 
     return true;
 }
@@ -77,7 +77,7 @@ void MeshAssetsPanel::render()
 
     std::optional<widgets::AssetBrowserKey> selection;
 
-    if (const auto* mesh = std::get_if<omega::MeshHandle>(&m_selection.get()))
+    if (const auto mesh = m_selection.asset<omega::MeshHandle>())
     {
         if (m_assets.metadata(*mesh))
         {
@@ -109,7 +109,7 @@ void MeshAssetsPanel::render()
         const omega::MeshHandle mesh{result->index, result->generation};
 
         if (m_assets.metadata(mesh))
-            m_selection.set(mesh);
+            m_selection.select_asset(mesh);
     }
 
     ImGui::PopID();

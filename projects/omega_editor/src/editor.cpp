@@ -70,6 +70,7 @@ void Editor::initialize()
     register_component_editors(m_component_editors);
     register_render_feature_editors(m_render_feature_editors, m_engine.components());
     register_material_editors(m_material_editors);
+    register_asset_selection_handlers();
     register_component_highlights(m_component_highlights);
 
     // Hierarchy
@@ -110,33 +111,20 @@ void Editor::initialize()
         return m_material_assets_content.get_thumbnail(key, true);
     };
 
-    // Navigation
+    // Typed widget callbacks forward navigation through the registry
     const auto select_mesh = [this](omega::MeshHandle handle)
     {
-        if (!m_mesh_assets_content.select(handle))
-            return;
-
-        m_assets_panel.select_content(m_mesh_assets_content);
-        m_properties_panel.select_content(m_inspector_content);
+        m_asset_selection.navigate(omega::AssetId::from(handle));
     };
 
     const auto select_texture = [this](omega::TextureHandle handle)
     {
-        if (!m_texture_assets_content.select(handle))
-            return;
-
-        m_assets_panel.select_content(m_texture_assets_content);
-        m_properties_panel.select_content(m_inspector_content);
+        m_asset_selection.navigate(omega::AssetId::from(handle));
     };
 
     const auto select_material = [this](const widgets::AssetBrowserKey& key)
     {
-        if (!m_material_assets_content.select(key))
-            return;
-
-        m_assets_panel.select_content(m_material_assets_content);
-
-        m_properties_panel.select_content(m_inspector_content);
+        m_asset_selection.navigate(key);
     };
 
     // Shared material editor context
@@ -234,37 +222,10 @@ void Editor::validate_selection()
         return;
     }
 
-    if (const auto* mesh = std::get_if<omega::MeshHandle>(&selection))
+    if (const auto* asset = std::get_if<omega::AssetId>(&selection))
     {
-        if (!m_engine.graphics().assets().inspect(*mesh))
+        if (!m_asset_selection.is_valid(*asset))
             m_selection.clear();
-        return;
-    }
-
-    if (const auto* texture = std::get_if<omega::TextureHandle>(&selection))
-    {
-        if (!m_engine.graphics().assets().inspect(*texture))
-            m_selection.clear();
-
-        return;
-    }
-
-    if (const auto* material = std::get_if<MaterialSelection>(&selection))
-    {
-        const MaterialEditor* editor = m_material_editors.find(material->key);
-
-        if (!editor || !editor->has(material->key, m_engine.graphics().assets()))
-        {
-            m_selection.clear();
-        }
-    }
-
-    if (const auto* model = std::get_if<omega::ModelHandle>(&selection))
-    {
-        if (!m_models.is_valid(*model))
-            m_selection.clear();
-
-        return;
     }
 }
 
@@ -962,21 +923,9 @@ void Editor::render_status_bar(const PanelBounds& bounds)
             data.selected_object = omega::entity_display_name(*entity, m_engine.components());
         }
     }
-    else if (const auto* mesh = std::get_if<omega::MeshHandle>(&selection))
+    else if (const auto* asset = std::get_if<omega::AssetId>(&selection))
     {
-        data.selected_object = "Mesh " + std::to_string(mesh->index);
-    }
-    else if (const auto* texture = std::get_if<omega::TextureHandle>(&selection))
-    {
-        data.selected_object = "Texture " + std::to_string(texture->index);
-    }
-    else if (const auto* material = std::get_if<MaterialSelection>(&selection))
-    {
-        data.selected_object = "Material " + std::to_string(material->key.index);
-    }
-    else if (const auto* model = std::get_if<omega::ModelHandle>(&selection))
-    {
-        data.selected_object = "Model " + std::to_string(model->index);
+        data.selected_object = m_asset_selection.display_name(*asset);
     }
 
     // Camera viewport dimensions

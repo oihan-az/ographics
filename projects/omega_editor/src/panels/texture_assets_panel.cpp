@@ -38,7 +38,7 @@ void TextureAssetsPanel::render()
     // Interpret the current editor selection
     omega::TextureHandle selected;
 
-    if (const auto* texture = std::get_if<omega::TextureHandle>(&m_selection.get()))
+    if (const auto texture = m_selection.asset<omega::TextureHandle>())
     {
         selected = *texture;
     }
@@ -91,7 +91,7 @@ void TextureAssetsPanel::render()
     {
         const omega::TextureHandle handle{result->index, result->generation};
 
-        m_selection.set(handle);
+        m_selection.select_asset(handle);
 
         m_last_selected = handle;
         m_preview_layer = 0;
@@ -174,7 +174,7 @@ bool TextureAssetsPanel::select(omega::TextureHandle handle)
 
     m_browser.clear_search();
 
-    m_selection.set(handle);
+    m_selection.select_asset(handle);
 
     return true;
 }

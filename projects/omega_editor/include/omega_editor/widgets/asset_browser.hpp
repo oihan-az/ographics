@@ -2,6 +2,7 @@
 #define OMEGA_EDITOR_ASSET_BROWSER_HPP
 
 #include <imgui.h>
+#include <omega/graphics/assets/core/asset_id.hpp>
 
 #include <cstdint>
 #include <functional>
@@ -20,31 +21,17 @@ class AssetAuthoringRegistry;
 namespace omega_editor::widgets
 {
 
-struct AssetBrowserKey
+using AssetBrowserKey = omega::AssetId;
+using AssetBrowserKeyHash = omega::AssetIdHash;
+
+inline AssetBrowserKey asset_browser_key(omega::AssetId id)
 {
-    std::type_index type = typeid(void);
-
-    uint32_t index = 0;
-    uint32_t generation = 0;
-
-    bool operator==(const AssetBrowserKey&) const = default;
-};
-
-struct AssetBrowserKeyHash
-{
-    size_t operator()(const AssetBrowserKey& key) const
-    {
-        size_t hash = key.type.hash_code();
-        hash ^= std::hash<uint32_t>{}(key.index) + 0x9e3779b9u + (hash << 6) + (hash >> 2);
-        hash ^= std::hash<uint32_t>{}(key.generation) + 0x9e3779b9u + (hash << 6) + (hash >> 2);
-
-        return hash;
-    }
-};
+    return id;
+}
 
 template <typename THandle> AssetBrowserKey asset_browser_key(THandle handle)
 {
-    return {typeid(THandle), handle.index, handle.generation};
+    return omega::AssetId::from(handle);
 }
 
 struct AssetBrowserCell
