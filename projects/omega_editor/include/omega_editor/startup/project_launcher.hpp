@@ -4,7 +4,7 @@
 #include <omega_editor/project/recent_projects.hpp>
 #include <omega_editor/project/project_menu_request.hpp>
 #include <omega_editor/settings/editor_settings.hpp>
-#include <omega_editor/startup/scene_templates.hpp>
+#include <omega_editor/scene_template/scene_template_registry.hpp>
 
 #include <filesystem>
 #include <optional>
@@ -28,13 +28,14 @@ struct ProjectLauncherRequest
     ProjectLauncherAction action;
     std::filesystem::path path;
     std::string name;
-    std::optional<SceneTemplateId> template_id = std::nullopt;
+    std::optional<std::string> template_key = std::nullopt;
 };
 
 class ProjectLauncher
 {
   public:
-    ProjectLauncher(const std::filesystem::path& default_directory, const RecentProjects& projects);
+    ProjectLauncher(const std::filesystem::path& default_directory, const RecentProjects& projects,
+                    const SceneTemplateRegistry& templates);
 
     void render(EditorSettings& settings, RecentProjects& projects, bool native_dialogs, float title_bar_height = 0.0f);
     bool render_editor_dialog(const ProjectMenuRequest& menu, bool native_dialogs, bool opening);
@@ -49,7 +50,7 @@ class ProjectLauncher
 
   private:
     void render_contents(EditorSettings& settings, RecentProjects& projects, bool native_dialogs, bool show_branding);
-    std::optional<SceneTemplateId> render_scene_templates(bool selecting);
+    std::optional<std::string> render_scene_templates(bool selecting);
     void render_recent_projects(RecentProjects& projects);
     void render_create_dialog(bool native_dialogs, bool switching = false);
     void render_open_dialog(bool native_dialogs, bool switching = false);
@@ -60,7 +61,8 @@ class ProjectLauncher
     std::unordered_map<std::filesystem::path, bool> m_available_projects;
     std::optional<ProjectLauncherRequest> m_request;
 
-    SceneTemplateId m_selected_template = SceneTemplateId::Basic;
+    const SceneTemplateRegistry& m_templates;
+    std::string m_selected_template;
 
     std::string m_search;
     std::string m_project_name = "New Project";

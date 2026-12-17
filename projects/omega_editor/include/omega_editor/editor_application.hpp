@@ -8,7 +8,7 @@
 
 #include <omega/core/loading/loading_sequence.hpp>
 
-#include <omega_editor/startup/scene_templates.hpp>
+#include <omega_editor/scene_template/scene_template_registry.hpp>
 #include <omega_editor/scene/scene_document.hpp>
 #include <omega_editor/startup/project_startup.hpp>
 #include <omega_editor/startup/splash_screen.hpp>
@@ -61,13 +61,11 @@ class EditorApplication
     // Startup resources
     std::filesystem::path m_asset_directory;
 
-    std::optional<omega::PreparedModel> m_prepared_model;
-    std::optional<omega::ModelHandle> m_template_model;
-
     omega::Entity m_directional_light;
 
     bool m_splash_active = false;
-    const SceneTemplate* m_scene_template = nullptr;
+    SceneTemplateRegistry m_scene_templates;
+    std::unique_ptr<SceneTemplate> m_scene_template;
 
     EditorSettings m_editor_settings;
     RecentProjects m_recent_projects;
@@ -103,7 +101,7 @@ class EditorApplication
     // Loading operations
     void initialize_engine();
 
-    void prepare_initial_scene(omega::LoadingContext& context, const std::filesystem::path& model_path);
+    SceneTemplateContext scene_template_context();
 
     void create_initial_scene();
 
@@ -114,9 +112,6 @@ class EditorApplication
     void set_startup_scene(const std::filesystem::path& relative);
     bool has_unsaved_changes(bool include_project_assets);
     void refresh_scene_atmosphere();
-
-    void create_scene_lights();
-    void create_sponza_lights();
 
     void initialize_editor();
 

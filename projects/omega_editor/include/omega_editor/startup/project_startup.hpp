@@ -2,7 +2,7 @@
 #define OMEGA_EDITOR_PROJECT_STARTUP_HPP
 
 #include <omega_editor/settings/editor_settings.hpp>
-#include <omega_editor/startup/scene_templates.hpp>
+#include <omega_editor/scene_template/scene_template_registry.hpp>
 
 #include <filesystem>
 #include <optional>
@@ -32,10 +32,12 @@ std::optional<std::filesystem::path> startup_project(const EditorSettings& setti
                                                      const std::optional<EditorSessionRequest>& requested_session = {});
 
 // Validate editor-specific project metadata before committing to the new session
-const omega::Project& open_editor_project(omega::ProjectSystem& projects, const std::filesystem::path& manifest_path);
+const omega::Project& open_editor_project(omega::ProjectSystem& projects, const std::filesystem::path& manifest_path,
+                                          const SceneTemplateRegistry& templates);
 
 // The persisted scene takes priority over an initial template
-const SceneTemplate* initial_scene_template(const omega::ProjectDesc& project);
+const SceneTemplateRegistration* initial_scene_template(const omega::ProjectDesc& project,
+                                                        const SceneTemplateRegistry& templates);
 
 } // namespace omega_editor
 

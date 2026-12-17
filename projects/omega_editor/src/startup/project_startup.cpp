@@ -31,13 +31,14 @@ std::optional<std::filesystem::path> startup_project(const EditorSettings& setti
     return project->manifest_path;
 }
 
-const omega::Project& open_editor_project(omega::ProjectSystem& projects, const std::filesystem::path& manifest_path)
+const omega::Project& open_editor_project(omega::ProjectSystem& projects, const std::filesystem::path& manifest_path,
+                                          const SceneTemplateRegistry& templates)
 {
     const auto& project = projects.open(manifest_path);
 
     try
     {
-        initial_scene_template(project.desc());
+        initial_scene_template(project.desc(), templates);
     }
     catch (...)
     {
@@ -48,12 +49,16 @@ const omega::Project& open_editor_project(omega::ProjectSystem& projects, const 
     return project;
 }
 
-const SceneTemplate* initial_scene_template(const omega::ProjectDesc& project)
+const SceneTemplateRegistration* initial_scene_template(const omega::ProjectDesc& project,
+                                                        const SceneTemplateRegistry& templates)
 {
-    if (project.startup_scene || !project.initial_scene_template)
+    if (project.startup_scene)
         return nullptr;
 
-    const auto* scene_template = find_scene_template(*project.initial_scene_template);
+    if (!project.initial_scene_template)
+        return &templates.default_template();
+
+    const auto* scene_template = templates.find(*project.initial_scene_template);
     if (!scene_template)
         throw std::invalid_argument("Unknown initial scene template: " + *project.initial_scene_template);
 

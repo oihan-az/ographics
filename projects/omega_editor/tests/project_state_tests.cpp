@@ -1,4 +1,10 @@
 #include <omega/project/project_system.hpp>
+#include <omega/core/entity/entity_system.hpp>
+#include <omega/core/component/component_system.hpp>
+#include <omega/lighting/directional_light.hpp>
+#include <omega/atmosphere/atmosphere.hpp>
+#include <omega/shadows/directional_shadow.hpp>
+#include <omega/transform/transform.hpp>
 
 #include <omega/core/filesystem/temporary_directory.hpp>
 #include <oplatform/user_directories.hpp>
@@ -7,6 +13,10 @@
 #include <omega_editor/settings/editor_settings_serializer.hpp>
 #include <omega_editor/settings/editor_storage_paths.hpp>
 #include <omega_editor/startup/project_startup.hpp>
+#include <omega_editor/scene_template/register_scene_templates.hpp>
+#include <omega_editor/scene_template/default_scene_environment.hpp>
+#include <omega_editor/scene_template/templates/basic_scene_template.hpp>
+#include <omega_editor/scene_template/templates/sponza_scene_template.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -197,6 +207,8 @@ void test_project_switch_validation()
     omega::TemporaryDirectory directory;
     omega::ProjectSystem current;
     omega::ProjectSystem candidate;
+    SceneTemplateRegistry templates;
+    register_scene_templates(templates);
 
     const auto& active = current.create({.name = "Current", .location = directory.path()});
     const auto active_path = active.manifest_path();
@@ -207,7 +219,7 @@ void test_project_switch_validation()
             .manifest_path();
     candidate.close();
 
-    require_failure([&] { open_editor_project(candidate, unknown_path); }, "Unknown template was accepted");
+    require_failure([&] { open_editor_project(candidate, unknown_path, templates); }, "Unknown template was accepted");
     require(!candidate.has_active_project(), "Invalid switch left a candidate project open");
     require(current.active_project() && current.active_project()->manifest_path() == active_path,
             "Invalid switch changed the current project");
@@ -217,11 +229,66 @@ void test_project_switch_validation()
             .manifest_path();
     candidate.close();
 
-    const auto& target = open_editor_project(candidate, target_path);
-    require(target.manifest_path() == target_path && initial_scene_template(target.desc()),
+    const auto& target = open_editor_project(candidate, target_path, templates);
+    require(target.manifest_path() == target_path && initial_scene_template(target.desc(), templates),
             "Valid switch target could not be opened");
     require(current.active_project() && current.active_project()->manifest_path() == active_path,
             "Candidate validation changed the current project");
+}
+
+void test_scene_template_registry()
+{
+    using namespace omega_editor;
+
+    SceneTemplateRegistry templates;
+    require_failure([&] { (void)templates.default_template(); }, "An empty registry has a default");
+    register_scene_templates(templates);
+
+    require(templates.entries().size() == 2, "Built-in templates were not registered");
+    const auto* basic = templates.find("basic");
+    const auto* sponza = templates.find("sponza");
+    require(basic && sponza && basic == &templates.default_template(), "Unexpected registered templates");
+
+    const auto first = basic->create();
+    const auto second = basic->create();
+    require(first && second && first.get() != second.get(), "Template factory reused an instance");
+    require(dynamic_cast<BasicSceneTemplate*>(first.get()) != nullptr, "Incorrect Basic factory");
+    const auto imported = sponza->create();
+    require(dynamic_cast<SponzaSceneTemplate*>(imported.get()) != nullptr, "Incorrect Sponza factory");
+    require_failure([&] { templates.register_template<BasicSceneTemplate>({.key = "basic", .name = "Duplicate"}); },
+                    "Duplicate scene template key was accepted");
+    require_failure([&] { templates.register_template<BasicSceneTemplate>({.key = "", .name = "Empty"}); },
+                    "Empty scene template key was accepted");
+    require(!templates.find("unknown"), "Unknown template was found");
+
+    omega::ProjectDesc desc{};
+    require(initial_scene_template(desc, templates) == basic, "Legacy project did not select the default template");
+    desc.initial_scene_template = "sponza";
+    require(initial_scene_template(desc, templates) == sponza, "Persisted template was not selected");
+    desc.initial_scene_template = "removed-template";
+    require_failure([&] { (void)initial_scene_template(desc, templates); }, "Unknown new project template accepted");
+    desc.startup_scene = "Scenes/Main.scene";
+    require(!initial_scene_template(desc, templates), "Saved scene depended on a removed template");
+}
+
+void test_default_scene_environment()
+{
+    omega::EventSystem events;
+    omega::EntitySystem entities(events);
+    omega::ComponentSystem components(events, entities);
+
+    omega_editor::create_default_scene_environment(entities, components);
+    events.swap_all_buffers();
+    entities.update();
+    components.update();
+
+    const auto lights = components.entities_with<omega::DirectionalLight>();
+    require(lights.size() == 1, "Default scene should have one directional light");
+    const auto light = lights.front();
+    require(components.has<omega::Transform>(light) && components.has<omega::Atmosphere>(light) &&
+                components.has<omega::DirectionalShadow>(light),
+            "Default environment is missing components");
+    require(components.get<omega::DirectionalLight>(light)->intensity == 2.0f, "Default sun intensity changed");
 }
 
 void test_history_capacity()
@@ -301,6 +368,8 @@ int main()
         test_editor_settings();
         test_recent_projects_and_startup();
         test_project_switch_validation();
+        test_scene_template_registry();
+        test_default_scene_environment();
         test_history_capacity();
         test_failed_history_load();
 

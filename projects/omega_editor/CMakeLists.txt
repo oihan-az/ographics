@@ -40,10 +40,19 @@ set(OMEGA_EDITOR_PROJECT_STATE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/startup/project_startup.cpp"
 )
 
+set(OMEGA_EDITOR_SCENE_TEMPLATE_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/scene_template/scene_template_registry.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/scene_template/register_scene_templates.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/scene_template/default_scene_environment.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/scene_template/templates/basic_scene_template.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/scene_template/templates/sponza_scene_template.cpp"
+)
+
 target_sources(
     omega_editor
     PRIVATE
         ${OMEGA_EDITOR_PROJECT_STATE_SOURCES}
+        ${OMEGA_EDITOR_SCENE_TEMPLATE_SOURCES}
         "main.cpp"
         "src/editor.cpp"
         "src/scene/scene_document.cpp"

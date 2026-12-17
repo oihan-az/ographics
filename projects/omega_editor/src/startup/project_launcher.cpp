@@ -82,8 +82,11 @@ void heading(const char* label, float size)
 
 } // namespace
 
-ProjectLauncher::ProjectLauncher(const std::filesystem::path& default_directory, const RecentProjects& projects)
-    : m_create_location(omega::path_to_utf8(default_directory))
+ProjectLauncher::ProjectLauncher(const std::filesystem::path& default_directory, const RecentProjects& projects,
+                                 const SceneTemplateRegistry& templates)
+    : m_templates(templates),
+      m_selected_template(templates.default_template().desc.key),
+      m_create_location(omega::path_to_utf8(default_directory))
 {
     refresh_projects(projects);
 }
@@ -242,7 +245,7 @@ void ProjectLauncher::render_contents(EditorSettings& settings, RecentProjects& 
     if (widgets::icon_text_button("New Project", icons::draw_plus, ImVec2(action_width, action_height)))
     {
         m_error.clear();
-        m_selected_template = SceneTemplateId::Basic;
+        m_selected_template = m_templates.default_template().desc.key;
         ImGui::OpenPopup("New Project");
     }
 
@@ -301,13 +304,13 @@ void ProjectLauncher::render_contents(EditorSettings& settings, RecentProjects& 
     render_open_dialog(native_dialogs);
 }
 
-std::optional<SceneTemplateId> ProjectLauncher::render_scene_templates(bool selecting)
+std::optional<std::string> ProjectLauncher::render_scene_templates(bool selecting)
 {
-    const float count = static_cast<float>(scene_templates.size());
+    const float count = static_cast<float>(m_templates.entries().size());
     const float gap = ImGui::GetStyle().ItemSpacing.x;
     const float card_width = std::max(200.0f, (ImGui::GetContentRegionAvail().x - gap * (count - 1.0f)) / count);
     const ImVec2 card_size(card_width, 64.0f);
-    std::optional<SceneTemplateId> selected;
+    std::optional<std::string> selected;
     constexpr float icon_size = 30.0f;
 
     if (ImGui::BeginChild("##SceneTemplates", ImVec2(0.0f, 82.0f), ImGuiChildFlags_None,
@@ -315,15 +318,16 @@ std::optional<SceneTemplateId> ProjectLauncher::render_scene_templates(bool sele
     {
         bool first = true;
 
-        for (const auto& scene_template : scene_templates)
+        for (const auto& registration : m_templates.entries())
         {
+            const auto& scene_template = registration.desc;
             if (!first)
                 ImGui::SameLine();
             first = false;
 
-            ImGui::PushID(static_cast<int>(scene_template.id));
+            ImGui::PushID(scene_template.key.c_str());
 
-            const bool active = selecting && scene_template.id == m_selected_template;
+            const bool active = selecting && scene_template.key == m_selected_template;
 
             if (active)
             {
@@ -332,13 +336,13 @@ std::optional<SceneTemplateId> ProjectLauncher::render_scene_templates(bool sele
             }
 
             if (ImGui::Button("##SceneTemplate", card_size))
-                selected = scene_template.id;
+                selected = scene_template.key;
 
             if (active)
                 ImGui::PopStyleColor(2);
 
             if (!selecting)
-                ImGui::SetItemTooltip("Create a project from %s", scene_template.name);
+                ImGui::SetItemTooltip("Create a project from %s", scene_template.name.c_str());
 
             if (ImGui::IsItemVisible())
             {
@@ -354,8 +358,9 @@ std::optional<SceneTemplateId> ProjectLauncher::render_scene_templates(bool sele
                                   1.0f);
                 }
 
-                const auto icon =
-                    scene_template.model_asset.empty() ? icons::draw_atmosphere : icons::draw_pbr_opaque_renderable;
+                const auto icon = scene_template.icon == SceneTemplateIcon::Atmosphere
+                                      ? icons::draw_atmosphere
+                                      : icons::draw_pbr_opaque_renderable;
                 icon(draw, ImVec2(min.x + 12.0f, min.y + (card_size.y - icon_size) * 0.5f), icon_size,
                      ImGui::GetColorU32(ImGuiCol_Text));
 
@@ -363,11 +368,11 @@ std::optional<SceneTemplateId> ProjectLauncher::render_scene_templates(bool sele
                 {
                     const fonts::ScopedFont font(fonts::semibold());
                     draw->AddText(ImVec2(text_x, min.y + 12.0f), ImGui::GetColorU32(ImGuiCol_Text),
-                                  scene_template.name);
+                                  scene_template.name.c_str());
                 }
 
                 draw->AddText(ImVec2(text_x, min.y + 34.0f), ImGui::GetColorU32(ImGuiCol_TextDisabled),
-                              scene_template.description);
+                              scene_template.description.c_str());
                 draw->PopClipRect();
             }
 
@@ -639,7 +644,7 @@ void ProjectLauncher::submit(ProjectLauncherAction action, const std::string& pa
         m_request = ProjectLauncherRequest{action, std::move(filesystem_path), name};
 
         if (action == ProjectLauncherAction::CreateProject)
-            m_request->template_id = m_selected_template;
+            m_request->template_key = m_selected_template;
     }
     catch (const std::exception& error)
     {

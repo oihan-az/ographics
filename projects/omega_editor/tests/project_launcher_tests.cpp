@@ -4,6 +4,7 @@
 
 #include <omega_editor/startup/project_launcher.hpp>
 #include <omega_editor/startup/project_startup.hpp>
+#include <omega_editor/scene_template/register_scene_templates.hpp>
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/ui/style.hpp>
 #include <omega_editor/widgets/icon_menu.hpp>
@@ -73,22 +74,20 @@ void click(omega_editor::ProjectLauncher& launcher, omega_editor::EditorSettings
 }
 
 void test_scene_templates(omega_editor::ProjectLauncher& launcher, omega_editor::EditorSettings& settings,
-                          omega_editor::RecentProjects& projects)
+                          omega_editor::RecentProjects& projects, const omega_editor::SceneTemplateRegistry& templates)
 {
     using namespace omega_editor;
 
-    const auto* sponza = find_scene_template(SceneTemplateId::Sponza);
-    require(sponza && sponza->model_asset == "models/sponza_glTF/Sponza.gltf", "Sponza template is missing its asset");
-    require(find_scene_template("sponza") == sponza, "Persistent template key does not resolve");
-
-    const auto* basic = find_scene_template(SceneTemplateId::Basic);
-    require(basic && basic->model_asset.empty(), "Basic scene should not import a model");
+    const auto* sponza = templates.find("sponza");
+    require(sponza && sponza->desc.icon == SceneTemplateIcon::Model, "Sponza template is missing");
+    const auto* basic = templates.find("basic");
+    require(basic && basic == &templates.default_template(), "Basic scene is not the default");
 
     omega::ProjectDesc desc{};
     desc.initial_scene_template = "sponza";
-    require(initial_scene_template(desc) == sponza, "Project template is not restored");
+    require(initial_scene_template(desc, templates) == sponza, "Project template is not restored");
     desc.startup_scene = "Scenes/Main.scene";
-    require(!initial_scene_template(desc), "Template overrides a serialized scene");
+    require(!initial_scene_template(desc, templates), "Template overrides a serialized scene");
 
     render(launcher, settings, projects, 32.0f);
 
@@ -107,7 +106,7 @@ void test_scene_templates(omega_editor::ProjectLauncher& launcher, omega_editor:
 
     const ImGuiWindow* panel = root->DC.ChildWindows.front();
 
-    for (size_t index = 0; index < scene_templates.size(); ++index)
+    for (size_t index = 0; index < templates.entries().size(); ++index)
     {
         const float card_width = (panel->Size.x - 10.0f) * 0.5f;
         const float x = panel->Pos.x + card_width * 0.5f + (card_width + 10.0f) * static_cast<float>(index);
@@ -127,7 +126,7 @@ void test_scene_templates(omega_editor::ProjectLauncher& launcher, omega_editor:
 
         const auto request = launcher.take_request();
         require(request && request->action == ProjectLauncherAction::CreateProject &&
-                    request->template_id == scene_templates[index].id && !request->name.empty() &&
+                    request->template_key == templates.entries()[index].desc.key && !request->name.empty() &&
                     !request->path.empty(),
                 "Create Project did not carry the selected initial template");
         require(!launcher.take_recent_projects_changed(), "Template selection changed recent projects");
@@ -159,8 +158,7 @@ void test_scene_templates(omega_editor::ProjectLauncher& launcher, omega_editor:
     click(launcher, settings, projects, ImVec2(create_x, create_y));
 
     const auto request = launcher.take_request();
-    require(request && request->action == ProjectLauncherAction::CreateProject &&
-                request->template_id == SceneTemplateId::Sponza,
+    require(request && request->action == ProjectLauncherAction::CreateProject && request->template_key == "sponza",
             "The New Project template picker did not change the selected initial scene");
 
     ImGui::NewFrame();
@@ -272,9 +270,11 @@ void test_launcher_rendering()
     omega_editor::EditorSettings settings;
     omega_editor::RecentProjects projects;
 
-    omega_editor::ProjectLauncher launcher(directory.path(), projects);
+    omega_editor::SceneTemplateRegistry templates;
+    omega_editor::register_scene_templates(templates);
+    omega_editor::ProjectLauncher launcher(directory.path(), projects, templates);
     render(launcher, settings, projects);
-    test_scene_templates(launcher, settings, projects);
+    test_scene_templates(launcher, settings, projects, templates);
 
     omega::ProjectSystem system;
     const auto& first = system.create({.name = "First Project", .location = directory.path()});
@@ -467,7 +467,9 @@ void test_switch_dialog()
     const auto manifest = project.manifest_path();
     recent.record_opened(project);
 
-    ProjectLauncher launcher(directory.path(), recent);
+    SceneTemplateRegistry templates;
+    register_scene_templates(templates);
+    ProjectLauncher launcher(directory.path(), recent, templates);
 
     const ProjectMenuRequest open_recent{ProjectMenuAction::OpenRecentProject, manifest};
     require(render_switch(launcher, open_recent, true), "Recent project did not open a confirmation");
@@ -503,8 +505,7 @@ void test_switch_dialog()
     require(click_switch(launcher, create, modal_button("New Project", false)),
             "New Project form closed before processing its request");
     request = launcher.take_request();
-    require(request && request->action == ProjectLauncherAction::CreateProject &&
-                request->template_id == SceneTemplateId::Sponza,
+    require(request && request->action == ProjectLauncherAction::CreateProject && request->template_key == "sponza",
             "New Project form did not carry its initial scene template");
     require(!click_switch(launcher, create, modal_button("New Project", true)), "Cancel did not close New Project");
 

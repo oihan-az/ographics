@@ -8,6 +8,7 @@
 
 #include <omega_editor/rendering/ui_only_pipeline.hpp>
 #include <omega_editor/startup/project_launcher.hpp>
+#include <omega_editor/scene_template/register_scene_templates.hpp>
 #include <omega_editor/startup/project_startup.hpp>
 #include <omega_editor/settings/editor_settings_serializer.hpp>
 
@@ -18,17 +19,9 @@
 
 #include <omega/core/loading/loading_executor.hpp>
 
-#include <omega/transform/transform.hpp>
-
 #include <omega/lighting/directional_light.hpp>
-#include <omega/lighting/point_light.hpp>
-#include <omega/lighting/spot_light.hpp>
 
 #include <omega/atmosphere/atmosphere.hpp>
-
-#include <omega/shadows/directional_shadow.hpp>
-#include <omega/shadows/point_shadow.hpp>
-#include <omega/shadows/spot_shadow.hpp>
 
 #include <omega/graphics/features/presentation/to_swapchain_feature.hpp>
 
@@ -57,6 +50,8 @@ EditorApplication::EditorApplication()
       m_splash(m_engine.graphics(), m_imgui_layer),
       m_asset_directory(OMEGA_ASSET_DIR)
 {
+    register_scene_templates(m_scene_templates);
+
     auto& graphics = m_engine.graphics();
     if (ogfx::has_flag(graphics.device().enabled_features(), ogfx::DeviceFeature::NonSolidFill))
         graphics.scene_pipelines().register_pipeline<WireframePipeline>("wireframe", "Wireframe");
@@ -97,7 +92,7 @@ std::optional<EditorSessionRequest> EditorApplication::run(const std::optional<E
     {
         try
         {
-            open_editor_project(m_engine.projects(), *manifest);
+            open_editor_project(m_engine.projects(), *manifest, m_scene_templates);
         }
         catch (const std::exception& error)
         {
@@ -140,7 +135,9 @@ std::optional<EditorSessionRequest> EditorApplication::run(const std::optional<E
                                   .custom_title_bar = false});
     }
 
-    m_scene_template = initial_scene_template(m_engine.projects().active_project()->desc());
+    if (const auto* registration =
+            initial_scene_template(m_engine.projects().active_project()->desc(), m_scene_templates))
+        m_scene_template = registration->create();
 
     initialize_splash();
 
@@ -149,6 +146,8 @@ std::optional<EditorSessionRequest> EditorApplication::run(const std::optional<E
         m_engine.wait();
         return std::nullopt;
     }
+
+    m_scene_template.reset();
 
     if (const auto* project = m_engine.projects().active_project())
     {
@@ -269,7 +268,7 @@ bool EditorApplication::run_project_launcher()
 {
     using namespace std::chrono_literals;
 
-    ProjectLauncher launcher(default_project_directory(), m_recent_projects);
+    ProjectLauncher launcher(default_project_directory(), m_recent_projects, m_scene_templates);
     const TitleBar title_bar;
     launcher.set_error(m_startup_error);
 
@@ -345,19 +344,20 @@ bool EditorApplication::apply_launcher_request(ProjectLauncher& launcher, const 
             return false;
 
         case ProjectLauncherAction::OpenProject:
-            open_editor_project(projects, request.path);
+            open_editor_project(projects, request.path, m_scene_templates);
             return true;
 
         case ProjectLauncherAction::CreateProject:
         {
-            const auto* scene_template = find_scene_template(request.template_id.value_or(SceneTemplateId::Basic));
+            const auto* scene_template = request.template_key ? m_scene_templates.find(*request.template_key)
+                                                              : &m_scene_templates.default_template();
             if (!scene_template)
                 throw std::invalid_argument("Unknown initial scene template");
 
             const auto& project = projects.create({
                 .name = request.name,
                 .location = request.path,
-                .initial_scene_template = std::string(scene_template->key),
+                .initial_scene_template = scene_template->desc.key,
             });
             try
             {
@@ -475,18 +475,8 @@ omega::LoadingSequence EditorApplication::make_loading_sequence()
                             initialize_engine();
                         }});
 
-    if (m_scene_template && !m_scene_template->model_asset.empty())
-    {
-        const auto model_path = m_asset_directory / m_scene_template->model_asset;
-
-        sequence.add_stage({.name = "Importing template scene assets...",
-                            .weight = 6.0f,
-                            .thread = omega::LoadingThread::Worker,
-                            .execute = [this, model_path](omega::LoadingContext& context)
-                            {
-                                prepare_initial_scene(context, model_path);
-                            }});
-    }
+    if (m_scene_template)
+        m_scene_template->add_loading_stages(sequence, scene_template_context());
 
     sequence.add_stage({.name = "Creating scene...",
                         .weight = 1.0f,
@@ -585,47 +575,17 @@ void EditorApplication::initialize_engine()
     m_engine.initialize();
 
     if (const auto* project = m_engine.projects().active_project())
-    {
-        auto& assets = m_engine.project_assets();
-        assets.open(project->assets_directory(), m_models);
-        if (m_scene_template && !m_scene_template->model_asset.empty())
-        {
-            const auto key = "template:" + std::string(m_scene_template->key);
-            if (const auto* entry = assets.registry().find_source(key))
-                m_template_model = assets.registry().resolve<omega::ModelHandle>(entry->id);
-        }
-    }
+        m_engine.project_assets().open(project->assets_directory(), m_models);
 }
 
-// ============================================================
-// Scene preparation
-// ============================================================
-void EditorApplication::prepare_initial_scene(omega::LoadingContext& context, const std::filesystem::path& model_path)
+SceneTemplateContext EditorApplication::scene_template_context()
 {
-    if (m_template_model)
-    {
-        context.set_status("Using project template assets...");
-        context.set_progress(1.0f);
-        return;
-    }
-
-    context.set_status("Importing scene geometry and textures...");
-
-    omega::ImportedModel imported = m_importer.import(model_path);
-
-    context.check_cancellation();
-
-    context.set_progress(0.65f);
-
-    context.set_status("Preparing processed assets...");
-
-    context.set_indeterminate(true);
-
-    m_prepared_model.emplace(m_models.prepare(std::move(imported)));
-
-    context.check_cancellation();
-
-    context.set_progress(1.0f);
+    return {.entities = m_engine.entities(),
+            .components = m_engine.components(),
+            .importer = m_importer,
+            .models = m_models,
+            .assets = m_engine.project_assets(),
+            .asset_directory = m_asset_directory};
 }
 
 // ============================================================
@@ -646,35 +606,10 @@ void EditorApplication::create_initial_scene()
         return;
     }
 
-    if (m_scene_template && !m_scene_template->model_asset.empty())
-    {
-        if (!m_template_model)
-        {
-            if (!m_prepared_model)
-                throw std::logic_error("Initial scene has not been prepared");
+    if (!m_scene_template)
+        throw std::logic_error("Initial scene template has not been selected");
 
-            m_template_model = m_models.register_model(std::move(*m_prepared_model));
-            m_prepared_model.reset();
-
-            if (m_engine.project_assets().is_open())
-                m_engine.project_assets().persist(omega::AssetId::from(*m_template_model), m_models,
-                                                  "template:" + std::string(m_scene_template->key));
-        }
-
-        const auto model = *m_template_model;
-
-        omega::Entity root;
-
-        if (!m_models.instantiate(model, root))
-        {
-            throw std::runtime_error("Failed to instantiate initial scene");
-        }
-    }
-
-    create_scene_lights();
-
-    if (m_scene_template && m_scene_template->id == SceneTemplateId::Sponza)
-        create_sponza_lights();
+    m_scene_template->instantiate(scene_template_context());
 
     // Choose a name without overwriting an existing scene in a legacy project
     std::filesystem::path initial = std::filesystem::path("Scenes") / "Main.scene";
@@ -791,90 +726,6 @@ void EditorApplication::refresh_scene_atmosphere()
     {
         if (valid(entity) && (!m_directional_light.is_valid() || entity.index < m_directional_light.index))
             m_directional_light = entity;
-    }
-}
-
-void EditorApplication::create_scene_lights()
-{
-    auto& entities = m_engine.entities();
-
-    auto& components = m_engine.components();
-
-    // Directional light
-    m_directional_light = entities.create_entity();
-
-    {
-        omega::Transform transform;
-
-        transform.rotation = omega::Quaternion{0.70710678f, -0.70710678f, 0.0f, 0.0f};
-
-        components.add(m_directional_light, transform);
-
-        omega::DirectionalLight light;
-
-        light.color = {0.9f, 0.85f, 0.8f};
-        light.intensity = 2.0f;
-
-        components.add(m_directional_light, light);
-
-        components.add(m_directional_light, omega::Atmosphere{});
-
-        components.add(m_directional_light, omega::DirectionalShadow{});
-    }
-}
-
-void EditorApplication::create_sponza_lights()
-{
-    auto& entities = m_engine.entities();
-
-    auto& components = m_engine.components();
-
-    // Point light
-    const omega::Entity point_light = entities.create_entity();
-
-    {
-        omega::Transform transform;
-
-        transform.position = {6.0f, 1.0f, 0.0f};
-
-        components.add(point_light, transform);
-
-        omega::PointLight light;
-
-        light.color = {1.0f, 0.2f, 0.2f};
-        light.intensity = 5.0f;
-        light.range = 8.0f;
-
-        components.add(point_light, light);
-
-        components.add(point_light, omega::PointShadow{});
-    }
-
-    // Spot light
-    const omega::Entity spot_light = entities.create_entity();
-
-    {
-        omega::Transform transform;
-
-        transform.position = {5.0f, 1.4f, 0.0f};
-
-        transform.rotation = omega::Quaternion{1.0f, 0.0f, 0.0f, 0.0f};
-
-        components.add(spot_light, transform);
-
-        omega::SpotLight light;
-
-        light.color = {0.2f, 1.0f, 0.2f};
-
-        light.intensity = 30.0f;
-        light.range = 6.0f;
-
-        light.inner_angle = omega::radians(20.0f);
-        light.outer_angle = omega::radians(35.0f);
-
-        components.add(spot_light, light);
-
-        components.add(spot_light, omega::SpotShadow{});
     }
 }
 
@@ -1070,7 +921,7 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
                 else if constexpr (std::is_same_v<T, ProjectMenuRequest>)
                 {
                     menu_request = std::move(action);
-                    switcher.emplace(default_project_directory(), m_recent_projects);
+                    switcher.emplace(default_project_directory(), m_recent_projects, m_scene_templates);
                     opening_switcher = true;
                 }
                 else if constexpr (std::is_same_v<T, Exit>)
