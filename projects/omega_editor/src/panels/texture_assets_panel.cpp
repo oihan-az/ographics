@@ -9,7 +9,6 @@
 #include <omega/rendering/asset_consumer.hpp>
 #include <omega_editor/rendering/asset_consumer.hpp>
 #include <omega_editor/widgets/asset_status.hpp>
-#include <omega_editor/widgets/asset_import.hpp>
 #include <omega_editor/widgets/asset_toolbar.hpp>
 
 #include <imgui.h>
@@ -21,8 +20,9 @@
 namespace omega_editor
 {
 
-TextureAssetsPanel::TextureAssetsPanel(const omega::GraphicsAssetSystem& assets, EditorSelection& selection)
-    : m_assets(assets), m_selection(selection)
+TextureAssetsPanel::TextureAssetsPanel(const omega::GraphicsAssetSystem& assets, EditorSelection& selection,
+                                       omega::AssetFileImporter& importer)
+    : AssetImportPanel(importer), m_assets(assets), m_selection(selection)
 {
 }
 
@@ -58,7 +58,7 @@ void TextureAssetsPanel::render()
 
             ImGui::Separator();
 
-            widgets::render_asset_import_hint(omega::AssetFileType::Texture);
+            render_import_hint();
         });
 
     // Convert the selected texture to a browser key

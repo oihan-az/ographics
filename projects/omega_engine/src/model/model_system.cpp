@@ -108,6 +108,7 @@ ModelHandle ModelSystem::register_model(PreparedModel prepared)
     {
         if (!assets.retain(handle))
         {
+            assets.destroy(handle);
             throw std::runtime_error("Failed to retain model asset");
         }
 
@@ -245,13 +246,29 @@ ModelHandle ModelSystem::register_model(LoadedModel model)
 
 bool ModelSystem::unload(ModelHandle model)
 {
+    return remove_model(model, false);
+}
+
+bool ModelSystem::rollback_import(ModelHandle model)
+{
+    return remove_model(model, true);
+}
+
+bool ModelSystem::remove_model(ModelHandle model, bool discard_assets)
+{
     if (!is_valid(model))
         return false;
 
     ModelSlot& slot = m_models[model.index];
 
-    for (auto id : slot.model.references)
-        m_graphics.assets().release(id);
+    auto& assets = m_graphics.assets();
+    for (const auto id : slot.model.references)
+        assets.release(id);
+
+    if (discard_assets)
+        for (auto it = slot.model.references.rbegin(); it != slot.model.references.rend(); ++it)
+            assets.destroy(*it);
+
     slot.model = LoadedModel{};
     slot.occupied = false;
     if (slot.generation != std::numeric_limits<uint32_t>::max())

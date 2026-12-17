@@ -1,60 +1,94 @@
 #ifndef OMEGA_ASSET_FILE_IMPORTER_HPP
 #define OMEGA_ASSET_FILE_IMPORTER_HPP
 
-#include <omega/mesh/mesh_handle.hpp>
-#include <omega/model/model_handle.hpp>
-#include <omega/texture/texture_handle.hpp>
-
-#include <omega/graphics/assets/loading/processed_asset_store.hpp>
+#include <omega/graphics/assets/core/asset_id.hpp>
 
 #include <filesystem>
+#include <functional>
+#include <map>
 #include <span>
+#include <string>
 #include <string_view>
+#include <typeindex>
 #include <vector>
 
 namespace omega
 {
 
-class GraphicsAssetSystem;
-class ModelSystem;
 class ProjectAssetSystem;
 
-enum class AssetFileType
+// Tracks newly created runtime assets until the entire source file is imported
+// and, if a project is open, persisted. Cleanup is specific to the adapter
+class AssetImportContext
 {
-    Texture,
-    Mesh,
-    Model
+  public:
+    // The factory creates one fresh asset (or throws and cleans up its own
+    // partial work). The cleanup callback must not throw
+    template <typename THandle, typename TFactory, typename TCleanup>
+    THandle create(TFactory&& factory, TCleanup&& cleanup);
+
+  private:
+    friend class AssetFileImporter;
+
+    explicit AssetImportContext(ProjectAssetSystem* project_assets);
+    ~AssetImportContext();
+    AssetImportContext(const AssetImportContext&) = delete;
+    AssetImportContext& operator=(const AssetImportContext&) = delete;
+
+    struct Created
+    {
+        AssetId id;
+        std::function<void(AssetId)> cleanup;
+    };
+
+    bool owns(AssetId id) const;
+    bool is_registered(AssetId id) const;
+    void commit(std::span<const AssetId> roots);
+
+    ProjectAssetSystem* m_project_assets;
+    std::vector<Created> m_created;
 };
+
+template <typename THandle>
+using AssetFileImport = std::function<std::vector<THandle>(AssetImportContext&, const std::filesystem::path&)>;
 
 class AssetFileImporter
 {
   public:
-    AssetFileImporter(GraphicsAssetSystem& assets, ModelSystem& models, ProjectAssetSystem* project_assets = nullptr);
+    explicit AssetFileImporter(ProjectAssetSystem* project_assets = nullptr);
+
+    AssetFileImporter(const AssetFileImporter&) = delete;
+    AssetFileImporter& operator=(const AssetFileImporter&) = delete;
+
+    // The intended runtime handle type and file extension jointly identify the
+    // adapter. Different asset types may support the same extension
+    template <typename THandle>
+    void register_importer(std::vector<std::string> extensions, AssetFileImport<THandle> import);
 
     [[nodiscard]]
-    static std::span<const std::string_view> supported_extensions(AssetFileType type);
+    std::vector<std::string> supported_extensions(std::type_index type) const;
 
     [[nodiscard]]
-    static bool supports(AssetFileType type, const std::filesystem::path& path);
+    bool supports(std::type_index type, const std::filesystem::path& path) const;
 
-    TextureHandle import_texture(const std::filesystem::path& path);
-
-    std::vector<MeshHandle> import_meshes(const std::filesystem::path& path);
-
-    ModelHandle import_model(const std::filesystem::path& path);
+    std::vector<AssetId> import(std::type_index type, const std::filesystem::path& path);
 
   private:
-    static void validate_file(AssetFileType type, const std::filesystem::path& path);
+    struct Entry
+    {
+        std::vector<std::string> extensions;
+        AssetFileImport<AssetId> import;
+    };
 
-    GraphicsAssetSystem& m_assets;
-
-    ModelSystem& m_models;
+    void register_entry(std::type_index type, Entry entry);
+    const Entry* find_entry(std::type_index type, std::string_view extension) const;
 
     ProjectAssetSystem* m_project_assets;
-
-    ProcessedAssetStore m_store;
+    std::map<std::type_index, std::vector<Entry>> m_entries;
 };
 
 } // namespace omega
+
+#include <omega/assets/asset_file_importer.tpp>
 
 #endif // OMEGA_ASSET_FILE_IMPORTER_HPP

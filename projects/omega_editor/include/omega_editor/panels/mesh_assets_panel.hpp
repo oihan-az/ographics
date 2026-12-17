@@ -4,7 +4,7 @@
 #include <omega/mesh/mesh_handle.hpp>
 
 #include <utility>
-#include <omega_editor/layout/panel_content.hpp>
+#include <omega_editor/panels/asset_import_panel.hpp>
 #include <omega_editor/selection/selection.hpp>
 #include <omega_editor/widgets/asset_browser.hpp>
 #include <omega_editor/widgets/asset_filter.hpp>
@@ -26,10 +26,11 @@ namespace omega_editor
 
 class RenderedThumbnailCache;
 
-class MeshAssetsPanel : public PanelContent
+class MeshAssetsPanel : public AssetImportPanel<omega::MeshHandle>
 {
   public:
-    MeshAssetsPanel(const omega::GraphicsAssetSystem& assets, EditorSelection& selection);
+    MeshAssetsPanel(const omega::GraphicsAssetSystem& assets, EditorSelection& selection,
+                    omega::AssetFileImporter& importer);
 
     const char* title() const override;
 
@@ -41,7 +42,7 @@ class MeshAssetsPanel : public PanelContent
 
     void set_thumbnail_cache(RenderedThumbnailCache& cache);
 
-    bool select(omega::MeshHandle handle);
+    bool select(omega::MeshHandle handle) override;
 
     std::optional<ImTextureID> get_thumbnail(omega::MeshHandle handle, bool priority = false);
 

@@ -128,7 +128,7 @@ class Editor
     std::optional<SceneMenuAction> m_scene_request;
 
     oplatform::FileDropSource m_file_drops{m_engine.platform().window()};
-    omega::AssetFileImporter m_asset_importer{m_engine.graphics().assets(), m_models, &m_engine.project_assets()};
+    omega::AssetFileImporter m_asset_importer{&m_engine.project_assets()};
 
     std::vector<std::string> m_import_errors;
     bool m_open_import_errors = false;
@@ -209,10 +209,10 @@ class Editor
     PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(),
                                            m_engine.graphics().gpu_memory_monitor(), m_engine.graphics().assets()};
     RenderFeaturesPanel m_render_features_content{m_render_feature_editors};
-    MeshAssetsPanel m_mesh_assets_content{m_engine.graphics().assets(), m_selection};
-    TextureAssetsPanel m_texture_assets_content{m_engine.graphics().assets(), m_selection};
+    MeshAssetsPanel m_mesh_assets_content{m_engine.graphics().assets(), m_selection, m_asset_importer};
+    TextureAssetsPanel m_texture_assets_content{m_engine.graphics().assets(), m_selection, m_asset_importer};
     MaterialAssetsPanel m_material_assets_content{m_engine.graphics().assets(), m_material_editors, m_selection};
-    ModelAssetsPanel m_model_assets_content{m_models, m_selection};
+    ModelAssetsPanel m_model_assets_content{m_models, m_selection, m_asset_importer};
     AssetSettingsPanel m_asset_settings_content{m_engine.graphics().assets()};
 
     void render_panels(const PanelBounds& work_area);

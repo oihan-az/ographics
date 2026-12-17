@@ -1,5 +1,7 @@
 #include <omega_editor/editor.hpp>
 #include <omega_editor/asset_authoring/register_asset_authoring.hpp>
+#include <omega/assets/register_asset_file_importers.hpp>
+#include <omega_editor/panels/asset_import_panel.hpp>
 
 #include <omega_editor/component_editor/register_component_editors.hpp>
 #include <omega_editor/render_feature_editor/register_render_feature_editors.hpp>
@@ -85,6 +87,7 @@ void Editor::initialize()
     m_assets_panel.add_content(m_material_assets_content);
     m_assets_panel.add_content(m_model_assets_content);
 
+    omega::register_asset_file_importers(m_asset_importer, m_engine.graphics().assets(), m_models);
     register_asset_authoring(m_asset_authoring, m_engine.graphics().assets());
     m_mesh_assets_content.set_authoring(m_asset_authoring);
     m_texture_assets_content.set_authoring(m_asset_authoring);
@@ -716,33 +719,11 @@ void Editor::process_file_drops()
         {
             try
             {
-                if (target == &m_texture_assets_content)
-                {
-                    const auto handle = m_asset_importer.import_texture(path);
+                auto* importer = dynamic_cast<AssetImportTarget*>(target);
+                if (!importer)
+                    throw std::runtime_error("This asset panel does not support file imports");
 
-                    m_texture_assets_content.select(handle);
-                }
-                else if (target == &m_mesh_assets_content)
-                {
-                    const auto handles = m_asset_importer.import_meshes(path);
-
-                    if (!handles.empty())
-                    {
-                        m_mesh_assets_content.select(handles.back());
-                    }
-                }
-                else if (target == &m_model_assets_content)
-                {
-                    const auto handle = m_asset_importer.import_model(path);
-
-                    m_model_assets_content.select(handle);
-                }
-                else
-                {
-                    throw std::runtime_error("This asset panel does not "
-                                             "support file imports");
-                }
-
+                importer->import_file(path);
                 m_assets_panel.select_content(*target);
             }
             catch (const std::exception& exception)

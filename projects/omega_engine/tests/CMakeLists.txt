@@ -17,3 +17,9 @@ target_link_libraries(omega_project_asset_tests PRIVATE omega_engine::omega_engi
 target_compile_features(omega_project_asset_tests PRIVATE cxx_std_20)
 
 add_test(NAME omega_project_asset_tests COMMAND omega_project_asset_tests)
+
+add_executable(omega_asset_file_importer_tests asset_file_importer_tests.cpp)
+target_link_libraries(omega_asset_file_importer_tests PRIVATE omega_engine::omega_engine)
+target_compile_features(omega_asset_file_importer_tests PRIVATE cxx_std_20)
+
+add_test(NAME omega_asset_file_importer_tests COMMAND omega_asset_file_importer_tests)

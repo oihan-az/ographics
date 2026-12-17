@@ -1,19 +1,12 @@
 #include <omega/assets/asset_file_importer.hpp>
 
-#include <omega/assets/mesh_importer.hpp>
 #include <omega/core/filesystem/path.hpp>
-#include <omega/assets/texture_loader.hpp>
-
-#include <omega/graphics/assets/graphics_asset_system.hpp>
-
-#include <omega/model/model_system.hpp>
 #include <omega/project/assets/project_asset_system.hpp>
 
 #include <algorithm>
-#include <array>
 #include <cctype>
 #include <stdexcept>
-#include <string>
+#include <unordered_set>
 #include <utility>
 
 namespace omega
@@ -22,174 +15,126 @@ namespace omega
 namespace
 {
 
-constexpr std::array<std::string_view, 9> texture_extensions{".png", ".jpg", ".jpeg", ".bmp", ".tga",
-                                                             ".hdr", ".psd", ".pgm",  ".ppm"};
-
-constexpr std::array<std::string_view, 7> mesh_extensions{".obj", ".fbx", ".gltf", ".glb", ".dae", ".ply", ".stl"};
-
-constexpr std::array<std::string_view, 5> model_extensions{".obj", ".fbx", ".gltf", ".glb", ".dae"};
-
-std::string normalized_extension(const std::filesystem::path& path)
+std::string normalized_extension(std::string extension)
 {
-    std::string extension = path_to_utf8(path.extension());
-
     std::transform(extension.begin(), extension.end(), extension.begin(),
                    [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
-
     return extension;
 }
 
 } // namespace
 
-AssetFileImporter::AssetFileImporter(GraphicsAssetSystem& assets, ModelSystem& models,
-                                     ProjectAssetSystem* project_assets)
-    : m_assets(assets), m_models(models), m_project_assets(project_assets)
+AssetImportContext::AssetImportContext(ProjectAssetSystem* project_assets) : m_project_assets(project_assets) {}
+
+AssetImportContext::~AssetImportContext()
 {
+    for (auto it = m_created.rbegin(); it != m_created.rend(); ++it)
+        it->cleanup(it->id);
 }
 
-std::span<const std::string_view> AssetFileImporter::supported_extensions(AssetFileType type)
+bool AssetImportContext::owns(AssetId id) const
 {
-    switch (type)
+    return std::any_of(m_created.begin(), m_created.end(), [id](const Created& asset) { return asset.id == id; });
+}
+
+bool AssetImportContext::is_registered(AssetId id) const
+{
+    return m_project_assets && m_project_assets->registry().find_id(id);
+}
+
+void AssetImportContext::commit(std::span<const AssetId> roots)
+{
+    if (roots.empty() && !m_created.empty())
+        throw std::logic_error("The importer created assets but returned no import result");
+
+    std::unordered_set<AssetId, AssetIdHash> returned;
+    for (const auto id : roots)
+        if (!owns(id) || !returned.insert(id).second)
+            throw std::logic_error("An import result must contain distinct assets created by the import context");
+
+    if (m_project_assets && m_project_assets->is_open() && !m_created.empty())
     {
-    case AssetFileType::Texture:
-        return texture_extensions;
+        std::vector<AssetId> assets;
+        assets.reserve(m_created.size());
+        for (const auto& created : m_created)
+            assets.push_back(created.id);
 
-    case AssetFileType::Mesh:
-        return mesh_extensions;
-
-    case AssetFileType::Model:
-        return model_extensions;
+        m_project_assets->persist(assets);
     }
 
-    return {};
+    m_created.clear();
 }
 
-bool AssetFileImporter::supports(AssetFileType type, const std::filesystem::path& path)
+AssetFileImporter::AssetFileImporter(ProjectAssetSystem* project_assets) : m_project_assets(project_assets) {}
+
+void AssetFileImporter::register_entry(std::type_index type, Entry entry)
 {
-    const auto extension = normalized_extension(path);
-    const auto supported = supported_extensions(type);
-    return std::find(supported.begin(), supported.end(), std::string_view(extension)) != supported.end();
+    if (entry.extensions.empty())
+        throw std::invalid_argument("An asset importer requires at least one file extension");
+
+    std::unordered_set<std::string> extensions;
+    for (auto& extension : entry.extensions)
+    {
+        extension = normalized_extension(std::move(extension));
+        if (extension.size() < 2 || extension.front() != '.' ||
+            extension.find_first_of("./\\ \t\r\n", 1) != std::string::npos || !extensions.insert(extension).second)
+            throw std::invalid_argument("Invalid or duplicate import extension: " + extension);
+    }
+
+    for (const auto& extension : entry.extensions)
+        if (find_entry(type, extension))
+            throw std::invalid_argument("An importer is already registered for this asset type and extension: " +
+                                        extension);
+
+    m_entries[type].push_back(std::move(entry));
 }
 
-void AssetFileImporter::validate_file(AssetFileType type, const std::filesystem::path& path)
+const AssetFileImporter::Entry* AssetFileImporter::find_entry(std::type_index type, std::string_view extension) const
 {
+    const auto entry = m_entries.find(type);
+    if (entry == m_entries.end())
+        return nullptr;
+
+    for (const auto& adapter : entry->second)
+        if (std::find(adapter.extensions.begin(), adapter.extensions.end(), extension) != adapter.extensions.end())
+            return &adapter;
+
+    return nullptr;
+}
+
+std::vector<std::string> AssetFileImporter::supported_extensions(std::type_index type) const
+{
+    std::vector<std::string> extensions;
+    if (const auto entry = m_entries.find(type); entry != m_entries.end())
+        for (const auto& adapter : entry->second)
+            extensions.insert(extensions.end(), adapter.extensions.begin(), adapter.extensions.end());
+
+    return extensions;
+}
+
+bool AssetFileImporter::supports(std::type_index type, const std::filesystem::path& path) const
+{
+    return find_entry(type, normalized_extension(path_to_utf8(path.extension()))) != nullptr;
+}
+
+std::vector<AssetId> AssetFileImporter::import(std::type_index type, const std::filesystem::path& path)
+{
+    if (!m_entries.contains(type))
+        throw std::invalid_argument("No file importer is registered for this asset type");
+
     std::error_code error;
-
     if (!std::filesystem::is_regular_file(path, error) || error)
-    {
         throw std::runtime_error("Path does not refer to a readable regular file");
-    }
 
-    if (!supports(type, path))
-    {
-        throw std::runtime_error("Unsupported file extension: " + normalized_extension(path));
-    }
-}
+    const auto extension = normalized_extension(path_to_utf8(path.extension()));
+    const auto* entry = find_entry(type, extension);
+    if (!entry)
+        throw std::runtime_error("Unsupported file extension: " + extension);
 
-TextureHandle AssetFileImporter::import_texture(const std::filesystem::path& path)
-{
-    validate_file(AssetFileType::Texture, path);
-
-    TextureAsset texture;
-
-    if (!TextureLoader::load(path, texture))
-    {
-        throw std::runtime_error("Failed to decode texture");
-    }
-
-    auto metadata = describe_texture(texture);
-    auto source = m_store.store(texture);
-    const auto handle = m_assets.create(std::move(metadata), std::move(source), {.name = path_to_utf8(path.stem())});
-    try
-    {
-        if (m_project_assets && m_project_assets->is_open())
-            m_project_assets->persist(AssetId::from(handle));
-    }
-    catch (...)
-    {
-        m_assets.destroy(handle);
-        throw;
-    }
-    return handle;
-}
-
-std::vector<MeshHandle> AssetFileImporter::import_meshes(const std::filesystem::path& path)
-{
-    validate_file(AssetFileType::Mesh, path);
-
-    auto imported = MeshImporter::import(path);
-
-    const std::string filename = path_to_utf8(path.stem());
-
-    std::vector<MeshHandle> handles;
-    handles.reserve(imported.size());
-
-    try
-    {
-        for (size_t i = 0; i < imported.size(); ++i)
-        {
-            auto& geometry = imported[i];
-
-            std::string name = geometry.name.empty() ? filename : geometry.name;
-
-            if (imported.size() > 1)
-                name += " [" + std::to_string(i + 1) + "]";
-
-            auto metadata = describe_mesh(geometry.mesh);
-            auto source = m_store.store(geometry.mesh);
-            const MeshHandle handle =
-                m_assets.create(std::move(metadata), std::move(source), {.name = std::move(name)});
-            handles.push_back(handle);
-
-            geometry.mesh = {};
-        }
-        if (m_project_assets && m_project_assets->is_open())
-        {
-            std::vector<AssetId> assets;
-            assets.reserve(handles.size());
-            for (const auto handle : handles)
-                assets.push_back(AssetId::from(handle));
-
-            m_project_assets->persist(assets);
-        }
-    }
-    catch (...)
-    {
-        // Roll back the registration of this file
-        for (auto handle : handles)
-            m_assets.destroy(handle);
-
-        throw;
-    }
-
-    return handles;
-}
-
-ModelHandle AssetFileImporter::import_model(const std::filesystem::path& path)
-{
-    validate_file(AssetFileType::Model, path);
-
-    const ModelHandle handle = m_models.load(path);
-    if (!m_models.is_valid(handle))
-    {
-        throw std::runtime_error("Failed to register model");
-    }
-
-    try
-    {
-        if (m_project_assets && m_project_assets->is_open())
-            m_project_assets->persist(AssetId::from(handle));
-    }
-    catch (...)
-    {
-        const auto references = m_models.get(handle)->references;
-        m_models.unload(handle);
-        for (auto it = references.rbegin(); it != references.rend(); ++it)
-            m_assets.destroy(*it);
-        throw;
-    }
-
-    return handle;
+    AssetImportContext context(m_project_assets);
+    auto result = entry->import(context, path);
+    context.commit(result);
+    return result;
 }
 
 } // namespace omega

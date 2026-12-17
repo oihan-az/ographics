@@ -148,7 +148,13 @@ target_sources(
         src/shadows/atlas/shadow_atlas_manager.cpp
         src/shadows/atlas/shadow_view_range_table.cpp
         src/shadows/atlas/shadow_change_journal.cpp
- "src/graphics/assets/loading/cpu_load_workers.cpp" "src/assets/asset_file_importer.cpp")
+        src/graphics/assets/loading/cpu_load_workers.cpp
+        src/assets/asset_file_importer.cpp
+        src/assets/register_asset_file_importers.cpp
+        src/assets/importers/texture_file_importer.cpp
+        src/assets/importers/mesh_file_importer.cpp
+        src/assets/importers/model_file_importer.cpp
+)
 
 find_package(Threads REQUIRED)
 find_package(assimp CONFIG REQUIRED)

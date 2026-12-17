@@ -1,24 +1,24 @@
 #ifndef OMEGA_EDITOR_ASSET_IMPORT_HPP
 #define OMEGA_EDITOR_ASSET_IMPORT_HPP
 
-#include <omega/assets/asset_file_importer.hpp>
-
 #include <imgui.h>
 
+#include <span>
 #include <string>
 
 namespace omega_editor::widgets
 {
 
-inline void render_asset_import_hint(omega::AssetFileType type)
+inline void render_asset_import_hint(std::span<const std::string> extensions)
 {
-    const auto extensions = omega::AssetFileImporter::supported_extensions(type);
+    if (extensions.empty())
+        return;
 
     std::string text = "Drop files to import: ";
 
     bool first = true;
 
-    for (const auto extension : extensions)
+    for (const auto& extension : extensions)
     {
         if (!first)
             text += ", ";

@@ -3,7 +3,6 @@
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/model_drag_drop.hpp>
-#include <omega_editor/widgets/asset_import.hpp>
 #include <omega_editor/widgets/asset_toolbar.hpp>
 
 #include <omega/model/model_system.hpp>
@@ -17,8 +16,9 @@
 namespace omega_editor
 {
 
-ModelAssetsPanel::ModelAssetsPanel(const omega::ModelSystem& models, EditorSelection& selection)
-    : m_models(models), m_selection(selection)
+ModelAssetsPanel::ModelAssetsPanel(const omega::ModelSystem& models, EditorSelection& selection,
+                                   omega::AssetFileImporter& importer)
+    : AssetImportPanel(importer), m_models(models), m_selection(selection)
 {
 }
 
@@ -65,7 +65,7 @@ void ModelAssetsPanel::render()
 
             ImGui::Separator();
 
-            widgets::render_asset_import_hint(omega::AssetFileType::Model);
+            render_import_hint();
         });
 
     const auto items = collect_assets();

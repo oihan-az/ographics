@@ -4,7 +4,7 @@
 #include <omega/model/model_handle.hpp>
 
 #include <utility>
-#include <omega_editor/layout/panel_content.hpp>
+#include <omega_editor/panels/asset_import_panel.hpp>
 #include <omega_editor/selection/selection.hpp>
 #include <omega_editor/widgets/asset_browser.hpp>
 
@@ -23,10 +23,10 @@ namespace omega_editor
 
 class RenderedThumbnailCache;
 
-class ModelAssetsPanel : public PanelContent
+class ModelAssetsPanel : public AssetImportPanel<omega::ModelHandle>
 {
   public:
-    ModelAssetsPanel(const omega::ModelSystem& models, EditorSelection& selection);
+    ModelAssetsPanel(const omega::ModelSystem& models, EditorSelection& selection, omega::AssetFileImporter& importer);
 
     const char* title() const override;
 
@@ -38,7 +38,7 @@ class ModelAssetsPanel : public PanelContent
 
     void set_thumbnail_cache(RenderedThumbnailCache& cache);
 
-    bool select(omega::ModelHandle handle);
+    bool select(omega::ModelHandle handle) override;
 
     std::optional<ImTextureID> get_thumbnail(omega::ModelHandle handle, bool priority = false);
 

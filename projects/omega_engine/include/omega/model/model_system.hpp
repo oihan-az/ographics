@@ -68,6 +68,8 @@ class ModelSystem
     ModelHandle register_model(LoadedModel model);
 
     bool unload(ModelHandle model);
+    // Only for a newly loaded model whose assets have not been published or shared
+    bool rollback_import(ModelHandle model);
     bool rename(ModelHandle model, std::string name);
 
     bool is_valid(ModelHandle model) const;
@@ -99,6 +101,7 @@ class ModelSystem
     };
 
     ModelHandle insert_model(LoadedModel&& model);
+    bool remove_model(ModelHandle model, bool discard_assets);
 
     std::vector<ModelSlot> m_models;
     std::vector<uint32_t> m_free_indices;
