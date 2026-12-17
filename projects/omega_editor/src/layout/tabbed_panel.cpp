@@ -1,6 +1,7 @@
 #include <omega_editor/layout/tabbed_panel.hpp>
 #include <omega_editor/layout/panel_content.hpp>
 #include <omega_editor/ui/fonts.hpp>
+#include <omega_editor/widgets/unsaved_status.hpp>
 
 #include <imgui.h>
 
@@ -58,6 +59,14 @@ void TabbedPanel::render_content()
     clear_file_drop_target();
 
     const fonts::ScopedFont font(fonts::medium());
+
+    if (m_unsaved)
+    {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("Project Assets");
+        ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+        widgets::unsaved_status(ImGui::GetFrameHeight(), "Unsaved project assets - Ctrl+S to save all");
+    }
 
     if (!ImGui::BeginTabBar("##PanelTabs"))
         return;

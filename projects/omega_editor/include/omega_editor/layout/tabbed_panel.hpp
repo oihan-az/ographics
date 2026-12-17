@@ -16,6 +16,7 @@ class TabbedPanel : public Panel
     TabbedPanel(PanelSlot& slot, std::string title);
 
     void add_content(PanelContent& content);
+    void set_unsaved_status(bool dirty) { m_unsaved = dirty; }
     void select_content(const PanelContent& content);
 
     [[nodiscard]] PanelContent* file_drop_target(double x, double y) const;
@@ -25,6 +26,7 @@ class TabbedPanel : public Panel
     void render_content() override;
 
   private:
+    bool m_unsaved = false;
     std::vector<PanelContent*> m_contents;
     const PanelContent* m_requested_content = nullptr;
     const PanelContent* m_selected_content = nullptr;

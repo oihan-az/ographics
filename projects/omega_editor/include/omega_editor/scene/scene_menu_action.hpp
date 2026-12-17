@@ -9,6 +9,8 @@ enum class SceneMenuAction
     NewScene,
     OpenScene,
     SaveScene,
+    SaveAssets,
+    SaveAll,
     SaveSceneAs
 };
 

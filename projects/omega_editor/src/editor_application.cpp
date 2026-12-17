@@ -1043,6 +1043,15 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
 
     SceneDialog scene_dialog;
     std::optional<Navigation> pending;
+    bool save_assets_with_scene = false;
+    bool assets_dirty = false;
+    Clock::time_point next_assets_check{};
+    const auto save_assets = [&]
+    {
+        m_engine.project_assets().save(m_models);
+        assets_dirty = false;
+        next_assets_check = {};
+    };
     std::optional<std::variant<NewScene, OpenScene>> transition;
     std::optional<SceneDialogResult> dialog_result;
     std::optional<SceneMenuAction> scene_request;
@@ -1097,6 +1106,7 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
     const auto show_error = [&](const std::exception& error)
     {
         pending.reset();
+        save_assets_with_scene = false;
         scene_dialog.show_error(error.what());
     };
 
@@ -1148,6 +1158,7 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
                 switch (dialog_result->action)
                 {
                 case SceneDialogAction::Cancel:
+                    save_assets_with_scene = false;
                     pending.reset();
                     break;
                 case SceneDialogAction::Open:
@@ -1162,13 +1173,19 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
                             "A scene with that name already exists. Use Save Scene to overwrite the current scene.");
 
                     save_scene(dialog_result->path);
+                    if (std::exchange(save_assets_with_scene, false))
+                        save_assets();
                     finish_navigation();
                     break;
                 }
                 case SceneDialogAction::SaveChanges:
+                    save_assets_with_scene = pending && (std::holds_alternative<ProjectMenuRequest>(*pending) ||
+                                                         std::holds_alternative<Exit>(*pending));
                     if (m_scene.path())
                     {
                         save_scene(*m_scene.path());
+                        if (std::exchange(save_assets_with_scene, false))
+                            save_assets();
                         finish_navigation();
                     }
                     else
@@ -1198,6 +1215,21 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
                             save_scene(*m_scene.path());
                         else
                             save_as();
+                        break;
+                    case SceneMenuAction::SaveAssets:
+                        save_assets();
+                        break;
+                    case SceneMenuAction::SaveAll:
+                        if (m_scene.path())
+                        {
+                            save_scene(*m_scene.path());
+                            save_assets();
+                        }
+                        else
+                        {
+                            save_assets_with_scene = true;
+                            save_as();
+                        }
                         break;
                     case SceneMenuAction::SaveSceneAs:
                         save_as();
@@ -1231,7 +1263,19 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
             if (!input_blocked)
                 m_scene.refresh_dirty_state({.assets = &m_engine.project_assets().registry()});
 
-            m_editor->render(m_recent_projects, scene_name, m_scene.is_dirty(), input_blocked);
+            if (!input_blocked && Clock::now() >= next_assets_check)
+            {
+                try
+                {
+                    assets_dirty = m_engine.project_assets().has_changes();
+                }
+                catch (const std::exception&)
+                {
+                    assets_dirty = true;
+                }
+                next_assets_check = Clock::now() + std::chrono::milliseconds(500);
+            }
+            m_editor->render(m_recent_projects, scene_name, m_scene.is_dirty(), assets_dirty, input_blocked);
 
             if (scene_dialog.active())
                 dialog_result = scene_dialog.render();

@@ -90,7 +90,7 @@ class Editor
     ~Editor();
 
     void initialize();
-    void render(const RecentProjects& recent_projects, std::string_view scene_name, bool scene_dirty,
+    void render(const RecentProjects& recent_projects, std::string_view scene_name, bool scene_dirty, bool assets_dirty,
                 bool input_blocked = false);
 
     void render_previews();

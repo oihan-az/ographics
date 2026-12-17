@@ -259,9 +259,10 @@ void Editor::validate_selection()
 }
 
 void Editor::render(const RecentProjects& recent_projects, std::string_view scene_name, bool scene_dirty,
-                    bool input_blocked)
+                    bool assets_dirty, bool input_blocked)
 {
     m_hierarchy_content.set_scene_state(scene_name, scene_dirty);
+    m_assets_panel.set_unsaved_status(assets_dirty);
     auto& window = m_engine.platform().window();
 
     if (input_blocked)
@@ -291,7 +292,7 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
     if (!input_blocked && !ImGui::GetIO().WantTextInput && ImGui::GetIO().KeyCtrl &&
         ImGui::IsKeyPressed(ImGuiKey_S, false))
     {
-        m_scene_request = ImGui::GetIO().KeyShift ? SceneMenuAction::SaveSceneAs : SceneMenuAction::SaveScene;
+        m_scene_request = ImGui::GetIO().KeyShift ? SceneMenuAction::SaveSceneAs : SceneMenuAction::SaveAll;
     }
 
     // Display mode shortcuts
