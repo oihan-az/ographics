@@ -1,0 +1,272 @@
+#include <omega/project/project_system.hpp>
+
+#include <omega/core/filesystem/temporary_directory.hpp>
+#include <oplatform/user_directories.hpp>
+
+#include <omega_editor/project/recent_projects.hpp>
+#include <omega_editor/settings/editor_settings_serializer.hpp>
+#include <omega_editor/settings/editor_storage_paths.hpp>
+#include <omega_editor/startup/project_startup.hpp>
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+
+namespace
+{
+
+void require(bool condition, std::string_view message)
+{
+    if (!condition)
+        throw std::runtime_error(std::string(message));
+}
+
+template <typename TCallback> void require_failure(TCallback&& callback, std::string_view message)
+{
+    try
+    {
+        callback();
+    }
+    catch (const std::exception&)
+    {
+        return;
+    }
+
+    throw std::runtime_error(std::string(message));
+}
+
+nlohmann::json read_json(const std::filesystem::path& path)
+{
+    std::ifstream input(path, std::ios::binary);
+    require(input.is_open(), "Could not read test file");
+    return nlohmann::json::parse(input);
+}
+
+void write_json(const std::filesystem::path& path, const nlohmann::json& document)
+{
+    std::ofstream output(path, std::ios::binary | std::ios::trunc);
+    output.exceptions(std::ios::badbit | std::ios::failbit);
+    output << document.dump(4);
+    output.close();
+}
+
+void test_editor_settings()
+{
+    using namespace omega_editor;
+
+    omega::TemporaryDirectory directory;
+
+    const auto default_paths = default_editor_storage_paths();
+    require(default_paths.directory == oplatform::user_config_directory() / "Omega", "Wrong editor config root");
+    require(oplatform::user_home_directory().is_absolute(), "Home directory must be absolute");
+    require(oplatform::local_app_data_directory().is_absolute(), "Application data directory must be absolute");
+    require(default_paths.settings_file().filename() == "EditorSettings.json", "Unexpected settings filename");
+    require(default_paths.recent_projects_file().filename() == "RecentProjects.json", "Unexpected history filename");
+
+    const EditorStoragePaths paths{directory.path() / "Config"};
+    const auto file = paths.settings_file();
+
+    auto settings = EditorSettingsSerializer::load(file);
+    require(settings.startup_mode == StartupMode::ProjectLauncher, "First startup should show the launcher");
+    require(!settings.default_project_directory, "No project directory should be assumed");
+    require(!std::filesystem::exists(paths.directory), "Loading missing settings should not write files");
+
+    settings.startup_mode = StartupMode::OpenLastProject;
+    settings.default_project_directory = directory.path() / std::filesystem::path(u8"Proyectos \u00c1rea");
+
+    EditorSettingsSerializer::save(file, settings);
+    const auto loaded = EditorSettingsSerializer::load(file);
+
+    require(loaded.startup_mode == settings.startup_mode, "Startup mode did not persist");
+    require(loaded.default_project_directory == settings.default_project_directory, "Project location did not persist");
+
+    settings.default_project_directory = std::filesystem::path("relative/Projects");
+    const auto original = read_json(file);
+
+    require_failure([&] { EditorSettingsSerializer::save(file, settings); }, "Relative default directory was accepted");
+    require(read_json(file) == original, "Failed save overwrote the previous settings");
+
+    settings.default_project_directory.reset();
+    settings.startup_mode = StartupMode::ProjectLauncher;
+    EditorSettingsSerializer::save(file, settings);
+    const auto replaced = EditorSettingsSerializer::load(file);
+    require(replaced.startup_mode == StartupMode::ProjectLauncher && !replaced.default_project_directory,
+            "Replacing the settings file did not persist changes");
+
+    auto invalid = read_json(file);
+    invalid["format_version"] = 2;
+    write_json(file, invalid);
+
+    require_failure([&] { EditorSettingsSerializer::load(file); }, "Unsupported settings version accepted");
+    require(read_json(file) == invalid, "Loading a bad settings file changed it");
+
+    invalid["format_version"] = 1;
+    invalid["startup_mode"] = "invalid";
+    write_json(file, invalid);
+
+    require_failure([&] { EditorSettingsSerializer::load(file); }, "Invalid startup mode accepted");
+}
+
+void test_recent_projects_and_startup()
+{
+    using namespace omega_editor;
+
+    omega::TemporaryDirectory directory;
+    const EditorStoragePaths paths{directory.path() / "Config"};
+
+    omega::ProjectSystem projects;
+    RecentProjects recent;
+
+    recent.load(paths.recent_projects_file());
+    require(recent.entries().empty() && recent.last_opened() == nullptr, "First run has unexpected history");
+
+    EditorSettings settings{};
+    settings.startup_mode = StartupMode::OpenLastProject;
+    require(!startup_project(settings, recent), "No project should open when the history is empty");
+
+    const auto& first = projects.create({.name = "First", .location = directory.path()});
+    const auto first_path = first.manifest_path();
+    const auto first_id = first.desc().id;
+    recent.record_opened(first);
+    recent.set_pinned(first_path, true);
+
+    projects.close();
+
+    const auto& second = projects.create({.name = "Second", .location = directory.path()});
+    const auto second_path = second.manifest_path();
+    recent.record_opened(second);
+
+    require(recent.entries().size() == 2, "Recent project was not recorded");
+    require(recent.last_opened()->manifest_path == second_path, "Pinning an older project changed startup priority");
+    require(startup_project(settings, recent) == second_path, "Startup selection did not choose the latest project");
+
+    settings.startup_mode = StartupMode::ProjectLauncher;
+    require(!startup_project(settings, recent), "Launcher mode selected an automatic project");
+
+    recent.save(paths.recent_projects_file());
+
+    RecentProjects restored;
+    restored.load(paths.recent_projects_file());
+    require(restored.entries().size() == 2, "Recent projects did not survive reload");
+    require(restored.last_opened()->manifest_path == second_path, "Recent project order changed after reload");
+    require(restored.entries().back().pinned, "Pinned status did not survive reload");
+    require(restored.entries().back().id == first_id, "Project identifier did not survive reload");
+    require(restored.entries().back().last_opened == recent.entries().back().last_opened, "Timestamp did not persist");
+
+    projects.close();
+    restored.record_opened(projects.open(first_path));
+    require(restored.entries().size() == 2, "Reopening created a duplicate recent project");
+    require(restored.last_opened()->manifest_path == first_path && restored.last_opened()->pinned,
+            "Reopening did not preserve the pin or update recency");
+
+    projects.close();
+    restored.record_opened(projects.open(second_path));
+    projects.close();
+
+    std::filesystem::remove(second_path);
+    settings.startup_mode = StartupMode::OpenLastProject;
+
+    require(!startup_project(settings, restored), "Missing latest project should fall back to the launcher");
+    require(restored.entries().size() == 2, "Missing project was removed automatically");
+
+    require(restored.remove(first_path), "Could not remove recent project");
+    require(std::filesystem::is_regular_file(first_path), "Removing recent history deleted a real project");
+    require(!restored.remove(first_path), "Removing a nonexistent entry reported success");
+    require(!restored.set_pinned(first_path, true), "Pinning a nonexistent entry reported success");
+}
+
+void test_history_capacity()
+{
+    using namespace omega_editor;
+
+    omega::TemporaryDirectory directory;
+    omega::ProjectSystem projects;
+    RecentProjects recent;
+
+    const auto& pinned = projects.create({.name = "Pinned", .location = directory.path()});
+    const auto pinned_path = pinned.manifest_path();
+    recent.record_opened(pinned);
+    recent.set_pinned(pinned_path, true);
+    projects.close();
+
+    for (size_t i = 0; i < RecentProjects::max_unpinned_projects + 4; ++i)
+    {
+        const auto& project = projects.create({.name = "Project_" + std::to_string(i), .location = directory.path()});
+
+        recent.record_opened(project);
+        projects.close();
+    }
+
+    require(recent.entries().size() == RecentProjects::max_unpinned_projects + 1, "History capacity is incorrect");
+    require(recent.entries().back().manifest_path == pinned_path && recent.entries().back().pinned,
+            "Pinned entry was evicted");
+    require(recent.set_pinned(pinned_path, false), "Could not unpin project");
+
+    require(recent.entries().size() == RecentProjects::max_unpinned_projects, "Unpinning did not maintain the limit");
+    require(std::filesystem::exists(pinned_path), "History pruning deleted a real project");
+}
+
+void test_failed_history_load()
+{
+    using namespace omega_editor;
+
+    omega::TemporaryDirectory directory;
+    const EditorStoragePaths paths{directory.path() / "Config"};
+
+    omega::ProjectSystem projects;
+    RecentProjects recent;
+    recent.record_opened(projects.create({.name = "Persistent", .location = directory.path()}));
+    recent.save(paths.recent_projects_file());
+
+    const auto correct = read_json(paths.recent_projects_file());
+
+    auto invalid = correct;
+    invalid["projects"].push_back(invalid["projects"][0]);
+    write_json(paths.recent_projects_file(), invalid);
+
+    require_failure([&] { recent.load(paths.recent_projects_file()); }, "Duplicate manifest path accepted");
+    require(recent.entries().size() == 1, "Failed load erased the existing registry");
+    require(read_json(paths.recent_projects_file()) == invalid, "Failed load changed the invalid file");
+
+    invalid = correct;
+    invalid["projects"][0]["last_opened"] = 1.5;
+    write_json(paths.recent_projects_file(), invalid);
+
+    require_failure([&] { recent.load(paths.recent_projects_file()); }, "Invalid timestamp accepted");
+    require(recent.entries().size() == 1, "Invalid timestamp changed the existing registry");
+
+    invalid = correct;
+    invalid["projects"][0]["manifest_path"] = "relative.omega";
+    write_json(paths.recent_projects_file(), invalid);
+
+    require_failure([&] { recent.load(paths.recent_projects_file()); }, "Relative project path accepted");
+    require(recent.entries().size() == 1, "Invalid path changed the existing registry");
+}
+
+} // namespace
+
+int main()
+{
+    try
+    {
+        test_editor_settings();
+        test_recent_projects_and_startup();
+        test_history_capacity();
+        test_failed_history_load();
+
+        std::cout << "All editor project state tests passed\n";
+        return 0;
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << "Editor project state test failed: " << error.what() << '\n';
+        return 1;
+    }
+}

@@ -1,0 +1,585 @@
+#include <omega_editor/startup/project_launcher.hpp>
+
+#include <omega/core/filesystem/path.hpp>
+
+#include <omega_editor/icons/icons.hpp>
+#include <omega_editor/ui/fonts.hpp>
+#include <omega_editor/ui/semantic_colors.hpp>
+#include <omega_editor/widgets/centered_modal.hpp>
+#include <omega_editor/widgets/icon_button.hpp>
+#include <omega_editor/widgets/primary_button.hpp>
+#include <omega_editor/widgets/search_bar.hpp>
+
+#include <imgui.h>
+#include <imgui_stdlib.h>
+
+#include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <cstdio>
+#include <stdexcept>
+#include <string_view>
+#include <system_error>
+#include <utility>
+
+namespace omega_editor
+{
+
+namespace
+{
+
+// Reserve a row for the modal buttons regardless of the form contents
+float dialog_fields_height()
+{
+    return std::max(1.0f, ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing());
+}
+
+void align_dialog_buttons(float button_width)
+{
+    const float width = 2.0f * button_width + ImGui::GetStyle().ItemSpacing.x;
+
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - width));
+}
+
+bool matches_search(std::string_view text, std::string_view query)
+{
+    if (query.empty())
+        return true;
+
+    const auto iterator =
+        std::search(text.begin(), text.end(), query.begin(), query.end(),
+                    [](unsigned char left, unsigned char right) { return std::tolower(left) == std::tolower(right); });
+
+    return iterator != text.end();
+}
+
+std::string opened_date(std::chrono::sys_seconds time)
+{
+    const std::chrono::year_month_day date{std::chrono::floor<std::chrono::days>(time)};
+
+    char buffer[32]{};
+    std::snprintf(buffer, sizeof(buffer), "%04d-%02u-%02u", static_cast<int>(date.year()),
+                  static_cast<unsigned int>(date.month()), static_cast<unsigned int>(date.day()));
+
+    return buffer;
+}
+
+void error_text(const std::string& error)
+{
+    if (error.empty())
+        return;
+
+    ImGui::PushStyleColor(ImGuiCol_Text, semantic_colors::error);
+    ImGui::TextWrapped("%s", error.c_str());
+    ImGui::PopStyleColor();
+}
+
+void heading(const char* label, float size)
+{
+    const fonts::ScopedFont font(fonts::semibold(), size);
+    ImGui::TextUnformatted(label);
+}
+
+} // namespace
+
+ProjectLauncher::ProjectLauncher(const std::filesystem::path& default_directory, const RecentProjects& projects)
+    : m_create_location(omega::path_to_utf8(default_directory))
+{
+    refresh_projects(projects);
+}
+
+void ProjectLauncher::refresh_projects(const RecentProjects& projects)
+{
+    m_available_projects.clear();
+
+    for (const auto& project : projects.entries())
+    {
+        std::error_code error;
+        const bool available = std::filesystem::is_regular_file(project.manifest_path, error);
+        m_available_projects.emplace(project.manifest_path, available);
+    }
+}
+
+void ProjectLauncher::render(EditorSettings& settings, RecentProjects& projects, bool native_dialogs,
+                             float title_bar_height)
+{
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x, viewport->Pos.y + title_bar_height));
+    ImGui::SetNextWindowSize(ImVec2(viewport->Size.x, std::max(1.0f, viewport->Size.y - title_bar_height)));
+
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(24.0f, 20.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f, 10.0f));
+
+    constexpr auto flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings;
+
+    if (ImGui::Begin("##ProjectLauncher", nullptr, flags))
+    {
+        if (title_bar_height <= 0.0f)
+        {
+            constexpr float logo_size = 38.0f;
+            ImGui::Dummy(ImVec2(logo_size, logo_size));
+            icons::draw_omega(ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), logo_size);
+            ImGui::SameLine();
+            heading("Omega Editor", 28.0f);
+        }
+        else
+        {
+            heading("Projects", 28.0f);
+        }
+
+        constexpr float action_width = 154.0f;
+        constexpr float action_height = 38.0f;
+        const float spacing = ImGui::GetStyle().ItemSpacing.x;
+        const float controls_width = action_width * 2.0f + action_height + spacing * 2.0f;
+
+        ImGui::SameLine();
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() +
+                             std::max(0.0f, ImGui::GetContentRegionAvail().x - controls_width));
+
+        if (widgets::icon_text_button("Open Project", icons::draw_open_folder, ImVec2(action_width, action_height)))
+        {
+            m_error.clear();
+            ImGui::OpenPopup("Open Project");
+        }
+
+        ImGui::SameLine();
+
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_Header));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
+
+        if (widgets::icon_text_button("New Project", icons::draw_plus, ImVec2(action_width, action_height)))
+        {
+            m_error.clear();
+            m_selected_template = SceneTemplateId::Basic;
+            ImGui::OpenPopup("New Project");
+        }
+
+        ImGui::PopStyleColor(2);
+        ImGui::SameLine();
+
+        const bool reopen = settings.startup_mode == StartupMode::OpenLastProject;
+
+        if (reopen)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_Header));
+            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
+        }
+
+        const bool toggle_reopen =
+            widgets::icon_button("##ReopenLastProject", icons::draw_history,
+                                 reopen ? "Reopen last project on startup: On" : "Reopen last project on startup: Off",
+                                 action_height, 20.0f);
+
+        if (reopen)
+            ImGui::PopStyleColor(2);
+
+        if (toggle_reopen)
+        {
+            settings.startup_mode = reopen ? StartupMode::ProjectLauncher : StartupMode::OpenLastProject;
+            m_settings_changed = true;
+        }
+
+        ImGui::Separator();
+
+        heading("Project Templates", 22.0f);
+
+        if (const auto selected = render_scene_templates(false))
+        {
+            m_selected_template = *selected;
+            m_error.clear();
+            ImGui::OpenPopup("New Project");
+        }
+
+        heading("Recent Projects", 22.0f);
+
+        ImGui::SameLine();
+        const float search_width = std::min(320.0f, ImGui::GetContentRegionAvail().x);
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - search_width));
+        widgets::search_bar("RecentProjects", "Search projects...", m_search, search_width);
+
+        if (!ImGui::IsPopupOpen("New Project") && !ImGui::IsPopupOpen("Open Project"))
+            error_text(m_error);
+
+        const float list_height = std::max(80.0f, ImGui::GetContentRegionAvail().y);
+
+        if (ImGui::BeginChild("##RecentProjectsList", ImVec2(0.0f, list_height), ImGuiChildFlags_Borders))
+            render_recent_projects(projects);
+        ImGui::EndChild();
+
+        render_create_dialog(native_dialogs);
+        render_open_dialog(native_dialogs);
+    }
+
+    ImGui::End();
+    ImGui::PopStyleVar(2);
+}
+
+std::optional<SceneTemplateId> ProjectLauncher::render_scene_templates(bool selecting)
+{
+    const float count = static_cast<float>(scene_templates.size());
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+    const float card_width = std::max(200.0f, (ImGui::GetContentRegionAvail().x - gap * (count - 1.0f)) / count);
+    const ImVec2 card_size(card_width, 64.0f);
+    std::optional<SceneTemplateId> selected;
+    constexpr float icon_size = 30.0f;
+
+    if (ImGui::BeginChild("##SceneTemplates", ImVec2(0.0f, 82.0f), ImGuiChildFlags_None,
+                          ImGuiWindowFlags_HorizontalScrollbar))
+    {
+        bool first = true;
+
+        for (const auto& scene_template : scene_templates)
+        {
+            if (!first)
+                ImGui::SameLine();
+            first = false;
+
+            ImGui::PushID(static_cast<int>(scene_template.id));
+
+            const bool active = selecting && scene_template.id == m_selected_template;
+
+            if (active)
+            {
+                ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_Header));
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
+            }
+
+            if (ImGui::Button("##SceneTemplate", card_size))
+                selected = scene_template.id;
+
+            if (active)
+                ImGui::PopStyleColor(2);
+
+            if (!selecting)
+                ImGui::SetItemTooltip("Create a project from %s", scene_template.name);
+
+            if (ImGui::IsItemVisible())
+            {
+                const ImVec2 min = ImGui::GetItemRectMin();
+                const ImVec2 max = ImGui::GetItemRectMax();
+                auto* draw = ImGui::GetWindowDrawList();
+
+                draw->PushClipRect(min, max, true);
+
+                if (active)
+                {
+                    draw->AddRect(min, max, ImGui::GetColorU32(ImGuiCol_CheckMark), ImGui::GetStyle().FrameRounding, 0,
+                                  1.0f);
+                }
+
+                const auto icon =
+                    scene_template.model_asset.empty() ? icons::draw_atmosphere : icons::draw_pbr_opaque_renderable;
+                icon(draw, ImVec2(min.x + 12.0f, min.y + (card_size.y - icon_size) * 0.5f), icon_size,
+                     ImGui::GetColorU32(ImGuiCol_Text));
+
+                const float text_x = min.x + 12.0f + icon_size + 12.0f;
+                {
+                    const fonts::ScopedFont font(fonts::semibold());
+                    draw->AddText(ImVec2(text_x, min.y + 12.0f), ImGui::GetColorU32(ImGuiCol_Text),
+                                  scene_template.name);
+                }
+
+                draw->AddText(ImVec2(text_x, min.y + 34.0f), ImGui::GetColorU32(ImGuiCol_TextDisabled),
+                              scene_template.description);
+                draw->PopClipRect();
+            }
+
+            ImGui::PopID();
+        }
+    }
+
+    ImGui::EndChild();
+
+    return selected;
+}
+
+void ProjectLauncher::render_recent_projects(RecentProjects& projects)
+{
+    if (projects.entries().empty())
+    {
+        ImGui::TextDisabled("No recent projects");
+        ImGui::TextUnformatted("Create a project or open an existing .omega file to get started.");
+        return;
+    }
+
+    std::optional<std::filesystem::path> remove_path;
+    std::optional<std::filesystem::path> pin_path;
+    bool pin_value = false;
+    bool any_visible = false;
+
+    constexpr auto table_flags =
+        ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_PadOuterX;
+
+    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(12.0f, ImGui::GetStyle().CellPadding.y));
+
+    if (ImGui::BeginTable("##ProjectTable", 3, table_flags))
+    {
+        ImGui::TableSetupColumn("Project", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("Last opened", ImGuiTableColumnFlags_WidthFixed, 120.0f);
+        constexpr float action_size = 30.0f;
+        constexpr float action_spacing = 6.0f;
+        constexpr float actions_width = action_size * 4.0f + action_spacing * 3.0f;
+        ImGui::TableSetupColumn("Actions", ImGuiTableColumnFlags_WidthFixed, actions_width);
+        // Static column labels, not interactive table headers
+        ImGui::TableNextRow(ImGuiTableRowFlags_Headers, ImGui::GetFrameHeight());
+        for (int column = 0; column < ImGui::TableGetColumnCount(); ++column)
+        {
+            if (ImGui::TableSetColumnIndex(column))
+                ImGui::TextUnformatted(ImGui::TableGetColumnName(column));
+        }
+
+        for (const bool pinned : {true, false})
+        {
+            for (const auto& project : projects.entries())
+            {
+                if (project.pinned != pinned)
+                    continue;
+
+                const auto path = omega::path_to_utf8(project.manifest_path);
+
+                if (!matches_search(project.name, m_search) && !matches_search(path, m_search))
+                    continue;
+
+                any_visible = true;
+                const bool available = m_available_projects.contains(project.manifest_path) &&
+                                       m_available_projects.at(project.manifest_path);
+
+                ImGui::PushID(path.c_str());
+                ImGui::TableNextRow(ImGuiTableRowFlags_None, 54.0f);
+                ImGui::TableSetColumnIndex(0);
+
+                const float row_height = 46.0f;
+                const float width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+
+                if (ImGui::Selectable("##Project", false, ImGuiSelectableFlags_None, ImVec2(width, row_height)))
+                    m_request = ProjectLauncherRequest{ProjectLauncherAction::OpenProject, project.manifest_path, {}};
+
+                ImGui::SetItemTooltip("%s", path.c_str());
+
+                const auto min = ImGui::GetItemRectMin();
+                const auto max = ImGui::GetItemRectMax();
+                auto* draw = ImGui::GetWindowDrawList();
+                draw->PushClipRect(min, max, true);
+
+                {
+                    const fonts::ScopedFont font(fonts::semibold());
+                    draw->AddText(ImVec2(min.x + 5.0f, min.y + 2.0f), ImGui::GetColorU32(ImGuiCol_Text),
+                                  project.name.c_str());
+                }
+
+                const ImU32 secondary = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+                draw->AddText(ImVec2(min.x + 5.0f, min.y + 24.0f), secondary, path.c_str());
+                draw->PopClipRect();
+
+                ImGui::TableSetColumnIndex(1);
+                const auto date = opened_date(project.last_opened);
+                ImGui::TextUnformatted(date.c_str());
+
+                if (!available)
+                    ImGui::TextColored(semantic_colors::warning, "Missing");
+
+                ImGui::TableSetColumnIndex(2);
+                ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (row_height - action_size) * 0.5f);
+                ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(action_spacing, ImGui::GetStyle().ItemSpacing.y));
+
+                if (widgets::icon_button("##OpenProject", icons::draw_open_folder, "Open project", action_size, 18.0f))
+                    m_request = ProjectLauncherRequest{ProjectLauncherAction::OpenProject, project.manifest_path, {}};
+
+                ImGui::SameLine();
+
+                if (project.pinned)
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
+
+                if (widgets::icon_button("##PinProject", project.pinned ? icons::draw_pin_filled : icons::draw_pin,
+                                         project.pinned ? "Unpin project" : "Pin project", action_size, 18.0f))
+                {
+                    pin_path = project.manifest_path;
+                    pin_value = !project.pinned;
+                }
+
+                if (project.pinned)
+                    ImGui::PopStyleColor();
+
+                ImGui::SameLine();
+
+                if (widgets::icon_button("##CopyPath", icons::draw_copy, "Copy project path", action_size, 18.0f))
+                    ImGui::SetClipboardText(path.c_str());
+
+                ImGui::SameLine();
+
+                if (widgets::icon_button("##RemoveProject", icons::draw_close,
+                                         "Remove from recent projects (keeps files)", action_size, 18.0f))
+                    remove_path = project.manifest_path;
+
+                ImGui::PopStyleVar();
+
+                ImGui::PopID();
+            }
+        }
+
+        ImGui::EndTable();
+    }
+
+    ImGui::PopStyleVar();
+
+    if (!any_visible)
+        ImGui::TextDisabled("No projects match your search");
+
+    // Mutate the registry only after the rows have finished iterating
+    if (remove_path && projects.remove(*remove_path))
+    {
+        m_available_projects.erase(*remove_path);
+        m_recent_projects_changed = true;
+    }
+
+    if (pin_path && projects.set_pinned(*pin_path, pin_value))
+        m_recent_projects_changed = true;
+}
+
+void ProjectLauncher::render_create_dialog(bool native_dialogs)
+{
+    if (!widgets::begin_centered_modal("New Project", ImVec2(540.0f, 370.0f)))
+        return;
+
+    constexpr float browse_width = 88.0f;
+    constexpr float button_width = 100.0f;
+
+    if (ImGui::BeginChild("##CreateFields", ImVec2(0.0f, dialog_fields_height())))
+    {
+        ImGui::TextUnformatted("Project name");
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::InputText("##ProjectName", &m_project_name);
+
+        ImGui::TextUnformatted("Parent directory");
+        ImGui::SetNextItemWidth(native_dialogs ? -browse_width - ImGui::GetStyle().ItemSpacing.x : -1.0f);
+        ImGui::InputTextWithHint("##Location", "Absolute parent directory", &m_create_location);
+
+        if (native_dialogs)
+        {
+            ImGui::SameLine();
+            if (ImGui::Button("Browse...", ImVec2(browse_width, 0.0f)))
+                submit(ProjectLauncherAction::BrowseDirectory, m_create_location);
+        }
+
+        ImGui::TextUnformatted("Initial scene");
+
+        if (const auto selected = render_scene_templates(true))
+            m_selected_template = *selected;
+
+        error_text(m_error);
+    }
+
+    ImGui::EndChild();
+
+    align_dialog_buttons(button_width);
+
+    ImGui::BeginDisabled(m_project_name.empty() || m_create_location.empty());
+    if (widgets::primary_button("Create", ImVec2(button_width, 0.0f)))
+        submit(ProjectLauncherAction::CreateProject, m_create_location, m_project_name);
+    ImGui::EndDisabled();
+
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel", ImVec2(button_width, 0.0f)))
+    {
+        m_error.clear();
+        ImGui::CloseCurrentPopup();
+    }
+
+    ImGui::EndPopup();
+}
+
+void ProjectLauncher::render_open_dialog(bool native_dialogs)
+{
+    if (!widgets::begin_centered_modal("Open Project", ImVec2(500.0f, 220.0f)))
+        return;
+
+    constexpr float browse_width = 88.0f;
+    constexpr float button_width = 100.0f;
+
+    if (ImGui::BeginChild("##OpenFields", ImVec2(0.0f, dialog_fields_height())))
+    {
+        ImGui::TextUnformatted("Project manifest");
+        ImGui::SetNextItemWidth(native_dialogs ? -browse_width - ImGui::GetStyle().ItemSpacing.x : -1.0f);
+        ImGui::InputTextWithHint("##Manifest", "Absolute path to an .omega file", &m_open_path);
+
+        if (native_dialogs)
+        {
+            ImGui::SameLine();
+            if (ImGui::Button("Browse...", ImVec2(browse_width, 0.0f)))
+                submit(ProjectLauncherAction::BrowseProject, m_open_path);
+        }
+
+        error_text(m_error);
+    }
+
+    ImGui::EndChild();
+
+    align_dialog_buttons(button_width);
+
+    ImGui::BeginDisabled(m_open_path.empty());
+    if (widgets::primary_button("Open", ImVec2(button_width, 0.0f)))
+        submit(ProjectLauncherAction::OpenProject, m_open_path);
+    ImGui::EndDisabled();
+
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel", ImVec2(button_width, 0.0f)))
+    {
+        m_error.clear();
+        ImGui::CloseCurrentPopup();
+    }
+
+    ImGui::EndPopup();
+}
+
+void ProjectLauncher::submit(ProjectLauncherAction action, const std::string& path, const std::string& name)
+{
+    try
+    {
+        auto filesystem_path = omega::path_from_utf8(path);
+
+        if (action == ProjectLauncherAction::OpenProject || action == ProjectLauncherAction::CreateProject)
+            filesystem_path = omega::require_absolute_path(filesystem_path);
+
+        m_error.clear();
+        m_request = ProjectLauncherRequest{action, std::move(filesystem_path), name};
+
+        if (action == ProjectLauncherAction::CreateProject)
+            m_request->template_id = m_selected_template;
+    }
+    catch (const std::exception& error)
+    {
+        set_error(error.what());
+    }
+}
+
+std::optional<ProjectLauncherRequest> ProjectLauncher::take_request()
+{
+    return std::exchange(m_request, std::nullopt);
+}
+
+bool ProjectLauncher::take_settings_changed()
+{
+    return std::exchange(m_settings_changed, false);
+}
+
+bool ProjectLauncher::take_recent_projects_changed()
+{
+    return std::exchange(m_recent_projects_changed, false);
+}
+
+void ProjectLauncher::set_browsed_path(ProjectLauncherAction action, const std::filesystem::path& path)
+{
+    if (action == ProjectLauncherAction::BrowseProject)
+        m_open_path = omega::path_to_utf8(path);
+    else if (action == ProjectLauncherAction::BrowseDirectory)
+        m_create_location = omega::path_to_utf8(path);
+
+    m_error.clear();
+}
+
+void ProjectLauncher::set_error(std::string error)
+{
+    m_error = std::move(error);
+}
+
+} // namespace omega_editor

@@ -13,23 +13,6 @@ namespace
 
 using namespace omega_editor;
 
-void render_branding()
-{
-    const float icon_size = ImGui::GetFrameHeight();
-
-    ImGui::Dummy(ImVec2(icon_size, icon_size));
-
-    icons::draw_omega(ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), icon_size);
-
-    ImGui::SameLine();
-
-    {
-        const fonts::ScopedFont font(fonts::semibold());
-
-        ImGui::TextUnformatted("Omega Engine");
-    }
-}
-
 bool render_editor_camera_button(bool selected)
 {
     const fonts::ScopedFont font(fonts::medium());
@@ -86,23 +69,14 @@ MainMenuBarResult MainMenuBar::render(oplatform::Window& window, const MainMenuB
 {
     MainMenuBarResult result;
 
-    const ImGuiStyle& style = ImGui::GetStyle();
+    const ScopedTitleBar bar;
 
-    // Local menu bar style
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(style.FramePadding.x, 8.0f));
-
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
-
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
-
-    if (ImGui::BeginMainMenuBar())
+    if (bar.is_open())
     {
         result.height = ImGui::GetWindowSize().y;
 
         // Branding
-        render_branding();
+        m_title_bar.render_branding("Omega Engine");
 
         widgets::bar_separator();
 
@@ -112,15 +86,11 @@ MainMenuBarResult MainMenuBar::render(oplatform::Window& window, const MainMenuB
 
         // Native window controls
         m_title_bar.render_window_controls(window);
-
-        ImGui::EndMainMenuBar();
     }
     else
     {
         window.set_title_bar_regions({});
     }
-
-    ImGui::PopStyleVar(4);
 
     return result;
 }

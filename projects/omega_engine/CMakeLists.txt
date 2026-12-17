@@ -41,6 +41,11 @@ target_sources(
     PRIVATE
         src/engine/engine.cpp
 
+        src/project/project.cpp
+        src/project/project_serializer.cpp
+        src/project/project_system.cpp
+        src/project/project_validation.cpp
+
         src/platform/platform_system.cpp
 
         src/transform/matrix_transform.cpp
@@ -115,6 +120,7 @@ target_sources(
 find_package(Threads REQUIRED)
 find_package(assimp CONFIG REQUIRED)
 find_package(Stb REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
 
 target_link_libraries(
     omega_engine
@@ -127,6 +133,7 @@ target_link_libraries(
 
     PRIVATE
         assimp::assimp
+        nlohmann_json::nlohmann_json
         Threads::Threads
 )
 

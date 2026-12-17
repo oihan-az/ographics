@@ -1,0 +1,6 @@
+add_executable(omega_filesystem_tests filesystem_tests.cpp)
+
+target_compile_features(omega_filesystem_tests PRIVATE cxx_std_20)
+target_link_libraries(omega_filesystem_tests PRIVATE omega_engine_core::omega_engine_core)
+
+add_test(NAME omega_filesystem_tests COMMAND omega_filesystem_tests)

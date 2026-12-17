@@ -66,6 +66,13 @@ target_sources(
 
         "src/memory/range_allocator.cpp"
 
+        "src/filesystem/path.cpp"
+        "src/filesystem/file_io.cpp"
+        "src/filesystem/temporary_directory.cpp"
+        "src/filesystem/atomic_file_writer.cpp"
+
+        "src/uuid.cpp"
+
         "src/performance/performance_system.cpp"
         "src/performance/process_memory_info.cpp"
         "src/performance/memory_monitor.cpp"

@@ -15,7 +15,8 @@
     {
       "name": "directx-dxc",
       "host": true
-    }
+    },
+    "nlohmann-json"
   ],
   "example_internal": {
     "ogfx": "0.1.0",

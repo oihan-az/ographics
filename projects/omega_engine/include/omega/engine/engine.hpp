@@ -12,6 +12,7 @@
 
 #include <omega/platform/platform_system.hpp>
 #include <omega/graphics/graphics_system.hpp>
+#include <omega/project/project_system.hpp>
 
 #include <cstdint>
 
@@ -49,6 +50,7 @@ class Engine
     CameraSystem& cameras();
     PlatformSystem& platform();
     GraphicsSystem& graphics();
+    ProjectSystem& projects();
     PerformanceSystem& performance();
 
   private:
@@ -60,6 +62,7 @@ class Engine
     CameraSystem m_cameras;
     PlatformSystem m_platform;
     PerformanceSystem m_performance;
+    ProjectSystem m_projects;
     GraphicsSystem m_graphics;
 };
 

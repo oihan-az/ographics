@@ -57,10 +57,76 @@ struct IconPath
     }
 };
 
+void draw_pushpin(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color, bool filled)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Tilted pushpin with a wide head, narrow shaft and pointed needle
+    path.move(15, 2);
+    path.line(22, 9);
+    path.line(19, 10);
+    path.line(15, 14);
+    path.line(15, 18);
+    path.line(6, 9);
+    path.line(10, 9);
+    path.line(14, 5);
+
+    if (filled)
+        draw_list->PathFillConcave(color);
+    else
+        draw_list->PathStroke(color, ImDrawFlags_Closed, path.thickness);
+
+    path.move(10.5f, 13.5f);
+    path.line(3, 21);
+    path.stroke();
+}
+
 } // namespace
 
 namespace omega_editor::icons
 {
+
+void draw_open_folder(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    path.move(3, 19);
+    path.line(3, 5);
+    path.line(9, 5);
+    path.line(12, 8);
+    path.line(19, 8);
+    path.line(19, 10);
+    path.stroke();
+
+    path.move(3, 19);
+    path.line(7, 11);
+    path.line(22, 11);
+    path.line(18, 19);
+    path.line(3, 19);
+    path.stroke();
+}
+
+void draw_pin(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    draw_pushpin(draw_list, position, size, color, false);
+}
+
+void draw_pin_filled(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    draw_pushpin(draw_list, position, size, color, true);
+}
+
+void draw_copy(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    path.move(15, 4);
+    path.line(4, 4);
+    path.line(4, 15);
+    path.stroke();
+
+    draw_list->AddRect(path.point(8, 8), path.point(20, 20), color, 2.0f * path.scale, 0, path.thickness);
+}
 
 void draw_omega(ImDrawList* draw_list, ImVec2 position, float size)
 {
@@ -577,6 +643,29 @@ void draw_reset(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
     path.move(3.5f, 3.5f);
     path.line(4.0f, 9.0f);
     path.line(9.5f, 8.5f);
+    path.stroke();
+}
+
+void draw_history(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Counterclockwise arrow around a clock
+    path.move(4, 9);
+    path.bezier(5.5f, 4.5f, 10.2f, 2.2f, 15, 3.8f);
+    path.bezier(19.8f, 5.4f, 22.2f, 10.4f, 20.5f, 15);
+    path.bezier(18.9f, 19.7f, 13.9f, 22.1f, 9.3f, 20.5f);
+    path.bezier(6.7f, 19.6f, 5.3f, 18.1f, 4.3f, 16);
+    path.stroke();
+
+    path.move(3, 3);
+    path.line(4, 9);
+    path.line(10, 8);
+    path.stroke();
+
+    path.move(12, 7);
+    path.line(12, 12);
+    path.line(15.5f, 14.5f);
     path.stroke();
 }
 

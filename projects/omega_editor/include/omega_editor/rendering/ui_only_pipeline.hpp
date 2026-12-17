@@ -1,5 +1,5 @@
-#ifndef OMEGA_EDITOR_SPLASH_PIPELINE_HPP
-#define OMEGA_EDITOR_SPLASH_PIPELINE_HPP
+#ifndef OMEGA_EDITOR_UI_ONLY_PIPELINE_HPP
+#define OMEGA_EDITOR_UI_ONLY_PIPELINE_HPP
 
 #include <orenderer/render_pipeline.hpp>
 
@@ -18,7 +18,7 @@ namespace omega_editor
 
 class ImGuiLayer;
 
-struct SplashPipelineDesc
+struct UIOnlyPipelineDesc
 {
     ImGuiLayer& imgui_layer;
 
@@ -28,14 +28,14 @@ struct SplashPipelineDesc
     ogfx::ClearColor clear_color{0.06f, 0.07f, 0.08f, 1.0f};
 };
 
-class SplashPipeline : public orenderer::RenderPipeline
+class UIOnlyPipeline : public orenderer::RenderPipeline
 {
   public:
     using orenderer::RenderPipeline::RenderPipeline;
 
-    void setup(const SplashPipelineDesc& desc);
+    void setup(const UIOnlyPipelineDesc& desc);
 };
 
 } // namespace omega_editor
 
-#endif // OMEGA_EDITOR_SPLASH_PIPELINE_HPP
+#endif // OMEGA_EDITOR_UI_ONLY_PIPELINE_HPP

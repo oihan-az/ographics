@@ -1,10 +1,10 @@
-#include <omega_editor/rendering/splash_pipeline.hpp>
+#include <omega_editor/rendering/ui_only_pipeline.hpp>
 #include <omega_editor/rendering/ui_feature.hpp>
 
 namespace omega_editor
 {
 
-void SplashPipeline::setup(const SplashPipelineDesc& desc)
+void UIOnlyPipeline::setup(const UIOnlyPipelineDesc& desc)
 {
     UIFeatureDesc ui_desc{.m_swapchain_images = {},
 
@@ -17,7 +17,7 @@ void SplashPipeline::setup(const SplashPipelineDesc& desc)
 
                           .clear_color = desc.clear_color};
 
-    add_feature<UIFeature>(ui_desc, "Splash UI");
+    add_feature<UIFeature>(ui_desc, "UI only");
 }
 
 } // namespace omega_editor

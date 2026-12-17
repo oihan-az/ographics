@@ -4,6 +4,7 @@ include(CMakeFindDependencyMacro)
 @OG_FIND_DEPENDENCIES@
 find_dependency(assimp CONFIG)
 find_dependency(glm CONFIG)
+find_dependency(nlohmann_json CONFIG)
 find_dependency(Threads)
 include("${CMAKE_CURRENT_LIST_DIR}/omega_engineTargets.cmake")
 set_target_properties(omega_engine::omega_engine PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")

@@ -24,7 +24,8 @@
     {
       "name": "directx-dxc",
       "host": true
-    }
+    },
+    "nlohmann-json"
   ],
   "example_internal": {},
   "example_external": []

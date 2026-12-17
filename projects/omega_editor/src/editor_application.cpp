@@ -1,8 +1,15 @@
 #include <omega_editor/editor_application.hpp>
 
 #include <omega_editor/editor.hpp>
+#include <omega_editor/layout/title_bar.hpp>
 
-#include <omega_editor/rendering/splash_pipeline.hpp>
+#include <omega_editor/rendering/ui_only_pipeline.hpp>
+#include <omega_editor/startup/project_launcher.hpp>
+#include <omega_editor/startup/project_startup.hpp>
+#include <omega_editor/settings/editor_settings_serializer.hpp>
+
+#include <oplatform/file_dialog.hpp>
+#include <oplatform/user_directories.hpp>
 #include <omega_editor/rendering/editor_pipeline.hpp>
 #include <omega_editor/rendering/wireframe_pipeline.hpp>
 
@@ -29,6 +36,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
+#include <system_error>
 #include <thread>
 #include <utility>
 
@@ -78,13 +86,71 @@ omega::EngineDesc EditorApplication::make_engine_desc()
 
 int EditorApplication::run()
 {
+    load_editor_configuration();
+
+    if (const auto manifest = startup_project(m_editor_settings, m_recent_projects))
+    {
+        try
+        {
+            open_project(*manifest);
+        }
+        catch (const std::exception& error)
+        {
+            m_startup_error += std::string("Could not reopen the last project: ") + error.what() + '\n';
+        }
+    }
+    else if (m_editor_settings.startup_mode == StartupMode::OpenLastProject && m_recent_projects.last_opened())
+    {
+        m_startup_error += "The last project is unavailable. Select another project.\n";
+    }
+
+    if (!m_engine.projects().has_active_project())
+    {
+        configure_startup_window({.width = 960,
+                                  .height = 620,
+                                  .title = "Omega Editor - Projects",
+                                  .resizable = false,
+                                  .decorated = true,
+                                  .floating = false,
+                                  .custom_title_bar = true});
+
+        initialize_startup_pipeline();
+        m_engine.platform().window().show();
+
+        if (!run_project_launcher())
+        {
+            m_engine.wait();
+            return EXIT_SUCCESS;
+        }
+
+        configure_startup_window({.width = 720,
+                                  .height = 405,
+                                  .title = "Omega Engine",
+                                  .resizable = false,
+                                  .decorated = false,
+                                  .floating = true,
+                                  .custom_title_bar = false});
+    }
+
     initialize_splash();
 
     if (!run_loading())
     {
         m_engine.wait();
-
         return EXIT_SUCCESS;
+    }
+
+    if (const auto* project = m_engine.projects().active_project())
+    {
+        try
+        {
+            m_recent_projects.record_opened(*project);
+            save_recent_projects();
+        }
+        catch (const std::exception& error)
+        {
+            std::cerr << "Could not save recent project history: " << error.what() << '\n';
+        }
     }
 
     m_engine.platform().window().show();
@@ -97,28 +163,273 @@ int EditorApplication::run()
 }
 
 // ============================================================
-// Splash initialization
+// Global editor configuration
 // ============================================================
-void EditorApplication::initialize_splash()
+void EditorApplication::load_editor_configuration()
+{
+    try
+    {
+        m_storage_paths = default_editor_storage_paths();
+    }
+    catch (const std::exception& error)
+    {
+        m_startup_error = std::string("Editor settings directory unavailable: ") + error.what() + '\n';
+        return;
+    }
+
+    try
+    {
+        m_editor_settings = EditorSettingsSerializer::load(m_storage_paths->settings_file());
+        m_settings_writable = true;
+    }
+    catch (const std::exception& error)
+    {
+        m_startup_error += std::string("Could not load editor settings: ") + error.what() + '\n';
+    }
+
+    try
+    {
+        m_recent_projects.load(m_storage_paths->recent_projects_file());
+        m_recent_projects_writable = true;
+    }
+    catch (const std::exception& error)
+    {
+        m_startup_error += std::string("Could not load recent projects: ") + error.what() + '\n';
+    }
+
+    if (!m_startup_error.empty())
+        std::cerr << m_startup_error;
+}
+
+void EditorApplication::save_editor_settings()
+{
+    if (!m_storage_paths || !m_settings_writable)
+        throw std::runtime_error("Editor settings were not loaded safely; the existing file has been preserved");
+
+    EditorSettingsSerializer::save(m_storage_paths->settings_file(), m_editor_settings);
+}
+
+void EditorApplication::save_recent_projects()
+{
+    if (!m_storage_paths || !m_recent_projects_writable)
+        throw std::runtime_error("Recent projects were not loaded safely; the existing file has been preserved");
+
+    m_recent_projects.save(m_storage_paths->recent_projects_file());
+}
+
+// ============================================================
+// Project launcher
+// ============================================================
+void EditorApplication::open_project(const std::filesystem::path& manifest_path)
+{
+    auto& projects = m_engine.projects();
+    const auto& project = projects.open(manifest_path);
+
+    try
+    {
+        m_scene_template = initial_scene_template(project.desc());
+    }
+    catch (...)
+    {
+        projects.close();
+        m_scene_template = nullptr;
+        throw;
+    }
+}
+
+bool EditorApplication::run_project_launcher()
+{
+    using namespace std::chrono_literals;
+
+    std::filesystem::path default_directory;
+    if (m_editor_settings.default_project_directory)
+    {
+        default_directory = *m_editor_settings.default_project_directory;
+    }
+    else
+    {
+        try
+        {
+            default_directory = oplatform::user_home_directory();
+            const auto documents = default_directory / "Documents";
+            std::error_code error;
+            if (std::filesystem::is_directory(documents, error))
+                default_directory = documents;
+        }
+        catch (const std::exception&)
+        {
+            // The user can still select or enter a project location
+        }
+    }
+
+    ProjectLauncher launcher(default_directory, m_recent_projects);
+    const TitleBar title_bar;
+    launcher.set_error(m_startup_error);
+
+    while (!m_engine.should_close())
+    {
+        if (!m_engine.start_frame())
+        {
+            std::this_thread::sleep_for(8ms);
+            continue;
+        }
+
+        m_imgui_layer.begin_frame();
+        const float title_bar_height = title_bar.render(m_engine.platform().window(), "Omega Editor", false);
+        launcher.render(m_editor_settings, m_recent_projects, oplatform::file_dialogs_supported(), title_bar_height);
+        m_imgui_layer.end_frame();
+
+        m_engine.render();
+        m_engine.end_frame();
+
+        // Handle file dialogs, project I/O, and settings writes outside rendering frames
+        if (launcher.take_settings_changed())
+        {
+            try
+            {
+                save_editor_settings();
+            }
+            catch (const std::exception& error)
+            {
+                launcher.set_error(std::string("Could not save editor settings: ") + error.what());
+            }
+        }
+
+        if (launcher.take_recent_projects_changed())
+        {
+            try
+            {
+                save_recent_projects();
+            }
+            catch (const std::exception& error)
+            {
+                launcher.set_error(std::string("Could not save recent projects: ") + error.what());
+            }
+        }
+
+        if (m_engine.should_close())
+            return false;
+
+        if (const auto request = launcher.take_request())
+        {
+            if (apply_launcher_request(launcher, *request))
+                return true;
+        }
+
+        std::this_thread::sleep_for(8ms);
+    }
+
+    return false;
+}
+
+bool EditorApplication::apply_launcher_request(ProjectLauncher& launcher, const ProjectLauncherRequest& request)
+{
+    try
+    {
+        switch (request.action)
+        {
+        case ProjectLauncherAction::OpenProject:
+            open_project(request.path);
+            return true;
+
+        case ProjectLauncherAction::CreateProject:
+        {
+            const auto* scene_template = find_scene_template(request.template_id.value_or(SceneTemplateId::Basic));
+            if (!scene_template)
+                throw std::invalid_argument("Unknown initial scene template");
+
+            const auto& project = m_engine.projects().create({
+                .name = request.name,
+                .location = request.path,
+                .initial_scene_template = std::string(scene_template->key),
+            });
+            m_scene_template = scene_template;
+            try
+            {
+                m_editor_settings.default_project_directory = project.root_directory().parent_path();
+                save_editor_settings();
+            }
+            catch (const std::exception& error)
+            {
+                std::cerr << "Could not save the default project directory: " << error.what() << '\n';
+            }
+
+            return true;
+        }
+
+        case ProjectLauncherAction::BrowseProject:
+        case ProjectLauncherAction::BrowseDirectory:
+        {
+            const bool select_directory = request.action == ProjectLauncherAction::BrowseDirectory;
+            oplatform::FileDialogDesc desc{};
+            desc.mode =
+                select_directory ? oplatform::FileDialogMode::SelectDirectory : oplatform::FileDialogMode::OpenFile;
+            desc.title = select_directory ? "Select project location" : "Open Omega project";
+            desc.initial_directory = select_directory ? request.path : request.path.parent_path();
+
+            if (desc.initial_directory.empty() && m_editor_settings.default_project_directory)
+                desc.initial_directory = *m_editor_settings.default_project_directory;
+
+            if (!select_directory)
+                desc.filters = {{"Omega projects", "*.omega"}};
+
+            if (const auto path = oplatform::show_file_dialog(m_engine.platform().window(), desc))
+                launcher.set_browsed_path(request.action, *path);
+
+            return false;
+        }
+        }
+    }
+    catch (const std::exception& error)
+    {
+        launcher.set_error(error.what());
+        launcher.refresh_projects(m_recent_projects);
+    }
+
+    return false;
+}
+
+// ============================================================
+// Startup window and pipeline
+// ============================================================
+void EditorApplication::configure_startup_window(const oplatform::WindowConfig& config)
+{
+    auto& window = m_engine.platform().window();
+
+    m_engine.wait();
+
+    window.hide();
+    window.configure(config);
+    window.center();
+    window.poll_events();
+
+    if (window.width() == 0 || window.height() == 0)
+        throw std::runtime_error("Invalid startup window dimensions");
+
+    m_engine.graphics().recreate_swapchain(window.width(), window.height());
+}
+
+void EditorApplication::initialize_startup_pipeline()
 {
     auto& graphics = m_engine.graphics();
-
     auto& renderer = graphics.renderer();
 
-    SplashPipelineDesc desc{.imgui_layer = m_imgui_layer,
+    if (renderer.has_active_pipeline())
+        return;
 
-                            .platform = m_engine.platform(),
-                            .graphics = graphics};
+    UIOnlyPipelineDesc desc{.imgui_layer = m_imgui_layer, .platform = m_engine.platform(), .graphics = graphics};
 
-    renderer.create_pipeline<SplashPipeline>();
-
-    renderer.set_active_pipeline(0);
-
-    renderer.setup<SplashPipeline>(desc);
-
+    const auto index = renderer.pipeline_count();
+    renderer.create_pipeline<UIOnlyPipeline>();
+    renderer.set_active_pipeline(index);
+    renderer.setup<UIOnlyPipeline>(desc);
     renderer.compile();
+}
 
-    // Load branding
+void EditorApplication::initialize_splash()
+{
+    initialize_startup_pipeline();
+
     const auto image_path = m_asset_directory / "branding" / "splash.png";
 
     if (!m_splash.initialize(image_path))
@@ -149,15 +460,18 @@ omega::LoadingSequence EditorApplication::make_loading_sequence()
                             initialize_engine();
                         }});
 
-    sequence.add_stage({.name = "Importing scene assets...",
-                        .weight = 6.0f,
+    if (m_scene_template && !m_scene_template->model_asset.empty())
+    {
+        const auto model_path = m_asset_directory / m_scene_template->model_asset;
 
-                        .thread = omega::LoadingThread::Worker,
-
-                        .execute = [this](omega::LoadingContext& context)
-                        {
-                            prepare_initial_scene(context);
-                        }});
+        sequence.add_stage({.name = "Importing template scene assets...",
+                            .weight = 6.0f,
+                            .thread = omega::LoadingThread::Worker,
+                            .execute = [this, model_path](omega::LoadingContext& context)
+                            {
+                                prepare_initial_scene(context, model_path);
+                            }});
+    }
 
     sequence.add_stage({.name = "Creating scene...",
                         .weight = 1.0f,
@@ -259,10 +573,8 @@ void EditorApplication::initialize_engine()
 // ============================================================
 // Scene preparation
 // ============================================================
-void EditorApplication::prepare_initial_scene(omega::LoadingContext& context)
+void EditorApplication::prepare_initial_scene(omega::LoadingContext& context, const std::filesystem::path& model_path)
 {
-    const auto model_path = m_asset_directory / "models/sponza_glTF/Sponza.gltf";
-
     context.set_status("Importing scene geometry and textures...");
 
     omega::ImportedModel imported = m_importer.import(model_path);
@@ -287,23 +599,33 @@ void EditorApplication::prepare_initial_scene(omega::LoadingContext& context)
 // ============================================================
 void EditorApplication::create_initial_scene()
 {
-    if (!m_prepared_model)
+    const auto* project = m_engine.projects().active_project();
+    if (project && project->desc().startup_scene)
+        std::cerr << "Startup scene loading is not implemented. Opening with a default scene.\n";
+
+    if (m_scene_template && !m_scene_template->model_asset.empty())
     {
-        throw std::logic_error("Initial scene has not been prepared");
-    }
+        if (!m_prepared_model)
+        {
+            throw std::logic_error("Initial scene has not been prepared");
+        }
 
-    const omega::ModelHandle model = m_models.register_model(std::move(*m_prepared_model));
+        const omega::ModelHandle model = m_models.register_model(std::move(*m_prepared_model));
 
-    m_prepared_model.reset();
+        m_prepared_model.reset();
 
-    omega::Entity sponza;
+        omega::Entity root;
 
-    if (!m_models.instantiate(model, sponza))
-    {
-        throw std::runtime_error("Failed to instantiate initial scene");
+        if (!m_models.instantiate(model, root))
+        {
+            throw std::runtime_error("Failed to instantiate initial scene");
+        }
     }
 
     create_scene_lights();
+
+    if (m_scene_template && m_scene_template->id == SceneTemplateId::Sponza)
+        create_sponza_lights();
 }
 
 void EditorApplication::create_scene_lights()
@@ -333,6 +655,13 @@ void EditorApplication::create_scene_lights()
 
         components.add(m_directional_light, omega::DirectionalShadow{});
     }
+}
+
+void EditorApplication::create_sponza_lights()
+{
+    auto& entities = m_engine.entities();
+
+    auto& components = m_engine.components();
 
     // Point light
     const omega::Entity point_light = entities.create_entity();
@@ -490,10 +819,13 @@ void EditorApplication::transition_to_editor()
     // and recreating rendering resources
     window.hide();
 
+    const auto* project = m_engine.projects().active_project();
+    const std::string title = project ? project->desc().name + " - Omega Editor" : "Omega Editor";
+
     window.configure({.width = 1280,
                       .height = 720,
 
-                      .title = "Omega Editor",
+                      .title = title,
 
                       .resizable = true,
                       .decorated = true,

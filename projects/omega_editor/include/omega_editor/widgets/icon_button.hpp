@@ -38,6 +38,33 @@ inline bool icon_button(const char* id, icons::DrawIcon icon, const char* toolti
     return pressed;
 }
 
+inline bool icon_text_button(const char* label, icons::DrawIcon icon, const ImVec2& size, float icon_size = 18.0f)
+{
+    ImGui::PushID(label);
+    const bool pressed = ImGui::Button("##IconTextButton", size);
+
+    if (ImGui::IsItemVisible())
+    {
+        const auto min = ImGui::GetItemRectMin();
+        const auto max = ImGui::GetItemRectMax();
+        const auto text_size = ImGui::CalcTextSize(label);
+        const float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+        const float x = (min.x + max.x - icon_size - spacing - text_size.x) * 0.5f;
+        const float y = (min.y + max.y) * 0.5f;
+        const ImU32 color = ImGui::GetColorU32(ImGuiCol_Text);
+        auto* draw = ImGui::GetWindowDrawList();
+
+        draw->PushClipRect(min, max, true);
+        icon(draw, ImVec2(x, y - icon_size * 0.5f), icon_size, color);
+        draw->AddText(ImVec2(x + icon_size + spacing, y - text_size.y * 0.5f), color, label);
+        draw->PopClipRect();
+    }
+
+    ImGui::PopID();
+
+    return pressed;
+}
+
 inline bool reset_button(const char* id, const char* tooltip = "Restore defaults")
 {
     return icon_button(id, icons::draw_reset, tooltip);

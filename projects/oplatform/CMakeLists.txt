@@ -53,6 +53,7 @@ target_sources(
     oplatform
     PRIVATE
         "src/debug.cpp"
+        "src/user_directories.cpp"
         "src/backends/glfw/glfw_runtime.cpp"
         "src/backends/glfw/glfw_window.cpp"
         "src/backends/glfw/glfw_access.cpp"
@@ -88,6 +89,7 @@ if(WIN32)
         oplatform
         PRIVATE
             src/backends/glfw/backends/win32/window_chrome.cpp
+            src/backends/glfw/backends/win32/file_dialog.cpp
     )
 
     target_link_libraries(
@@ -96,8 +98,13 @@ if(WIN32)
             comctl32
             user32
             dwmapi
+            ole32
+            shell32
+            uuid
     )
 
+else()
+    target_sources(oplatform PRIVATE src/backends/glfw/file_dialog.cpp)
 endif()
 set_target_properties(oplatform PROPERTIES OG_BACKEND "${OPLATFORM_GRAPHICS_BACKEND}" OG_PLATFORM_BACKEND "${OPLATFORM_BACKEND}")
 

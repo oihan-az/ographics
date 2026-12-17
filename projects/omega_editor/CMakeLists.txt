@@ -33,9 +33,17 @@ target_include_directories(
         $<INSTALL_INTERFACE:include>
 )
 
+set(OMEGA_EDITOR_PROJECT_STATE_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/settings/editor_settings_serializer.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/settings/editor_storage_paths.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/project/recent_projects.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/startup/project_startup.cpp"
+)
+
 target_sources(
     omega_editor
     PRIVATE
+        ${OMEGA_EDITOR_PROJECT_STATE_SOURCES}
         "main.cpp"
         "src/editor.cpp"
         "src/rendering/editor_pipeline.cpp"
@@ -129,13 +137,15 @@ target_sources(
         "src/component_highlight/highlights/camera_highlight.cpp"
         "src/layout/viewport_overlay_settings.cpp"
         "src/layout/viewport_snap_settings.cpp"
-        "src/rendering/splash_pipeline.cpp"
+        "src/rendering/ui_only_pipeline.cpp"
         "src/startup/splash_screen.cpp"
+        "src/startup/project_launcher.cpp"
         "src/editor_application.cpp"
 )
 
 find_package(imgui CONFIG REQUIRED)
 find_package(imguizmo CONFIG REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
 
 target_link_libraries(
     omega_editor
@@ -148,6 +158,7 @@ target_link_libraries(
         omega_engine::omega_engine
         imgui::imgui
         imguizmo::imguizmo
+        nlohmann_json::nlohmann_json
 )
 
 if(OMEGA_EDITOR_GRAPHICS_BACKEND STREQUAL "VULKAN")

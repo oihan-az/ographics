@@ -1,0 +1,6 @@
+add_executable(omega_project_tests project_system_tests.cpp)
+
+target_link_libraries(omega_project_tests PRIVATE omega_engine::omega_engine)
+target_compile_features(omega_project_tests PRIVATE cxx_std_20)
+
+add_test(NAME omega_project_tests COMMAND omega_project_tests)

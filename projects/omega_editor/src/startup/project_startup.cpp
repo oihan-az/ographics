@@ -1,0 +1,42 @@
+#include <omega_editor/startup/project_startup.hpp>
+
+#include <omega_editor/project/recent_projects.hpp>
+
+#include <omega/project/project_desc.hpp>
+
+#include <stdexcept>
+#include <system_error>
+
+namespace omega_editor
+{
+
+std::optional<std::filesystem::path> startup_project(const EditorSettings& settings, const RecentProjects& projects)
+{
+    if (settings.startup_mode != StartupMode::OpenLastProject)
+        return std::nullopt;
+
+    const auto* project = projects.last_opened();
+    if (!project)
+        return std::nullopt;
+
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(project->manifest_path, error))
+        return std::nullopt;
+
+    // The application must still validate and open the manifest through ProjectSystem
+    return project->manifest_path;
+}
+
+const SceneTemplate* initial_scene_template(const omega::ProjectDesc& project)
+{
+    if (project.startup_scene || !project.initial_scene_template)
+        return nullptr;
+
+    const auto* scene_template = find_scene_template(*project.initial_scene_template);
+    if (!scene_template)
+        throw std::invalid_argument("Unknown initial scene template: " + *project.initial_scene_template);
+
+    return scene_template;
+}
+
+} // namespace omega_editor

@@ -161,6 +161,11 @@ GraphicsSystem& Engine::graphics()
     return m_graphics;
 }
 
+ProjectSystem& Engine::projects()
+{
+    return m_projects;
+}
+
 PerformanceSystem& Engine::performance()
 {
     return m_performance;

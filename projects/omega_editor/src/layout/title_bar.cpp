@@ -1,5 +1,6 @@
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/layout/title_bar.hpp>
+#include <omega_editor/ui/fonts.hpp>
 
 #include <oplatform/window.hpp>
 
@@ -91,7 +92,59 @@ bool window_button(const char* id, const ImVec2& size, icons::DrawIcon icon, con
 namespace omega_editor
 {
 
-void TitleBar::render_window_controls(oplatform::Window& window) const
+ScopedTitleBar::ScopedTitleBar()
+{
+    const ImGuiStyle& style = ImGui::GetStyle();
+
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(style.FramePadding.x, 8.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
+
+    m_open = ImGui::BeginMainMenuBar();
+}
+
+ScopedTitleBar::~ScopedTitleBar()
+{
+    if (m_open)
+        ImGui::EndMainMenuBar();
+
+    ImGui::PopStyleVar(4);
+}
+
+float TitleBar::render(oplatform::Window& window, const char* title, bool maximizable) const
+{
+    if (!window.has_custom_title_bar())
+        return 0.0f;
+
+    const ScopedTitleBar bar;
+
+    if (!bar.is_open())
+    {
+        window.set_title_bar_regions({});
+        return 0.0f;
+    }
+
+    render_branding(title);
+    render_window_controls(window, maximizable);
+
+    return ImGui::GetWindowSize().y;
+}
+
+void TitleBar::render_branding(const char* title) const
+{
+    const float icon_size = ImGui::GetFrameHeight();
+
+    ImGui::Dummy(ImVec2(icon_size, icon_size));
+    icons::draw_omega(ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), icon_size);
+
+    ImGui::SameLine();
+
+    const fonts::ScopedFont font(fonts::semibold());
+    ImGui::TextUnformatted(title);
+}
+
+void TitleBar::render_window_controls(oplatform::Window& window, bool maximizable) const
 {
     if (!window.has_custom_title_bar())
         return;
@@ -112,25 +165,31 @@ void TitleBar::render_window_controls(oplatform::Window& window) const
     const ImVec2 cursor = ImGui::GetCursorScreenPos();
 
     // Window control positions
-    const float controls_x = bar_position.x + bar_size.x - button_width * 3.0f;
+    const float controls_x = bar_position.x + bar_size.x - button_width * (maximizable ? 3.0f : 2.0f);
     const ImVec2 minimize_position{controls_x, bar_position.y};
-    const ImVec2 maximize_position{controls_x + button_width, bar_position.y};
-    const ImVec2 close_position{controls_x + button_width * 2.0f, bar_position.y};
+    const ImVec2 close_position{bar_position.x + bar_size.x - button_width, bar_position.y};
+    const ImVec2 maximize_position{close_position.x - button_width, bar_position.y};
 
     // Draggable region
     const float drag_start = cursor.x;
     const float drag_end = controls_x - style.ItemSpacing.x;
 
     // Publish native title bar regions
-    window.set_title_bar_regions({.drag = {.x = drag_start - viewport->Pos.x,
-                                           .y = bar_position.y - viewport->Pos.y,
-                                           .width = std::max(0.0f, drag_end - drag_start),
-                                           .height = bar_size.y},
+    oplatform::TitleBarRegions regions{};
+    regions.drag = {.x = drag_start - viewport->Pos.x,
+                    .y = bar_position.y - viewport->Pos.y,
+                    .width = std::max(0.0f, drag_end - drag_start),
+                    .height = bar_size.y};
 
-                                  .maximize = {.x = maximize_position.x - viewport->Pos.x,
-                                               .y = maximize_position.y - viewport->Pos.y,
-                                               .width = button_width,
-                                               .height = button_height}});
+    if (maximizable)
+    {
+        regions.maximize = {.x = maximize_position.x - viewport->Pos.x,
+                            .y = maximize_position.y - viewport->Pos.y,
+                            .width = button_width,
+                            .height = button_height};
+    }
+
+    window.set_title_bar_regions(regions);
 
     // Minimize
     ImGui::SetCursorScreenPos(minimize_position);
@@ -141,10 +200,14 @@ void TitleBar::render_window_controls(oplatform::Window& window) const
     }
 
     // Native maximize / restore button
-    const bool maximized = window.is_maximized();
+    if (maximizable)
+    {
+        const bool maximized = window.is_maximized();
 
-    draw_native_window_button(maximize_position, button_size, maximized ? icons::draw_restore : icons::draw_maximize,
-                              window.title_bar_maximize_button_state());
+        draw_native_window_button(maximize_position, button_size,
+                                  maximized ? icons::draw_restore : icons::draw_maximize,
+                                  window.title_bar_maximize_button_state());
+    }
 
     // Close
     ImGui::SetCursorScreenPos(close_position);
