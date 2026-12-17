@@ -5,10 +5,6 @@
 #include <omega/core/filesystem/file_io.hpp>
 #include <omega/core/filesystem/path.hpp>
 #include <omega/core/uuid.hpp>
-#include <omega/material/materials/pbr_opaque_material.hpp>
-#include <omega/mesh/mesh_handle.hpp>
-#include <omega/model/model_handle.hpp>
-#include <omega/texture/texture_handle.hpp>
 
 #include <limits>
 #include <stdexcept>
@@ -25,35 +21,6 @@ constexpr size_t max_registry_size = 128 * 1024 * 1024;
 
 using Json = nlohmann::json;
 
-const char* type_key(ProjectAssetType type)
-{
-    switch (type)
-    {
-    case ProjectAssetType::Mesh:
-        return "mesh";
-    case ProjectAssetType::Texture:
-        return "texture";
-    case ProjectAssetType::OpaqueMaterial:
-        return "opaque_material";
-    case ProjectAssetType::PbrOpaqueMaterial:
-        return "pbr_opaque_material";
-    case ProjectAssetType::Model:
-        return "model";
-    }
-    throw std::invalid_argument("Unknown project asset type");
-}
-
-ProjectAssetType parse_type(const std::string& value)
-{
-    for (const auto type : {ProjectAssetType::Mesh, ProjectAssetType::Texture, ProjectAssetType::OpaqueMaterial,
-                            ProjectAssetType::PbrOpaqueMaterial, ProjectAssetType::Model})
-    {
-        if (value == type_key(type))
-            return type;
-    }
-    throw std::invalid_argument("Unknown project asset type: " + value);
-}
-
 void require_id(const PersistentAssetId& id)
 {
     if (!is_canonical_uuid(id) || id == nil_uuid)
@@ -61,22 +28,6 @@ void require_id(const PersistentAssetId& id)
 }
 
 } // namespace
-
-ProjectAssetType project_asset_type(AssetId handle)
-{
-    if (handle.type == typeid(MeshHandle))
-        return ProjectAssetType::Mesh;
-    if (handle.type == typeid(TextureHandle))
-        return ProjectAssetType::Texture;
-    if (handle.type == typeid(MaterialHandle<OpaqueMaterial>))
-        return ProjectAssetType::OpaqueMaterial;
-    if (handle.type == typeid(MaterialHandle<PbrOpaqueMaterial>))
-        return ProjectAssetType::PbrOpaqueMaterial;
-    if (handle.type == typeid(ModelHandle))
-        return ProjectAssetType::Model;
-
-    throw std::invalid_argument("Unsupported project asset handle type");
-}
 
 void ProjectAssetRegistry::load(const std::filesystem::path& directory)
 {
@@ -101,7 +52,7 @@ void ProjectAssetRegistry::load(const std::filesystem::path& directory)
         {
             ProjectAssetDesc desc{
                 .id = value.at("id").get<PersistentAssetId>(),
-                .type = parse_type(value.at("type").get<std::string>()),
+                .type = value.at("type").get<std::string>(),
                 .name = value.at("name").get<std::string>(),
                 .source_key = value.at("source_key").get<std::string>(),
                 .data = value.at("data"),
@@ -127,7 +78,7 @@ void ProjectAssetRegistry::save() const
             continue;
         assets.push_back({
             {"id", id},
-            {"type", type_key(desc.type)},
+            {"type", desc.type},
             {"name", desc.name},
             {"source_key", desc.source_key},
             {"data", desc.data},
@@ -184,17 +135,19 @@ void ProjectAssetRegistry::put(ProjectAssetDesc desc)
     if (const auto* old = find_source(desc.source_key); old && old->id != desc.id)
         throw std::invalid_argument("Duplicate project asset source key");
 
-    if (desc.type == ProjectAssetType::Mesh || desc.type == ProjectAssetType::Texture)
-        require_id(desc.data.at("blob").get<PersistentAssetId>());
+    if (desc.type.empty())
+        throw std::invalid_argument("Project asset type cannot be empty");
 
     const auto id = desc.id;
     m_entries.insert_or_assign(id, std::move(desc));
 }
 
-void ProjectAssetRegistry::bind(const PersistentAssetId& id, AssetId handle, uint64_t revision)
+void ProjectAssetRegistry::bind(const PersistentAssetId& id, AssetId handle, const PersistentAssetType& type,
+                                uint64_t revision)
 {
     const auto* desc = find(id);
-    if (!desc || desc->type != project_asset_type(handle) || handle.index == std::numeric_limits<uint32_t>::max())
+    if (!desc || desc->type != type.key || handle.type != type.handle_type || handle.type == typeid(void) ||
+        handle.index == std::numeric_limits<uint32_t>::max())
         throw std::invalid_argument("Invalid project asset binding: " + id);
 
     if (const auto* existing = find_id(handle); existing && *existing != id)

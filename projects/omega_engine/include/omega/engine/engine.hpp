@@ -54,6 +54,7 @@ class Engine
     PlatformSystem& platform();
     GraphicsSystem& graphics();
     ProjectSystem& projects();
+    AssetSerializationRegistry& asset_serializers();
     ProjectAssetSystem& project_assets();
     PerformanceSystem& performance();
 
@@ -69,6 +70,7 @@ class Engine
     PerformanceSystem m_performance;
     ProjectSystem m_projects;
     GraphicsSystem m_graphics;
+    AssetSerializationRegistry m_asset_serializers;
     ProjectAssetSystem m_project_assets;
 };
 

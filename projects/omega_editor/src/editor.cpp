@@ -97,7 +97,7 @@ void Editor::initialize()
     };
     const auto rename = [this, asset_id](const widgets::AssetBrowserKey& key, std::string name)
     {
-        m_engine.project_assets().rename(asset_id(key), std::move(name), m_models);
+        m_engine.project_assets().rename(asset_id(key), std::move(name));
     };
     m_mesh_assets_content.set_asset_actions(can_edit, rename);
     m_texture_assets_content.set_asset_actions(can_edit, rename);

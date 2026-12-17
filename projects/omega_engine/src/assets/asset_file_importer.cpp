@@ -103,7 +103,7 @@ TextureHandle AssetFileImporter::import_texture(const std::filesystem::path& pat
     try
     {
         if (m_project_assets && m_project_assets->is_open())
-            m_project_assets->persist(AssetId::from(handle), m_models);
+            m_project_assets->persist(AssetId::from(handle));
     }
     catch (...)
     {
@@ -150,7 +150,7 @@ std::vector<MeshHandle> AssetFileImporter::import_meshes(const std::filesystem::
             for (const auto handle : handles)
                 assets.push_back(AssetId::from(handle));
 
-            m_project_assets->persist(assets, m_models);
+            m_project_assets->persist(assets);
         }
     }
     catch (...)
@@ -178,7 +178,7 @@ ModelHandle AssetFileImporter::import_model(const std::filesystem::path& path)
     try
     {
         if (m_project_assets && m_project_assets->is_open())
-            m_project_assets->persist(AssetId::from(handle), m_models);
+            m_project_assets->persist(AssetId::from(handle));
     }
     catch (...)
     {

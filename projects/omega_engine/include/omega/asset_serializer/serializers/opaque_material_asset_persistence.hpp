@@ -1,0 +1,16 @@
+#ifndef OMEGA_OPAQUE_MATERIAL_ASSET_PERSISTENCE_HPP
+#define OMEGA_OPAQUE_MATERIAL_ASSET_PERSISTENCE_HPP
+
+#include <omega/asset_serializer/asset_serialization_registry.hpp>
+#include <omega/material/materials/opaque_material.hpp>
+#include <omega/material/material_handle.hpp>
+
+namespace omega
+{
+
+class GraphicsAssetSystem;
+AssetSerializer<MaterialHandle<OpaqueMaterial>> make_opaque_material_asset_persistence(GraphicsAssetSystem& system);
+
+} // namespace omega
+
+#endif // OMEGA_OPAQUE_MATERIAL_ASSET_PERSISTENCE_HPP

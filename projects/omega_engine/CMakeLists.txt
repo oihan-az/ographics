@@ -51,6 +51,14 @@ target_sources(
 
         src/project/assets/project_asset_registry.cpp
         src/project/assets/project_asset_system.cpp
+        src/asset_serializer/asset_serialization_registry.cpp
+        src/asset_serializer/serializers/graphics_asset_serializer.cpp
+        src/asset_serializer/serializers/mesh_asset_persistence.cpp
+        src/asset_serializer/serializers/texture_asset_persistence.cpp
+        src/asset_serializer/serializers/opaque_material_asset_persistence.cpp
+        src/asset_serializer/serializers/pbr_opaque_material_asset_persistence.cpp
+        src/asset_serializer/serializers/model_asset_persistence.cpp
+        src/asset_serializer/register_asset_serializers.cpp
         src/asset_serializer/serializers/model_serializer.cpp
         src/asset_serializer/serializers/opaque_material_serializer.cpp
         src/asset_serializer/serializers/pbr_opaque_material_serializer.cpp

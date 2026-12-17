@@ -1,4 +1,5 @@
 #include <omega_editor/editor_application.hpp>
+#include <omega/asset_serializer/register_asset_serializers.hpp>
 
 #include <omega_editor/editor.hpp>
 #include <omega_editor/scene/scene_dialog.hpp>
@@ -51,6 +52,7 @@ EditorApplication::EditorApplication()
       m_asset_directory(OMEGA_ASSET_DIR)
 {
     register_scene_templates(m_scene_templates);
+    omega::register_model_asset_serializer(m_engine.asset_serializers(), m_models);
 
     auto& graphics = m_engine.graphics();
     if (ogfx::has_flag(graphics.device().enabled_features(), ogfx::DeviceFeature::NonSolidFill))
@@ -575,7 +577,7 @@ void EditorApplication::initialize_engine()
     m_engine.initialize();
 
     if (const auto* project = m_engine.projects().active_project())
-        m_engine.project_assets().open(project->assets_directory(), m_models);
+        m_engine.project_assets().open(project->assets_directory());
 }
 
 SceneTemplateContext EditorApplication::scene_template_context()
@@ -660,11 +662,10 @@ void EditorApplication::save_scene(std::filesystem::path relative)
             if (const auto* id = assets.registry().find_id(handle); id && !assets.is_pending(handle))
                 return *id;
 
-            return assets.persist(handle, m_models);
+            return assets.persist(handle);
         }};
 
     auto desc = m_scene.capture(context);
-    assets.save(m_models);
     omega::SceneSerializer::save(path, desc);
     m_scene.mark_saved(relative, std::move(desc));
     set_startup_scene(relative);
@@ -887,7 +888,7 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
     Clock::time_point next_assets_check{};
     const auto save_assets = [&]
     {
-        m_engine.project_assets().save(m_models);
+        m_engine.project_assets().save();
         assets_dirty = false;
         next_assets_check = {};
     };

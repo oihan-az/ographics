@@ -144,7 +144,7 @@ LoadedModel deserialize_model(const nlohmann::json& data, const ProjectAssetRegi
     for (const auto& reference : references)
     {
         const auto handle = registry.find_handle(reference.get<PersistentAssetId>());
-        if (!handle || project_asset_type(*handle) == ProjectAssetType::Model)
+        if (!handle || handle->type == typeid(ModelHandle))
             throw std::invalid_argument("Invalid model asset dependency");
         dependencies.insert(*handle);
     }

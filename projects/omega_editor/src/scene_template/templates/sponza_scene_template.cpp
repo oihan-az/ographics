@@ -88,7 +88,7 @@ void SponzaSceneTemplate::instantiate(SceneTemplateContext context)
         m_prepared_model.reset();
 
         if (context.assets.is_open())
-            context.assets.persist(omega::AssetId::from(*m_model), context.models, source_key);
+            context.assets.persist(omega::AssetId::from(*m_model), source_key);
     }
 
     omega::Entity root;

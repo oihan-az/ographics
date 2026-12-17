@@ -1,5 +1,6 @@
 #include <omega/engine/engine.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
+#include <omega/asset_serializer/register_asset_serializers.hpp>
 
 namespace omega
 {
@@ -12,9 +13,10 @@ Engine::Engine(const EngineDesc& desc)
       m_cameras(m_events, m_components, m_hierarchy, m_entities, m_transforms),
       m_platform(desc.window),
       m_graphics(desc.application_name, desc.max_frames_in_flight, m_platform, m_events, m_components, m_performance),
-      m_project_assets(m_graphics.assets())
+      m_project_assets(m_asset_serializers)
 {
     register_component_serializers(m_component_serializers);
+    register_graphics_asset_serializers(m_asset_serializers, m_graphics.assets());
 }
 
 void Engine::initialize()
@@ -172,6 +174,11 @@ GraphicsSystem& Engine::graphics()
 ProjectSystem& Engine::projects()
 {
     return m_projects;
+}
+
+AssetSerializationRegistry& Engine::asset_serializers()
+{
+    return m_asset_serializers;
 }
 
 ProjectAssetSystem& Engine::project_assets()

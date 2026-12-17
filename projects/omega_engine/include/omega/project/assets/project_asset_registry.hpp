@@ -11,26 +11,25 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <typeindex>
 #include <unordered_map>
 
 namespace omega
 {
 
-enum class ProjectAssetType
-{
-    Mesh,
-    Texture,
-    OpaqueMaterial,
-    PbrOpaqueMaterial,
-    Model
-};
-
 using PersistentAssetId = std::string;
+
+// The registered relationship between a durable key and a runtime handle
+struct PersistentAssetType
+{
+    std::string key;
+    std::type_index handle_type = typeid(void);
+};
 
 struct ProjectAssetDesc
 {
     PersistentAssetId id;
-    ProjectAssetType type;
+    std::string type;
     std::string name;
     std::string source_key;
     nlohmann::json data = nlohmann::json::object();
@@ -50,7 +49,7 @@ class ProjectAssetRegistry
     const ProjectAssetDesc* find_source(std::string_view key) const;
 
     void put(ProjectAssetDesc desc);
-    void bind(const PersistentAssetId& id, AssetId handle, uint64_t revision = 0);
+    void bind(const PersistentAssetId& id, AssetId handle, const PersistentAssetType& type, uint64_t revision = 0);
     const PersistentAssetId* find_id(AssetId handle) const;
     std::optional<AssetId> find_handle(const PersistentAssetId& id) const;
     uint64_t revision(const PersistentAssetId& id) const;
@@ -73,8 +72,6 @@ class ProjectAssetRegistry
     std::map<PersistentAssetId, Binding> m_bindings;
     std::unordered_map<AssetId, PersistentAssetId, AssetIdHash> m_ids;
 };
-
-ProjectAssetType project_asset_type(AssetId handle);
 
 template <typename T> T ProjectAssetRegistry::resolve(const PersistentAssetId& id) const
 {

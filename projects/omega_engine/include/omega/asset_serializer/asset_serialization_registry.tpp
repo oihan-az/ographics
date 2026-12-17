@@ -1,0 +1,70 @@
+#ifndef OMEGA_ASSET_SERIALIZATION_REGISTRY_TPP
+#define OMEGA_ASSET_SERIALIZATION_REGISTRY_TPP
+
+namespace omega
+{
+
+template <typename THandle> THandle AssetSerializationRegistry::as_handle(AssetId id)
+{
+    if (id.type != typeid(THandle))
+        throw std::invalid_argument("Incompatible runtime asset handle");
+    return {id.index, id.generation};
+}
+
+template <typename THandle>
+void AssetSerializationRegistry::register_serializer(std::string key, AssetSerializer<THandle> serializer)
+{
+    if (key.empty() || !serializer.inspect || !serializer.rename || !serializer.retain || !serializer.release ||
+        !serializer.dependencies || !serializer.capture || !serializer.restore || !serializer.finalize ||
+        !serializer.reset || !serializer.destroy)
+        throw std::invalid_argument("Incomplete asset serialization entry");
+
+    AssetSerializationEntry entry;
+    entry.handle_type = typeid(THandle);
+    entry.key = std::move(key);
+    entry.allow_unloaded = serializer.allow_unloaded;
+    entry.inspect = [fn = std::move(serializer.inspect)](AssetId id)
+    {
+        return fn(as_handle<THandle>(id));
+    };
+    entry.rename = [fn = std::move(serializer.rename)](AssetId id, std::string name)
+    {
+        return fn(as_handle<THandle>(id), std::move(name));
+    };
+    entry.retain = [fn = std::move(serializer.retain)](AssetId id)
+    {
+        return fn(as_handle<THandle>(id));
+    };
+    entry.release = [fn = std::move(serializer.release)](AssetId id)
+    {
+        fn(as_handle<THandle>(id));
+    };
+    entry.dependencies = std::move(serializer.dependencies);
+    entry.capture = [fn = std::move(serializer.capture)](AssetId id, const ProjectAssetDesc* previous, bool changed,
+                                                         const AssetSerializationContext& context)
+    {
+        return fn(as_handle<THandle>(id), previous, changed, context);
+    };
+    entry.restore =
+        [fn = std::move(serializer.restore)](const ProjectAssetDesc& desc, const ProjectAssetRegistry& registry)
+    {
+        return AssetId::from(fn(desc, registry));
+    };
+    entry.finalize = [fn = std::move(serializer.finalize)](AssetId id, const ProjectAssetDesc& desc)
+    {
+        fn(as_handle<THandle>(id), desc);
+    };
+    entry.reset = [fn = std::move(serializer.reset)](AssetId id)
+    {
+        fn(as_handle<THandle>(id));
+    };
+    entry.destroy = [fn = std::move(serializer.destroy)](AssetId id)
+    {
+        fn(as_handle<THandle>(id));
+    };
+    add(std::move(entry));
+}
+
+} // namespace omega
+
+#endif // OMEGA_ASSET_SERIALIZATION_REGISTRY_TPP
