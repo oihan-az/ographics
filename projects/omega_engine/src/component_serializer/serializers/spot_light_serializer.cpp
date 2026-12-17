@@ -1,0 +1,27 @@
+#include <omega/component_serializer/serializers/spot_light_serializer.hpp>
+#include <omega/lighting/spot_light.hpp>
+#include <omega/serialization/json_math.hpp>
+
+namespace omega
+{
+
+nlohmann::json serialize_spot_light(const SpotLight& value)
+{
+    return nlohmann::json{
+        {"color", vector3_to_json(value.color)}, {"intensity", value.intensity},     {"range", value.range},
+        {"inner_angle", value.inner_angle},      {"outer_angle", value.outer_angle},
+    };
+}
+
+SpotLight deserialize_spot_light(const nlohmann::json& data)
+{
+    return SpotLight{
+        .color = vector3_from_json(data.at("color")),
+        .intensity = json_float(data.at("intensity")),
+        .range = json_float(data.at("range")),
+        .inner_angle = json_float(data.at("inner_angle")),
+        .outer_angle = json_float(data.at("outer_angle")),
+    };
+}
+
+} // namespace omega

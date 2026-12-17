@@ -1,0 +1,48 @@
+#ifndef OMEGA_COMPONENT_SERIALIZATION_REGISTRY_HPP
+#define OMEGA_COMPONENT_SERIALIZATION_REGISTRY_HPP
+
+#include <omega/core/component/component_system.hpp>
+
+#include <nlohmann/json.hpp>
+
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <typeindex>
+#include <utility>
+
+namespace omega
+{
+
+// Register stable names and versions, never C++ RTTI names, as serialized keys
+class ComponentSerializationRegistry
+{
+  public:
+    template <typename T>
+    void register_component(std::string name, uint32_t version, std::function<nlohmann::json(const T&)> serialize,
+                            std::function<T(const nlohmann::json&)> deserialize);
+
+  private:
+    friend class SceneSerializer;
+
+    using ApplyComponent = std::function<bool(ComponentSystem&, Entity)>;
+
+    struct Entry
+    {
+        std::type_index type;
+        uint32_t version;
+        std::function<nlohmann::json(const ComponentSystem&, Entity)> serialize;
+        std::function<ApplyComponent(const nlohmann::json&)> prepare;
+        std::function<void(ComponentSystem&)> register_storage;
+    };
+
+    std::map<std::string, Entry> m_entries;
+};
+
+} // namespace omega
+
+#include "component_serialization_registry.tpp"
+
+#endif // OMEGA_COMPONENT_SERIALIZATION_REGISTRY_HPP

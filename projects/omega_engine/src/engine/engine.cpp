@@ -1,4 +1,5 @@
 #include <omega/engine/engine.hpp>
+#include <omega/component_serializer/register_component_serializers.hpp>
 
 namespace omega
 {
@@ -12,6 +13,7 @@ Engine::Engine(const EngineDesc& desc)
       m_platform(desc.window),
       m_graphics(desc.application_name, desc.max_frames_in_flight, m_platform, m_events, m_components, m_performance)
 {
+    register_component_serializers(m_component_serializers);
 }
 
 void Engine::initialize()
@@ -139,6 +141,11 @@ HierarchySystem& Engine::hierarchy()
 ComponentSystem& Engine::components()
 {
     return m_components;
+}
+
+ComponentSerializationRegistry& Engine::component_serializers()
+{
+    return m_component_serializers;
 }
 
 TransformSystem& Engine::transforms()

@@ -1,0 +1,20 @@
+#include <omega/component_serializer/serializers/point_light_serializer.hpp>
+#include <omega/lighting/point_light.hpp>
+#include <omega/serialization/json_math.hpp>
+
+namespace omega
+{
+
+nlohmann::json serialize_point_light(const PointLight& value)
+{
+    return nlohmann::json{
+        {"color", vector3_to_json(value.color)}, {"intensity", value.intensity}, {"range", value.range}};
+}
+
+PointLight deserialize_point_light(const nlohmann::json& data)
+{
+    return PointLight{vector3_from_json(data.at("color")), json_float(data.at("intensity")),
+                      json_float(data.at("range"))};
+}
+
+} // namespace omega

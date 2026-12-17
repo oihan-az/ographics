@@ -41,6 +41,11 @@ std::unordered_map<std::type_index, std::unique_ptr<IComponentStorage>>& Compone
     return m_storages;
 }
 
+const std::unordered_map<std::type_index, std::unique_ptr<IComponentStorage>>& ComponentSystem::storages() const
+{
+    return m_storages;
+}
+
 const ComponentDependencyGraph& ComponentSystem::dependency_graph() const
 {
     return m_dependency_graph;

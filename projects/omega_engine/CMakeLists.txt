@@ -46,6 +46,23 @@ target_sources(
         src/project/project_system.cpp
         src/project/project_validation.cpp
 
+        src/scene/scene.cpp
+        src/scene/scene_serializer.cpp
+
+        src/component_serializer/register_component_serializers.cpp
+        src/component_serializer/serializers/atmosphere_serializer.cpp
+        src/component_serializer/serializers/directional_light_serializer.cpp
+        src/component_serializer/serializers/directional_shadow_serializer.cpp
+        src/component_serializer/serializers/name_serializer.cpp
+        src/component_serializer/serializers/orthogonal_camera_serializer.cpp
+        src/component_serializer/serializers/perspective_camera_serializer.cpp
+        src/component_serializer/serializers/point_light_serializer.cpp
+        src/component_serializer/serializers/point_shadow_serializer.cpp
+        src/component_serializer/serializers/shadow_settings_serializer.cpp
+        src/component_serializer/serializers/spot_light_serializer.cpp
+        src/component_serializer/serializers/spot_shadow_serializer.cpp
+        src/component_serializer/serializers/transform_serializer.cpp
+
         src/platform/platform_system.cpp
 
         src/transform/matrix_transform.cpp
@@ -130,10 +147,10 @@ target_link_libraries(
         orendergraph::orendergraph
         orenderer::orenderer
         omega_engine_core::omega_engine_core
+        nlohmann_json::nlohmann_json
 
     PRIVATE
         assimp::assimp
-        nlohmann_json::nlohmann_json
         Threads::Threads
 )
 

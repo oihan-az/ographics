@@ -1,0 +1,35 @@
+#ifndef OMEGA_SCENE_SERIALIZER_HPP
+#define OMEGA_SCENE_SERIALIZER_HPP
+
+#include <omega/scene/scene.hpp>
+#include <omega/scene/scene_desc.hpp>
+
+#include <filesystem>
+
+namespace omega
+{
+
+class ComponentSerializationRegistry;
+class ComponentSystem;
+class EntitySystem;
+class HierarchySystem;
+
+class SceneSerializer
+{
+  public:
+    static SceneDesc load(const std::filesystem::path& path);
+    static void save(const std::filesystem::path& path, const SceneDesc& scene);
+
+    // Capture only the explicitly tracked entities, after committed ECS updates
+    static SceneDesc capture(const Scene& scene, const EntitySystem& entities, const ComponentSystem& components,
+                             const HierarchySystem& hierarchy, const ComponentSerializationRegistry& registry);
+
+    // Queue creation through the normal ECS APIs; the caller advances the engine normally
+    // Existing entities are not modified, and all component payloads are decoded before creation
+    static Scene instantiate(const SceneDesc& scene, EntitySystem& entities, ComponentSystem& components,
+                             HierarchySystem& hierarchy, const ComponentSerializationRegistry& registry);
+};
+
+} // namespace omega
+
+#endif // OMEGA_SCENE_SERIALIZER_HPP

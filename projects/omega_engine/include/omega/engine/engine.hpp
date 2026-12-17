@@ -13,6 +13,7 @@
 #include <omega/platform/platform_system.hpp>
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/project/project_system.hpp>
+#include <omega/component_serializer/component_serialization_registry.hpp>
 
 #include <cstdint>
 
@@ -46,6 +47,7 @@ class Engine
     EntitySystem& entities();
     HierarchySystem& hierarchy();
     ComponentSystem& components();
+    ComponentSerializationRegistry& component_serializers();
     TransformSystem& transforms();
     CameraSystem& cameras();
     PlatformSystem& platform();
@@ -58,6 +60,7 @@ class Engine
     EntitySystem m_entities;
     HierarchySystem m_hierarchy;
     ComponentSystem m_components;
+    ComponentSerializationRegistry m_component_serializers;
     TransformSystem m_transforms;
     CameraSystem m_cameras;
     PlatformSystem m_platform;

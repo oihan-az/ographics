@@ -23,6 +23,7 @@ class ComponentSystem
     void update();
 
     std::unordered_map<std::type_index, std::unique_ptr<IComponentStorage>>& storages();
+    const std::unordered_map<std::type_index, std::unique_ptr<IComponentStorage>>& storages() const;
     const ComponentDependencyGraph& dependency_graph() const;
 
     template <typename T> ComponentStorage<T>& get_storage();
