@@ -6,6 +6,10 @@
 #include <omega_editor/icons/icons.hpp>
 
 #include <imgui_stdlib.h>
+#include <omega_editor/widgets/icon_menu.hpp>
+#include <omega_editor/widgets/primary_button.hpp>
+#include <exception>
+#include <utility>
 
 #include <string_view>
 #include <algorithm>
@@ -283,6 +287,8 @@ std::optional<AssetBrowserKey> AssetBrowser::render(const std::vector<AssetBrows
 {
     ImGui::PushID(this);
 
+    render_rename();
+
     const bool has_visible_assets =
         std::any_of(items.begin(), items.end(), [this](const AssetBrowserItem& item) { return is_visible(item); });
     if (!has_visible_assets)
@@ -389,6 +395,7 @@ void AssetBrowser::render_list(const std::vector<AssetBrowserItem>& items, std::
 
             if (ImGui::IsItemHovered())
                 render_asset_tooltip(item, columns);
+            render_context(item, selection);
         }
 
         for (int i = 0; i < column_count - 1; ++i)
@@ -529,10 +536,96 @@ void AssetBrowser::render_grid(const std::vector<AssetBrowserItem>& items, std::
                 render_asset_tooltip(item, columns);
         }
 
+        render_context(item, selection);
         pop_asset_id();
     }
 
     ImGui::EndChild();
+}
+
+void AssetBrowser::set_actions(CanEdit can_edit, Rename rename, Duplicate duplicate)
+{
+    m_can_edit = std::move(can_edit);
+    m_rename = std::move(rename);
+    m_duplicate = std::move(duplicate);
+}
+
+void AssetBrowser::render_context(const AssetBrowserItem& item, std::optional<AssetBrowserKey>& selection)
+{
+    if (!m_can_edit || !m_can_edit(item.key))
+        return;
+    if (ImGui::BeginPopupContextItem("AssetActions"))
+    {
+        if (icon_menu_item("Rename...", icons::draw_rename))
+        {
+            m_rename_key = item.key;
+            m_rename_name = item.name;
+            m_action_error.clear();
+        }
+        if (m_duplicate && icon_menu_item("Duplicate", icons::draw_copy))
+        {
+            try
+            {
+                selection = m_duplicate(item.key);
+                m_search_query.clear();
+            }
+            catch (const std::exception& error)
+            {
+                m_action_error = error.what();
+            }
+        }
+        ImGui::EndPopup();
+    }
+}
+
+void AssetBrowser::render_rename()
+{
+    if (m_rename_key && !ImGui::IsPopupOpen("Rename Asset"))
+        ImGui::OpenPopup("Rename Asset");
+    if (ImGui::BeginPopupModal("Rename Asset", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::SetNextItemWidth(320.0f);
+        if (ImGui::IsWindowAppearing())
+            ImGui::SetKeyboardFocusHere();
+        const bool enter = ImGui::InputText("##Name", &m_rename_name,
+                                            ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+        if (!m_action_error.empty())
+            ImGui::TextWrapped("%s", m_action_error.c_str());
+        if (primary_button("Rename", ImVec2(100, 0)) || enter)
+        {
+            try
+            {
+                m_rename(*m_rename_key, m_rename_name);
+                m_rename_key.reset();
+                m_action_error.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            catch (const std::exception& error)
+            {
+                m_action_error = error.what();
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", ImVec2(100, 0)))
+        {
+            m_rename_key.reset();
+            m_action_error.clear();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    if (!m_rename_key && !m_action_error.empty())
+        ImGui::OpenPopup("Asset Operation Failed");
+    if (ImGui::BeginPopupModal("Asset Operation Failed", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::TextWrapped("%s", m_action_error.c_str());
+        if (ImGui::Button("OK"))
+        {
+            m_action_error.clear();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
 }
 
 void AssetBrowser::clear_search()

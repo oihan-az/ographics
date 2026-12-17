@@ -4,6 +4,7 @@
 #include <omega/core/entity/entity.hpp>
 
 #include <omega_editor/selection/selection.hpp>
+#include <omega_editor/asset_authoring/asset_authoring_registry.hpp>
 
 #include <omega_editor/layout/main_menu_bar.hpp>
 #include <omega_editor/layout/camera_viewport.hpp>
@@ -118,6 +119,7 @@ class Editor
   private:
     omega::Engine& m_engine;
     omega::ModelSystem& m_models;
+    AssetAuthoringRegistry m_asset_authoring{m_engine};
 
     EditorPipeline* m_pipeline = nullptr;
     std::string m_active_scene_pipeline;

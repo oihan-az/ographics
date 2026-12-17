@@ -3,6 +3,7 @@
 
 #include <omega/model/model_handle.hpp>
 
+#include <utility>
 #include <omega_editor/layout/panel_content.hpp>
 #include <omega_editor/selection/selection.hpp>
 #include <omega_editor/widgets/asset_browser.hpp>
@@ -30,6 +31,11 @@ class ModelAssetsPanel : public PanelContent
     const char* title() const override;
 
     void render() override;
+    void set_asset_actions(widgets::AssetBrowser::CanEdit can_edit, widgets::AssetBrowser::Rename rename,
+                           widgets::AssetBrowser::Duplicate duplicate = {})
+    {
+        m_browser.set_actions(std::move(can_edit), std::move(rename), std::move(duplicate));
+    }
 
     void set_thumbnail_cache(RenderedThumbnailCache& cache);
 

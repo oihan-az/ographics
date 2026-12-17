@@ -34,6 +34,7 @@ struct ProjectAssetDesc
     std::string name;
     std::string source_key;
     nlohmann::json data = nlohmann::json::object();
+    bool pending = false; // Session-only identity, not yet published to disk
 };
 
 // The registry records project identity separately from session handles

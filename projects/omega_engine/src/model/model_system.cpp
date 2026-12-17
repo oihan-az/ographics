@@ -274,6 +274,14 @@ bool ModelSystem::has(ModelHandle model) const
     return is_valid(model);
 }
 
+bool ModelSystem::rename(ModelHandle model, std::string name)
+{
+    if (!is_valid(model) || name.empty())
+        return false;
+    m_models[model.index].model.name = std::move(name);
+    return true;
+}
+
 const LoadedModel* ModelSystem::get(ModelHandle model) const
 {
     if (!is_valid(model))

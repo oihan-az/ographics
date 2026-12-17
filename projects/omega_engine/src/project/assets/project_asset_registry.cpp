@@ -123,6 +123,8 @@ void ProjectAssetRegistry::save() const
     Json assets = Json::array();
     for (const auto& [id, desc] : m_entries)
     {
+        if (desc.pending)
+            continue;
         assets.push_back({
             {"id", id},
             {"type", type_key(desc.type)},

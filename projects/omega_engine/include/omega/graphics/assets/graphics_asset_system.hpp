@@ -76,11 +76,19 @@ class GraphicsAssetSystem
     MeshHandle create(MeshMetadata metadata, AssetSource<MeshAsset> source, AssetOptions = {});
     TextureHandle create(TextureMetadata metadata, AssetSource<TextureAsset> source, AssetOptions = {});
     template <typename T> MaterialHandle<T> create(T material, AssetOptions = {});
+    template <typename T> MaterialHandle<T> duplicate(MaterialHandle<T> handle, AssetOptions options)
+    {
+        const auto* value = get(handle);
+        if (!value)
+            throw std::invalid_argument("Invalid material handle");
+        return create(T(*value), std::move(options));
+    }
 
     bool destroy(AssetId id);
     bool retain(AssetId id, AssetReferenceKind kind = AssetReferenceKind::External);
     bool release(AssetId id, AssetReferenceKind kind = AssetReferenceKind::External);
     bool set_policy(AssetId, ResidencyPolicy);
+    bool rename(AssetId id, std::string name);
     bool retry(AssetId);
     template <typename THandle> bool destroy(THandle h) { return destroy(AssetId::from(h)); }
     template <typename THandle> bool retain(THandle h, AssetReferenceKind kind = AssetReferenceKind::External)

@@ -12,6 +12,10 @@
 #include <omega_editor/widgets/asset_toolbar.hpp>
 
 #include <imgui.h>
+#include <omega_editor/widgets/icon_button.hpp>
+#include <omega_editor/widgets/icon_menu.hpp>
+#include <exception>
+#include <algorithm>
 
 #include <variant>
 
@@ -95,6 +99,40 @@ void MaterialAssetsPanel::render()
     }
 
     m_browser.render_toolbar();
+    if (!m_create.empty())
+    {
+        widgets::asset_toolbar_same_line(ImGui::GetFrameHeight());
+        if (widgets::icon_button("##CreateMaterial", icons::draw_plus, "Create material"))
+            ImGui::OpenPopup("CreateMaterial");
+        if (ImGui::BeginPopup("CreateMaterial"))
+        {
+            for (const auto& [name, create] : m_create)
+                if (widgets::icon_menu_item(name.c_str(), icons::draw_plus))
+                {
+                    try
+                    {
+                        select(create());
+                    }
+                    catch (const std::exception& error)
+                    {
+                        m_create_error = error.what();
+                    }
+                }
+            ImGui::EndPopup();
+        }
+        if (!m_create_error.empty())
+            ImGui::OpenPopup("Material Creation Failed");
+        if (ImGui::BeginPopupModal("Material Creation Failed", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::TextWrapped("%s", m_create_error.c_str());
+            if (ImGui::Button("OK"))
+            {
+                m_create_error.clear();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+    }
 
     widgets::asset_toolbar_same_line(widgets::asset_filter_width);
 
@@ -118,7 +156,12 @@ void MaterialAssetsPanel::render()
         [this](const widgets::AssetBrowserKey& key) { m_editors.begin_drag(key); });
 
     if (result && result != selection)
-        m_selection.set(MaterialSelection{*result});
+    {
+        if (std::none_of(items.begin(), items.end(), [&](const auto& item) { return item.key == *result; }))
+            select(*result);
+        else
+            m_selection.set(MaterialSelection{*result});
+    }
 
     ImGui::PopID();
 }

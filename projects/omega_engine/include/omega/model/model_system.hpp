@@ -68,6 +68,7 @@ class ModelSystem
     ModelHandle register_model(LoadedModel model);
 
     bool unload(ModelHandle model);
+    bool rename(ModelHandle model, std::string name);
 
     bool is_valid(ModelHandle model) const;
     bool has(ModelHandle model) const;

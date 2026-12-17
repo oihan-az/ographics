@@ -4,6 +4,7 @@
 #include <omega/project/assets/project_asset_registry.hpp>
 
 #include <span>
+#include <unordered_set>
 
 namespace omega
 {
@@ -29,6 +30,11 @@ class ProjectAssetSystem
     PersistentAssetId persist(AssetId handle, ModelSystem& models, std::string source_key = {});
     void persist(std::span<const AssetId> handles, ModelSystem& models);
 
+    // Authoring operations retain session identities without writing to disk
+    void register_assets(std::span<const AssetId> handles);
+    void rename(AssetId handle, std::string name, ModelSystem& models);
+    bool is_pending(AssetId handle) const;
+
     // Explicitly flush edits to previously registered assets
     void save(ModelSystem& models);
     bool has_changes() const;
@@ -36,6 +42,7 @@ class ProjectAssetSystem
   private:
     void persist_assets(std::span<const AssetId> handles, ModelSystem& models, const std::string& source_key);
 
+    std::unordered_set<AssetId, AssetIdHash> m_renamed_models;
     GraphicsAssetSystem& m_assets;
     ProjectAssetRegistry m_registry;
 };

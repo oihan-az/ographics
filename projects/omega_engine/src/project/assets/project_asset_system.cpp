@@ -1,8 +1,7 @@
 #include <omega/project/assets/project_asset_system.hpp>
 
 #include <omega/asset_serializer/serializers/model_serializer.hpp>
-#include <omega/asset_serializer/serializers/opaque_material_serializer.hpp>
-#include <omega/asset_serializer/serializers/pbr_opaque_material_serializer.hpp>
+#include <omega/project/assets/material_asset_serializers.hpp>
 #include <omega/core/uuid.hpp>
 #include <omega/graphics/assets/graphics_asset_system.hpp>
 #include <omega/graphics/assets/loading/processed_asset_store.hpp>
@@ -93,8 +92,11 @@ void ProjectAssetSystem::open(const std::filesystem::path& directory, ModelSyste
 
     try
     {
-        for (const auto type : {ProjectAssetType::Mesh, ProjectAssetType::Texture, ProjectAssetType::OpaqueMaterial,
-                                ProjectAssetType::PbrOpaqueMaterial, ProjectAssetType::Model})
+        auto types = std::vector{ProjectAssetType::Mesh, ProjectAssetType::Texture};
+        for (const auto& [type, serializer] : material_asset_serializers())
+            types.push_back(type);
+        types.push_back(ProjectAssetType::Model);
+        for (const auto type : types)
         {
             for (const auto& [id, desc] : candidate.entries())
             {
@@ -133,15 +135,9 @@ void ProjectAssetSystem::open(const std::filesystem::path& directory, ModelSyste
                         AssetId::from(m_assets.create(std::move(texture.metadata), std::move(texture.source), options));
                     break;
                 }
-                case ProjectAssetType::OpaqueMaterial:
-                    handle = AssetId::from(m_assets.create(deserialize_opaque_material(desc.data, candidate), options));
-                    break;
-                case ProjectAssetType::PbrOpaqueMaterial:
-                    handle =
-                        AssetId::from(m_assets.create(deserialize_pbr_opaque_material(desc.data, candidate), options));
-                    break;
                 default:
-                    throw std::logic_error("Unsupported project asset type");
+                    handle = material_asset_serializers().at(type).restore(m_assets, desc.data, candidate, options);
+                    break;
                 }
 
                 created.push_back(handle);
@@ -188,6 +184,71 @@ void ProjectAssetSystem::persist(std::span<const AssetId> handles, ModelSystem& 
     persist_assets(handles, models, {});
 }
 
+bool ProjectAssetSystem::is_pending(AssetId handle) const
+{
+    const auto* id = m_registry.find_id(handle);
+    return id && m_registry.find(*id)->pending;
+}
+
+void ProjectAssetSystem::register_assets(std::span<const AssetId> handles)
+{
+    if (!is_open())
+        throw std::logic_error("No active project asset registry");
+    ProjectAssetRegistry candidate = m_registry;
+    std::vector<AssetId> retained;
+    retained.reserve(handles.size());
+    try
+    {
+        for (const auto handle : handles)
+        {
+            if (candidate.find_id(handle))
+                continue;
+            const auto* info = m_assets.inspect(handle);
+            if (!info)
+                throw std::invalid_argument("Invalid graphics asset");
+            const auto id = generate_uuid();
+            if (candidate.find(id))
+                throw std::runtime_error("Asset UUID collision");
+            candidate.put({.id = id,
+                           .type = project_asset_type(handle),
+                           .name = info->options.name,
+                           .data = nlohmann::json::object(),
+                           .pending = true});
+            candidate.bind(id, handle);
+            if (!m_assets.retain(handle))
+                throw std::runtime_error("Could not retain project asset");
+            retained.push_back(handle);
+        }
+        m_registry = std::move(candidate);
+    }
+    catch (...)
+    {
+        for (const auto handle : retained)
+            m_assets.release(handle);
+        throw;
+    }
+}
+
+void ProjectAssetSystem::rename(AssetId handle, std::string name, ModelSystem& models)
+{
+    if (!m_registry.find_id(handle) || name.find_first_not_of(" \t\r\n") == std::string::npos)
+        throw std::invalid_argument("A project asset requires a non-empty name");
+    if (handle.type == typeid(ModelHandle))
+    {
+        const auto model = as_handle<ModelHandle>(handle);
+        const auto* current = models.get(model);
+        if (!current)
+            throw std::invalid_argument("Invalid model");
+        if (current->name == name)
+            return;
+        m_renamed_models.insert(handle);
+        if (!models.rename(model, std::move(name)))
+            throw std::runtime_error("Could not rename model");
+    }
+    else if (!m_assets.rename(handle, std::move(name)))
+        throw std::invalid_argument("Invalid graphics asset");
+}
+
 void ProjectAssetSystem::save(ModelSystem& models)
 {
     std::vector<AssetId> handles;
@@ -206,8 +267,12 @@ void ProjectAssetSystem::save(ModelSystem& models)
 
 bool ProjectAssetSystem::has_changes() const
 {
+    if (!m_renamed_models.empty())
+        return true;
     for (const auto& [id, desc] : m_registry.entries())
     {
+        if (desc.pending)
+            return true;
         if (desc.type == ProjectAssetType::Model)
             continue;
 
@@ -292,24 +357,9 @@ void ProjectAssetSystem::persist_assets(std::span<const AssetId> handles, ModelS
                     desc.data = {{"blob", blob}};
                 }
                 break;
-            case ProjectAssetType::OpaqueMaterial:
-            {
-                const auto* material = m_assets.get(as_handle<MaterialHandle<OpaqueMaterial>>(handle));
-                if (!material)
-                    throw std::invalid_argument("Invalid opaque material");
-                desc.data = serialize_opaque_material(*material, write);
-                break;
-            }
-            case ProjectAssetType::PbrOpaqueMaterial:
-            {
-                const auto* material = m_assets.get(as_handle<MaterialHandle<PbrOpaqueMaterial>>(handle));
-                if (!material)
-                    throw std::invalid_argument("Invalid PBR material");
-                desc.data = serialize_pbr_opaque_material(*material, write);
-                break;
-            }
             default:
-                throw std::logic_error("Unsupported project asset type");
+                desc.data = material_asset_serializers().at(type).capture(m_assets, handle, write);
+                break;
             }
             desc.data["policy"] = policy_key(info->options.policy);
 
@@ -324,6 +374,7 @@ void ProjectAssetSystem::persist_assets(std::span<const AssetId> handles, ModelS
             }
         }
 
+        desc.pending = false;
         candidate.put(std::move(desc));
         candidate.bind(id, handle, revision);
         active.erase(handle);
@@ -339,6 +390,8 @@ void ProjectAssetSystem::persist_assets(std::span<const AssetId> handles, ModelS
         // Publish the manifest only after every referenced blob was written
         candidate.save();
         m_registry = std::move(candidate);
+        for (const auto handle : complete)
+            m_renamed_models.erase(handle);
     }
     catch (...)
     {

@@ -276,6 +276,15 @@ bool GraphicsAssetSystem::set_policy(AssetId id, ResidencyPolicy policy)
     return true;
 }
 
+bool GraphicsAssetSystem::rename(AssetId id, std::string name)
+{
+    auto* record = find(id);
+    if (!record || name.empty())
+        return false;
+    record->info.options.name = std::move(name);
+    return true;
+}
+
 bool GraphicsAssetSystem::retry(AssetId id)
 {
     auto* r = find(id);

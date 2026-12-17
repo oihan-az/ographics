@@ -657,7 +657,7 @@ void EditorApplication::save_scene(std::filesystem::path relative)
         .assets = &assets.registry(),
         .write_asset = [&](omega::AssetId handle) -> omega::PersistentAssetId
         {
-            if (const auto* id = assets.registry().find_id(handle))
+            if (const auto* id = assets.registry().find_id(handle); id && !assets.is_pending(handle))
                 return *id;
 
             return assets.persist(handle, m_models);

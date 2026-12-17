@@ -1,4 +1,5 @@
 #include <omega_editor/editor.hpp>
+#include <omega_editor/asset_authoring/register_asset_authoring.hpp>
 
 #include <omega_editor/component_editor/register_component_editors.hpp>
 #include <omega_editor/render_feature_editor/register_render_feature_editors.hpp>
@@ -83,6 +84,39 @@ void Editor::initialize()
     m_assets_panel.add_content(m_texture_assets_content);
     m_assets_panel.add_content(m_material_assets_content);
     m_assets_panel.add_content(m_model_assets_content);
+
+    register_asset_authoring(m_asset_authoring, m_engine);
+    // Project asset authoring; internal renderer assets remain read-only here
+    const auto asset_id = [](const widgets::AssetBrowserKey& key)
+    {
+        return omega::AssetId{key.type, key.index, key.generation};
+    };
+    const auto can_edit = [this, asset_id](const widgets::AssetBrowserKey& key)
+    {
+        return m_engine.project_assets().registry().find_id(asset_id(key)) != nullptr;
+    };
+    const auto rename = [this, asset_id](const widgets::AssetBrowserKey& key, std::string name)
+    {
+        m_engine.project_assets().rename(asset_id(key), std::move(name), m_models);
+    };
+    m_mesh_assets_content.set_asset_actions(can_edit, rename);
+    m_texture_assets_content.set_asset_actions(can_edit, rename);
+    m_model_assets_content.set_asset_actions(can_edit, rename);
+    m_material_assets_content.set_asset_actions(can_edit, rename,
+                                                [this, asset_id](const widgets::AssetBrowserKey& key)
+                                                {
+                                                    const auto id = m_asset_authoring.duplicate(asset_id(key));
+                                                    return widgets::AssetBrowserKey{id.type, id.index, id.generation};
+                                                });
+    for (const auto& [type, entry] : m_asset_authoring.entries())
+        if (entry.create)
+            m_material_assets_content.add_create_action(entry.name,
+                                                        [create = entry.create]
+                                                        {
+                                                            const auto id = create();
+                                                            return widgets::AssetBrowserKey{id.type, id.index,
+                                                                                            id.generation};
+                                                        });
 
     // Thumbnail providers
     const auto mesh_thumbnail = [this](omega::MeshHandle handle)
