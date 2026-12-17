@@ -1226,8 +1226,12 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
             ImGuizmo::BeginFrame();
 
             const auto scene_name = m_scene.path() ? omega::path_to_utf8(m_scene.path()->stem()) : "Untitled";
-            m_editor->render(m_recent_projects, scene_name,
-                             switcher.has_value() || scene_dialog.active() || transition.has_value() || exiting);
+            const bool input_blocked =
+                switcher.has_value() || scene_dialog.active() || transition.has_value() || exiting;
+            if (!input_blocked)
+                m_scene.refresh_dirty_state({.assets = &m_engine.project_assets().registry()});
+
+            m_editor->render(m_recent_projects, scene_name, m_scene.is_dirty(), input_blocked);
 
             if (scene_dialog.active())
                 dialog_result = scene_dialog.render();

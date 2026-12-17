@@ -2,6 +2,7 @@
 
 #include <omega/core/entity/entity_system.hpp>
 
+#include <exception>
 #include <utility>
 #include <vector>
 
@@ -58,10 +59,35 @@ omega::SceneDesc SceneDocument::capture(const omega::ComponentSerializationConte
 
 bool SceneDocument::has_changes(const omega::ComponentSerializationContext& context)
 {
-    if (!m_saved)
-        return true;
+    m_dirty = true;
+    if (m_saved)
+        m_dirty = capture(context) != *m_saved;
 
-    return capture(context) != *m_saved;
+    return m_dirty;
+}
+
+void SceneDocument::refresh_dirty_state(const omega::ComponentSerializationContext& context)
+{
+    const auto now = std::chrono::steady_clock::now();
+    if (now < m_next_dirty_check)
+        return;
+
+    try
+    {
+        has_changes(context);
+    }
+    catch (const std::exception&)
+    {
+        // Unserializable scene data must not appear saved
+        m_dirty = true;
+    }
+
+    m_next_dirty_check = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+}
+
+bool SceneDocument::is_dirty() const
+{
+    return m_dirty;
 }
 
 void SceneDocument::replace(const omega::SceneDesc& desc, const omega::ComponentSerializationContext& context)
@@ -77,12 +103,16 @@ void SceneDocument::replace(const omega::SceneDesc& desc, const omega::Component
     m_scene = std::move(replacement);
     m_path.reset();
     m_saved.reset();
+    m_dirty = true;
+    m_next_dirty_check = {};
 }
 
 void SceneDocument::mark_saved(std::filesystem::path path, omega::SceneDesc saved)
 {
     m_path = std::move(path);
     m_saved = std::move(saved);
+    m_dirty = false;
+    m_next_dirty_check = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
 }
 
 } // namespace omega_editor

@@ -3,6 +3,7 @@
 
 #include <omega/scene/scene_serializer.hpp>
 
+#include <chrono>
 #include <filesystem>
 #include <optional>
 #include <unordered_set>
@@ -26,6 +27,8 @@ class SceneDocument
 
     omega::SceneDesc capture(const omega::ComponentSerializationContext& context);
     bool has_changes(const omega::ComponentSerializationContext& context);
+    void refresh_dirty_state(const omega::ComponentSerializationContext& context);
+    bool is_dirty() const;
 
     // All operations use committed world state; the caller advances ECS normally
     // A replacement is decoded and queued before the old scene is destroyed
@@ -42,6 +45,8 @@ class SceneDocument
     std::unordered_set<omega::Entity, omega::EntityHash> m_excluded;
     std::optional<std::filesystem::path> m_path;
     std::optional<omega::SceneDesc> m_saved;
+    bool m_dirty = true;
+    std::chrono::steady_clock::time_point m_next_dirty_check{};
 };
 
 } // namespace omega_editor

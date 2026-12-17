@@ -175,6 +175,12 @@ const char* HierarchyPanel::title() const
     return "Hierarchy";
 }
 
+void HierarchyPanel::set_scene_state(std::string_view name, bool dirty)
+{
+    m_scene_name = name;
+    m_scene_dirty = dirty;
+}
+
 void HierarchyPanel::render_toolbar()
 {
     const float button_size = ImGui::GetFrameHeight();
@@ -183,7 +189,50 @@ void HierarchyPanel::render_toolbar()
         const fonts::ScopedFont font(fonts::medium());
 
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("Entities");
+        const auto& style = ImGui::GetStyle();
+        const float dot_size = ImGui::GetTextLineHeight();
+        const float status_width = dot_size * 0.65f + style.ItemInnerSpacing.x + ImGui::CalcTextSize("Unsaved").x;
+        const float reserved =
+            button_size + style.ItemSpacing.x + (m_scene_dirty ? status_width + style.ItemInnerSpacing.x : 0.0f);
+        const float max_width = std::max(0.0f, ImGui::GetContentRegionAvail().x - reserved);
+        std::string label = m_scene_name;
+        const bool truncated = ImGui::CalcTextSize(label.c_str()).x > max_width;
+        if (truncated)
+        {
+            const float ellipsis_width = ImGui::CalcTextSize("...").x;
+            while (!label.empty() && ImGui::CalcTextSize(label.c_str()).x + ellipsis_width > max_width)
+            {
+                size_t end = label.size() - 1;
+                while (end > 0 && (static_cast<unsigned char>(label[end]) & 0xC0u) == 0x80u)
+                    --end;
+                label.resize(end);
+            }
+            if (ellipsis_width <= max_width)
+                label += "...";
+        }
+        ImGui::TextUnformatted(label.c_str());
+        if (truncated)
+            ImGui::SetItemTooltip("%s", m_scene_name.c_str());
+
+        if (m_scene_dirty)
+        {
+            ImGui::SameLine(0.0f, style.ItemInnerSpacing.x);
+            const ImU32 color = ImGui::GetColorU32(ImVec4(0.95f, 0.67f, 0.25f, 1.0f));
+            const float dot_width = dot_size * 0.65f;
+            const ImVec2 text_size = ImGui::CalcTextSize("Unsaved");
+            ImGui::Dummy(ImVec2(status_width, button_size));
+            if (ImGui::IsItemVisible())
+            {
+                const ImVec2 min = ImGui::GetItemRectMin();
+                const ImVec2 max = ImGui::GetItemRectMax();
+                const float center_y = (min.y + max.y) * 0.5f;
+                ImDrawList* draw = ImGui::GetWindowDrawList();
+                draw->AddCircleFilled(ImVec2(min.x + dot_width * 0.5f, center_y), dot_size * 0.20f, color);
+                draw->AddText(ImVec2(min.x + dot_width + style.ItemInnerSpacing.x, center_y - text_size.y * 0.5f),
+                              color, "Unsaved");
+            }
+            ImGui::SetItemTooltip("Unsaved changes - Ctrl+S to save");
+        }
     }
 
     ImGui::SameLine();

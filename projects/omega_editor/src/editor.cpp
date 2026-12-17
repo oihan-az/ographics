@@ -258,8 +258,10 @@ void Editor::validate_selection()
     }
 }
 
-void Editor::render(const RecentProjects& recent_projects, std::string_view scene_name, bool input_blocked)
+void Editor::render(const RecentProjects& recent_projects, std::string_view scene_name, bool scene_dirty,
+                    bool input_blocked)
 {
+    m_hierarchy_content.set_scene_state(scene_name, scene_dirty);
     auto& window = m_engine.platform().window();
 
     if (input_blocked)

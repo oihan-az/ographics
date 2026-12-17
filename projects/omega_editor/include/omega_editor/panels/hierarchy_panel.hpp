@@ -8,6 +8,8 @@
 #include <omega/model/model_handle.hpp>
 
 #include <optional>
+#include <string>
+#include <string_view>
 #include <unordered_set>
 
 namespace omega
@@ -32,6 +34,7 @@ class HierarchyPanel : public PanelContent
 
     const char* title() const override;
     void render() override;
+    void set_scene_state(std::string_view name, bool dirty);
 
   private:
     struct PendingReparent
@@ -80,6 +83,9 @@ class HierarchyPanel : public PanelContent
     std::string m_search_query;
 
     std::unordered_set<omega::Entity, omega::EntityHash> m_search_visible;
+
+    std::string m_scene_name = "Untitled";
+    bool m_scene_dirty = true;
 
     void render_toolbar();
 
