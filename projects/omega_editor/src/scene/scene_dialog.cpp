@@ -1,6 +1,10 @@
 #include <omega_editor/scene/scene_dialog.hpp>
 
 #include <omega/core/filesystem/path.hpp>
+#include <omega_editor/icons/icons.hpp>
+#include <omega_editor/ui/fonts.hpp>
+#include <omega_editor/ui/semantic_colors.hpp>
+#include <omega_editor/widgets/primary_button.hpp>
 
 #include <imgui.h>
 #include <imgui_stdlib.h>
@@ -44,9 +48,11 @@ void SceneDialog::save_as(std::string name)
     begin(Mode::SaveAs);
 }
 
-void SceneDialog::confirm_changes(bool leaving_project)
+void SceneDialog::confirm_changes(std::string scene_name, bool scene_dirty, bool assets_dirty)
 {
-    m_leaving_project = leaving_project;
+    m_scene_name = std::move(scene_name);
+    m_scene_dirty = scene_dirty;
+    m_assets_dirty = assets_dirty;
     begin(Mode::Confirm);
 }
 
@@ -89,7 +95,8 @@ std::optional<SceneDialogResult> SceneDialog::render()
 
     const auto* viewport = ImGui::GetMainViewport();
     ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSizeConstraints(ImVec2(440.0f, 0.0f), ImVec2(440.0f, FLT_MAX));
+    const float width = m_mode == Mode::Confirm ? 480.0f : 440.0f;
+    ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0.0f), ImVec2(width, FLT_MAX));
 
     std::optional<SceneDialogResult> result;
     bool open = true;
@@ -155,18 +162,63 @@ std::optional<SceneDialogResult> SceneDialog::render()
             break;
         }
         case Mode::Confirm:
-            ImGui::TextWrapped(
-                m_leaving_project
-                    ? "Save changes to the current scene and project assets before leaving?"
-                    : "Save the current scene before opening another? Project asset edits remain in memory until saved.");
+        {
+            const auto warning = ImGui::GetColorU32(semantic_colors::warning);
+            const float icon_size = 30.0f;
+            icons::draw_warning(ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(), icon_size, warning);
+            ImGui::Dummy(ImVec2(icon_size, icon_size));
+            ImGui::SameLine(0.0f, 12.0f);
+            ImGui::BeginGroup();
+            {
+                fonts::ScopedFont font(fonts::semibold());
+                ImGui::TextUnformatted("Save your changes?");
+            }
+            ImGui::TextDisabled("The following changes have not been saved.");
+            ImGui::EndGroup();
             ImGui::Spacing();
-            if (ImGui::Button("Save", ImVec2(100.0f, 0.0f)))
-                result = SceneDialogResult{SceneDialogAction::SaveChanges, {}};
+            ImGui::Separator();
+            ImGui::Spacing();
+
+            const auto row = [&](icons::DrawIcon icon, const char* category, const char* name)
+            {
+                const float size = 22.0f;
+                icon(ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(), size,
+                     ImGui::GetColorU32(ImGuiCol_TextDisabled));
+                ImGui::Dummy(ImVec2(size, size));
+                ImGui::SameLine(0.0f, 12.0f);
+                ImGui::BeginGroup();
+                {
+                    fonts::ScopedFont font(fonts::medium());
+                    ImGui::TextWrapped("%s", name);
+                }
+                ImGui::TextDisabled("%s", category);
+                ImGui::EndGroup();
+                ImGui::TextColored(semantic_colors::warning, "Unsaved");
+                ImGui::Spacing();
+            };
+            if (m_scene_dirty)
+                row(icons::draw_entity, "Scene", m_scene_name.c_str());
+            if (m_assets_dirty)
+                row(icons::draw_open_folder, "Assets", "Project Assets");
+
+            ImGui::Separator();
+            ImGui::Spacing();
+            ImGui::TextWrapped("Discarding will permanently lose the changes listed above.");
+            ImGui::Spacing();
+            const float button_width = 116.0f;
+            const float total = 3.0f * button_width + 2.0f * ImGui::GetStyle().ItemSpacing.x;
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - total));
+            if (ImGui::Button("Cancel", ImVec2(button_width, 0.0f)))
+                result = SceneDialogResult{SceneDialogAction::Cancel, {}};
             ImGui::SameLine();
-            if (ImGui::Button("Discard", ImVec2(100.0f, 0.0f)))
+            if (ImGui::Button("Discard", ImVec2(button_width, 0.0f)))
                 result = SceneDialogResult{SceneDialogAction::DiscardChanges, {}};
             ImGui::SameLine();
+            if (widgets::primary_button(m_scene_dirty && m_assets_dirty ? "Save All" : "Save",
+                                        ImVec2(button_width, 0.0f)))
+                result = SceneDialogResult{SceneDialogAction::SaveChanges, {}};
             break;
+        }
         case Mode::Error:
             ImGui::TextWrapped("%s", m_error.c_str());
             break;
@@ -174,7 +226,7 @@ std::optional<SceneDialogResult> SceneDialog::render()
             break;
         }
 
-        if (ImGui::Button(m_mode == Mode::Error ? "OK" : "Cancel", ImVec2(100.0f, 0.0f)))
+        if (m_mode != Mode::Confirm && ImGui::Button(m_mode == Mode::Error ? "OK" : "Cancel", ImVec2(100.0f, 0.0f)))
             result = SceneDialogResult{SceneDialogAction::Cancel, {}};
 
         if (result)

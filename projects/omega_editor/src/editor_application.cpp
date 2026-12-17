@@ -695,20 +695,6 @@ void EditorApplication::set_startup_scene(const std::filesystem::path& relative)
     }
 }
 
-bool EditorApplication::has_unsaved_changes(bool include_project_assets)
-{
-    try
-    {
-        return m_scene.has_changes({.assets = &m_engine.project_assets().registry()}) ||
-               (include_project_assets && m_engine.project_assets().has_changes());
-    }
-    catch (const std::exception&)
-    {
-        // Unserializable or unregistered data must never be treated as saved
-        return true;
-    }
-}
-
 void EditorApplication::refresh_scene_atmosphere()
 {
     const auto& components = m_engine.components();
@@ -895,6 +881,8 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
     SceneDialog scene_dialog;
     std::optional<Navigation> pending;
     bool save_assets_with_scene = false;
+    bool pending_scene_dirty = false;
+    bool pending_assets_dirty = false;
     bool assets_dirty = false;
     Clock::time_point next_assets_check{};
     const auto save_assets = [&]
@@ -934,10 +922,30 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
     {
         const bool leaving_project =
             std::holds_alternative<ProjectMenuRequest>(navigation) || std::holds_alternative<Exit>(navigation);
-        if (has_unsaved_changes(leaving_project))
+        pending_scene_dirty = true;
+        pending_assets_dirty = leaving_project;
+        try
+        {
+            pending_scene_dirty = m_scene.has_changes({.assets = &m_engine.project_assets().registry()});
+        }
+        catch (const std::exception&)
+        {
+        }
+        if (leaving_project)
+        {
+            try
+            {
+                pending_assets_dirty = m_engine.project_assets().has_changes();
+            }
+            catch (const std::exception&)
+            {
+            }
+        }
+        if (pending_scene_dirty || pending_assets_dirty)
         {
             pending = std::move(navigation);
-            scene_dialog.confirm_changes(leaving_project);
+            scene_dialog.confirm_changes(m_scene.path() ? omega::path_to_utf8(m_scene.path()->stem()) : "Untitled",
+                                         pending_scene_dirty, pending_assets_dirty);
         }
         else
             perform(std::move(navigation));
@@ -1030,9 +1038,14 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
                     break;
                 }
                 case SceneDialogAction::SaveChanges:
-                    save_assets_with_scene = pending && (std::holds_alternative<ProjectMenuRequest>(*pending) ||
-                                                         std::holds_alternative<Exit>(*pending));
-                    if (m_scene.path())
+                    save_assets_with_scene = pending_assets_dirty;
+                    if (!pending_scene_dirty)
+                    {
+                        if (std::exchange(save_assets_with_scene, false))
+                            save_assets();
+                        finish_navigation();
+                    }
+                    else if (m_scene.path())
                     {
                         save_scene(*m_scene.path());
                         if (std::exchange(save_assets_with_scene, false))

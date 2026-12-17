@@ -110,7 +110,7 @@ class EditorApplication
     void save_scene(std::filesystem::path relative);
     void new_scene();
     void set_startup_scene(const std::filesystem::path& relative);
-    bool has_unsaved_changes(bool include_project_assets);
+
     void refresh_scene_atmosphere();
 
     void initialize_editor();

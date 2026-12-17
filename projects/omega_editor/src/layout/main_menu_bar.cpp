@@ -123,6 +123,11 @@ MainMenuBarResult MainMenuBar::render(oplatform::Window& window, const MainMenuB
 
             ImGui::Separator();
 
+            if (widgets::icon_menu_item("Save", icons::draw_save))
+                result.scene_request = SceneMenuAction::SaveAll;
+
+            ImGui::Separator();
+
             if (widgets::icon_menu_item("Return to Launcher...", icons::draw_grid))
                 result.project_request = ProjectMenuRequest{ProjectMenuAction::ReturnToLauncher, {}};
 
@@ -139,16 +144,10 @@ MainMenuBarResult MainMenuBar::render(oplatform::Window& window, const MainMenuB
 
             ImGui::Separator();
 
-            if (widgets::icon_menu_item("Save Scene", icons::draw_save))
+            if (widgets::icon_menu_item("Save", icons::draw_save))
                 result.scene_request = SceneMenuAction::SaveScene;
 
-            if (widgets::icon_menu_item("Save Assets", icons::draw_save))
-                result.scene_request = SceneMenuAction::SaveAssets;
-
-            if (widgets::icon_menu_item("Save All", icons::draw_save))
-                result.scene_request = SceneMenuAction::SaveAll;
-
-            if (widgets::icon_menu_item("Save Scene As...", icons::draw_copy))
+            if (widgets::icon_menu_item("Save As...", icons::draw_copy))
                 result.scene_request = SceneMenuAction::SaveSceneAs;
 
             ImGui::EndMenu();
