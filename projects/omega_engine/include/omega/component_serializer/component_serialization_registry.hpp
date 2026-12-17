@@ -2,6 +2,7 @@
 #define OMEGA_COMPONENT_SERIALIZATION_REGISTRY_HPP
 
 #include <omega/core/component/component_system.hpp>
+#include <omega/component_serializer/component_serialization_context.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -24,6 +25,11 @@ class ComponentSerializationRegistry
     void register_component(std::string name, uint32_t version, std::function<nlohmann::json(const T&)> serialize,
                             std::function<T(const nlohmann::json&)> deserialize);
 
+    template <typename T>
+    void register_component(std::string name, uint32_t version,
+                            std::function<nlohmann::json(const T&, const ComponentSerializationContext&)> serialize,
+                            std::function<T(const nlohmann::json&, const ComponentSerializationContext&)> deserialize);
+
   private:
     friend class SceneSerializer;
 
@@ -33,8 +39,8 @@ class ComponentSerializationRegistry
     {
         std::type_index type;
         uint32_t version;
-        std::function<nlohmann::json(const ComponentSystem&, Entity)> serialize;
-        std::function<ApplyComponent(const nlohmann::json&)> prepare;
+        std::function<nlohmann::json(const ComponentSystem&, Entity, const ComponentSerializationContext&)> serialize;
+        std::function<ApplyComponent(const nlohmann::json&, const ComponentSerializationContext&)> prepare;
         std::function<void(ComponentSystem&)> register_storage;
     };
 

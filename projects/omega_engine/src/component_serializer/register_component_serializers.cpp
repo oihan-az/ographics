@@ -5,6 +5,8 @@
 #include <omega/component_serializer/serializers/directional_light_serializer.hpp>
 #include <omega/component_serializer/serializers/directional_shadow_serializer.hpp>
 #include <omega/component_serializer/serializers/name_serializer.hpp>
+#include <omega/component_serializer/serializers/pbr_opaque_renderable_serializer.hpp>
+#include <omega/component_serializer/serializers/shadow_caster_serializer.hpp>
 #include <omega/component_serializer/serializers/orthogonal_camera_serializer.hpp>
 #include <omega/component_serializer/serializers/perspective_camera_serializer.hpp>
 #include <omega/component_serializer/serializers/point_light_serializer.hpp>
@@ -29,6 +31,10 @@ namespace omega
 
 void register_component_serializers(ComponentSerializationRegistry& registry)
 {
+    registry.register_component<PbrOpaqueRenderable>("omega.pbr_opaque_renderable", 1, serialize_pbr_opaque_renderable,
+                                                     deserialize_pbr_opaque_renderable);
+    registry.register_component<ShadowCaster>("omega.shadow_caster", 1, serialize_shadow_caster,
+                                              deserialize_shadow_caster);
     registry.register_component<Name>("omega.name", 1, serialize_name, deserialize_name);
     registry.register_component<Transform>("omega.transform", 1, serialize_transform, deserialize_transform);
     registry.register_component<PerspectiveCamera>("omega.perspective_camera", 1, serialize_perspective_camera,

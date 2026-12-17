@@ -122,7 +122,7 @@ class Editor
     std::optional<ProjectMenuRequest> m_project_request;
 
     oplatform::FileDropSource m_file_drops{m_engine.platform().window()};
-    omega::AssetFileImporter m_asset_importer{m_engine.graphics().assets(), m_models};
+    omega::AssetFileImporter m_asset_importer{m_engine.graphics().assets(), m_models, &m_engine.project_assets()};
 
     std::vector<std::string> m_import_errors;
     bool m_open_import_errors = false;

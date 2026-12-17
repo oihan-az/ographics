@@ -17,6 +17,7 @@ namespace omega
 
 class GraphicsAssetSystem;
 class ModelSystem;
+class ProjectAssetSystem;
 
 enum class AssetFileType
 {
@@ -28,7 +29,7 @@ enum class AssetFileType
 class AssetFileImporter
 {
   public:
-    AssetFileImporter(GraphicsAssetSystem& assets, ModelSystem& models);
+    AssetFileImporter(GraphicsAssetSystem& assets, ModelSystem& models, ProjectAssetSystem* project_assets = nullptr);
 
     [[nodiscard]]
     static std::span<const std::string_view> supported_extensions(AssetFileType type);
@@ -48,6 +49,8 @@ class AssetFileImporter
     GraphicsAssetSystem& m_assets;
 
     ModelSystem& m_models;
+
+    ProjectAssetSystem* m_project_assets;
 
     ProcessedAssetStore m_store;
 };

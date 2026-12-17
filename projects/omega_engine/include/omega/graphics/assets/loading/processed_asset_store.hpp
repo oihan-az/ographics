@@ -11,6 +11,18 @@
 namespace omega
 {
 
+struct ProcessedMesh
+{
+    MeshMetadata metadata;
+    AssetSource<MeshAsset> source;
+};
+
+struct ProcessedTexture
+{
+    TextureMetadata metadata;
+    AssetSource<TextureAsset> source;
+};
+
 class ProcessedAssetStore
 {
     struct Directory;
@@ -20,6 +32,12 @@ class ProcessedAssetStore
     explicit ProcessedAssetStore(const std::filesystem::path& root = std::filesystem::temp_directory_path());
     AssetSource<MeshAsset> store(const MeshAsset&);
     AssetSource<TextureAsset> store(const TextureAsset&);
+
+    // Persistent files are never deleted by the returned sources
+    static void save(const std::filesystem::path&, const MeshAsset&);
+    static void save(const std::filesystem::path&, const TextureAsset&);
+    static ProcessedMesh open_mesh(const std::filesystem::path&);
+    static ProcessedTexture open_texture(const std::filesystem::path&);
 
   private:
     std::shared_ptr<Directory> m_directory;

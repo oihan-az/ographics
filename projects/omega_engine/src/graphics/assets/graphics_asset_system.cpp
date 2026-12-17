@@ -163,6 +163,34 @@ const TextureMetadata* GraphicsAssetSystem::metadata(TextureHandle h) const
     return r ? &r->metadata : nullptr;
 }
 
+MeshAsset GraphicsAssetSystem::snapshot(MeshHandle handle) const
+{
+    const auto* record = m_meshes.get(handle);
+    if (!record)
+        throw std::invalid_argument("Invalid mesh handle");
+
+    if (record->cpu)
+        return *record->cpu;
+    if (record->source)
+        return record->source();
+
+    throw std::runtime_error("Mesh has no CPU payload or reloadable source");
+}
+
+TextureAsset GraphicsAssetSystem::snapshot(TextureHandle handle) const
+{
+    const auto* record = m_textures.get(handle);
+    if (!record)
+        throw std::invalid_argument("Invalid texture handle");
+
+    if (record->cpu)
+        return *record->cpu;
+    if (record->source)
+        return record->source();
+
+    throw std::runtime_error("Texture has no CPU payload or reloadable source");
+}
+
 bool GraphicsAssetSystem::retain(AssetId id, AssetReferenceKind kind)
 {
     auto* r = find(id);

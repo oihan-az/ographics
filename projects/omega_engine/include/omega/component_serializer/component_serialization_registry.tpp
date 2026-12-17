@@ -12,6 +12,23 @@ void ComponentSerializationRegistry::register_component(std::string name, uint32
     if (name.empty() || version == 0 || !serialize || !deserialize)
         throw std::invalid_argument("Invalid component serializer registration");
 
+    register_component<T>(
+        std::move(name), version,
+        [serialize = std::move(serialize)](const T& value, const ComponentSerializationContext&)
+        { return serialize(value); },
+        [deserialize = std::move(deserialize)](const nlohmann::json& data, const ComponentSerializationContext&)
+        { return deserialize(data); });
+}
+
+template <typename T>
+void ComponentSerializationRegistry::register_component(
+    std::string name, uint32_t version,
+    std::function<nlohmann::json(const T&, const ComponentSerializationContext&)> serialize,
+    std::function<T(const nlohmann::json&, const ComponentSerializationContext&)> deserialize)
+{
+    if (name.empty() || version == 0 || !serialize || !deserialize)
+        throw std::invalid_argument("Invalid component serializer registration");
+
     const std::type_index type = typeid(T);
     for (const auto& [key, entry] : m_entries)
     {
@@ -24,11 +41,13 @@ void ComponentSerializationRegistry::register_component(std::string name, uint32
         Entry{
             .type = type,
             .version = version,
-            .serialize = [serialize = std::move(serialize)](const ComponentSystem& components, Entity entity)
-            { return serialize(*components.get<T>(entity)); },
-            .prepare = [deserialize = std::move(deserialize)](const nlohmann::json& data) -> ApplyComponent
+            .serialize = [serialize = std::move(serialize)](const ComponentSystem& components, Entity entity,
+                                                            const ComponentSerializationContext& context)
+            { return serialize(*components.get<T>(entity), context); },
+            .prepare = [deserialize = std::move(deserialize)](
+                           const nlohmann::json& data, const ComponentSerializationContext& context) -> ApplyComponent
             {
-                T value = deserialize(data);
+                T value = deserialize(data, context);
 
                 return [value = std::move(value)](ComponentSystem& components, Entity entity) mutable
                 {

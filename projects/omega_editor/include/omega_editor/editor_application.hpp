@@ -59,6 +59,7 @@ class EditorApplication
     std::filesystem::path m_asset_directory;
 
     std::optional<omega::PreparedModel> m_prepared_model;
+    std::optional<omega::ModelHandle> m_template_model;
 
     omega::Entity m_directional_light;
 

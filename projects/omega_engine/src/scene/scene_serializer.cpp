@@ -24,24 +24,6 @@ constexpr int max_json_depth = 128;
 
 using Json = nlohmann::json;
 
-void validate_payload(const Json& value, int depth = 5)
-{
-    if (depth > max_json_depth)
-        throw std::invalid_argument("Scene component payload is nested too deeply");
-
-    if (value.is_number_float() && !std::isfinite(value.get<double>()))
-        throw std::invalid_argument("Scene component contains a non-finite number");
-
-    if (value.is_discarded() || value.is_binary())
-        throw std::invalid_argument("Scene component contains a non-JSON value");
-
-    if (value.is_structured())
-    {
-        for (const auto& child : value)
-            validate_payload(child, depth + 1);
-    }
-}
-
 void validate_scene(const SceneDesc& scene)
 {
     std::unordered_map<std::string, const SceneEntityDesc*> records;
@@ -57,7 +39,7 @@ void validate_scene(const SceneDesc& scene)
             if (name.empty() || component.version == 0 || !component.data.is_object())
                 throw std::invalid_argument("Invalid scene component: " + name);
 
-            validate_payload(component.data);
+            validate_json_payload(component.data, 5, max_json_depth);
         }
     }
 
@@ -102,24 +84,7 @@ SceneDesc SceneSerializer::load(const std::filesystem::path& path)
 {
     try
     {
-        // The standard parser otherwise silently replaces duplicate object keys
-        std::vector<std::unordered_set<std::string>> object_keys;
-        const auto parse_callback = [&](int depth, Json::parse_event_t event, Json& value)
-        {
-            if (depth > max_json_depth)
-                throw std::invalid_argument("Scene document is nested too deeply");
-
-            if (event == Json::parse_event_t::object_start)
-                object_keys.emplace_back();
-            else if (event == Json::parse_event_t::object_end)
-                object_keys.pop_back();
-            else if (event == Json::parse_event_t::key && !object_keys.back().insert(value.get<std::string>()).second)
-                throw std::invalid_argument("Duplicate JSON object key in scene document: " + value.get<std::string>());
-
-            return true;
-        };
-
-        const auto document = Json::parse(read_text_file(path, max_scene_file_size), parse_callback);
+        const auto document = parse_json_document(read_text_file(path, max_scene_file_size), max_json_depth);
         if (read_version(document.at("format_version")) != format_version)
             throw std::runtime_error("Unsupported scene format version");
 
@@ -190,7 +155,8 @@ void SceneSerializer::save(const std::filesystem::path& path, const SceneDesc& s
 }
 
 SceneDesc SceneSerializer::capture(const Scene& scene, const EntitySystem& entities, const ComponentSystem& components,
-                                   const HierarchySystem& hierarchy, const ComponentSerializationRegistry& registry)
+                                   const HierarchySystem& hierarchy, const ComponentSerializationRegistry& registry,
+                                   const ComponentSerializationContext& context)
 {
     std::unordered_map<std::type_index, std::string> serialized_types;
     for (const auto& [name, entry] : registry.m_entries)
@@ -241,7 +207,7 @@ SceneDesc SceneSerializer::capture(const Scene& scene, const EntitySystem& entit
 
             const auto& entry = registry.m_entries.at(registered->second);
             record.components.emplace(registered->second,
-                                      SerializedComponent{entry.version, entry.serialize(components, entity)});
+                                      SerializedComponent{entry.version, entry.serialize(components, entity, context)});
         }
 
         result.entities.push_back(std::move(record));
@@ -262,7 +228,8 @@ SceneDesc SceneSerializer::capture(const Scene& scene, const EntitySystem& entit
 }
 
 Scene SceneSerializer::instantiate(const SceneDesc& scene, EntitySystem& entities, ComponentSystem& components,
-                                   HierarchySystem& hierarchy, const ComponentSerializationRegistry& registry)
+                                   HierarchySystem& hierarchy, const ComponentSerializationRegistry& registry,
+                                   const ComponentSerializationContext& context)
 {
     validate_scene(scene);
 
@@ -299,7 +266,7 @@ Scene SceneSerializer::instantiate(const SceneDesc& scene, EntitySystem& entitie
             const auto& entry = registry.m_entries.at(name);
             try
             {
-                pending.push_back({entry.type, entry.prepare(component.data)});
+                pending.push_back({entry.type, entry.prepare(component.data, context)});
             }
             catch (const std::exception& error)
             {

@@ -100,6 +100,10 @@ class GraphicsAssetSystem
     template <typename THandle> const AssetInfo* inspect(THandle h) const { return inspect(AssetId::from(h)); }
     const MeshMetadata* metadata(MeshHandle) const;
     const TextureMetadata* metadata(TextureHandle) const;
+
+    // Synchronous persistence snapshots; no GPU readback or residency changes
+    MeshAsset snapshot(MeshHandle) const;
+    TextureAsset snapshot(TextureHandle) const;
     template <typename T> const T* get(MaterialHandle<T>) const;
     template <typename T> bool replace(MaterialHandle<T>, T value);
     bool replace(MeshHandle, MeshAsset, AssetSource<MeshAsset> = {});

@@ -2,6 +2,7 @@
 #define OMEGA_SCENE_SERIALIZER_HPP
 
 #include <omega/scene/scene.hpp>
+#include <omega/component_serializer/component_serialization_context.hpp>
 #include <omega/scene/scene_desc.hpp>
 
 #include <filesystem>
@@ -22,12 +23,14 @@ class SceneSerializer
 
     // Capture only the explicitly tracked entities, after committed ECS updates
     static SceneDesc capture(const Scene& scene, const EntitySystem& entities, const ComponentSystem& components,
-                             const HierarchySystem& hierarchy, const ComponentSerializationRegistry& registry);
+                             const HierarchySystem& hierarchy, const ComponentSerializationRegistry& registry,
+                             const ComponentSerializationContext& context = {});
 
     // Queue creation through the normal ECS APIs; the caller advances the engine normally
     // Existing entities are not modified, and all component payloads are decoded before creation
     static Scene instantiate(const SceneDesc& scene, EntitySystem& entities, ComponentSystem& components,
-                             HierarchySystem& hierarchy, const ComponentSerializationRegistry& registry);
+                             HierarchySystem& hierarchy, const ComponentSerializationRegistry& registry,
+                             const ComponentSerializationContext& context = {});
 };
 
 } // namespace omega

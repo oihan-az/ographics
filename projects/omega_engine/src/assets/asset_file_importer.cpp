@@ -1,11 +1,13 @@
 #include <omega/assets/asset_file_importer.hpp>
 
 #include <omega/assets/mesh_importer.hpp>
+#include <omega/core/filesystem/path.hpp>
 #include <omega/assets/texture_loader.hpp>
 
 #include <omega/graphics/assets/graphics_asset_system.hpp>
 
 #include <omega/model/model_system.hpp>
+#include <omega/project/assets/project_asset_system.hpp>
 
 #include <algorithm>
 #include <array>
@@ -27,15 +29,9 @@ constexpr std::array<std::string_view, 7> mesh_extensions{".obj", ".fbx", ".gltf
 
 constexpr std::array<std::string_view, 5> model_extensions{".obj", ".fbx", ".gltf", ".glb", ".dae"};
 
-std::string path_to_string(const std::filesystem::path& path)
-{
-    const auto utf8 = path.u8string();
-    return {utf8.begin(), utf8.end()};
-}
-
 std::string normalized_extension(const std::filesystem::path& path)
 {
-    std::string extension = path_to_string(path.extension());
+    std::string extension = path_to_utf8(path.extension());
 
     std::transform(extension.begin(), extension.end(), extension.begin(),
                    [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
@@ -45,8 +41,9 @@ std::string normalized_extension(const std::filesystem::path& path)
 
 } // namespace
 
-AssetFileImporter::AssetFileImporter(GraphicsAssetSystem& assets, ModelSystem& models)
-    : m_assets(assets), m_models(models)
+AssetFileImporter::AssetFileImporter(GraphicsAssetSystem& assets, ModelSystem& models,
+                                     ProjectAssetSystem* project_assets)
+    : m_assets(assets), m_models(models), m_project_assets(project_assets)
 {
 }
 
@@ -102,7 +99,18 @@ TextureHandle AssetFileImporter::import_texture(const std::filesystem::path& pat
 
     auto metadata = describe_texture(texture);
     auto source = m_store.store(texture);
-    return m_assets.create(std::move(metadata), std::move(source), {.name = path_to_string(path.stem())});
+    const auto handle = m_assets.create(std::move(metadata), std::move(source), {.name = path_to_utf8(path.stem())});
+    try
+    {
+        if (m_project_assets && m_project_assets->is_open())
+            m_project_assets->persist(AssetId::from(handle), m_models);
+    }
+    catch (...)
+    {
+        m_assets.destroy(handle);
+        throw;
+    }
+    return handle;
 }
 
 std::vector<MeshHandle> AssetFileImporter::import_meshes(const std::filesystem::path& path)
@@ -111,7 +119,7 @@ std::vector<MeshHandle> AssetFileImporter::import_meshes(const std::filesystem::
 
     auto imported = MeshImporter::import(path);
 
-    const std::string filename = path_to_string(path.stem());
+    const std::string filename = path_to_utf8(path.stem());
 
     std::vector<MeshHandle> handles;
     handles.reserve(imported.size());
@@ -135,6 +143,15 @@ std::vector<MeshHandle> AssetFileImporter::import_meshes(const std::filesystem::
 
             geometry.mesh = {};
         }
+        if (m_project_assets && m_project_assets->is_open())
+        {
+            std::vector<AssetId> assets;
+            assets.reserve(handles.size());
+            for (const auto handle : handles)
+                assets.push_back(AssetId::from(handle));
+
+            m_project_assets->persist(assets, m_models);
+        }
     }
     catch (...)
     {
@@ -156,6 +173,20 @@ ModelHandle AssetFileImporter::import_model(const std::filesystem::path& path)
     if (!m_models.is_valid(handle))
     {
         throw std::runtime_error("Failed to register model");
+    }
+
+    try
+    {
+        if (m_project_assets && m_project_assets->is_open())
+            m_project_assets->persist(AssetId::from(handle), m_models);
+    }
+    catch (...)
+    {
+        const auto references = m_models.get(handle)->references;
+        m_models.unload(handle);
+        for (auto it = references.rbegin(); it != references.rend(); ++it)
+            m_assets.destroy(*it);
+        throw;
     }
 
     return handle;

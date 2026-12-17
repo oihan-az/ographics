@@ -3,6 +3,7 @@
 
 #include <omega/core/math/quaternion.hpp>
 #include <omega/core/math/vector3.hpp>
+#include <omega/core/math/vector4.hpp>
 #include <omega/serialization/json_value.hpp>
 
 namespace omega
@@ -19,6 +20,19 @@ inline Vector3 vector3_from_json(const nlohmann::json& value)
         throw std::invalid_argument("Expected a three-element vector");
 
     return {json_float(value[0]), json_float(value[1]), json_float(value[2])};
+}
+
+inline nlohmann::json vector4_to_json(const Vector4& value)
+{
+    return nlohmann::json::array({value.x, value.y, value.z, value.w});
+}
+
+inline Vector4 vector4_from_json(const nlohmann::json& value)
+{
+    if (!value.is_array() || value.size() != 4)
+        throw std::invalid_argument("Expected a four-element vector");
+
+    return {json_float(value[0]), json_float(value[1]), json_float(value[2]), json_float(value[3])};
 }
 
 // Explicit WXYZ order, independent of GLM's internal memory layout

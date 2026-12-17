@@ -182,33 +182,7 @@ ModelHandle ModelSystem::register_model(PreparedModel prepared)
             model.meshes.push_back(std::move(loaded));
         }
 
-        // Register the loaded model
-        uint32_t index;
-
-        if (!m_free_indices.empty())
-        {
-            index = m_free_indices.back();
-
-            m_free_indices.pop_back();
-        }
-        else
-        {
-            if (m_models.size() >= std::numeric_limits<uint32_t>::max())
-            {
-                throw std::overflow_error("Model registry exhausted");
-            }
-
-            index = static_cast<uint32_t>(m_models.size());
-
-            m_models.emplace_back();
-        }
-
-        auto& slot = m_models[index];
-
-        slot.model = std::move(model);
-        slot.occupied = true;
-
-        return {index, slot.generation};
+        return insert_model(std::move(model));
     }
     catch (...)
     {
@@ -218,6 +192,53 @@ ModelHandle ModelSystem::register_model(PreparedModel prepared)
             assets.destroy(*it);
         }
 
+        throw;
+    }
+}
+
+ModelHandle ModelSystem::insert_model(LoadedModel&& model)
+{
+    uint32_t index;
+    if (!m_free_indices.empty())
+    {
+        index = m_free_indices.back();
+        m_free_indices.pop_back();
+    }
+    else
+    {
+        if (m_models.size() >= std::numeric_limits<uint32_t>::max())
+            throw std::overflow_error("Model registry exhausted");
+
+        index = static_cast<uint32_t>(m_models.size());
+        m_models.emplace_back();
+    }
+
+    auto& slot = m_models[index];
+    slot.model = std::move(model);
+    slot.occupied = true;
+    return {index, slot.generation};
+}
+
+ModelHandle ModelSystem::register_model(LoadedModel model)
+{
+    auto& assets = m_graphics.assets();
+    size_t retained = 0;
+    try
+    {
+        for (const auto& reference : model.references)
+        {
+            if (!assets.retain(reference))
+                throw std::invalid_argument("Model refers to an invalid asset");
+
+            ++retained;
+        }
+
+        return insert_model(std::move(model));
+    }
+    catch (...)
+    {
+        while (retained)
+            assets.release(model.references[--retained]);
         throw;
     }
 }

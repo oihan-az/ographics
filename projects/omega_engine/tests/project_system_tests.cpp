@@ -74,18 +74,16 @@ void test_create_save_and_reopen()
     require(!project.desc().startup_scene, "New project should not reference a nonexistent scene");
 
     const std::array directories{
-        project.assets_directory() / "Meshes",
-        project.assets_directory() / "Textures",
-        project.assets_directory() / "Materials",
-        project.assets_directory() / "Models",
-        project.scenes_directory(),
-        project.settings_directory(),
-        project.cache_directory(),
-        project.editor_directory(),
+        project.assets_directory(), project.assets_directory() / "Processed",
+        project.scenes_directory(), project.settings_directory(),
+        project.cache_directory(),  project.editor_directory(),
     };
 
     for (const auto& path : directories)
         require(std::filesystem::is_directory(path), "Missing project subdirectory");
+
+    for (const auto* name : {"Meshes", "Textures", "Materials", "Models"})
+        require(!std::filesystem::exists(project.assets_directory() / name), "Obsolete asset directory was created");
 
     const auto other_manifest = directory.path() / "other.omega";
     require_failure([&] { projects.open(other_manifest); }, "Cannot open while another project is active");

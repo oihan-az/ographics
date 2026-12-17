@@ -1,6 +1,8 @@
 #include <omega/texture/texture_asset.hpp>
 
 #include <unordered_set>
+#include <limits>
+#include <algorithm>
 
 namespace
 {

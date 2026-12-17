@@ -31,6 +31,8 @@ struct TextureMetadata
 };
 
 TextureMetadata describe_texture(const TextureAsset&);
+// Compute derived streaming metadata and validate a payload-free description
+TextureMetadata describe_texture(TextureMetadata);
 bool same_metadata(const TextureMetadata&, const TextureMetadata&);
 TextureViewDesc full_texture_view(const TextureMetadata&);
 

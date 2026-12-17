@@ -64,6 +64,9 @@ class ModelSystem
     PreparedModel prepare(ImportedModel imported);
     ModelHandle register_model(PreparedModel prepared);
 
+    // Register a model restored from persistent asset references
+    ModelHandle register_model(LoadedModel model);
+
     bool unload(ModelHandle model);
 
     bool is_valid(ModelHandle model) const;
@@ -93,6 +96,8 @@ class ModelSystem
 
         LoadedModel model;
     };
+
+    ModelHandle insert_model(LoadedModel&& model);
 
     std::vector<ModelSlot> m_models;
     std::vector<uint32_t> m_free_indices;

@@ -49,7 +49,15 @@ target_sources(
         src/scene/scene.cpp
         src/scene/scene_serializer.cpp
 
+        src/project/assets/project_asset_registry.cpp
+        src/project/assets/project_asset_system.cpp
+        src/asset_serializer/serializers/model_serializer.cpp
+        src/asset_serializer/serializers/opaque_material_serializer.cpp
+        src/asset_serializer/serializers/pbr_opaque_material_serializer.cpp
+
         src/component_serializer/register_component_serializers.cpp
+        src/component_serializer/serializers/pbr_opaque_renderable_serializer.cpp
+        src/component_serializer/serializers/shadow_caster_serializer.cpp
         src/component_serializer/serializers/atmosphere_serializer.cpp
         src/component_serializer/serializers/directional_light_serializer.cpp
         src/component_serializer/serializers/directional_shadow_serializer.cpp

@@ -11,3 +11,9 @@ target_link_libraries(omega_scene_tests PRIVATE omega_engine::omega_engine)
 target_compile_features(omega_scene_tests PRIVATE cxx_std_20)
 
 add_test(NAME omega_scene_tests COMMAND omega_scene_tests)
+
+add_executable(omega_project_asset_tests project_asset_tests.cpp)
+target_link_libraries(omega_project_asset_tests PRIVATE omega_engine::omega_engine)
+target_compile_features(omega_project_asset_tests PRIVATE cxx_std_20)
+
+add_test(NAME omega_project_asset_tests COMMAND omega_project_asset_tests)

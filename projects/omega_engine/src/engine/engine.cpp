@@ -11,7 +11,8 @@ Engine::Engine(const EngineDesc& desc)
       m_transforms(m_events, m_components, m_hierarchy, m_entities),
       m_cameras(m_events, m_components, m_hierarchy, m_entities, m_transforms),
       m_platform(desc.window),
-      m_graphics(desc.application_name, desc.max_frames_in_flight, m_platform, m_events, m_components, m_performance)
+      m_graphics(desc.application_name, desc.max_frames_in_flight, m_platform, m_events, m_components, m_performance),
+      m_project_assets(m_graphics.assets())
 {
     register_component_serializers(m_component_serializers);
 }
@@ -171,6 +172,11 @@ GraphicsSystem& Engine::graphics()
 ProjectSystem& Engine::projects()
 {
     return m_projects;
+}
+
+ProjectAssetSystem& Engine::project_assets()
+{
+    return m_project_assets;
 }
 
 PerformanceSystem& Engine::performance()

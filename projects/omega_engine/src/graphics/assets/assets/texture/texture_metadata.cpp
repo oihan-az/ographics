@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <stdexcept>
 #include <vector>
+#include <unordered_set>
+#include <utility>
 #include <numeric>
 
 namespace omega
@@ -17,8 +19,24 @@ TextureMetadata describe_texture(const TextureAsset& asset)
     if (!validate_texture_asset(asset))
         throw std::invalid_argument("Invalid texture payload");
 
-    // Sampled color assets only
-    switch (asset.format)
+    TextureMetadata result{asset.type,  asset.format,     asset.width,       asset.height,
+                           asset.depth, asset.mip_levels, asset.array_layers};
+    for (const auto& sub : asset.subresources)
+        result.subresources.push_back({sub.mip_level, sub.array_layer, sub.data.size()});
+
+    return describe_texture(std::move(result));
+}
+
+TextureMetadata describe_texture(TextureMetadata metadata)
+{
+    if (!metadata.width || !metadata.height || !metadata.depth || !metadata.mip_levels || !metadata.array_layers)
+        throw std::invalid_argument("Invalid texture dimensions");
+
+    ogfx::FormatInfo format{};
+    if (!ogfx::get_format_info(metadata.format, format) || !format.bytes_per_pixel)
+        throw std::invalid_argument("Invalid texture format");
+
+    switch (metadata.format)
     {
     case ogfx::Format::D16_UNORM:
     case ogfx::Format::D24_UNORM_S8_UINT:
@@ -29,43 +47,73 @@ TextureMetadata describe_texture(const TextureAsset& asset)
         break;
     }
 
-    std::vector<bool> base(asset.array_layers);
-    TextureMetadata result{asset.type,  asset.format,     asset.width,       asset.height,
-                           asset.depth, asset.mip_levels, asset.array_layers};
-    for (const auto& sub : asset.subresources)
+    switch (metadata.type)
     {
-        if (!sub.mip_level)
-            base[sub.array_layer] = true;
-
-        result.subresources.push_back({sub.mip_level, sub.array_layer, sub.data.size()});
-
-        result.payload_bytes = add(result.payload_bytes, sub.data.size());
+    case ogfx::ImageType::Image1D:
+        if (metadata.height != 1 || metadata.depth != 1)
+            throw std::invalid_argument("Invalid 1D texture dimensions");
+        break;
+    case ogfx::ImageType::Image2D:
+        if (metadata.depth != 1)
+            throw std::invalid_argument("Invalid 2D texture dimensions");
+        break;
+    case ogfx::ImageType::Image3D:
+        if (metadata.array_layers != 1)
+            throw std::invalid_argument("Invalid 3D texture layers");
+        break;
+    case ogfx::ImageType::Cube:
+        if (metadata.depth != 1 || metadata.width != metadata.height || metadata.array_layers % 6)
+            throw std::invalid_argument("Invalid cube texture dimensions");
+        break;
+    default:
+        throw std::invalid_argument("Invalid texture type");
     }
 
-    if (!std::all_of(base.begin(), base.end(), [](bool v) { return v; }))
-        throw std::invalid_argument("Texture lacks a base mip for an array layer");
-
-    ogfx::FormatInfo format;
-    ogfx::get_format_info(asset.format, format);
-    for (uint32_t mip = 0; mip < asset.mip_levels; ++mip)
+    uint32_t maximum = std::max({metadata.width, metadata.height, metadata.depth});
+    uint32_t levels = 1;
+    while (maximum > 1)
     {
-        uint64_t pixels = mul(std::max(1u, asset.width >> mip), std::max(1u, asset.height >> mip));
-        pixels = mul(pixels, std::max(1u, asset.depth >> mip));
-        result.estimated_gpu_bytes =
-            add(result.estimated_gpu_bytes, mul(mul(pixels, asset.array_layers), format.bytes_per_pixel));
+        maximum >>= 1;
+        ++levels;
     }
+    if (metadata.mip_levels > levels)
+        throw std::invalid_argument("Invalid texture mip count");
 
-    result.upload_order.resize(result.subresources.size());
+    using asset_detail::add;
+    using asset_detail::mul;
+    const auto mip_bytes = [&](uint32_t mip)
+    {
+        uint64_t pixels = mul(std::max(1u, metadata.width >> mip), std::max(1u, metadata.height >> mip));
+        return mul(mul(pixels, std::max(1u, metadata.depth >> mip)), format.bytes_per_pixel);
+    };
 
-    std::iota(result.upload_order.begin(), result.upload_order.end(), size_t(0));
+    metadata.payload_bytes = 0;
+    metadata.estimated_gpu_bytes = 0;
 
-    const auto base_end =
-        std::stable_partition(result.upload_order.begin(), result.upload_order.end(),
-                              [&result](size_t index) { return result.subresources[index].mip_level == 0; });
+    std::unordered_set<uint64_t> seen;
+    size_t base_count = 0;
+    for (const auto& sub : metadata.subresources)
+    {
+        if (sub.mip_level >= metadata.mip_levels || sub.array_layer >= metadata.array_layers ||
+            sub.bytes != mip_bytes(sub.mip_level) ||
+            !seen.insert(uint64_t(sub.mip_level) * metadata.array_layers + sub.array_layer).second)
+            throw std::invalid_argument("Invalid texture subresource");
+        if (sub.mip_level == 0)
+            ++base_count;
+        metadata.payload_bytes = add(metadata.payload_bytes, sub.bytes);
+    }
+    if (base_count != metadata.array_layers)
+        throw std::invalid_argument("Texture is missing base mips");
 
-    result.base_subresource_count = static_cast<size_t>(base_end - result.upload_order.begin());
+    for (uint32_t mip = 0; mip < metadata.mip_levels; ++mip)
+        metadata.estimated_gpu_bytes = add(metadata.estimated_gpu_bytes, mul(mip_bytes(mip), metadata.array_layers));
 
-    return result;
+    metadata.upload_order.resize(metadata.subresources.size());
+    std::iota(metadata.upload_order.begin(), metadata.upload_order.end(), size_t{0});
+    std::stable_partition(metadata.upload_order.begin(), metadata.upload_order.end(),
+                          [&](size_t index) { return metadata.subresources[index].mip_level == 0; });
+    metadata.base_subresource_count = base_count;
+    return metadata;
 }
 
 bool same_metadata(const TextureMetadata& a, const TextureMetadata& b)

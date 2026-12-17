@@ -35,15 +35,9 @@ const Project& ProjectSystem::create(const ProjectCreateDesc& desc)
                                        .initial_scene_template = desc.initial_scene_template});
 
     const std::array directories{
-        project.assets_directory(),
-        project.assets_directory() / "Meshes",
-        project.assets_directory() / "Textures",
-        project.assets_directory() / "Materials",
-        project.assets_directory() / "Models",
-        project.scenes_directory(),
-        project.settings_directory(),
-        project.cache_directory(),
-        project.editor_directory(),
+        project.assets_directory(), project.assets_directory() / "Processed",
+        project.scenes_directory(), project.settings_directory(),
+        project.cache_directory(),  project.editor_directory(),
     };
 
     if (!std::filesystem::create_directory(root))

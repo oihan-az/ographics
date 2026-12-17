@@ -1,7 +1,11 @@
 #include <omega/graphics/assets/loading/processed_asset_store.hpp>
 #include <omega/graphics/assets/core/checked_size.hpp>
+#include <omega/core/filesystem/atomic_file_writer.hpp>
+#include <omega/core/filesystem/temporary_directory.hpp>
 
-#include <chrono>
+#include <algorithm>
+#include <cmath>
+#include <unordered_set>
 #include <fstream>
 #include <limits>
 #include <stdexcept>
@@ -12,7 +16,7 @@ namespace omega
 {
 namespace
 {
-constexpr uint32_t version = 1;
+constexpr uint32_t version = 2;
 constexpr uint32_t mesh_magic = 0x4f4d4d53;    // OMMS
 constexpr uint32_t texture_magic = 0x4f4d5458; // OMTX
 
@@ -24,13 +28,10 @@ struct FileRange
 
 class Writer
 {
-    std::ofstream m_output;
+    std::ostream& m_output;
 
   public:
-    explicit Writer(const std::filesystem::path& p) : m_output(p, std::ios::binary | std::ios::trunc)
-    {
-        m_output.exceptions(std::ios::badbit | std::ios::failbit);
-    }
+    explicit Writer(std::ostream& output) : m_output(output) {}
 
     template <typename T> void scalar(T v)
     {
@@ -63,8 +64,6 @@ class Writer
 
         return {static_cast<uint64_t>(position), bytes};
     }
-
-    void finish() { m_output.close(); }
 };
 
 class Reader
@@ -108,6 +107,22 @@ class Reader
         return result;
     }
 
+    template <typename T> FileRange range()
+    {
+        const auto count = scalar<uint64_t>();
+        if (count > m_remaining / sizeof(T))
+            throw std::runtime_error("Invalid processed asset range");
+
+        const uint64_t size = count * sizeof(T);
+        const auto offset = static_cast<std::streamoff>(m_input.tellg());
+        if (offset < 0 || size > uint64_t(std::numeric_limits<std::streamoff>::max()))
+            throw std::runtime_error("Invalid processed asset range offset");
+
+        m_input.seekg(static_cast<std::streamoff>(size), std::ios::cur);
+        m_remaining -= size;
+        return {static_cast<uint64_t>(offset), size};
+    }
+
     void header(uint32_t magic)
     {
         if (scalar<uint32_t>() != magic || scalar<uint32_t>() != version)
@@ -130,41 +145,48 @@ class Reader
     }
 };
 
-MeshAsset load_mesh(const std::filesystem::path& p)
+MeshMetadata read_mesh_header(Reader& r)
 {
-    Reader r(p);
     r.header(mesh_magic);
-
-    MeshAsset m;
+    MeshMetadata m;
     m.vertex_count = r.scalar<uint32_t>();
+
+    const uint32_t has_bounds = r.scalar<uint32_t>();
+    if (has_bounds > 1)
+        throw std::runtime_error("Invalid processed mesh bounds");
+
+    if (has_bounds)
+    {
+        MeshBounds bounds;
+        for (auto& value : bounds.minimum)
+            value = r.scalar<float>();
+        for (auto& value : bounds.maximum)
+            value = r.scalar<float>();
+        for (size_t axis = 0; axis < 3; ++axis)
+        {
+            if (!std::isfinite(bounds.minimum[axis]) || !std::isfinite(bounds.maximum[axis]) ||
+                bounds.minimum[axis] > bounds.maximum[axis])
+                throw std::runtime_error("Invalid processed mesh bounds");
+        }
+        m.bounds = bounds;
+    }
 
     const auto bindings = r.count(12);
     for (uint32_t i = 0; i < bindings; ++i)
         m.vertex_input.bindings.push_back(
             {r.scalar<uint32_t>(), r.scalar<uint32_t>(), static_cast<ogfx::VertexInputRate>(r.scalar<uint32_t>())});
 
-    const auto attrs = r.count(16);
-    for (uint32_t i = 0; i < attrs; ++i)
+    const auto attributes = r.count(16);
+    for (uint32_t i = 0; i < attributes; ++i)
         m.vertex_input.attributes.push_back({r.scalar<uint32_t>(), r.scalar<uint32_t>(),
                                              static_cast<ogfx::Format>(r.scalar<uint32_t>()), r.scalar<uint32_t>()});
-
-    for (uint32_t i = 0; i < bindings; ++i)
-        m.vertex_data.push_back(r.blob<std::byte>());
-
-    m.indices = r.blob<uint32_t>();
-
-    r.finish();
-    (void)describe_mesh(m);
-
     return m;
 }
 
-TextureAsset load_texture(const std::filesystem::path& p)
+TextureMetadata read_texture_header(Reader& r)
 {
-    Reader r(p);
     r.header(texture_magic);
-
-    TextureAsset t;
+    TextureMetadata t{};
     t.type = static_cast<ogfx::ImageType>(r.scalar<uint32_t>());
     t.format = static_cast<ogfx::Format>(r.scalar<uint32_t>());
     t.width = r.scalar<uint32_t>();
@@ -172,15 +194,67 @@ TextureAsset load_texture(const std::filesystem::path& p)
     t.depth = r.scalar<uint32_t>();
     t.mip_levels = r.scalar<uint32_t>();
     t.array_layers = r.scalar<uint32_t>();
+    return t;
+}
 
+MeshAsset load_mesh(const std::filesystem::path& path)
+{
+    Reader r(path);
+    auto metadata = read_mesh_header(r);
+    MeshAsset mesh;
+    mesh.vertex_input = std::move(metadata.vertex_input);
+    mesh.vertex_count = metadata.vertex_count;
+    for (size_t i = 0; i < mesh.vertex_input.bindings.size(); ++i)
+        mesh.vertex_data.push_back(r.blob<std::byte>());
+    mesh.indices = r.blob<uint32_t>();
+    r.finish();
+    (void)describe_mesh(mesh);
+    return mesh;
+}
+
+TextureAsset load_texture(const std::filesystem::path& path)
+{
+    Reader r(path);
+    const auto metadata = read_texture_header(r);
+    TextureAsset t;
+    t.type = metadata.type;
+    t.format = metadata.format;
+    t.width = metadata.width;
+    t.height = metadata.height;
+    t.depth = metadata.depth;
+    t.mip_levels = metadata.mip_levels;
+    t.array_layers = metadata.array_layers;
     const auto count = r.count(16);
     for (uint32_t i = 0; i < count; ++i)
         t.subresources.push_back({r.scalar<uint32_t>(), r.scalar<uint32_t>(), r.blob<std::byte>()});
-
     r.finish();
     (void)describe_texture(t);
-
     return t;
+}
+
+void validate_mesh_ranges(const MeshMetadata& metadata)
+{
+    if (!metadata.vertex_count || metadata.vertex_input.bindings.empty())
+        throw std::runtime_error("Invalid processed mesh layout");
+
+    std::unordered_set<uint32_t> bindings;
+    for (size_t index = 0; index < metadata.vertex_input.bindings.size(); ++index)
+    {
+        const auto& binding = metadata.vertex_input.bindings[index];
+        if (!binding.stride || binding.input_rate != ogfx::VertexInputRate::Vertex ||
+            !bindings.insert(binding.binding).second ||
+            asset_detail::mul(metadata.vertex_count, binding.stride) != metadata.vertex_stream_bytes[index])
+            throw std::runtime_error("Invalid processed mesh vertex stream");
+    }
+    for (const auto& attribute : metadata.vertex_input.attributes)
+    {
+        ogfx::FormatInfo format{};
+        const auto binding = std::find_if(metadata.vertex_input.bindings.begin(), metadata.vertex_input.bindings.end(),
+                                          [&](const auto& b) { return b.binding == attribute.binding; });
+        if (binding == metadata.vertex_input.bindings.end() || !ogfx::get_format_info(attribute.format, format) ||
+            attribute.offset > binding->stride || format.bytes_per_pixel > binding->stride - attribute.offset)
+            throw std::runtime_error("Invalid processed mesh vertex attribute");
+    }
 }
 
 template <typename TFile>
@@ -220,12 +294,8 @@ std::shared_ptr<const AssetRangeSource> make_range_source(std::shared_ptr<TFile>
 
 struct ProcessedAssetStore::Directory
 {
-    std::filesystem::path path;
-    ~Directory()
-    {
-        std::error_code ec;
-        std::filesystem::remove(path, ec);
-    }
+    explicit Directory(const std::filesystem::path& root) : directory(root) {}
+    TemporaryDirectory directory;
 };
 
 struct ProcessedAssetStore::File
@@ -234,47 +304,46 @@ struct ProcessedAssetStore::File
     std::filesystem::path path;
     ~File()
     {
-        std::error_code ec;
-        std::filesystem::remove(path, ec);
+        if (directory)
+        {
+            std::error_code error;
+            std::filesystem::remove(path, error);
+        }
     }
 };
 
 ProcessedAssetStore::ProcessedAssetStore(const std::filesystem::path& root)
 {
-    auto base = std::filesystem::absolute(root);
-    std::filesystem::create_directories(base);
-    const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
-    for (uint32_t i = 0; i < 1000; ++i)
-    {
-        auto path = base / ("omega-assets-" + std::to_string(now) + "-" + std::to_string(i));
-        if (std::filesystem::create_directory(path))
-        {
-            m_directory = std::make_shared<Directory>();
-            m_directory->path = std::move(path);
-            return;
-        }
-    }
-
-    throw std::runtime_error("Could not create session asset store");
+    std::filesystem::create_directories(root);
+    m_directory = std::make_shared<Directory>(root);
 }
 
 std::shared_ptr<ProcessedAssetStore::File> ProcessedAssetStore::next_file()
 {
     auto file = std::make_shared<File>();
     file->directory = m_directory;
-    file->path = m_directory->path / (std::to_string(m_sequence++) + ".bin");
+    file->path = m_directory->directory.path() / (std::to_string(m_sequence++) + ".bin");
     return file;
 }
 
-AssetSource<MeshAsset> ProcessedAssetStore::store(const MeshAsset& m)
+namespace
 {
-    (void)describe_mesh(m);
-    auto file = next_file();
 
-    Writer w(file->path);
+std::vector<FileRange> write_mesh(std::ostream& output, const MeshAsset& m)
+{
+    const auto metadata = describe_mesh(m);
+    Writer w(output);
     w.scalar(mesh_magic);
     w.scalar(version);
     w.scalar(m.vertex_count);
+    w.scalar<uint32_t>(metadata.bounds.has_value());
+    if (metadata.bounds)
+    {
+        for (const float value : metadata.bounds->minimum)
+            w.scalar(value);
+        for (const float value : metadata.bounds->maximum)
+            w.scalar(value);
+    }
 
     w.scalar<uint32_t>(static_cast<uint32_t>(m.vertex_input.bindings.size()));
     for (const auto& b : m.vertex_input.bindings)
@@ -307,17 +376,13 @@ AssetSource<MeshAsset> ProcessedAssetStore::store(const MeshAsset& m)
     if (!m.indices.empty())
         ranges.push_back(indices);
 
-    w.finish();
-
-    return AssetSource<MeshAsset>{[file] { return load_mesh(file->path); }, make_range_source(file, std::move(ranges))};
+    return ranges;
 }
 
-AssetSource<TextureAsset> ProcessedAssetStore::store(const TextureAsset& t)
+std::vector<FileRange> write_texture(std::ostream& output, const TextureAsset& t)
 {
     (void)describe_texture(t);
-    auto file = next_file();
-
-    Writer w(file->path);
+    Writer w(output);
     w.scalar(texture_magic);
     w.scalar(version);
     w.scalar<uint32_t>(static_cast<uint32_t>(t.type));
@@ -340,10 +405,93 @@ AssetSource<TextureAsset> ProcessedAssetStore::store(const TextureAsset& t)
         ranges.push_back(w.blob(s.data));
     }
 
-    w.finish();
+    return ranges;
+}
 
-    return AssetSource<TextureAsset>{[file] { return load_texture(file->path); },
-                                     make_range_source(file, std::move(ranges))};
+} // namespace
+
+AssetSource<MeshAsset> ProcessedAssetStore::store(const MeshAsset& mesh)
+{
+    auto file = next_file();
+    std::ofstream output(file->path, std::ios::binary | std::ios::trunc);
+    output.exceptions(std::ios::badbit | std::ios::failbit);
+    auto ranges = write_mesh(output, mesh);
+    output.close();
+    return {[file] { return load_mesh(file->path); }, make_range_source(file, std::move(ranges))};
+}
+
+AssetSource<TextureAsset> ProcessedAssetStore::store(const TextureAsset& texture)
+{
+    auto file = next_file();
+    std::ofstream output(file->path, std::ios::binary | std::ios::trunc);
+    output.exceptions(std::ios::badbit | std::ios::failbit);
+    auto ranges = write_texture(output, texture);
+    output.close();
+    return {[file] { return load_texture(file->path); }, make_range_source(file, std::move(ranges))};
+}
+
+void ProcessedAssetStore::save(const std::filesystem::path& path, const MeshAsset& mesh)
+{
+    AtomicFileWriter writer(path);
+    write_mesh(writer.stream(), mesh);
+    writer.commit();
+}
+
+void ProcessedAssetStore::save(const std::filesystem::path& path, const TextureAsset& texture)
+{
+    AtomicFileWriter writer(path);
+    write_texture(writer.stream(), texture);
+    writer.commit();
+}
+
+ProcessedMesh ProcessedAssetStore::open_mesh(const std::filesystem::path& path)
+{
+    auto file = std::make_shared<File>();
+    file->path = std::filesystem::absolute(path);
+    Reader reader(file->path);
+    auto metadata = read_mesh_header(reader);
+    std::vector<FileRange> ranges;
+    for (size_t i = 0; i < metadata.vertex_input.bindings.size(); ++i)
+    {
+        const auto range = reader.range<std::byte>();
+        ranges.push_back(range);
+        metadata.vertex_stream_bytes.push_back(range.size);
+        metadata.payload_bytes = asset_detail::add(metadata.payload_bytes, range.size);
+    }
+    const auto indices = reader.range<uint32_t>();
+    if (indices.size / sizeof(uint32_t) > std::numeric_limits<uint32_t>::max())
+        throw std::runtime_error("Processed mesh has too many indices");
+    metadata.index_count = static_cast<uint32_t>(indices.size / sizeof(uint32_t));
+    if (indices.size)
+        ranges.push_back(indices);
+    metadata.payload_bytes = asset_detail::add(metadata.payload_bytes, indices.size);
+    reader.finish();
+    validate_mesh_ranges(metadata);
+    return {std::move(metadata),
+            {[file] { return load_mesh(file->path); }, make_range_source(file, std::move(ranges))}};
+}
+
+ProcessedTexture ProcessedAssetStore::open_texture(const std::filesystem::path& path)
+{
+    auto file = std::make_shared<File>();
+    file->path = std::filesystem::absolute(path);
+    Reader reader(file->path);
+    auto metadata = read_texture_header(reader);
+    const auto count = reader.count(16);
+    std::vector<FileRange> ranges;
+    ranges.reserve(count);
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        const auto mip = reader.scalar<uint32_t>();
+        const auto layer = reader.scalar<uint32_t>();
+        const auto range = reader.range<std::byte>();
+        metadata.subresources.push_back({mip, layer, range.size});
+        ranges.push_back(range);
+    }
+    reader.finish();
+    metadata = describe_texture(std::move(metadata));
+    return {std::move(metadata),
+            {[file] { return load_texture(file->path); }, make_range_source(file, std::move(ranges))}};
 }
 
 } // namespace omega

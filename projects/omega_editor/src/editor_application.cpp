@@ -577,6 +577,18 @@ void EditorApplication::render_splash(const omega::LoadingSnapshot& loading)
 void EditorApplication::initialize_engine()
 {
     m_engine.initialize();
+
+    if (const auto* project = m_engine.projects().active_project())
+    {
+        auto& assets = m_engine.project_assets();
+        assets.open(project->assets_directory(), m_models);
+        if (m_scene_template && !m_scene_template->model_asset.empty())
+        {
+            const auto key = "template:" + std::string(m_scene_template->key);
+            if (const auto* entry = assets.registry().find_source(key))
+                m_template_model = assets.registry().resolve<omega::ModelHandle>(entry->id);
+        }
+    }
 }
 
 // ============================================================
@@ -584,6 +596,13 @@ void EditorApplication::initialize_engine()
 // ============================================================
 void EditorApplication::prepare_initial_scene(omega::LoadingContext& context, const std::filesystem::path& model_path)
 {
+    if (m_template_model)
+    {
+        context.set_status("Using project template assets...");
+        context.set_progress(1.0f);
+        return;
+    }
+
     context.set_status("Importing scene geometry and textures...");
 
     omega::ImportedModel imported = m_importer.import(model_path);
@@ -614,14 +633,20 @@ void EditorApplication::create_initial_scene()
 
     if (m_scene_template && !m_scene_template->model_asset.empty())
     {
-        if (!m_prepared_model)
+        if (!m_template_model)
         {
-            throw std::logic_error("Initial scene has not been prepared");
+            if (!m_prepared_model)
+                throw std::logic_error("Initial scene has not been prepared");
+
+            m_template_model = m_models.register_model(std::move(*m_prepared_model));
+            m_prepared_model.reset();
+
+            if (m_engine.project_assets().is_open())
+                m_engine.project_assets().persist(omega::AssetId::from(*m_template_model), m_models,
+                                                  "template:" + std::string(m_scene_template->key));
         }
 
-        const omega::ModelHandle model = m_models.register_model(std::move(*m_prepared_model));
-
-        m_prepared_model.reset();
+        const auto model = *m_template_model;
 
         omega::Entity root;
 
