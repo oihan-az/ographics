@@ -85,7 +85,9 @@ void TextureAssetsPanel::render()
         { widgets::begin_texture_drag(omega::TextureHandle{key.index, key.generation}); });
 
     // Apply the browser interaction
-    if (result && result != selection)
+    if (const auto authored = m_browser.take_authored_asset())
+        select(omega::TextureHandle{authored->index, authored->generation});
+    else if (result && result != selection)
     {
         const omega::TextureHandle handle{result->index, result->generation};
 

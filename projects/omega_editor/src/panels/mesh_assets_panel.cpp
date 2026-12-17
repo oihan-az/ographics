@@ -102,7 +102,9 @@ void MeshAssetsPanel::render()
             widgets::begin_mesh_drag(mesh);
         });
 
-    if (result && result != selection)
+    if (const auto authored = m_browser.take_authored_asset())
+        select(omega::MeshHandle{authored->index, authored->generation});
+    else if (result && result != selection)
     {
         const omega::MeshHandle mesh{result->index, result->generation};
 

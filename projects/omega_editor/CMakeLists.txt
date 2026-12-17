@@ -113,6 +113,11 @@ target_sources(
         "src/render_feature_editor/editors/shadow_map_gen_editor.cpp"
         "src/render_feature_editor/editors/volumetric_fog_editor.cpp"
 
+        "src/asset_authoring/asset_authoring_registry.cpp"
+        "src/asset_authoring/register_asset_authoring.cpp"
+        "src/asset_authoring/authorers/opaque_material_authoring.cpp"
+        "src/asset_authoring/authorers/pbr_opaque_material_authoring.cpp"
+
         "src/material_editor/material_editor_registry.cpp"
         "src/material_editor/register_material_editors.cpp"
         "src/material_editor/editors/opaque_material_editor.cpp"

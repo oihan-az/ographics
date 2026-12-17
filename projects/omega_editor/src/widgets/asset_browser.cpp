@@ -1,4 +1,6 @@
 #include <omega_editor/widgets/asset_browser.hpp>
+#include <omega_editor/asset_authoring/asset_authoring_registry.hpp>
+#include <omega_editor/widgets/icon_button.hpp>
 #include <omega_editor/widgets/asset_thumbnail.hpp>
 #include <omega_editor/widgets/search_bar.hpp>
 #include <omega_editor/widgets/asset_toolbar.hpp>
@@ -19,6 +21,16 @@ namespace
 {
 
 using namespace omega_editor::widgets;
+
+omega::AssetId asset_id(const AssetBrowserKey& key)
+{
+    return {key.type, key.index, key.generation};
+}
+
+AssetBrowserKey browser_key(omega::AssetId id)
+{
+    return {id.type, id.index, id.generation};
+}
 
 void push_asset_id(const AssetBrowserKey& key)
 {
@@ -276,6 +288,8 @@ void AssetBrowser::render_toolbar()
         ImGui::SetItemTooltip("Thumbnail size: approximately %.0f px", thumbnail_sizes[m_thumbnail_size_index]);
     }
 
+    render_create_menu();
+
     ImGui::PopID();
 }
 
@@ -288,6 +302,9 @@ std::optional<AssetBrowserKey> AssetBrowser::render(const std::vector<AssetBrows
     ImGui::PushID(this);
 
     render_rename();
+
+    if (m_authored_asset)
+        selection = m_authored_asset;
 
     const bool has_visible_assets =
         std::any_of(items.begin(), items.end(), [this](const AssetBrowserItem& item) { return is_visible(item); });
@@ -543,16 +560,63 @@ void AssetBrowser::render_grid(const std::vector<AssetBrowserItem>& items, std::
     ImGui::EndChild();
 }
 
-void AssetBrowser::set_actions(CanEdit can_edit, Rename rename, Duplicate duplicate)
+void AssetBrowser::set_authoring(AssetAuthoringRegistry& authoring, AcceptsType accepts_type)
 {
-    m_can_edit = std::move(can_edit);
-    m_rename = std::move(rename);
-    m_duplicate = std::move(duplicate);
+    m_authoring = &authoring;
+    m_accepts_type = std::move(accepts_type);
+}
+
+std::optional<AssetBrowserKey> AssetBrowser::take_authored_asset()
+{
+    return std::exchange(m_authored_asset, std::nullopt);
+}
+
+void AssetBrowser::render_create_menu()
+{
+    if (!m_authoring || !m_accepts_type || !m_authoring->is_open())
+        return;
+
+    const auto& entries = m_authoring->entries();
+    std::vector<std::pair<std::type_index, std::string_view>> actions;
+    for (const auto& [type, entry] : entries)
+        if (entry.create && m_accepts_type(type))
+            actions.emplace_back(type, entry.name);
+
+    if (actions.empty())
+        return;
+
+    std::sort(actions.begin(), actions.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
+
+    asset_toolbar_same_line(ImGui::GetFrameHeight());
+    if (icon_button("##CreateAsset", icons::draw_plus, "Create asset"))
+        ImGui::OpenPopup("CreateAsset");
+
+    if (ImGui::BeginPopup("CreateAsset"))
+    {
+        for (const auto& [type, name] : actions)
+        {
+            ImGui::PushID(type.name());
+            if (icon_menu_item(name.data(), icons::draw_plus))
+            {
+                try
+                {
+                    m_authored_asset = browser_key(m_authoring->create(type));
+                    clear_search();
+                }
+                catch (const std::exception& error)
+                {
+                    m_action_error = error.what();
+                }
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndPopup();
+    }
 }
 
 void AssetBrowser::render_context(const AssetBrowserItem& item, std::optional<AssetBrowserKey>& selection)
 {
-    if (!m_can_edit || !m_can_edit(item.key))
+    if (!m_authoring || !m_authoring->can_edit(asset_id(item.key)))
         return;
     if (ImGui::BeginPopupContextItem("AssetActions"))
     {
@@ -562,12 +626,13 @@ void AssetBrowser::render_context(const AssetBrowserItem& item, std::optional<As
             m_rename_name = item.name;
             m_action_error.clear();
         }
-        if (m_duplicate && icon_menu_item("Duplicate", icons::draw_copy))
+        if (m_authoring->can_duplicate(asset_id(item.key)) && icon_menu_item("Duplicate", icons::draw_copy))
         {
             try
             {
-                selection = m_duplicate(item.key);
-                m_search_query.clear();
+                m_authored_asset = browser_key(m_authoring->duplicate(asset_id(item.key)));
+                selection = m_authored_asset;
+                clear_search();
             }
             catch (const std::exception& error)
             {
@@ -595,7 +660,7 @@ void AssetBrowser::render_rename()
         {
             try
             {
-                m_rename(*m_rename_key, m_rename_name);
+                m_authoring->rename(asset_id(*m_rename_key), m_rename_name);
                 m_rename_key.reset();
                 m_action_error.clear();
                 ImGui::CloseCurrentPopup();

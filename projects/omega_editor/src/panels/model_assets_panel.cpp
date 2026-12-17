@@ -97,7 +97,9 @@ void ModelAssetsPanel::render()
             }
         });
 
-    if (result && result != selection)
+    if (const auto authored = m_browser.take_authored_asset())
+        select(omega::ModelHandle{authored->index, authored->generation});
+    else if (result && result != selection)
     {
         const omega::ModelHandle handle{result->index, result->generation};
 

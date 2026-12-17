@@ -12,6 +12,11 @@
 #include <vector>
 #include <array>
 
+namespace omega_editor
+{
+class AssetAuthoringRegistry;
+} // namespace omega_editor
+
 namespace omega_editor::widgets
 {
 
@@ -82,10 +87,10 @@ class AssetBrowser
                                           const AssetDragSource& drag_source = {});
 
     void clear_search();
-    using CanEdit = std::function<bool(const AssetBrowserKey&)>;
-    using Rename = std::function<void(const AssetBrowserKey&, std::string)>;
-    using Duplicate = std::function<AssetBrowserKey(const AssetBrowserKey&)>;
-    void set_actions(CanEdit can_edit, Rename rename, Duplicate duplicate = {});
+    // Each panel declares which runtime handle types it can display
+    using AcceptsType = std::function<bool(std::type_index)>;
+    void set_authoring(AssetAuthoringRegistry& authoring, AcceptsType accepts_type);
+    std::optional<AssetBrowserKey> take_authored_asset();
 
   private:
     enum class ViewMode
@@ -101,13 +106,14 @@ class AssetBrowser
     int m_thumbnail_size_index = 2;
 
     std::string m_search_query;
-    CanEdit m_can_edit;
-    Rename m_rename;
-    Duplicate m_duplicate;
+    AssetAuthoringRegistry* m_authoring = nullptr;
+    AcceptsType m_accepts_type;
+    std::optional<AssetBrowserKey> m_authored_asset;
     std::optional<AssetBrowserKey> m_rename_key;
     std::string m_rename_name;
     std::string m_action_error;
     void render_context(const AssetBrowserItem& item, std::optional<AssetBrowserKey>& selection);
+    void render_create_menu();
     void render_rename();
 
     bool is_visible(const AssetBrowserItem& item) const;

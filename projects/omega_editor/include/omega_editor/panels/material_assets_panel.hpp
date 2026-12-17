@@ -30,17 +30,9 @@ class MaterialAssetsPanel : public PanelContent
     const char* title() const override;
 
     void render() override;
-    void set_asset_actions(widgets::AssetBrowser::CanEdit can_edit, widgets::AssetBrowser::Rename rename,
-                           widgets::AssetBrowser::Duplicate duplicate = {})
-    {
-        m_browser.set_actions(std::move(can_edit), std::move(rename), std::move(duplicate));
-    }
+    void set_authoring(AssetAuthoringRegistry& authoring);
 
     bool select(const widgets::AssetBrowserKey& key);
-    void add_create_action(std::string name, std::function<widgets::AssetBrowserKey()> create)
-    {
-        m_create.emplace_back(std::move(name), std::move(create));
-    }
 
     void set_thumbnail_cache(RenderedThumbnailCache& cache);
     std::optional<ImTextureID> get_thumbnail(const widgets::AssetBrowserKey& key, bool priority = false);
@@ -55,8 +47,6 @@ class MaterialAssetsPanel : public PanelContent
     const MaterialEditorRegistry& m_editors;
 
     widgets::AssetBrowser m_browser;
-    std::vector<std::pair<std::string, std::function<widgets::AssetBrowserKey()>>> m_create;
-    std::string m_create_error;
 
     RenderedThumbnailCache* m_thumbnail_cache = nullptr;
     TextureThumbnailCache* m_texture_thumbnail_cache = nullptr;

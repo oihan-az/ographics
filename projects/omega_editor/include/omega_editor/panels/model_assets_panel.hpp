@@ -31,10 +31,9 @@ class ModelAssetsPanel : public PanelContent
     const char* title() const override;
 
     void render() override;
-    void set_asset_actions(widgets::AssetBrowser::CanEdit can_edit, widgets::AssetBrowser::Rename rename,
-                           widgets::AssetBrowser::Duplicate duplicate = {})
+    void set_authoring(AssetAuthoringRegistry& authoring)
     {
-        m_browser.set_actions(std::move(can_edit), std::move(rename), std::move(duplicate));
+        m_browser.set_authoring(authoring, [](std::type_index type) { return type == typeid(omega::ModelHandle); });
     }
 
     void set_thumbnail_cache(RenderedThumbnailCache& cache);

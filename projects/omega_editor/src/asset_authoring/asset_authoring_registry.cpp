@@ -1,0 +1,131 @@
+#include <omega_editor/asset_authoring/asset_authoring_registry.hpp>
+
+#include <algorithm>
+#include <stdexcept>
+#include <utility>
+
+namespace omega_editor
+{
+
+AssetAuthoringContext::AssetAuthoringContext(omega::ProjectAssetSystem& project,
+                                             const omega::AssetSerializationRegistry& serializers)
+    : m_project(project), m_serializers(serializers)
+{
+    if (!m_project.is_open())
+        throw std::logic_error("No active project");
+}
+
+AssetAuthoringContext::~AssetAuthoringContext()
+{
+    // Dependents are created after their dependencies and destroyed first
+    for (auto it = m_created.rbegin(); it != m_created.rend(); ++it)
+    {
+        const auto& serializer = m_serializers.require(it->type);
+        serializer.reset(*it);
+        serializer.destroy(*it);
+    }
+}
+
+std::string AssetAuthoringContext::unique_name(std::string base) const
+{
+    if (base.find_first_not_of(" \t\r\n") == std::string::npos)
+        throw std::invalid_argument("An authored asset requires a non-empty name");
+
+    const auto& registry = m_project.registry();
+    const auto used = [&](const std::string& name)
+    {
+        for (const auto& [id, desc] : registry.entries())
+        {
+            const auto handle = registry.find_handle(id);
+            const auto state = handle ? m_serializers.require(desc.type).inspect(*handle) : std::nullopt;
+            if ((state ? state->name : desc.name) == name)
+                return true;
+        }
+
+        for (const auto handle : m_created)
+            if (const auto state = m_serializers.require(handle.type).inspect(handle); state && state->name == name)
+                return true;
+
+        return false;
+    };
+
+    auto name = base;
+    for (unsigned i = 2; used(name); ++i)
+        name = base + " " + std::to_string(i);
+    return name;
+}
+
+void AssetAuthoringContext::commit(omega::AssetId root)
+{
+    if (std::find(m_created.begin(), m_created.end(), root) == m_created.end())
+        throw std::logic_error("The authored asset was not created through the authoring context");
+
+    // Registration retains the complete batch transactionally and marks it pending
+    m_project.register_assets(m_created);
+    m_created.clear();
+}
+
+AssetAuthoringRegistry::AssetAuthoringRegistry(omega::ProjectAssetSystem& project,
+                                               const omega::AssetSerializationRegistry& serializers)
+    : m_project(project), m_serializers(serializers)
+{
+}
+
+const std::map<std::type_index, AssetAuthoringEntry>& AssetAuthoringRegistry::entries() const
+{
+    return m_entries;
+}
+
+bool AssetAuthoringRegistry::is_open() const
+{
+    return m_project.is_open();
+}
+
+bool AssetAuthoringRegistry::can_edit(omega::AssetId source) const
+{
+    return is_open() && m_project.registry().find_id(source) && m_serializers.require(source.type).inspect(source);
+}
+
+bool AssetAuthoringRegistry::can_duplicate(omega::AssetId source) const
+{
+    const auto entry = m_entries.find(source.type);
+    return entry != m_entries.end() && entry->second.duplicate && can_edit(source);
+}
+
+void AssetAuthoringRegistry::rename(omega::AssetId source, std::string name)
+{
+    if (!can_edit(source))
+        throw std::invalid_argument("Only project assets can be renamed");
+
+    m_project.rename(source, std::move(name));
+}
+
+omega::AssetId AssetAuthoringRegistry::create(std::type_index type)
+{
+    const auto entry = m_entries.find(type);
+    if (entry == m_entries.end() || !entry->second.create)
+        throw std::invalid_argument("This asset type cannot be created");
+
+    AssetAuthoringContext context(m_project, m_serializers);
+    const auto root = entry->second.create(context);
+    context.commit(root);
+    return root;
+}
+
+omega::AssetId AssetAuthoringRegistry::duplicate(omega::AssetId source)
+{
+    if (!can_duplicate(source))
+        throw std::invalid_argument("This asset cannot be duplicated");
+
+    const auto state = m_serializers.require(source.type).inspect(source);
+    if (!state)
+        throw std::invalid_argument("Invalid source asset");
+
+    AssetAuthoringContext context(m_project, m_serializers);
+    const auto& entry = m_entries.at(source.type);
+    const auto root = entry.duplicate(context, source, (state->name.empty() ? entry.name : state->name) + " Copy");
+    context.commit(root);
+    return root;
+}
+
+} // namespace omega_editor

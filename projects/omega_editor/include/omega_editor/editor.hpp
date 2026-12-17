@@ -119,7 +119,7 @@ class Editor
   private:
     omega::Engine& m_engine;
     omega::ModelSystem& m_models;
-    AssetAuthoringRegistry m_asset_authoring{m_engine};
+    AssetAuthoringRegistry m_asset_authoring{m_engine.project_assets(), m_engine.asset_serializers()};
 
     EditorPipeline* m_pipeline = nullptr;
     std::string m_active_scene_pipeline;
