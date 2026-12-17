@@ -3,6 +3,9 @@
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/widgets/bar_separator.hpp>
+#include <omega_editor/widgets/icon_menu.hpp>
+
+#include <omega/core/filesystem/path.hpp>
 
 #include <oplatform/window.hpp>
 
@@ -79,6 +82,50 @@ MainMenuBarResult MainMenuBar::render(oplatform::Window& window, const MainMenuB
         m_title_bar.render_branding("Omega Engine");
 
         widgets::bar_separator();
+
+        if (widgets::begin_icon_menu("Project", icons::draw_open_folder))
+        {
+            if (widgets::icon_menu_item("New Project...", icons::draw_plus))
+                result.project_request = ProjectMenuRequest{ProjectMenuAction::NewProject, {}};
+
+            if (widgets::icon_menu_item("Open Project...", icons::draw_open_folder))
+                result.project_request = ProjectMenuRequest{ProjectMenuAction::OpenProject, {}};
+
+            if (widgets::begin_icon_menu("Open Recent", icons::draw_history, !data.recent_projects.empty()))
+            {
+                for (const bool pinned : {true, false})
+                {
+                    for (const auto& project : data.recent_projects)
+                    {
+                        if (project.pinned != pinned)
+                            continue;
+
+                        const auto path = omega::path_to_utf8(project.manifest_path);
+                        ImGui::PushID(path.c_str());
+
+                        const bool current = project.manifest_path == data.active_project;
+                        const auto icon = pinned ? icons::draw_pin_filled : icons::draw_open_folder;
+                        if (widgets::icon_menu_item(project.name.c_str(), icon, !current))
+                            result.project_request =
+                                ProjectMenuRequest{ProjectMenuAction::OpenRecentProject, project.manifest_path};
+
+                        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort))
+                            ImGui::SetTooltip("%s", path.c_str());
+
+                        ImGui::PopID();
+                    }
+                }
+
+                ImGui::EndMenu();
+            }
+
+            ImGui::Separator();
+
+            if (widgets::icon_menu_item("Return to Launcher...", icons::draw_grid))
+                result.project_request = ProjectMenuRequest{ProjectMenuAction::ReturnToLauncher, {}};
+
+            ImGui::EndMenu();
+        }
 
         // Editor camera shortcut
         if (render_editor_camera_button(data.editor_camera_selected))

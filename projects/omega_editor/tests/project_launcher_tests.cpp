@@ -6,6 +6,7 @@
 #include <omega_editor/startup/project_startup.hpp>
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/ui/style.hpp>
+#include <omega_editor/widgets/icon_menu.hpp>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -241,18 +242,15 @@ void test_project_modals(omega_editor::ProjectLauncher& launcher, omega_editor::
     require_modal_bounds("Open Project", ImVec2(500.0f, 220.0f));
 }
 
-void test_launcher_rendering()
+void initialize_headless_imgui(const std::filesystem::path& fonts_directory, ImVec2 display_size)
 {
-    const TestImGuiContext context;
-    const omega::TemporaryDirectory directory;
-
     ImGuiIO& io = ImGui::GetIO();
-    io.DisplaySize = ImVec2(960.0f, 620.0f);
+    io.DisplaySize = display_size;
     io.DeltaTime = 1.0f / 60.0f;
     io.IniFilename = nullptr;
 
     omega_editor::style::apply(ImGui::GetStyle());
-    omega_editor::fonts::initialize(directory.path());
+    omega_editor::fonts::initialize(fonts_directory);
 
     // Headless renderer: build the font atlas and supply a dummy texture identifier
     unsigned char* pixels = nullptr;
@@ -261,6 +259,15 @@ void test_launcher_rendering()
 
     io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
     io.Fonts->SetTexID(1);
+}
+
+void test_launcher_rendering()
+{
+    const TestImGuiContext context;
+    const omega::TemporaryDirectory directory;
+
+    initialize_headless_imgui(directory.path(), ImVec2(960.0f, 620.0f));
+    ImGuiIO& io = ImGui::GetIO();
 
     omega_editor::EditorSettings settings;
     omega_editor::RecentProjects projects;
@@ -330,6 +337,209 @@ void test_launcher_rendering()
     test_project_modals(launcher, settings, projects, directory.path());
 }
 
+void test_icon_menu()
+{
+    using namespace omega_editor;
+
+    const TestImGuiContext context;
+    const omega::TemporaryDirectory directory;
+    initialize_headless_imgui(directory.path(), ImVec2(1280.0f, 720.0f));
+
+    ImVec2 menu_center{};
+    ImVec2 submenu_center{};
+    ImVec2 item_center{};
+    bool recent_open = false;
+    bool selected = false;
+
+    const auto item_rect_center = []
+    {
+        const auto min = ImGui::GetItemRectMin();
+        const auto max = ImGui::GetItemRectMax();
+        return ImVec2((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f);
+    };
+
+    const auto render_menu = [&]
+    {
+        ImGui::NewFrame();
+        if (ImGui::BeginMainMenuBar())
+        {
+            const bool open = widgets::begin_icon_menu("Project", icons::draw_open_folder);
+            menu_center = item_rect_center();
+            if (open)
+            {
+                widgets::icon_menu_item("New Project...", icons::draw_plus);
+                widgets::icon_menu_item("Open Project...", icons::draw_open_folder);
+                recent_open = widgets::begin_icon_menu("Open Recent", icons::draw_history);
+                submenu_center = item_rect_center();
+                if (recent_open)
+                {
+                    if (widgets::icon_menu_item("Target", icons::draw_pin_filled))
+                        selected = true;
+
+                    item_center = item_rect_center();
+                    ImGui::EndMenu();
+                }
+
+                ImGui::Separator();
+                widgets::icon_menu_item("Return to Launcher...", icons::draw_grid);
+                ImGui::EndMenu();
+            }
+
+            ImGui::EndMainMenuBar();
+        }
+        ImGui::Render();
+    };
+
+    auto& io = ImGui::GetIO();
+    render_menu();
+    io.AddMousePosEvent(menu_center.x, menu_center.y);
+    render_menu();
+    io.AddMouseButtonEvent(0, true);
+    render_menu();
+    io.AddMouseButtonEvent(0, false);
+    render_menu();
+    render_menu();
+
+    require(submenu_center.x > 0.0f && submenu_center.y > menu_center.y, "Icon menu did not open");
+
+    io.AddMousePosEvent(submenu_center.x, submenu_center.y);
+    render_menu();
+    render_menu();
+    require(recent_open, "Icon submenu did not open");
+    render_menu();
+
+    io.AddMousePosEvent(item_center.x, item_center.y);
+    render_menu();
+    io.AddMouseButtonEvent(0, true);
+    render_menu();
+    io.AddMouseButtonEvent(0, false);
+    render_menu();
+    require(selected, "Icon menu item did not emit a selection");
+}
+
+bool render_switch(omega_editor::ProjectLauncher& launcher, const omega_editor::ProjectMenuRequest& menu,
+                   bool opening = false)
+{
+    ImGui::NewFrame();
+    ImGui::Begin("Editor");
+    ImGui::TextUnformatted("Current scene");
+    ImGui::End();
+
+    const bool active = launcher.render_editor_dialog(menu, true, opening);
+    ImGui::Render();
+
+    return active;
+}
+
+bool click_switch(omega_editor::ProjectLauncher& launcher, const omega_editor::ProjectMenuRequest& menu,
+                  ImVec2 position)
+{
+    ImGuiIO& io = ImGui::GetIO();
+    io.AddMousePosEvent(position.x, position.y);
+    require(render_switch(launcher, menu), "Project dialog closed before click");
+
+    io.AddMouseButtonEvent(0, true);
+    require(render_switch(launcher, menu), "Project dialog closed while button was pressed");
+
+    io.AddMouseButtonEvent(0, false);
+    return render_switch(launcher, menu);
+}
+
+ImVec2 modal_button(const char* title, bool cancel)
+{
+    const auto* modal = ImGui::FindWindowByName(title);
+    require(modal && modal->Active, "Expected an active project dialog");
+    return {modal->Pos.x + modal->Size.x - 24.0f - 50.0f - (cancel ? 0.0f : 110.0f),
+            modal->Pos.y + modal->Size.y - 20.0f - ImGui::GetFrameHeight() * 0.5f};
+}
+
+void test_switch_dialog()
+{
+    using namespace omega_editor;
+
+    const TestImGuiContext context;
+    const omega::TemporaryDirectory directory;
+    initialize_headless_imgui(directory.path(), ImVec2(1280.0f, 720.0f));
+
+    RecentProjects recent;
+    omega::ProjectSystem system;
+    const auto& project = system.create({.name = "Target", .location = directory.path()});
+    const auto manifest = project.manifest_path();
+    recent.record_opened(project);
+
+    ProjectLauncher launcher(directory.path(), recent);
+
+    const ProjectMenuRequest open_recent{ProjectMenuAction::OpenRecentProject, manifest};
+    require(render_switch(launcher, open_recent, true), "Recent project did not open a confirmation");
+    require(render_switch(launcher, open_recent), "Confirmation closed without input");
+    require_modal_bounds("Open Recent Project?", ImVec2(460.0f, 240.0f));
+    require(!launcher.take_request(), "Opening a confirmation emitted an action");
+    require(click_switch(launcher, open_recent, modal_button("Open Recent Project?", false)),
+            "Confirmation closed before processing its request");
+    auto request = launcher.take_request();
+    require(request && request->action == ProjectLauncherAction::OpenProject && request->path == manifest,
+            "Recent project selection requested the wrong manifest");
+
+    launcher.set_error("Project could not be opened.");
+    require(render_switch(launcher, open_recent), "A failed open closed its dialog");
+    require(!click_switch(launcher, open_recent, modal_button("Open Recent Project?", true)),
+            "Cancel did not close recent project confirmation");
+    require(!launcher.take_request(), "Cancel emitted a project action");
+
+    const ProjectMenuRequest create{ProjectMenuAction::NewProject, {}};
+    require(render_switch(launcher, create, true), "New Project did not open its form directly");
+    require(render_switch(launcher, create), "New Project form closed without input");
+    require_modal_bounds("New Project", ImVec2(540.0f, 410.0f));
+
+    const auto* modal = ImGui::FindWindowByName("New Project");
+    require(modal && !modal->DC.ChildWindows.empty(), "New Project fields are missing");
+    const auto* fields = modal->DC.ChildWindows.front();
+    require(!fields->DC.ChildWindows.empty(), "New Project template picker is missing");
+    const auto* picker = fields->DC.ChildWindows.front();
+    const float card_width = (picker->Size.x - 10.0f) * 0.5f;
+    require(click_switch(launcher, create, ImVec2(picker->Pos.x + card_width * 1.5f + 10.0f, picker->Pos.y + 32.0f)),
+            "Template click closed the form");
+
+    require(click_switch(launcher, create, modal_button("New Project", false)),
+            "New Project form closed before processing its request");
+    request = launcher.take_request();
+    require(request && request->action == ProjectLauncherAction::CreateProject &&
+                request->template_id == SceneTemplateId::Sponza,
+            "New Project form did not carry its initial scene template");
+    require(!click_switch(launcher, create, modal_button("New Project", true)), "Cancel did not close New Project");
+
+    const ProjectMenuRequest open{ProjectMenuAction::OpenProject, {}};
+    require(render_switch(launcher, open, true), "Open Project did not open its form directly");
+    require(render_switch(launcher, open), "Open Project form closed without input");
+    require_modal_bounds("Open Project", ImVec2(500.0f, 260.0f));
+    launcher.set_browsed_path(ProjectLauncherAction::BrowseProject, manifest);
+    require(render_switch(launcher, open), "Setting the browsed path closed Open Project");
+    require(click_switch(launcher, open, modal_button("Open Project", false)),
+            "Open Project form closed before processing its request");
+    request = launcher.take_request();
+    require(request && request->action == ProjectLauncherAction::OpenProject && request->path == manifest,
+            "Open Project form did not request the chosen manifest");
+    require(!click_switch(launcher, open, modal_button("Open Project", true)), "Cancel did not close Open Project");
+
+    const ProjectMenuRequest return_to_launcher{ProjectMenuAction::ReturnToLauncher, {}};
+    require(render_switch(launcher, return_to_launcher, true), "Return to Launcher did not open a confirmation");
+    require(render_switch(launcher, return_to_launcher), "Return confirmation closed without input");
+    require(!click_switch(launcher, return_to_launcher, modal_button("Return to Launcher?", true)),
+            "Cancel did not close Return to Launcher");
+    require(!launcher.take_request(), "Cancel emitted a return request");
+
+    require(render_switch(launcher, return_to_launcher, true), "Could not reopen Return to Launcher");
+    require(render_switch(launcher, return_to_launcher), "Reopened confirmation closed without input");
+    require(click_switch(launcher, return_to_launcher, modal_button("Return to Launcher?", false)),
+            "Return confirmation closed before processing its request");
+
+    request = launcher.take_request();
+    require(request && request->action == ProjectLauncherAction::ReturnToLauncher,
+            "Return confirmation did not emit a return request");
+    require(!launcher.take_settings_changed() && !launcher.take_recent_projects_changed(),
+            "Editor dialogs modified persistent configuration");
+}
+
 } // namespace
 
 int main()
@@ -337,6 +547,8 @@ int main()
     try
     {
         test_launcher_rendering();
+        test_icon_menu();
+        test_switch_dialog();
         std::cout << "Project launcher rendering test passed\n";
         return 0;
     }

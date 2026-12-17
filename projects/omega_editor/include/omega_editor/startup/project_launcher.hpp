@@ -2,6 +2,7 @@
 #define OMEGA_EDITOR_PROJECT_LAUNCHER_HPP
 
 #include <omega_editor/project/recent_projects.hpp>
+#include <omega_editor/project/project_menu_request.hpp>
 #include <omega_editor/settings/editor_settings.hpp>
 #include <omega_editor/startup/scene_templates.hpp>
 
@@ -18,7 +19,8 @@ enum class ProjectLauncherAction
     OpenProject,
     CreateProject,
     BrowseProject,
-    BrowseDirectory
+    BrowseDirectory,
+    ReturnToLauncher
 };
 
 struct ProjectLauncherRequest
@@ -35,6 +37,7 @@ class ProjectLauncher
     ProjectLauncher(const std::filesystem::path& default_directory, const RecentProjects& projects);
 
     void render(EditorSettings& settings, RecentProjects& projects, bool native_dialogs, float title_bar_height = 0.0f);
+    bool render_editor_dialog(const ProjectMenuRequest& menu, bool native_dialogs, bool opening);
 
     std::optional<ProjectLauncherRequest> take_request();
     bool take_settings_changed();
@@ -45,10 +48,12 @@ class ProjectLauncher
     void refresh_projects(const RecentProjects& projects);
 
   private:
+    void render_contents(EditorSettings& settings, RecentProjects& projects, bool native_dialogs, bool show_branding);
     std::optional<SceneTemplateId> render_scene_templates(bool selecting);
     void render_recent_projects(RecentProjects& projects);
-    void render_create_dialog(bool native_dialogs);
-    void render_open_dialog(bool native_dialogs);
+    void render_create_dialog(bool native_dialogs, bool switching = false);
+    void render_open_dialog(bool native_dialogs, bool switching = false);
+    void render_switch_confirmation(const ProjectMenuRequest& menu, const char* title);
 
     void submit(ProjectLauncherAction action, const std::string& path, const std::string& name = {});
 

@@ -33,6 +33,7 @@ class EditorCameraController
                 omega::Engine& engine, omega::Entity editor_camera, omega::Entity selected_entity);
 
     bool is_navigating() const;
+    void cancel_navigation();
 
   private:
     void update_navigation_mode(const CameraViewport& viewport);

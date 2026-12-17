@@ -11,6 +11,8 @@ namespace omega
 {
 
 struct ProjectDesc;
+class Project;
+class ProjectSystem;
 
 } // namespace omega
 
@@ -19,8 +21,18 @@ namespace omega_editor
 
 class RecentProjects;
 
+struct EditorSessionRequest
+{
+    // An empty path explicitly requests the launcher, regardless of startup preferences
+    std::optional<std::filesystem::path> project_path;
+};
+
 // An empty result means that the project launcher should be shown
-std::optional<std::filesystem::path> startup_project(const EditorSettings& settings, const RecentProjects& projects);
+std::optional<std::filesystem::path> startup_project(const EditorSettings& settings, const RecentProjects& projects,
+                                                     const std::optional<EditorSessionRequest>& requested_session = {});
+
+// Validate editor-specific project metadata before committing to the new session
+const omega::Project& open_editor_project(omega::ProjectSystem& projects, const std::filesystem::path& manifest_path);
 
 // The persisted scene takes priority over an initial template
 const SceneTemplate* initial_scene_template(const omega::ProjectDesc& project);

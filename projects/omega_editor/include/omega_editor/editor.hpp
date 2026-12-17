@@ -90,7 +90,7 @@ class Editor
     ~Editor();
 
     void initialize();
-    void render();
+    void render(const RecentProjects& recent_projects, bool input_blocked = false);
 
     void render_previews();
     void update_texture_thumbnails();
@@ -101,6 +101,7 @@ class Editor
     void set_active_scene_pipeline(std::string id);
     void request_scene_pipeline(std::string_view id);
     std::optional<std::string> take_scene_pipeline_request();
+    std::optional<ProjectMenuRequest> take_project_request();
 
     void set_imgui_layer(ImGuiLayer& imgui);
 
@@ -118,6 +119,7 @@ class Editor
     EditorPipeline* m_pipeline = nullptr;
     std::string m_active_scene_pipeline;
     std::optional<std::string> m_requested_scene_pipeline;
+    std::optional<ProjectMenuRequest> m_project_request;
 
     oplatform::FileDropSource m_file_drops{m_engine.platform().window()};
     omega::AssetFileImporter m_asset_importer{m_engine.graphics().assets(), m_models};

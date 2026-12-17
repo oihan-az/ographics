@@ -33,7 +33,6 @@
 #include <imgui.h>
 
 #include <chrono>
-#include <cstdlib>
 #include <iostream>
 #include <stdexcept>
 #include <system_error>
@@ -84,22 +83,25 @@ omega::EngineDesc EditorApplication::make_engine_desc()
     return desc;
 }
 
-int EditorApplication::run()
+std::optional<EditorSessionRequest> EditorApplication::run(const std::optional<EditorSessionRequest>& requested_session)
 {
     load_editor_configuration();
 
-    if (const auto manifest = startup_project(m_editor_settings, m_recent_projects))
+    if (const auto manifest = startup_project(m_editor_settings, m_recent_projects, requested_session))
     {
         try
         {
-            open_project(*manifest);
+            open_editor_project(m_engine.projects(), *manifest);
         }
         catch (const std::exception& error)
         {
-            m_startup_error += std::string("Could not reopen the last project: ") + error.what() + '\n';
+            const char* message =
+                requested_session ? "Could not open requested project: " : "Could not reopen the last project: ";
+            m_startup_error += std::string(message) + error.what() + '\n';
         }
     }
-    else if (m_editor_settings.startup_mode == StartupMode::OpenLastProject && m_recent_projects.last_opened())
+    else if (!requested_session && m_editor_settings.startup_mode == StartupMode::OpenLastProject &&
+             m_recent_projects.last_opened())
     {
         m_startup_error += "The last project is unavailable. Select another project.\n";
     }
@@ -120,7 +122,7 @@ int EditorApplication::run()
         if (!run_project_launcher())
         {
             m_engine.wait();
-            return EXIT_SUCCESS;
+            return std::nullopt;
         }
 
         configure_startup_window({.width = 720,
@@ -132,12 +134,14 @@ int EditorApplication::run()
                                   .custom_title_bar = false});
     }
 
+    m_scene_template = initial_scene_template(m_engine.projects().active_project()->desc());
+
     initialize_splash();
 
     if (!run_loading())
     {
         m_engine.wait();
-        return EXIT_SUCCESS;
+        return std::nullopt;
     }
 
     if (const auto* project = m_engine.projects().active_project())
@@ -155,11 +159,20 @@ int EditorApplication::run()
 
     m_engine.platform().window().show();
 
-    run_editor();
+    auto next_session = run_editor();
 
+    // Complete all submitted GPU work before releasing session-owned resources
     m_engine.wait();
+    m_engine.platform().window().hide();
 
-    return EXIT_SUCCESS;
+    // The scene pipeline references the editor; thumbnail caches reference ImGui
+    m_engine.graphics().renderer().clear_pipelines();
+    m_pipeline = nullptr;
+
+    m_editor.reset();
+    m_imgui_layer.shutdown();
+
+    return next_session;
 }
 
 // ============================================================
@@ -220,27 +233,8 @@ void EditorApplication::save_recent_projects()
 // ============================================================
 // Project launcher
 // ============================================================
-void EditorApplication::open_project(const std::filesystem::path& manifest_path)
+std::filesystem::path EditorApplication::default_project_directory() const
 {
-    auto& projects = m_engine.projects();
-    const auto& project = projects.open(manifest_path);
-
-    try
-    {
-        m_scene_template = initial_scene_template(project.desc());
-    }
-    catch (...)
-    {
-        projects.close();
-        m_scene_template = nullptr;
-        throw;
-    }
-}
-
-bool EditorApplication::run_project_launcher()
-{
-    using namespace std::chrono_literals;
-
     std::filesystem::path default_directory;
     if (m_editor_settings.default_project_directory)
     {
@@ -262,7 +256,14 @@ bool EditorApplication::run_project_launcher()
         }
     }
 
-    ProjectLauncher launcher(default_directory, m_recent_projects);
+    return default_directory;
+}
+
+bool EditorApplication::run_project_launcher()
+{
+    using namespace std::chrono_literals;
+
+    ProjectLauncher launcher(default_project_directory(), m_recent_projects);
     const TitleBar title_bar;
     launcher.set_error(m_startup_error);
 
@@ -282,37 +283,14 @@ bool EditorApplication::run_project_launcher()
         m_engine.render();
         m_engine.end_frame();
 
-        // Handle file dialogs, project I/O, and settings writes outside rendering frames
-        if (launcher.take_settings_changed())
-        {
-            try
-            {
-                save_editor_settings();
-            }
-            catch (const std::exception& error)
-            {
-                launcher.set_error(std::string("Could not save editor settings: ") + error.what());
-            }
-        }
-
-        if (launcher.take_recent_projects_changed())
-        {
-            try
-            {
-                save_recent_projects();
-            }
-            catch (const std::exception& error)
-            {
-                launcher.set_error(std::string("Could not save recent projects: ") + error.what());
-            }
-        }
+        persist_launcher_changes(launcher);
 
         if (m_engine.should_close())
             return false;
 
         if (const auto request = launcher.take_request())
         {
-            if (apply_launcher_request(launcher, *request))
+            if (apply_launcher_request(launcher, *request, m_engine.projects()))
                 return true;
         }
 
@@ -322,14 +300,46 @@ bool EditorApplication::run_project_launcher()
     return false;
 }
 
-bool EditorApplication::apply_launcher_request(ProjectLauncher& launcher, const ProjectLauncherRequest& request)
+void EditorApplication::persist_launcher_changes(ProjectLauncher& launcher)
+{
+    // Writes are handled outside rendering frames
+    if (launcher.take_settings_changed())
+    {
+        try
+        {
+            save_editor_settings();
+        }
+        catch (const std::exception& error)
+        {
+            launcher.set_error(std::string("Could not save editor settings: ") + error.what());
+        }
+    }
+
+    if (launcher.take_recent_projects_changed())
+    {
+        try
+        {
+            save_recent_projects();
+        }
+        catch (const std::exception& error)
+        {
+            launcher.set_error(std::string("Could not save recent projects: ") + error.what());
+        }
+    }
+}
+
+bool EditorApplication::apply_launcher_request(ProjectLauncher& launcher, const ProjectLauncherRequest& request,
+                                               omega::ProjectSystem& projects)
 {
     try
     {
         switch (request.action)
         {
+        case ProjectLauncherAction::ReturnToLauncher:
+            return false;
+
         case ProjectLauncherAction::OpenProject:
-            open_project(request.path);
+            open_editor_project(projects, request.path);
             return true;
 
         case ProjectLauncherAction::CreateProject:
@@ -338,12 +348,11 @@ bool EditorApplication::apply_launcher_request(ProjectLauncher& launcher, const 
             if (!scene_template)
                 throw std::invalid_argument("Unknown initial scene template");
 
-            const auto& project = m_engine.projects().create({
+            const auto& project = projects.create({
                 .name = request.name,
                 .location = request.path,
                 .initial_scene_template = std::string(scene_template->key),
             });
-            m_scene_template = scene_template;
             try
             {
                 m_editor_settings.default_project_directory = project.root_directory().parent_path();
@@ -853,11 +862,14 @@ void EditorApplication::transition_to_editor()
 // ============================================================
 // Editor rendering loop
 // ============================================================
-void EditorApplication::run_editor()
+std::optional<EditorSessionRequest> EditorApplication::run_editor()
 {
     using Clock = std::chrono::steady_clock;
 
     auto previous_frame_time = Clock::now();
+    std::optional<ProjectLauncher> switcher;
+    std::optional<ProjectMenuRequest> menu_request;
+    bool opening_switcher = false;
 
     while (!m_engine.should_close())
     {
@@ -883,7 +895,16 @@ void EditorApplication::run_editor()
 
             ImGuizmo::BeginFrame();
 
-            m_editor->render();
+            m_editor->render(m_recent_projects, switcher.has_value());
+
+            if (switcher &&
+                !switcher->render_editor_dialog(*menu_request, oplatform::file_dialogs_supported(), opening_switcher))
+            {
+                switcher.reset();
+                menu_request.reset();
+            }
+
+            opening_switcher = false;
 
             const auto& camera = m_editor->camera_viewport().camera();
             m_pipeline->update({camera.entity, camera.type, delta_time});
@@ -907,7 +928,48 @@ void EditorApplication::run_editor()
         m_engine.render();
 
         m_engine.end_frame();
+
+        if (m_engine.should_close())
+            break;
+
+        if (auto request = m_editor->take_project_request(); request && !switcher)
+        {
+            menu_request = std::move(request);
+            switcher.emplace(default_project_directory(), m_recent_projects);
+            opening_switcher = true;
+        }
+
+        // Validate or create the destination without changing the current project
+        if (switcher)
+        {
+            if (const auto request = switcher->take_request())
+            {
+                if (request->action == ProjectLauncherAction::ReturnToLauncher)
+                    return EditorSessionRequest{};
+
+                omega::ProjectSystem candidate;
+
+                if (apply_launcher_request(*switcher, *request, candidate))
+                {
+                    const auto& manifest = candidate.active_project()->manifest_path();
+                    const auto& current = m_engine.projects().active_project()->manifest_path();
+                    std::error_code error;
+
+                    if (manifest == current || std::filesystem::equivalent(manifest, current, error))
+                    {
+                        switcher->set_error("This project is already open.");
+                    }
+                    else
+                    {
+                        // Return only after the frame is complete; main owns the session lifetime
+                        return EditorSessionRequest{manifest};
+                    }
+                }
+            }
+        }
     }
+
+    return std::nullopt;
 }
 
 } // namespace omega_editor

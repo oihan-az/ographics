@@ -8,7 +8,7 @@
 namespace omega_editor::widgets
 {
 
-inline bool begin_centered_modal(const char* label, ImVec2 size)
+inline bool begin_centered_modal(const char* label, ImVec2 size, bool* open = nullptr)
 {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     constexpr float margin = 32.0f;
@@ -22,7 +22,7 @@ inline bool begin_centered_modal(const char* label, ImVec2 size)
 
     constexpr auto flags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings;
 
-    return ImGui::BeginPopupModal(label, nullptr, flags);
+    return ImGui::BeginPopupModal(label, open, flags);
 }
 
 } // namespace omega_editor::widgets

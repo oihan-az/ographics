@@ -146,9 +146,15 @@ void test_recent_projects_and_startup()
     require(recent.entries().size() == 2, "Recent project was not recorded");
     require(recent.last_opened()->manifest_path == second_path, "Pinning an older project changed startup priority");
     require(startup_project(settings, recent) == second_path, "Startup selection did not choose the latest project");
+    require(!startup_project(settings, recent, EditorSessionRequest{}),
+            "An explicit return to the launcher must override auto reopen");
+    require(startup_project(settings, recent, EditorSessionRequest{first_path}) == first_path,
+            "Explicit project switch was overridden by the last-opened project");
 
     settings.startup_mode = StartupMode::ProjectLauncher;
     require(!startup_project(settings, recent), "Launcher mode selected an automatic project");
+    require(startup_project(settings, recent, EditorSessionRequest{first_path}) == first_path,
+            "Explicit project switch was overridden by launcher mode");
 
     recent.save(paths.recent_projects_file());
 
@@ -174,12 +180,48 @@ void test_recent_projects_and_startup()
     settings.startup_mode = StartupMode::OpenLastProject;
 
     require(!startup_project(settings, restored), "Missing latest project should fall back to the launcher");
+    require(startup_project(settings, restored, EditorSessionRequest{second_path}) == second_path,
+            "An unavailable explicit target must be reported rather than silently reopening another project");
     require(restored.entries().size() == 2, "Missing project was removed automatically");
 
     require(restored.remove(first_path), "Could not remove recent project");
     require(std::filesystem::is_regular_file(first_path), "Removing recent history deleted a real project");
     require(!restored.remove(first_path), "Removing a nonexistent entry reported success");
     require(!restored.set_pinned(first_path, true), "Pinning a nonexistent entry reported success");
+}
+
+void test_project_switch_validation()
+{
+    using namespace omega_editor;
+
+    omega::TemporaryDirectory directory;
+    omega::ProjectSystem current;
+    omega::ProjectSystem candidate;
+
+    const auto& active = current.create({.name = "Current", .location = directory.path()});
+    const auto active_path = active.manifest_path();
+
+    const auto unknown_path =
+        candidate
+            .create({.name = "Unknown", .location = directory.path(), .initial_scene_template = "unknown-template"})
+            .manifest_path();
+    candidate.close();
+
+    require_failure([&] { open_editor_project(candidate, unknown_path); }, "Unknown template was accepted");
+    require(!candidate.has_active_project(), "Invalid switch left a candidate project open");
+    require(current.active_project() && current.active_project()->manifest_path() == active_path,
+            "Invalid switch changed the current project");
+
+    const auto target_path =
+        candidate.create({.name = "Target", .location = directory.path(), .initial_scene_template = "sponza"})
+            .manifest_path();
+    candidate.close();
+
+    const auto& target = open_editor_project(candidate, target_path);
+    require(target.manifest_path() == target_path && initial_scene_template(target.desc()),
+            "Valid switch target could not be opened");
+    require(current.active_project() && current.active_project()->manifest_path() == active_path,
+            "Candidate validation changed the current project");
 }
 
 void test_history_capacity()
@@ -258,6 +300,7 @@ int main()
     {
         test_editor_settings();
         test_recent_projects_and_startup();
+        test_project_switch_validation();
         test_history_capacity();
         test_failed_history_load();
 

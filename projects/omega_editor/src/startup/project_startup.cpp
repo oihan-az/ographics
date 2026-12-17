@@ -2,7 +2,7 @@
 
 #include <omega_editor/project/recent_projects.hpp>
 
-#include <omega/project/project_desc.hpp>
+#include <omega/project/project_system.hpp>
 
 #include <stdexcept>
 #include <system_error>
@@ -10,8 +10,12 @@
 namespace omega_editor
 {
 
-std::optional<std::filesystem::path> startup_project(const EditorSettings& settings, const RecentProjects& projects)
+std::optional<std::filesystem::path> startup_project(const EditorSettings& settings, const RecentProjects& projects,
+                                                     const std::optional<EditorSessionRequest>& requested_session)
 {
+    if (requested_session)
+        return requested_session->project_path;
+
     if (settings.startup_mode != StartupMode::OpenLastProject)
         return std::nullopt;
 
@@ -25,6 +29,23 @@ std::optional<std::filesystem::path> startup_project(const EditorSettings& setti
 
     // The application must still validate and open the manifest through ProjectSystem
     return project->manifest_path;
+}
+
+const omega::Project& open_editor_project(omega::ProjectSystem& projects, const std::filesystem::path& manifest_path)
+{
+    const auto& project = projects.open(manifest_path);
+
+    try
+    {
+        initial_scene_template(project.desc());
+    }
+    catch (...)
+    {
+        projects.close();
+        throw;
+    }
+
+    return project;
 }
 
 const SceneTemplate* initial_scene_template(const omega::ProjectDesc& project)

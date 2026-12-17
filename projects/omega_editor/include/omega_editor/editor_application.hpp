@@ -9,6 +9,7 @@
 #include <omega/core/loading/loading_sequence.hpp>
 
 #include <omega_editor/startup/scene_templates.hpp>
+#include <omega_editor/startup/project_startup.hpp>
 #include <omega_editor/startup/splash_screen.hpp>
 #include <omega_editor/project/recent_projects.hpp>
 #include <omega_editor/settings/editor_settings.hpp>
@@ -37,7 +38,8 @@ class EditorApplication
     EditorApplication(const EditorApplication&) = delete;
     EditorApplication& operator=(const EditorApplication&) = delete;
 
-    int run();
+    // No returned request means the application should exit
+    std::optional<EditorSessionRequest> run(const std::optional<EditorSessionRequest>& requested_session = {});
 
   private:
     // Application resources
@@ -78,9 +80,11 @@ class EditorApplication
     void save_editor_settings();
     void save_recent_projects();
 
-    void open_project(const std::filesystem::path& manifest_path);
+    std::filesystem::path default_project_directory() const;
     bool run_project_launcher();
-    bool apply_launcher_request(ProjectLauncher& launcher, const ProjectLauncherRequest& request);
+    void persist_launcher_changes(ProjectLauncher& launcher);
+    bool apply_launcher_request(ProjectLauncher& launcher, const ProjectLauncherRequest& request,
+                                omega::ProjectSystem& projects);
 
     void configure_startup_window(const oplatform::WindowConfig& config);
     void initialize_startup_pipeline();
@@ -112,7 +116,7 @@ class EditorApplication
     void transition_to_editor();
 
     // Normal editor execution
-    void run_editor();
+    std::optional<EditorSessionRequest> run_editor();
 };
 
 } // namespace omega_editor

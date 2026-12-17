@@ -258,11 +258,19 @@ void Editor::validate_selection()
     }
 }
 
-void Editor::render()
+void Editor::render(const RecentProjects& recent_projects, bool input_blocked)
 {
     auto& window = m_engine.platform().window();
 
-    process_file_drops();
+    if (input_blocked)
+    {
+        m_assets_panel.clear_file_drop_target();
+        static_cast<void>(m_file_drops.take_events());
+    }
+    else
+    {
+        process_file_drops();
+    }
 
     begin_preview_frame();
 
@@ -279,13 +287,13 @@ void Editor::render()
     }
 
     // Display mode shortcuts
-    if (ImGui::IsKeyPressed(ImGuiKey_F11, false))
+    if (!input_blocked && ImGui::IsKeyPressed(ImGuiKey_F11, false))
     {
         m_camera_viewport.toggle_display_mode(ImGui::GetIO().KeyShift ? ViewportDisplayMode::Immersive
                                                                       : ViewportDisplayMode::Expanded);
     }
 
-    if (m_camera_viewport.is_immersive() && ImGui::IsKeyPressed(ImGuiKey_Escape, false) &&
+    if (!input_blocked && m_camera_viewport.is_immersive() && ImGui::IsKeyPressed(ImGuiKey_Escape, false) &&
         !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
     {
         m_camera_viewport.set_display_mode(ViewportDisplayMode::Workspace);
@@ -301,8 +309,16 @@ void Editor::render()
     {
         const auto* selected_entity = std::get_if<omega::Entity>(&m_selection.get());
 
-        const MainMenuBarData data{.editor_camera_selected = selected_entity && *selected_entity == m_camera_entity};
-        const MainMenuBarResult result = m_main_menu_bar.render(window, data);
+        const auto* active_project = m_engine.projects().active_project();
+        const MainMenuBarData data{
+            .editor_camera_selected = selected_entity && *selected_entity == m_camera_entity,
+            .recent_projects = recent_projects.entries(),
+            .active_project = active_project ? active_project->manifest_path() : std::filesystem::path{},
+        };
+        auto result = m_main_menu_bar.render(window, data);
+
+        if (result.project_request && !input_blocked)
+            m_project_request = std::move(result.project_request);
         const float menu_height = std::clamp(result.height, 0.0f, work_area.height);
 
         work_area.y += menu_height;
@@ -426,13 +442,18 @@ void Editor::render()
         m_camera_changed = true;
     }
 
-    // Camera navigation remains available in every mode
-    update_editor_camera();
-
-    // Transform gizmos are hidden in immersive mode
-    if (!m_camera_viewport.is_immersive() && active_camera.entity == m_camera_entity)
+    // Modal project selection must not manipulate the scene behind it
+    if (input_blocked)
     {
-        render_transform_gizmo();
+        m_editor_camera_controller.cancel_navigation();
+        ImGuizmo::Enable(false);
+    }
+    else
+    {
+        update_editor_camera();
+
+        if (!m_camera_viewport.is_immersive() && active_camera.entity == m_camera_entity)
+            render_transform_gizmo();
     }
 
     // Collect world-space selection highlights
@@ -444,19 +465,20 @@ void Editor::render()
         render_status_bar(status_bounds);
     }
 
-    render_import_errors();
+    if (!input_blocked)
+        render_import_errors();
 
     const bool popup_open = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
 
     // File drops require the asset panels
-    if (!m_camera_viewport.is_workspace() || popup_open)
+    if (input_blocked || !m_camera_viewport.is_workspace() || popup_open)
     {
         m_assets_panel.clear_file_drop_target();
     }
 
     // Native window interactions must not interfere
     // with immersive mode or popup interactions
-    if (m_camera_viewport.is_immersive() || popup_open)
+    if (input_blocked || m_camera_viewport.is_immersive() || popup_open)
     {
         window.set_title_bar_regions({});
     }
@@ -526,6 +548,11 @@ void Editor::request_scene_pipeline(std::string_view id)
 std::optional<std::string> Editor::take_scene_pipeline_request()
 {
     return std::exchange(m_requested_scene_pipeline, std::nullopt);
+}
+
+std::optional<ProjectMenuRequest> Editor::take_project_request()
+{
+    return std::exchange(m_project_request, std::nullopt);
 }
 
 void Editor::set_imgui_layer(ImGuiLayer& imgui)

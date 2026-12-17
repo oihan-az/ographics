@@ -113,105 +113,192 @@ void ProjectLauncher::render(EditorSettings& settings, RecentProjects& projects,
     constexpr auto flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings;
 
     if (ImGui::Begin("##ProjectLauncher", nullptr, flags))
-    {
-        if (title_bar_height <= 0.0f)
-        {
-            constexpr float logo_size = 38.0f;
-            ImGui::Dummy(ImVec2(logo_size, logo_size));
-            icons::draw_omega(ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), logo_size);
-            ImGui::SameLine();
-            heading("Omega Editor", 28.0f);
-        }
-        else
-        {
-            heading("Projects", 28.0f);
-        }
-
-        constexpr float action_width = 154.0f;
-        constexpr float action_height = 38.0f;
-        const float spacing = ImGui::GetStyle().ItemSpacing.x;
-        const float controls_width = action_width * 2.0f + action_height + spacing * 2.0f;
-
-        ImGui::SameLine();
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() +
-                             std::max(0.0f, ImGui::GetContentRegionAvail().x - controls_width));
-
-        if (widgets::icon_text_button("Open Project", icons::draw_open_folder, ImVec2(action_width, action_height)))
-        {
-            m_error.clear();
-            ImGui::OpenPopup("Open Project");
-        }
-
-        ImGui::SameLine();
-
-        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_Header));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
-
-        if (widgets::icon_text_button("New Project", icons::draw_plus, ImVec2(action_width, action_height)))
-        {
-            m_error.clear();
-            m_selected_template = SceneTemplateId::Basic;
-            ImGui::OpenPopup("New Project");
-        }
-
-        ImGui::PopStyleColor(2);
-        ImGui::SameLine();
-
-        const bool reopen = settings.startup_mode == StartupMode::OpenLastProject;
-
-        if (reopen)
-        {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_Header));
-            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
-        }
-
-        const bool toggle_reopen =
-            widgets::icon_button("##ReopenLastProject", icons::draw_history,
-                                 reopen ? "Reopen last project on startup: On" : "Reopen last project on startup: Off",
-                                 action_height, 20.0f);
-
-        if (reopen)
-            ImGui::PopStyleColor(2);
-
-        if (toggle_reopen)
-        {
-            settings.startup_mode = reopen ? StartupMode::ProjectLauncher : StartupMode::OpenLastProject;
-            m_settings_changed = true;
-        }
-
-        ImGui::Separator();
-
-        heading("Project Templates", 22.0f);
-
-        if (const auto selected = render_scene_templates(false))
-        {
-            m_selected_template = *selected;
-            m_error.clear();
-            ImGui::OpenPopup("New Project");
-        }
-
-        heading("Recent Projects", 22.0f);
-
-        ImGui::SameLine();
-        const float search_width = std::min(320.0f, ImGui::GetContentRegionAvail().x);
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - search_width));
-        widgets::search_bar("RecentProjects", "Search projects...", m_search, search_width);
-
-        if (!ImGui::IsPopupOpen("New Project") && !ImGui::IsPopupOpen("Open Project"))
-            error_text(m_error);
-
-        const float list_height = std::max(80.0f, ImGui::GetContentRegionAvail().y);
-
-        if (ImGui::BeginChild("##RecentProjectsList", ImVec2(0.0f, list_height), ImGuiChildFlags_Borders))
-            render_recent_projects(projects);
-        ImGui::EndChild();
-
-        render_create_dialog(native_dialogs);
-        render_open_dialog(native_dialogs);
-    }
+        render_contents(settings, projects, native_dialogs, title_bar_height <= 0.0f);
 
     ImGui::End();
     ImGui::PopStyleVar(2);
+}
+
+bool ProjectLauncher::render_editor_dialog(const ProjectMenuRequest& menu, bool native_dialogs, bool opening)
+{
+    const char* title = nullptr;
+    switch (menu.action)
+    {
+    case ProjectMenuAction::NewProject:
+        title = "New Project";
+        break;
+    case ProjectMenuAction::OpenProject:
+        title = "Open Project";
+        break;
+    case ProjectMenuAction::OpenRecentProject:
+        title = "Open Recent Project?";
+        break;
+    case ProjectMenuAction::ReturnToLauncher:
+        title = "Return to Launcher?";
+        break;
+    }
+
+    if (opening)
+        ImGui::OpenPopup(title);
+
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(24.0f, 20.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f, 10.0f));
+
+    switch (menu.action)
+    {
+    case ProjectMenuAction::NewProject:
+        render_create_dialog(native_dialogs, true);
+        break;
+    case ProjectMenuAction::OpenProject:
+        render_open_dialog(native_dialogs, true);
+        break;
+    case ProjectMenuAction::OpenRecentProject:
+    case ProjectMenuAction::ReturnToLauncher:
+        render_switch_confirmation(menu, title);
+        break;
+    }
+
+    ImGui::PopStyleVar(2);
+
+    return ImGui::IsPopupOpen(title);
+}
+
+void ProjectLauncher::render_switch_confirmation(const ProjectMenuRequest& menu, const char* title)
+{
+    if (!widgets::begin_centered_modal(title, ImVec2(460.0f, 240.0f)))
+        return;
+
+    const bool to_launcher = menu.action == ProjectMenuAction::ReturnToLauncher;
+    const float button_width = 100.0f;
+
+    if (ImGui::BeginChild("##ConfirmFields", ImVec2(0.0f, dialog_fields_height())))
+    {
+        if (!to_launcher)
+        {
+            const auto path = omega::path_to_utf8(menu.manifest_path);
+            ImGui::TextWrapped("%s", path.c_str());
+        }
+
+        ImGui::TextWrapped("Unsaved scene changes will be discarded.");
+        error_text(m_error);
+    }
+    ImGui::EndChild();
+
+    align_dialog_buttons(button_width);
+
+    if (widgets::primary_button(to_launcher ? "Return" : "Open", ImVec2(button_width, 0.0f)))
+    {
+        m_error.clear();
+        const auto action = to_launcher ? ProjectLauncherAction::ReturnToLauncher : ProjectLauncherAction::OpenProject;
+        m_request = ProjectLauncherRequest{action, menu.manifest_path, {}};
+    }
+
+    ImGui::SameLine();
+
+    if (ImGui::Button("Cancel", ImVec2(button_width, 0.0f)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+    {
+        m_error.clear();
+        ImGui::CloseCurrentPopup();
+    }
+
+    ImGui::EndPopup();
+}
+
+void ProjectLauncher::render_contents(EditorSettings& settings, RecentProjects& projects, bool native_dialogs,
+                                      bool show_branding)
+{
+    if (show_branding)
+    {
+        constexpr float logo_size = 38.0f;
+        ImGui::Dummy(ImVec2(logo_size, logo_size));
+        icons::draw_omega(ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), logo_size);
+        ImGui::SameLine();
+        heading("Omega Editor", 28.0f);
+    }
+    else
+    {
+        heading("Projects", 28.0f);
+    }
+
+    constexpr float action_width = 154.0f;
+    constexpr float action_height = 38.0f;
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    const float controls_width = action_width * 2.0f + action_height + spacing * 2.0f;
+
+    ImGui::SameLine();
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - controls_width));
+
+    if (widgets::icon_text_button("Open Project", icons::draw_open_folder, ImVec2(action_width, action_height)))
+    {
+        m_error.clear();
+        ImGui::OpenPopup("Open Project");
+    }
+
+    ImGui::SameLine();
+
+    ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_Header));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
+
+    if (widgets::icon_text_button("New Project", icons::draw_plus, ImVec2(action_width, action_height)))
+    {
+        m_error.clear();
+        m_selected_template = SceneTemplateId::Basic;
+        ImGui::OpenPopup("New Project");
+    }
+
+    ImGui::PopStyleColor(2);
+    ImGui::SameLine();
+
+    const bool reopen = settings.startup_mode == StartupMode::OpenLastProject;
+
+    if (reopen)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_Header));
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
+    }
+
+    const bool toggle_reopen = widgets::icon_button(
+        "##ReopenLastProject", icons::draw_history,
+        reopen ? "Reopen last project on startup: On" : "Reopen last project on startup: Off", action_height, 20.0f);
+
+    if (reopen)
+        ImGui::PopStyleColor(2);
+
+    if (toggle_reopen)
+    {
+        settings.startup_mode = reopen ? StartupMode::ProjectLauncher : StartupMode::OpenLastProject;
+        m_settings_changed = true;
+    }
+
+    ImGui::Separator();
+
+    heading("Project Templates", 22.0f);
+
+    if (const auto selected = render_scene_templates(false))
+    {
+        m_selected_template = *selected;
+        m_error.clear();
+        ImGui::OpenPopup("New Project");
+    }
+
+    heading("Recent Projects", 22.0f);
+
+    ImGui::SameLine();
+    const float search_width = std::min(320.0f, ImGui::GetContentRegionAvail().x);
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - search_width));
+    widgets::search_bar("RecentProjects", "Search projects...", m_search, search_width);
+
+    if (!ImGui::IsPopupOpen("New Project") && !ImGui::IsPopupOpen("Open Project"))
+        error_text(m_error);
+
+    const float list_height = std::max(80.0f, ImGui::GetContentRegionAvail().y);
+
+    if (ImGui::BeginChild("##RecentProjectsList", ImVec2(0.0f, list_height), ImGuiChildFlags_Borders))
+        render_recent_projects(projects);
+    ImGui::EndChild();
+
+    render_create_dialog(native_dialogs);
+    render_open_dialog(native_dialogs);
 }
 
 std::optional<SceneTemplateId> ProjectLauncher::render_scene_templates(bool selecting)
@@ -436,9 +523,9 @@ void ProjectLauncher::render_recent_projects(RecentProjects& projects)
         m_recent_projects_changed = true;
 }
 
-void ProjectLauncher::render_create_dialog(bool native_dialogs)
+void ProjectLauncher::render_create_dialog(bool native_dialogs, bool switching)
 {
-    if (!widgets::begin_centered_modal("New Project", ImVec2(540.0f, 370.0f)))
+    if (!widgets::begin_centered_modal("New Project", ImVec2(540.0f, switching ? 410.0f : 370.0f)))
         return;
 
     constexpr float browse_width = 88.0f;
@@ -446,6 +533,9 @@ void ProjectLauncher::render_create_dialog(bool native_dialogs)
 
     if (ImGui::BeginChild("##CreateFields", ImVec2(0.0f, dialog_fields_height())))
     {
+        if (switching)
+            ImGui::TextWrapped("Unsaved scene changes will be discarded.");
+
         ImGui::TextUnformatted("Project name");
         ImGui::SetNextItemWidth(-1.0f);
         ImGui::InputText("##ProjectName", &m_project_name);
@@ -479,7 +569,8 @@ void ProjectLauncher::render_create_dialog(bool native_dialogs)
     ImGui::EndDisabled();
 
     ImGui::SameLine();
-    if (ImGui::Button("Cancel", ImVec2(button_width, 0.0f)))
+    if (ImGui::Button("Cancel", ImVec2(button_width, 0.0f)) ||
+        (switching && ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
     {
         m_error.clear();
         ImGui::CloseCurrentPopup();
@@ -488,9 +579,9 @@ void ProjectLauncher::render_create_dialog(bool native_dialogs)
     ImGui::EndPopup();
 }
 
-void ProjectLauncher::render_open_dialog(bool native_dialogs)
+void ProjectLauncher::render_open_dialog(bool native_dialogs, bool switching)
 {
-    if (!widgets::begin_centered_modal("Open Project", ImVec2(500.0f, 220.0f)))
+    if (!widgets::begin_centered_modal("Open Project", ImVec2(500.0f, switching ? 260.0f : 220.0f)))
         return;
 
     constexpr float browse_width = 88.0f;
@@ -498,6 +589,9 @@ void ProjectLauncher::render_open_dialog(bool native_dialogs)
 
     if (ImGui::BeginChild("##OpenFields", ImVec2(0.0f, dialog_fields_height())))
     {
+        if (switching)
+            ImGui::TextWrapped("Unsaved scene changes will be discarded.");
+
         ImGui::TextUnformatted("Project manifest");
         ImGui::SetNextItemWidth(native_dialogs ? -browse_width - ImGui::GetStyle().ItemSpacing.x : -1.0f);
         ImGui::InputTextWithHint("##Manifest", "Absolute path to an .omega file", &m_open_path);
@@ -522,7 +616,8 @@ void ProjectLauncher::render_open_dialog(bool native_dialogs)
     ImGui::EndDisabled();
 
     ImGui::SameLine();
-    if (ImGui::Button("Cancel", ImVec2(button_width, 0.0f)))
+    if (ImGui::Button("Cancel", ImVec2(button_width, 0.0f)) ||
+        (switching && ImGui::IsKeyPressed(ImGuiKey_Escape, false)))
     {
         m_error.clear();
         ImGui::CloseCurrentPopup();

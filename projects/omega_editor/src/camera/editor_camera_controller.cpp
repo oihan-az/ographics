@@ -127,6 +127,11 @@ bool EditorCameraController::is_navigating() const
     return m_mode != CameraNavigationMode::None;
 }
 
+void EditorCameraController::cancel_navigation()
+{
+    m_mode = CameraNavigationMode::None;
+}
+
 void EditorCameraController::update_navigation_mode(const CameraViewport& viewport)
 {
     const ImGuiIO& io = ImGui::GetIO();
