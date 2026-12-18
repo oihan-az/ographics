@@ -16,8 +16,10 @@ flowchart TB
         direction TB
         Editor["Omega Editor"]
         SDK["omega_editor_sdk"]
+        UI["omega_editor_ui"]
         Importing["Omega Importing"]
         Editor --> SDK
+        SDK --> UI
         Editor --> Importing
     end
 
@@ -66,7 +68,7 @@ flowchart TB
     classDef library fill:#23262B,stroke:#363B43,color:#E1E4E9
     classDef application fill:#1B1E22,stroke:#D6A653,color:#D6A653,stroke-width:2px
     class Editor,Engine,PBRPlugin application
-    class SDK,Importing,PBREditor,PBR,Graphics,Scene,Project,Serialization,Assets,ECS,Core,Renderer,Graph,Platform,GFX library
+    class SDK,UI,Importing,PBREditor,PBR,Graphics,Scene,Project,Serialization,Assets,ECS,Core,Renderer,Graph,Platform,GFX library
 
     style EditorTools fill:#181A1E,stroke:#59616D,color:#E1E4E9
     style Plugins fill:#181A1E,stroke:#59616D,color:#E1E4E9

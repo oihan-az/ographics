@@ -15,15 +15,11 @@ if(TARGET omega_pbr_editor)
         project_launcher_tests.cpp
         "${CMAKE_CURRENT_SOURCE_DIR}/../src/startup/project_launcher.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/../src/project/module_selection.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../src/icons/icons.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/fonts.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/style.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../src/widgets/search_bar.cpp"
     )
 
     target_compile_features(omega_project_launcher_tests PRIVATE cxx_std_20)
     target_include_directories(omega_project_launcher_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../include")
-    target_link_libraries(omega_project_launcher_tests PRIVATE omega_engine::omega_engine omega_importing::omega_importing omega_pbr_editor::omega_pbr_editor imgui::imgui
+    target_link_libraries(omega_project_launcher_tests PRIVATE omega_engine::omega_engine omega_importing::omega_importing omega_pbr_editor::omega_pbr_editor omega_editor_ui
         nlohmann_json::nlohmann_json
     )
     target_sources(omega_project_launcher_tests PRIVATE ${OMEGA_EDITOR_PROJECT_STATE_SOURCES} ${OMEGA_EDITOR_SCENE_TEMPLATE_SOURCES})

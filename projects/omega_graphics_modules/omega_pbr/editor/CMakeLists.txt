@@ -56,7 +56,7 @@ target_link_libraries(omega_pbr_editor PRIVATE
     omega_graphics::omega_graphics
     omega_importing::omega_importing
     omega_pbr::omega_pbr
-    imgui::imgui
+    omega_editor_ui
     glm::glm
 )
 

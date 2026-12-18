@@ -57,11 +57,9 @@ target_sources(omega_editor_sdk PRIVATE
     "src/rendering/preview_scene.cpp"
     "src/rendering/providers/mesh_preview_provider.cpp"
     "src/rendering/providers/prefab_preview_provider.cpp"
-    "src/icons/icons.cpp"
     "src/rendering/highlight_draw_list.cpp"
     "src/asset_authoring/asset_authoring_registry.cpp"
     "src/material_editor/material_editor_registry.cpp"
-    "src/ui/fonts.cpp"
     "src/assets/register_thumbnail_type.cpp"
 )
 
@@ -86,12 +84,8 @@ target_sources(
         "src/rendering/viewport_mesh_feature.cpp"
         "src/rendering/ui_feature.cpp"
 
-        "src/layout/panel_slot.cpp"
-        "src/layout/panel.cpp"
         "src/layout/camera_viewport.cpp"
         "src/layout/viewport_toolbar.cpp"
-        "src/layout/tabbed_panel.cpp"
-        "src/layout/property_section.cpp"
         "src/panels/hierarchy_panel.cpp"
         "src/panels/inspector_panel.cpp"
         "src/inspectors/entity_inspector.cpp"
@@ -120,8 +114,6 @@ target_sources(
         "src/asset_authoring/authorers/prefab_authoring.cpp"
 
 
-        "src/ui/style.cpp"
-        "src/widgets/component_header.cpp"
         "src/layout/status_bar.cpp"
         "src/panels/mesh_assets_panel.cpp"
         "src/inspectors/mesh_inspector.cpp"
@@ -135,7 +127,6 @@ target_sources(
  
         "src/widgets/asset_inspection.cpp"
         "src/panels/asset_settings_panel.cpp"
-        "src/widgets/search_bar.cpp"
         "src/layout/title_bar.cpp"
         "src/layout/main_menu_bar.cpp"
         "src/component_highlight/component_highlight_registry.cpp"
@@ -155,6 +146,7 @@ target_sources(
 )
 
 find_package(imgui CONFIG REQUIRED)
+add_subdirectory(ui)
 find_package(imguizmo CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 
@@ -173,7 +165,6 @@ target_link_libraries(
         omega_project::omega_project
         omega_engine::omega_engine
         omega_importing::omega_importing
-        imgui::imgui
         imguizmo::imguizmo
         nlohmann_json::nlohmann_json
 )
@@ -210,7 +201,7 @@ target_precompile_headers(
 find_package(glm CONFIG REQUIRED)
 find_package(glfw3 CONFIG REQUIRED)
 find_package(Threads REQUIRED)
-target_link_libraries(omega_editor_sdk PUBLIC omega_engine::omega_engine imgui::imgui glm::glm)
+target_link_libraries(omega_editor_sdk PUBLIC omega_engine::omega_engine omega_editor_ui glm::glm)
 target_link_libraries(omega_editor PRIVATE glm::glm glfw Threads::Threads ${CMAKE_DL_LIBS})
 
 include(cmake/Shaders.cmake)

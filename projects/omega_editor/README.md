@@ -35,7 +35,14 @@ The Editor discovers plugin packages under the executable's `modules/` directory
 
 The workspace builds and stages [Omega PBR](../omega_graphics_modules/omega_pbr/README.md) through the `OMEGA_EDITOR_PLUGIN_SOURCES` CMake list. The PBR package supplies runtime registrations, authoring tools, importers, previews, scene templates, and debug views. Its shaders are staged in the Editor's `shaders/` directory. The Empty Scene template starts with an empty module list and uses Unlit in the viewport.
 
-The Editor and its plugins link reusable widgets, preview helpers, and registration helpers through the static `omega_editor_sdk` target. [Omega Importing](importing/README.md) provides source-asset tooling.
+## Editor targets
+
+| Target | Responsibility |
+| --- | --- |
+| `omega_editor` | Application, project lifecycle, panels, and viewport and asset authoring tools |
+| `omega_editor_ui` | ImGui controls, icons, fonts, styling, and reusable panel layout |
+| `omega_editor_sdk` | Plugin-facing registration and preview helpers. Links `omega_editor_ui` for shared controls |
+| [Omega Importing](importing/README.md) | Source-asset tooling |
 
 ## Project runtime settings
 
