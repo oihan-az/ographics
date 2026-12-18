@@ -10,24 +10,30 @@ og_require_option(OGFX_BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}")
 og_require_option(OPLATFORM_BACKEND "${OMEGA_EDITOR_PLATFORM_BACKEND}")
 og_require_option(OPLATFORM_GRAPHICS_BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}")
 
+if(OMEGA_EDITOR_PLUGIN_SOURCES)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif()
 og_require_dependencies()
 og_check_target_option(omega_engine::omega_engine OG_BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}")
 og_check_target_option(omega_engine::omega_engine OG_PLATFORM_BACKEND "${OMEGA_EDITOR_PLATFORM_BACKEND}")
 og_check_target_option(ogfx::ogfx OG_BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}")
 og_check_target_option(oplatform::oplatform OG_PLATFORM_BACKEND "${OMEGA_EDITOR_PLATFORM_BACKEND}")
 
-add_executable(omega_editor)
+add_executable(omega_editor main.cpp)
+add_library(omega_editor_sdk STATIC)
+og_register(omega_editor_sdk)
+target_link_libraries(omega_editor PRIVATE omega_editor_sdk)
 
 og_register(omega_editor)
 
 target_compile_definitions(
-    omega_editor 
+    omega_editor
     PRIVATE
         OMEGA_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets"
 )
 
 target_include_directories(
-    omega_editor
+    omega_editor_sdk
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
@@ -45,12 +51,24 @@ set(OMEGA_EDITOR_SCENE_TEMPLATE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/scene_template/scene_template_registry.cpp"
 )
 
+target_sources(omega_editor_sdk PRIVATE
+    ${OMEGA_EDITOR_SCENE_TEMPLATE_SOURCES}
+    "src/rendering/preview_pipeline.cpp"
+    "src/rendering/preview_scene.cpp"
+    "src/rendering/providers/mesh_preview_provider.cpp"
+    "src/rendering/providers/prefab_preview_provider.cpp"
+    "src/icons/icons.cpp"
+    "src/rendering/highlight_draw_list.cpp"
+    "src/asset_authoring/asset_authoring_registry.cpp"
+    "src/material_editor/material_editor_registry.cpp"
+    "src/ui/fonts.cpp"
+    "src/assets/register_thumbnail_type.cpp"
+)
+
 target_sources(
     omega_editor
     PRIVATE
         ${OMEGA_EDITOR_PROJECT_STATE_SOURCES}
-        ${OMEGA_EDITOR_SCENE_TEMPLATE_SOURCES}
-        "main.cpp"
         "src/editor.cpp"
         "src/inspectors/inspector_registry.cpp"
         "src/inspectors/register_inspectors.cpp"
@@ -67,11 +85,6 @@ target_sources(
         "src/rendering/register_viewport_pipelines.cpp"
         "src/rendering/viewport_mesh_feature.cpp"
         "src/rendering/ui_feature.cpp"
-
-        "src/rendering/preview_pipeline.cpp"
-        "src/rendering/preview_scene.cpp"
-        "src/rendering/providers/mesh_preview_provider.cpp"
-        "src/rendering/providers/prefab_preview_provider.cpp"
 
         "src/layout/panel_slot.cpp"
         "src/layout/panel.cpp"
@@ -92,7 +105,6 @@ target_sources(
         "src/panels/prefab_assets_panel.cpp"
         "src/inspectors/prefab_inspector.cpp"
 
-        "src/icons/icons.cpp"
         "src/gizmos/transform_gizmo.cpp"
         "src/camera/editor_camera_controller.cpp"
 
@@ -104,14 +116,11 @@ target_sources(
 
         "src/render_feature_editor/render_feature_editor_registry.cpp"
 
-        "src/asset_authoring/asset_authoring_registry.cpp"
         "src/asset_authoring/register_asset_authoring.cpp"
         "src/asset_authoring/authorers/prefab_authoring.cpp"
 
-        "src/material_editor/material_editor_registry.cpp"
 
         "src/ui/style.cpp"
-        "src/ui/fonts.cpp"
         "src/widgets/component_header.cpp"
         "src/layout/status_bar.cpp"
         "src/panels/mesh_assets_panel.cpp"
@@ -129,7 +138,6 @@ target_sources(
         "src/widgets/search_bar.cpp"
         "src/layout/title_bar.cpp"
         "src/layout/main_menu_bar.cpp"
-        "src/rendering/highlight_draw_list.cpp"
         "src/component_highlight/component_highlight_registry.cpp"
         "src/component_highlight/highlights/renderable_highlight.cpp"
         "src/component_highlight/register_component_highlights.cpp"
@@ -141,6 +149,9 @@ target_sources(
         "src/startup/splash_screen.cpp"
         "src/startup/project_launcher.cpp"
         "src/editor_application.cpp"
+        "src/project/plugin_catalog.cpp"
+        "src/project/module_usage.cpp"
+        "src/project/module_selection.cpp"
 )
 
 find_package(imgui CONFIG REQUIRED)
@@ -199,16 +210,27 @@ target_precompile_headers(
 find_package(glm CONFIG REQUIRED)
 find_package(glfw3 CONFIG REQUIRED)
 find_package(Threads REQUIRED)
-target_link_libraries(omega_editor PRIVATE glm::glm glfw Threads::Threads)
+target_link_libraries(omega_editor_sdk PUBLIC omega_engine::omega_engine imgui::imgui glm::glm)
+target_link_libraries(omega_editor PRIVATE glm::glm glfw Threads::Threads ${CMAKE_DL_LIBS})
 
 include(cmake/Shaders.cmake)
-set(OMEGA_PBR_EDITOR_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../omega_graphics_modules/omega_pbr/editor")
-add_subdirectory("${OMEGA_PBR_EDITOR_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/pbr")
-target_link_libraries(omega_editor PRIVATE omega_pbr_editor::omega_pbr_editor)
+og_compile_shaders(omega_editor BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}")
 
-get_target_property(_pbr_shader_sources omega_pbr::omega_pbr OG_SHADER_SOURCE_DIR)
-og_compile_shaders(omega_editor BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}" INCLUDE_DIRS "${_pbr_shader_sources}")
-og_stage_module_shaders(omega_editor omega_pbr)
-og_stage_module_shaders(omega_editor omega_pbr_editor)
+function(omega_stage_editor_plugin target)
+    set(_output "${omega_editor_BINARY_DIR}/$<CONFIG>/modules/${target}")
+    set_target_properties(${target} PROPERTIES
+        WINDOWS_EXPORT_ALL_SYMBOLS OFF
+        LIBRARY_OUTPUT_DIRECTORY "${_output}"
+        RUNTIME_OUTPUT_DIRECTORY "${_output}"
+    )
+    file(GENERATE OUTPUT "${_output}/module.omega-plugin.json"
+        CONTENT "{\n  \"binary\": \"$<TARGET_FILE_NAME:${target}>\"\n}\n")
+    add_dependencies(omega_editor ${target})
+endfunction()
+
+foreach(_source IN LISTS OMEGA_EDITOR_PLUGIN_SOURCES)
+    string(SHA256 _identity "${_source}")
+    add_subdirectory("${_source}" "${CMAKE_CURRENT_BINARY_DIR}/plugins/${_identity}")
+endforeach()
 
 og_add_optional_targets()

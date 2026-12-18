@@ -56,6 +56,15 @@ class AssetSerializationRegistry
     const AssetSerializationEntry& require(std::type_index type) const;
     const AssetSerializationEntry& require(std::string_view key) const;
 
+    std::vector<std::string> registered_keys() const
+    {
+        std::vector<std::string> keys;
+        keys.reserve(m_entries.size());
+        for (const auto& [key, entry] : m_entries)
+            keys.push_back(key);
+        return keys;
+    }
+
   private:
     template <typename THandle> static THandle as_handle(ErasedHandle id);
     void add(AssetSerializationEntry entry);

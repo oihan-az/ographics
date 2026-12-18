@@ -6,8 +6,12 @@
 #include <omega_graphics/render_view.hpp>
 #include <omega_graphics/render_view_pose.hpp>
 
+#include <cstddef>
 #include <functional>
 #include <span>
+
+struct ImFont;
+struct ImGuiContext;
 
 namespace omega
 {
@@ -54,6 +58,17 @@ using DebugVisualizationRegistration = void (*)(orenderer::RenderPipeline&, Debu
                                                 const std::function<omega::RenderView()>&,
                                                 const std::function<omega::RenderViewPose()>&);
 
+struct PluginUiContext
+{
+    ImGuiContext* imgui = nullptr;
+    void* (*allocate)(std::size_t, void*) = nullptr;
+    void (*release)(void*, void*) = nullptr;
+    void* user = nullptr;
+    ImFont* regular = nullptr;
+    ImFont* medium = nullptr;
+    ImFont* semibold = nullptr;
+};
+
 struct EditorModule
 {
     omega::RuntimeModule runtime{};
@@ -64,6 +79,7 @@ struct EditorModule
     PreviewPipeline& (*create_preview_pipeline)(orenderer::Renderer&, omega::GraphicsSystem&) = nullptr;
     void (*register_previews)(RenderedThumbnailCache&, omega::Engine&) = nullptr;
     DebugVisualizationRegistration register_debug_visualizations = nullptr;
+    void (*bind_ui)(const PluginUiContext&) = nullptr;
 };
 
 } // namespace omega_editor

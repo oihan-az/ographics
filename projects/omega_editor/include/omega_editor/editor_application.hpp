@@ -3,6 +3,7 @@
 
 #include <omega/engine/engine.hpp>
 #include <omega_editor/editor_module.hpp>
+#include <omega_editor/project/module_usage.hpp>
 
 #include <omega_importing/asset_file_importer.hpp>
 
@@ -35,7 +36,7 @@ struct ProjectLauncherRequest;
 class EditorApplication
 {
   public:
-    EditorApplication(std::span<const EditorModule> catalog, omega::ProjectRuntimeConfig defaults);
+    explicit EditorApplication(std::span<const EditorModule> catalog);
     ~EditorApplication();
 
     EditorApplication(const EditorApplication&) = delete;
@@ -47,8 +48,8 @@ class EditorApplication
   private:
     // Application resources
     std::span<const EditorModule> m_catalog;
-    omega::ProjectRuntimeConfig m_default_runtime;
     std::vector<EditorModule> m_modules;
+    std::vector<ModuleTypes> m_module_types;
     omega::Engine m_engine;
 
     omega::importing::AssetFileImporter m_importer{&m_engine.project_assets()};
@@ -120,6 +121,7 @@ class EditorApplication
     void initialize_editor();
 
     void initialize_editor_pipeline();
+    void bind_module_ui(bool active);
     void install_editor_pipeline(std::string id);
     void apply_scene_pipeline_request();
 

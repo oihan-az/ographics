@@ -32,12 +32,12 @@ Use `windows-debug` for a Debug build or `windows-relwithdebinfo` for Release wi
 
 ## PBR editor companion
 
-The Editor application activates `omega_pbr_editor` by default. The companion provides the PBR runtime registration, material and component tools, model-to-prefab mapping, rendered previews, scene templates, and shadow debug visualization.
+The Editor discovers plugin packages under the executable's `modules/` directory. Each package lives in its own directory and has a `module.omega-plugin.json` manifest with a `binary` filename. The binary exposes the SDK's versioned Editor plugin entry point. Build the Editor and its plugins with the same compiler, configuration, and SDK.
 
-An Empty Scene with no enabled runtime modules uses Unlit as the fallback viewport mode. Projects authored with PBR components or materials require the corresponding registrations to open. The companion and shader bundles are built and packaged with the Editor.
+The workspace builds and stages PBR through the `OMEGA_EDITOR_PLUGIN_SOURCES` CMake list. The PBR package supplies runtime registrations, authoring tools, importers, previews, scene templates, and debug views. Its shaders are staged in the Editor's `shaders/` directory. The Empty Scene template starts with an empty module list and uses Unlit in the viewport.
 
 ## Project runtime settings
 
-Use **Project → Settings** to choose runtime modules and a default game pipeline from the built-in catalog. **Save and Reopen** applies the changes through the normal unsaved-change flow. Viewport modes such as Unlit and Wireframe are selected separately.
+Select modules and a default game pipeline when creating a project. Basic Scene and Sponza select PBR by default and require it to create their initial scenes.
 
-The `--no-pbr` flag selects empty defaults for new projects and for manifests without runtime settings. Saved project selections take precedence. Disabling a module does not convert scenes or assets authored with its types.
+Use **Project → Settings** to edit the selection. Modules in use by the open scene, saved scenes, or project assets and prefabs are locked. Hover over a locked module to see where it is used. **Save and Reopen** rechecks the selection before persisting it and applies the changes through the normal unsaved-change flow. Viewport modes such as Unlit and Wireframe are selected separately.

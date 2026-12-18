@@ -15,6 +15,8 @@ inline constexpr float default_size = 18.0f;
 
 void initialize(const std::filesystem::path& fonts_directory);
 
+void set_fonts(ImFont* regular, ImFont* medium, ImFont* semibold);
+
 ImFont* regular();
 ImFont* medium();
 ImFont* semibold();

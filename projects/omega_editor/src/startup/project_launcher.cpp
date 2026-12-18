@@ -83,11 +83,10 @@ void heading(const char* label, float size)
 } // namespace
 
 ProjectLauncher::ProjectLauncher(const std::filesystem::path& default_directory, const RecentProjects& projects,
-                                 const SceneTemplateRegistry& templates)
-    : m_templates(templates),
-      m_selected_template(templates.default_template().desc.key),
-      m_create_location(omega::path_to_utf8(default_directory))
+                                 const SceneTemplateRegistry& templates, std::span<const EditorModule> catalog)
+    : m_templates(templates), m_catalog(catalog), m_create_location(omega::path_to_utf8(default_directory))
 {
+    select_template(templates.default_template().desc.key);
     refresh_projects(projects);
 }
 
@@ -144,7 +143,11 @@ bool ProjectLauncher::render_editor_dialog(const ProjectMenuRequest& menu, bool 
     }
 
     if (opening)
+    {
+        if (menu.action == ProjectMenuAction::NewProject)
+            select_template(m_templates.default_template().desc.key);
         ImGui::OpenPopup(title);
+    }
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(24.0f, 20.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f, 10.0f));
@@ -249,7 +252,7 @@ void ProjectLauncher::render_contents(EditorSettings& settings, RecentProjects& 
     if (widgets::icon_text_button("New Project", icons::draw_plus, ImVec2(action_width, action_height)))
     {
         m_error.clear();
-        m_selected_template = m_templates.default_template().desc.key;
+        select_template(m_templates.default_template().desc.key);
         ImGui::OpenPopup("New Project");
     }
 
@@ -283,7 +286,7 @@ void ProjectLauncher::render_contents(EditorSettings& settings, RecentProjects& 
 
     if (const auto selected = render_scene_templates(false))
     {
-        m_selected_template = *selected;
+        select_template(*selected);
         m_error.clear();
         ImGui::OpenPopup("New Project");
     }
@@ -339,7 +342,7 @@ std::optional<std::string> ProjectLauncher::render_scene_templates(bool selectin
                 ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
             }
 
-            if (ImGui::Button("##SceneTemplate", card_size))
+            if (ImGui::Button("##SceneTemplate", card_size) && !active)
                 selected = scene_template.key;
 
             if (active)
@@ -562,8 +565,13 @@ void ProjectLauncher::render_create_dialog(bool native_dialogs, bool switching)
         ImGui::TextUnformatted("Initial scene");
 
         if (const auto selected = render_scene_templates(true))
-            m_selected_template = *selected;
+            select_template(*selected);
 
+        if (!m_catalog.empty())
+        {
+            ImGui::TextUnformatted("Modules");
+            draw_module_selection(m_runtime, m_catalog, m_template_locks);
+        }
         error_text(m_error);
     }
 
@@ -634,6 +642,20 @@ void ProjectLauncher::render_open_dialog(bool native_dialogs, bool switching)
     ImGui::EndPopup();
 }
 
+void ProjectLauncher::select_template(std::string_view key)
+{
+    const auto& desc = m_templates.find(key)->desc;
+    m_selected_template = desc.key;
+    m_runtime = desc.default_runtime;
+    m_template_locks.clear();
+    for (const auto& module : desc.required_modules)
+    {
+        if (std::ranges::find(m_runtime.modules, module) == m_runtime.modules.end())
+            m_runtime.modules.push_back(module);
+        m_template_locks.emplace(module, "Required by this template");
+    }
+}
+
 void ProjectLauncher::submit(ProjectLauncherAction action, const std::string& path, const std::string& name)
 {
     try
@@ -647,7 +669,10 @@ void ProjectLauncher::submit(ProjectLauncherAction action, const std::string& pa
         m_request = ProjectLauncherRequest{action, std::move(filesystem_path), name};
 
         if (action == ProjectLauncherAction::CreateProject)
+        {
             m_request->template_key = m_selected_template;
+            m_request->runtime = m_runtime;
+        }
     }
     catch (const std::exception& error)
     {

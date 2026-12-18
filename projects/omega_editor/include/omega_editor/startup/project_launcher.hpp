@@ -2,6 +2,7 @@
 #define OMEGA_EDITOR_PROJECT_LAUNCHER_HPP
 
 #include <omega_editor/project/recent_projects.hpp>
+#include <omega_editor/project/module_selection.hpp>
 #include <omega_editor/project/project_menu_request.hpp>
 #include <omega_editor/settings/editor_settings.hpp>
 #include <omega_editor/scene_template/scene_template_registry.hpp>
@@ -29,13 +30,14 @@ struct ProjectLauncherRequest
     std::filesystem::path path;
     std::string name;
     std::optional<std::string> template_key = std::nullopt;
+    omega::ProjectRuntimeConfig runtime;
 };
 
 class ProjectLauncher
 {
   public:
     ProjectLauncher(const std::filesystem::path& default_directory, const RecentProjects& projects,
-                    const SceneTemplateRegistry& templates);
+                    const SceneTemplateRegistry& templates, std::span<const EditorModule> catalog = {});
 
     void render(EditorSettings& settings, RecentProjects& projects, bool native_dialogs, float title_bar_height = 0.0f);
     bool render_editor_dialog(const ProjectMenuRequest& menu, bool native_dialogs, bool opening);
@@ -56,13 +58,17 @@ class ProjectLauncher
     void render_open_dialog(bool native_dialogs, bool switching = false);
     void render_switch_confirmation(const ProjectMenuRequest& menu, const char* title);
 
+    void select_template(std::string_view key);
     void submit(ProjectLauncherAction action, const std::string& path, const std::string& name = {});
 
     std::unordered_map<std::filesystem::path, bool> m_available_projects;
     std::optional<ProjectLauncherRequest> m_request;
 
     const SceneTemplateRegistry& m_templates;
+    std::span<const EditorModule> m_catalog;
     std::string m_selected_template;
+    omega::ProjectRuntimeConfig m_runtime;
+    ModuleLocks m_template_locks;
 
     std::string m_search;
     std::string m_project_name = "New Project";

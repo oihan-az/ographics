@@ -1,3 +1,5 @@
+og_resolve(omega_pbr "0.1.0")
+
 add_library(omega_pbr_editor STATIC)
 add_library(omega_pbr_editor::omega_pbr_editor ALIAS omega_pbr_editor)
 target_compile_features(omega_pbr_editor PUBLIC cxx_std_20)
@@ -60,3 +62,9 @@ target_link_libraries(omega_pbr_editor PRIVATE
 
 get_target_property(_pbr_shader_sources omega_pbr::omega_pbr OG_SHADER_SOURCE_DIR)
 og_compile_shaders(omega_pbr_editor BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}" INCLUDE_DIRS "${_pbr_shader_sources}")
+
+add_library(omega_pbr_plugin MODULE src/plugin_entry.cpp)
+target_link_libraries(omega_pbr_plugin PRIVATE omega_pbr_editor omega_editor_sdk)
+omega_stage_editor_plugin(omega_pbr_plugin)
+og_stage_module_shaders(omega_editor omega_pbr)
+og_stage_module_shaders(omega_editor omega_pbr_editor)

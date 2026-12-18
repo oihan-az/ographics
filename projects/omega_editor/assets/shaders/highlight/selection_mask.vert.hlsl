@@ -1,5 +1,3 @@
-#include "math/transform.hlsli"
-
 struct VSInput
 {
     [[vk::location(0)]]
@@ -24,9 +22,9 @@ VSOutput VSMain(VSInput input)
 {
     VSOutput output;
 
-    const float4 world_position = transform_position(constants.model, input.position);
+    const float4 world_position = mul(constants.model, float4(input.position, 1.0f));
 
-    output.position = project_position(constants.view_projection, world_position);
+    output.position = mul(constants.view_projection, world_position);
 
     return output;
 }

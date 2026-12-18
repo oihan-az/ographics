@@ -2,6 +2,7 @@
 #define OMEGA_EDITOR_SCENE_TEMPLATE_REGISTRY_HPP
 
 #include <omega_editor/scene_template/scene_template.hpp>
+#include <omega_project/project_desc.hpp>
 
 #include <functional>
 #include <memory>
@@ -25,6 +26,8 @@ struct SceneTemplateDesc
     std::string name;
     std::string description;
     SceneTemplateIcon icon = SceneTemplateIcon::Atmosphere;
+    omega::ProjectRuntimeConfig default_runtime;
+    std::vector<std::string> required_modules;
 };
 
 struct SceneTemplateRegistration
@@ -43,6 +46,8 @@ class SceneTemplateRegistry
                                     return std::make_unique<T>();
                                 }});
     }
+
+    void register_module_templates(std::string_view module, void (*register_templates)(SceneTemplateRegistry&));
 
     const std::vector<SceneTemplateRegistration>& entries() const;
     const SceneTemplateRegistration* find(std::string_view key) const;

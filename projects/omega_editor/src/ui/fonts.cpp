@@ -61,6 +61,13 @@ void initialize(const std::filesystem::path& fonts_directory)
 #endif // IMGUI_VERSION_NUM >= 19200
 }
 
+void set_fonts(ImFont* regular, ImFont* medium, ImFont* semibold)
+{
+    regular_font = regular;
+    medium_font = medium;
+    semibold_font = semibold;
+}
+
 ImFont* regular()
 {
     return regular_font;

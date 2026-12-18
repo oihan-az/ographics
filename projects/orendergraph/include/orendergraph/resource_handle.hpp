@@ -1,6 +1,7 @@
 #ifndef ORENDERGRAPH_RESOURCE_HANDLE_HPP
 #define ORENDERGRAPH_RESOURCE_HANDLE_HPP
 
+#include <cstdint>
 #include <typeindex>
 
 namespace orendergraph

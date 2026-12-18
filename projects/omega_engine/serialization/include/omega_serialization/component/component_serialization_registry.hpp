@@ -42,6 +42,14 @@ class ComponentSerializationRegistry
     std::optional<T> decode_component(const SerializedComponents& components,
                                       const ComponentSerializationContext& context = {}) const;
 
+    std::map<std::string, std::type_index> registered_types() const
+    {
+        std::map<std::string, std::type_index> types;
+        for (const auto& [key, entry] : m_entries)
+            types.emplace(key, entry.type);
+        return types;
+    }
+
   private:
     friend class EntityHierarchySerializer;
 
