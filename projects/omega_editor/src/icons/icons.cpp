@@ -664,6 +664,15 @@ void draw_settings(ImDrawList* draw_list, ImVec2 position, float size, ImU32 col
     draw_list->AddCircle(path.point(12.0f, 12.0f), 3.2f * path.scale, color, 0, path.thickness);
 }
 
+void draw_pipeline(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+    draw_list->AddLine(path.point(6, 12), path.point(10, 12), color, path.thickness);
+    draw_list->AddLine(path.point(14, 12), path.point(18, 12), color, path.thickness);
+    for (const float x : {2.0f, 10.0f, 18.0f})
+        draw_list->AddRect(path.point(x, 8), path.point(x + 4, 16), color, path.scale, 0, path.thickness);
+}
+
 void draw_module(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     IconPath path(draw_list, position, size, color);

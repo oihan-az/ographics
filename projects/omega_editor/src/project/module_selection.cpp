@@ -4,6 +4,7 @@
 #include <omega_editor/ui/fonts.hpp>
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include <algorithm>
 
@@ -71,6 +72,99 @@ bool draw_module_row(const EditorModule& module, bool enabled, const char* lock_
     return clicked;
 }
 
+struct PipelineOption
+{
+    std::string_view id;
+    std::string_view provider;
+};
+
+void draw_pipeline_label(const PipelineOption& option, const ImVec2& min, const ImVec2& max, bool selected)
+{
+    const auto& style = ImGui::GetStyle();
+    const float line = ImGui::GetTextLineHeight();
+    const float middle = (min.y + max.y) * 0.5f;
+    const float icon_x = min.x + style.FramePadding.x;
+    const float text_x = icon_x + line + style.ItemInnerSpacing.x;
+    const float check_x = max.x - style.FramePadding.x - line;
+    const ImU32 text = ImGui::GetColorU32(ImGuiCol_Text);
+    const ImU32 muted = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    const ImU32 accent = ImGui::GetColorU32(ImGuiCol_CheckMark);
+    const auto title = option.id.empty() ? std::string_view("None") : option.id;
+    auto* draw = ImGui::GetWindowDrawList();
+
+    draw->PushClipRect(min, max, true);
+    icons::draw_pipeline(draw, ImVec2(icon_x, middle - line * 0.5f), line, option.id.empty() ? muted : accent);
+    if (selected)
+        ImGui::RenderCheckMark(draw, ImVec2(check_x, middle - line * 0.35f), accent, line * 0.7f);
+
+    draw->PushClipRect(ImVec2(text_x, min.y), ImVec2(selected ? check_x : max.x, max.y), true);
+    const float title_y = middle - (option.provider.empty() ? line * 0.5f : line);
+    draw->AddText(fonts::medium(), ImGui::GetFontSize(), ImVec2(text_x, title_y), text, title.data(),
+                  title.data() + title.size());
+    if (!option.provider.empty())
+        draw->AddText(ImVec2(text_x, middle), muted, option.provider.data(),
+                      option.provider.data() + option.provider.size());
+    draw->PopClipRect();
+    draw->PopClipRect();
+}
+
+void draw_pipeline_selection(omega::ProjectRuntimeConfig& config, std::span<const EditorModule> catalog)
+{
+    std::vector<PipelineOption> options(1);
+    for (const auto& module : catalog)
+    {
+        if (std::ranges::find(config.modules, module.runtime.id) == config.modules.end())
+            continue;
+
+        const auto provider = module.display_name.empty() ? module.runtime.id : module.display_name;
+        for (const auto pipeline : module.pipelines)
+            options.push_back({pipeline, provider});
+    }
+    if (options.size() == 1)
+        return;
+
+    ImGui::Spacing();
+    ImGui::SeparatorText("Default game pipeline");
+
+    const float line = ImGui::GetTextLineHeight();
+    const ImVec2 padding = ImGui::GetStyle().FramePadding;
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(padding.x, padding.y + line * 0.5f));
+    ImGui::SetNextItemWidth(-1.0f);
+    if (ImGui::BeginCombo("##DefaultGamePipeline", nullptr, ImGuiComboFlags_CustomPreview))
+    {
+        for (const auto& option : options)
+        {
+            const bool selected = option.id.empty() ? !config.default_pipeline : config.default_pipeline == option.id;
+            const std::string id(option.id);
+            ImGui::PushID(id.c_str());
+            if (ImGui::Selectable("##Pipeline", selected, ImGuiSelectableFlags_None,
+                                  ImVec2(0, line * 2.0f + padding.y * 2.0f)))
+            {
+                if (option.id.empty())
+                    config.default_pipeline.reset();
+                else
+                    config.default_pipeline = id;
+            }
+            if (selected)
+                ImGui::SetItemDefaultFocus();
+            if (ImGui::IsItemVisible())
+                draw_pipeline_label(option, ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), selected);
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+    if (ImGui::BeginComboPreview())
+    {
+        const auto id = config.default_pipeline ? std::string_view(*config.default_pipeline) : std::string_view{};
+        const auto current = std::ranges::find(options, id, &PipelineOption::id);
+        const auto& preview = ImGui::GetCurrentContext()->ComboPreviewData.PreviewRect;
+        const PipelineOption unavailable{id, {}};
+        draw_pipeline_label(current == options.end() ? unavailable : *current, preview.Min, preview.Max, false);
+        ImGui::EndComboPreview();
+    }
+    ImGui::PopStyleVar();
+}
+
 } // namespace
 
 void draw_module_selection(omega::ProjectRuntimeConfig& config, std::span<const EditorModule> catalog,
@@ -104,37 +198,7 @@ void draw_module_selection(omega::ProjectRuntimeConfig& config, std::span<const 
         }
     }
 
-    const bool has_pipeline =
-        std::ranges::any_of(catalog,
-                            [&](const EditorModule& module)
-                            {
-                                return !module.pipelines.empty() &&
-                                       std::ranges::find(config.modules, module.runtime.id) != config.modules.end();
-                            });
-    if (!has_pipeline)
-        return;
-
-    ImGui::Spacing();
-    ImGui::TextUnformatted("Default game pipeline");
-    ImGui::SetNextItemWidth(-1.0f);
-    if (ImGui::BeginCombo("##DefaultGamePipeline", config.default_pipeline ? config.default_pipeline->c_str() : "None"))
-    {
-        if (ImGui::Selectable("None", !config.default_pipeline))
-            config.default_pipeline.reset();
-
-        for (const auto& module : catalog)
-        {
-            if (std::ranges::find(config.modules, module.runtime.id) == config.modules.end())
-                continue;
-            for (const auto pipeline : module.pipelines)
-            {
-                const std::string id(pipeline);
-                if (ImGui::Selectable(id.c_str(), config.default_pipeline == id))
-                    config.default_pipeline = id;
-            }
-        }
-        ImGui::EndCombo();
-    }
+    draw_pipeline_selection(config, catalog);
 }
 
 } // namespace omega_editor

@@ -35,6 +35,7 @@ void draw_grid(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_info(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_overlays(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_settings(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_pipeline(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_module(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_lock(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_reset(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
