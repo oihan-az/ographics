@@ -20,7 +20,7 @@ The editor separates type-specific inspectors and viewport highlights from gener
 
 ## Building
 
-From the project directory on Windows, with Visual Studio 2022, CMake 3.25+ and `VCPKG_ROOT` configured:
+From the workspace root on Windows, with Visual Studio 2022, CMake 3.25+ and `VCPKG_ROOT` configured:
 
 ```powershell
 cmake --preset windows-x64
@@ -29,12 +29,13 @@ cmake --build --preset windows-release
 
 Use `windows-debug` for a Debug build or `windows-relwithdebinfo` for Release with debug information.
 
-
-## PBR editor companion
+## Runtime plugins
 
 The Editor discovers plugin packages under the executable's `modules/` directory. Each package lives in its own directory and has a `module.omega-plugin.json` manifest with a `binary` filename. The binary exposes the SDK's versioned Editor plugin entry point. Build the Editor and its plugins with the same compiler, configuration, and SDK.
 
-The workspace builds and stages PBR through the `OMEGA_EDITOR_PLUGIN_SOURCES` CMake list. The PBR package supplies runtime registrations, authoring tools, importers, previews, scene templates, and debug views. Its shaders are staged in the Editor's `shaders/` directory. The Empty Scene template starts with an empty module list and uses Unlit in the viewport.
+The workspace builds and stages [Omega PBR](../omega_graphics_modules/omega_pbr/README.md) through the `OMEGA_EDITOR_PLUGIN_SOURCES` CMake list. The PBR package supplies runtime registrations, authoring tools, importers, previews, scene templates, and debug views. Its shaders are staged in the Editor's `shaders/` directory. The Empty Scene template starts with an empty module list and uses Unlit in the viewport.
+
+The Editor and its plugins link reusable widgets, preview helpers, and registration helpers through the static `omega_editor_sdk` target. [Omega Importing](importing/README.md) provides source-asset tooling.
 
 ## Project runtime settings
 

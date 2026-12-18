@@ -8,24 +8,13 @@
 
 Omega Engine is built around data-oriented scene systems, modular rendering pipelines and explicit graphics resource management. It provides an integrated runtime for developing real-time rendering techniques, from scene representation and asset acquisition to GPU execution and display output.
 
-## Real-time rendering
-
-The raster rendering pipeline combines independent rendering features that can also be reused in other pipelines, such as offscreen material and mesh previews.
-
-| Technique | Overview |
-| :--- | :--- |
-| Physically based rendering | Cook–Torrance BRDF, metallic-roughness materials, normal mapping, alpha masking and specular anti-aliasing. |
-| Image-based lighting | Diffuse irradiance, prefiltered specular environments and BRDF integration. |
-| Atmospheric rendering | Atmosphere-based environment map generation and sky rendering. |
-| [Shadow map generation](https://oihan-az.github.io/omega_engine/docs/graphics/render-features/shadow-map-generation.html) | Cascaded directional shadows, point and spot light shadows, atlas-based allocation and configurable shadow filtering. |
-| [Volumetric fog](https://oihan-az.github.io/omega_engine/docs/graphics/render-features/volumetric-fog.html) | Froxel-based volumetric lighting, temporal reconstruction, scattering integration and fog composition. |
-| HDR and post-processing | Histogram-based automatic exposure, ACES-fitted tone mapping and dithering. |
+Concrete rendering techniques are provided by graphics modules such as [Omega PBR](../omega_graphics_modules/omega_pbr/README.md). [Omega Graphics](graphics/README.md) provides the scene pipeline interface, camera system, graphics assets, and renderable and material contracts.
 
 ## Engine systems
 
 Entity and component storage and structural hierarchies are provided by [Omega ECS](ecs/README.md). Scene membership, prefabs, names and spatial transforms are provided by [Omega Scene](scene/README.md). Generic component, asset and entity hierarchy serialization is provided by [Omega Serialization](serialization/README.md).
 
-- **Scene management:** entities, components, hierarchical transforms, cameras, lights and renderables.
+- **Scene management:** entities, components, hierarchical transforms and cameras.
 - **Graphics assets:** asynchronous mesh and texture streaming, CPU/GPU memory budgets, residency policies and submission-aware resource lifetime.
 - **Materials and geometry:** typed materials, native prefabs, textures, mesh primitives and GPU material binding management.
 - **Performance instrumentation:** CPU and GPU timings, rendering feature profiling and memory monitoring.
@@ -36,9 +25,9 @@ For technical articles, diagrams and interactive explanations of rendering techn
 
 ## Runtime registration
 
-The demo and Editor select the built-in PBR runtime through `EngineDesc::runtime_modules`. The PBR registration installs its component and material serializers, renderable asset tracking, and the PBR pipeline factory. The Editor registers Unlit and Wireframe as viewport modes.
+Applications can provide runtime module descriptors through `EngineDesc::runtime_modules`. The engine registers them in descriptor order before project content loads. Pipeline selection uses the registered pipeline IDs.
 
-Applications can provide additional runtime module descriptors before constructing Engine. Modules register their types in descriptor order before any project content is loaded. Pipeline selection uses the registered pipeline IDs.
+The standalone engine demo links Omega PBR explicitly. [Omega Editor](../omega_editor/README.md) discovers its plugin packages at startup and registers the modules selected by the project's `.omega` file before loading assets and scenes. Unlit and Wireframe are Editor viewport modes.
 
 ## Building
 
