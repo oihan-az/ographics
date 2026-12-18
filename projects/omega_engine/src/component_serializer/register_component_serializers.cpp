@@ -17,7 +17,7 @@
 
 #include <omega/atmosphere/atmosphere.hpp>
 #include <omega/camera/camera.hpp>
-#include <omega/core/name/name.hpp>
+#include <omega/name/name.hpp>
 #include <omega/lighting/directional_light.hpp>
 #include <omega/lighting/point_light.hpp>
 #include <omega/lighting/spot_light.hpp>

@@ -1,7 +1,7 @@
 #ifndef OMEGA_SHADOW_CHANGE_JOURNAL_HPP
 #define OMEGA_SHADOW_CHANGE_JOURNAL_HPP
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 #include <omega/shadows/atlas/shadow_atlas_manager.hpp>
 
 #include <cstddef>

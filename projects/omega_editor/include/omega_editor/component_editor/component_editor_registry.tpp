@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_COMPONENT_EDITOR_REGISTRY_TPP
 #define OMEGA_EDITOR_COMPONENT_EDITOR_REGISTRY_TPP
 
-#include <omega/core/component/component_system.hpp>
+#include <omega_ecs/component/component_system.hpp>
 
 #include <algorithm>
 #include <stdexcept>

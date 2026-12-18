@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_HPP
 #define OMEGA_EDITOR_HPP
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 
 #include <omega_editor/selection/selection.hpp>
 #include <omega_editor/selection/asset_selection_registry.hpp>

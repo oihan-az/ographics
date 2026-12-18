@@ -8,7 +8,7 @@
 #include <omega_editor/rendering/selection_highlight_settings.hpp>
 #include <omega_editor/layout/viewport_snap_settings.hpp>
 
-#include <omega/core/component/component_system.hpp>
+#include <omega_ecs/component/component_system.hpp>
 #include <omega/camera/camera.hpp>
 #include <omega/graphics/pipelines/scene_pipeline_registry.hpp>
 

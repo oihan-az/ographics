@@ -3,7 +3,7 @@
 
 #include <omega/core/math/projection.hpp>
 
-#include <omega/core/component/component_traits.hpp>
+#include <omega_ecs/component/component_traits.hpp>
 #include <omega/transform/transform.hpp>
 
 namespace omega

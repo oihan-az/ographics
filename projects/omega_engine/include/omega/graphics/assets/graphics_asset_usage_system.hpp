@@ -2,10 +2,10 @@
 #define OMEGA_GRAPHICS_ASSET_USAGE_SYSTEM_HPP
 
 #include <omega/graphics/assets/graphics_asset_system.hpp>
-#include <omega/core/component/component_system.hpp>
-#include <omega/core/component/component_event.hpp>
+#include <omega_ecs/component/component_system.hpp>
+#include <omega_ecs/component/component_event.hpp>
 #include <omega/core/event/event_system.hpp>
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 
 namespace omega
 {

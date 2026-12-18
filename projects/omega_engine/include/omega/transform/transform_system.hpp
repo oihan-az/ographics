@@ -1,13 +1,14 @@
 #ifndef OMEGA_TRANSFORM_SYSTEM_HPP
 #define OMEGA_TRANSFORM_SYSTEM_HPP
 
-#include <omega/core/hierarchy/hierarchy_transform_mode.hpp>
-#include <omega/core/component/component_cache.hpp>
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/component/component_cache.hpp>
+#include <omega_ecs/entity/entity.hpp>
+#include <omega_ecs/hierarchy/hierarchy_event.hpp>
 #include <omega/core/math/matrix4.hpp>
 
 #include <omega/transform/transform.hpp>
 
+#include <optional>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -18,13 +19,16 @@ class EventSystem;
 class ComponentSystem;
 class HierarchySystem;
 class EntitySystem;
-class HierarchyModifiedEvent;
 
 class TransformSystem
 {
   public:
     TransformSystem(EventSystem& events, ComponentSystem& components, HierarchySystem& hierarchy,
                     EntitySystem& entities);
+
+    // Queue structural changes that preserve the original world transform
+    bool set_parent_keep_world(Entity child, Entity parent);
+    bool clear_parent_keep_world(Entity child);
 
     void prepare_hierarchy_changes();
     void update();
@@ -37,8 +41,6 @@ class TransformSystem
     void mark_hierarchy_dirty(Entity entity);
     void mark_descendants_dirty(Entity entity);
 
-    void on_hierarchy_modified(const HierarchyModifiedEvent& event);
-
     Matrix4 calculate_world_uncached(Entity entity);
     void apply_hierarchy_changes();
     void apply_hierarchy_change(Entity entity, std::unordered_set<Entity, EntityHash>& processed);
@@ -50,10 +52,11 @@ class TransformSystem
     {
         Entity entity;
         Entity old_parent;
-        Matrix4 world;
-        HierarchyTransformMode mode = HierarchyTransformMode::KeepWorld;
+        std::optional<Matrix4> world;
+        bool keep_world = false;
     };
     std::unordered_map<Entity, HierarchySnapshot, EntityHash> m_hierarchy_snapshots;
+    std::unordered_set<HierarchyChangeId> m_keep_world_requests;
 
     ComponentSystem& m_components;
     HierarchySystem& m_hierarchy;

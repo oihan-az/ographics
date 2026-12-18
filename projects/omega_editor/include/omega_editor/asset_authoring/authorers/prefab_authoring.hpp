@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_PREFAB_AUTHORING_HPP
 #define OMEGA_EDITOR_PREFAB_AUTHORING_HPP
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 #include <omega/prefab/prefab_handle.hpp>
 
 #include <string>

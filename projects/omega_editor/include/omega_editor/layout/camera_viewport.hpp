@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_CAMERA_VIEWPORT_HPP
 #define OMEGA_EDITOR_CAMERA_VIEWPORT_HPP
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 #include <omega/camera/camera_type.hpp>
 
 #include <imgui.h>

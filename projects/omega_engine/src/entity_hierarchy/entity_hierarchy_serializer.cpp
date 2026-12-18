@@ -1,7 +1,7 @@
 #include <omega/entity_hierarchy/entity_hierarchy_serializer.hpp>
 #include <omega/component_serializer/component_serialization_registry.hpp>
 #include <omega/serialization/json_value.hpp>
-#include <omega/core/hierarchy/hierarchy_system.hpp>
+#include <omega_ecs/hierarchy/hierarchy_system.hpp>
 #include <omega/core/uuid.hpp>
 
 #include <algorithm>
@@ -352,8 +352,7 @@ EntityHierarchyInstance EntityHierarchySerializer::instantiate(const EntityHiera
             }
 
             const Entity target_parent = record.parent ? remapped.at(*record.parent) : parent;
-            if (target_parent.is_valid() &&
-                !hierarchy.set_parent(entity, target_parent, HierarchyTransformMode::KeepLocal))
+            if (target_parent.is_valid() && !hierarchy.set_parent(entity, target_parent))
                 throw std::runtime_error("Could not restore entity hierarchy: " + record.id);
 
             if (!record.parent)

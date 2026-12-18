@@ -10,10 +10,10 @@
 #include <omega_editor/widgets/search_bar.hpp>
 #include <omega_editor/widgets/unsaved_status.hpp>
 
-#include <omega/core/entity/entity_system.hpp>
-#include <omega/core/name/entity_name.hpp>
-#include <omega/core/hierarchy/hierarchy_system.hpp>
-#include <omega/core/component/component_system.hpp>
+#include <omega_ecs/entity/entity_system.hpp>
+#include <omega/name/entity_name.hpp>
+#include <omega_ecs/hierarchy/hierarchy_system.hpp>
+#include <omega_ecs/component/component_system.hpp>
 #include <omega/engine/engine.hpp>
 
 #include <imgui.h>
@@ -775,13 +775,13 @@ void HierarchyPanel::apply_pending_actions()
 
                 if (valid_parent)
                 {
-                    hierarchy.set_parent(action.entity, parent);
+                    m_engine.transforms().set_parent_keep_world(action.entity, parent);
                 }
             }
             else
             {
                 if (hierarchy.has_parent(action.entity))
-                    hierarchy.clear_parent(action.entity);
+                    m_engine.transforms().clear_parent_keep_world(action.entity);
             }
         }
     }

@@ -1,0 +1,9 @@
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+@OG_FIND_DEPENDENCIES@
+include("${CMAKE_CURRENT_LIST_DIR}/omega_ecsTargets.cmake")
+set_target_properties(omega_ecs::omega_ecs PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")
+if(NOT TARGET ographics::omega_ecs)
+    add_library(ographics::omega_ecs ALIAS omega_ecs::omega_ecs)
+endif()
+check_required_components(omega_ecs)

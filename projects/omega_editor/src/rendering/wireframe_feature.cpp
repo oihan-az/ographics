@@ -1,6 +1,6 @@
 #include <omega_editor/rendering/wireframe_feature.hpp>
 
-#include <omega/core/component/component_system.hpp>
+#include <omega_ecs/component/component_system.hpp>
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/graphics/render_view_utils.hpp>
 #include <omega/graphics/assets/assets/mesh/mesh_metadata.hpp>

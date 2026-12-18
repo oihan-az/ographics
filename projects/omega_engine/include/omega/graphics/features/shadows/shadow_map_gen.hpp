@@ -7,8 +7,8 @@
 #include <ogfx/image.hpp>
 #include <ogfx/image_view.hpp>
 
-#include <omega/core/component/component_event.hpp>
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/component/component_event.hpp>
+#include <omega_ecs/entity/entity.hpp>
 #include <omega/frames_in_flight/frame_event_queue.hpp>
 
 #include <omega/shadows/atlas/shadow_atlas_manager.hpp>

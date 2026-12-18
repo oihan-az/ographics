@@ -5,7 +5,7 @@
 #include <orendergraph/node_context/resource_set_context.hpp>
 #include <orendergraph/resource_descriptors.hpp>
 
-#include <omega/core/component/component_event.hpp>
+#include <omega_ecs/component/component_event.hpp>
 #include <omega/frames_in_flight/frame_event_queue.hpp>
 #include <omega/graphics/resources/gpu_component_buffer.hpp>
 #include <omega/graphics/resources/gpu_light_data.hpp>

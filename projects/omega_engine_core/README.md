@@ -5,17 +5,16 @@
 
 **Data-oriented foundations for C++ engine development.**
 
-Omega Engine Core provides the fundamental data structures and runtime systems for representing and updating engine state. Its focus is efficient entity-based data access and predictable coordination between systems, independent of a window or renderer.
+Omega Engine Core provides the fundamental data structures and runtime systems for representing and updating engine state. Its focus is reusable infrastructure independent of scene representation, a window or renderer.
 
 ## Core systems
 
-- **Entity and component management:** typed component storage built on sparse sets, dense data access and deferred structural changes.
-- **Entity hierarchy:** parent-child relationships, cycle prevention and reparenting semantics.
+- **Containers:** generic sparse sets and handle utilities.
 - **Event processing:** typed, double-buffered event queues for communication across update boundaries.
 - **Mathematics:** vectors, matrices, quaternions, transformations and projection utilities.
 - **Runtime infrastructure:** range allocation, asynchronous loading and task execution, CPU timing and process memory monitoring.
 
-Entity identity, component storage, hierarchical relationships and event delivery are kept separate so that higher-level systems can operate on shared scene data without owning its representation or lifetime.
+Entity and component management is provided separately by [Omega ECS](../omega_ecs/README.md), which builds on these generic primitives.
 
 ## Building
 

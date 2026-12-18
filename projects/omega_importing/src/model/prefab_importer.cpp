@@ -1,6 +1,6 @@
 #include <omega_importing/model/prefab_importer.hpp>
 
-#include <omega/core/name/name.hpp>
+#include <omega/name/name.hpp>
 #include <omega/graphics/assets/loading/processed_asset_store.hpp>
 #include <omega/prefab/prefab_system.hpp>
 

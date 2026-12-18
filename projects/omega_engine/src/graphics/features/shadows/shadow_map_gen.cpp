@@ -12,7 +12,7 @@
 #include <ogfx/image_view.hpp>
 
 #include <omega/camera/camera_system.hpp>
-#include <omega/core/component/component_system.hpp>
+#include <omega_ecs/component/component_system.hpp>
 #include <omega/core/math/matrix4.hpp>
 #include <omega/core/math/matrix_projection.hpp>
 #include <omega/graphics/graphics_system.hpp>

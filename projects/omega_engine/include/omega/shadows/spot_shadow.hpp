@@ -1,7 +1,7 @@
 #ifndef OMEGA_SPOT_SHADOW_HPP
 #define OMEGA_SPOT_SHADOW_HPP
 
-#include <omega/core/component/component_traits.hpp>
+#include <omega_ecs/component/component_traits.hpp>
 #include <omega/lighting/spot_light.hpp>
 #include <omega/shadows/shadow_map.hpp>
 #include <omega/shadows/shadow_compare.hpp>

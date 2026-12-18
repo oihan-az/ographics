@@ -6,7 +6,8 @@
     "oplatform": "0.1.0",
     "orendergraph": "0.1.0",
     "orenderer": "0.1.0",
-    "omega_engine_core": "0.1.0"
+    "omega_engine_core": "0.1.0",
+    "omega_ecs": "0.1.0"
   },
   "external": [
     "glm",

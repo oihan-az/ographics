@@ -5,7 +5,7 @@
 
 #include <orendergraph/resource_handle.hpp>
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 
 namespace ogfx
 {

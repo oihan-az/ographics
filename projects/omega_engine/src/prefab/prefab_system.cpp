@@ -1,6 +1,6 @@
 #include <omega/prefab/prefab_system.hpp>
-#include <omega/core/entity/entity_system.hpp>
-#include <omega/core/hierarchy/hierarchy_system.hpp>
+#include <omega_ecs/entity/entity_system.hpp>
+#include <omega_ecs/hierarchy/hierarchy_system.hpp>
 #include <omega/core/uuid.hpp>
 
 #include <limits>

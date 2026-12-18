@@ -3,7 +3,7 @@
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/render_graph.hpp>
 
-#include <omega/core/component/component_system.hpp>
+#include <omega_ecs/component/component_system.hpp>
 #include <omega/core/event/event_system.hpp>
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/graphics/resources/light_data_layout.hpp>

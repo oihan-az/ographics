@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_ENTITY_RENAME_HPP
 #define OMEGA_EDITOR_ENTITY_RENAME_HPP
 
-#include <omega/core/name/entity_name.hpp>
+#include <omega/name/entity_name.hpp>
 
 #include <omega_editor/ui/fonts.hpp>
 

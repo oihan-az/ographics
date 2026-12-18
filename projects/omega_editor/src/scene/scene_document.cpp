@@ -1,6 +1,6 @@
 #include <omega_editor/scene/scene_document.hpp>
 
-#include <omega/core/entity/entity_system.hpp>
+#include <omega_ecs/entity/entity_system.hpp>
 
 #include <exception>
 #include <utility>

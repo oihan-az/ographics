@@ -2,9 +2,9 @@
 #define OMEGA_ENGINE_HPP
 
 #include <omega/core/event/event_system.hpp>
-#include <omega/core/entity/entity_system.hpp>
-#include <omega/core/hierarchy/hierarchy_system.hpp>
-#include <omega/core/component/component_system.hpp>
+#include <omega_ecs/entity/entity_system.hpp>
+#include <omega_ecs/hierarchy/hierarchy_system.hpp>
+#include <omega_ecs/component/component_system.hpp>
 #include <omega/core/performance/performance_system.hpp>
 
 #include <omega/transform/transform_system.hpp>

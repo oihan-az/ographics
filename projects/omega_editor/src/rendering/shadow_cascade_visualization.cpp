@@ -1,7 +1,7 @@
 #include <omega_editor/rendering/shadow_cascade_visualization.hpp>
 
-#include <omega/core/component/component_system.hpp>
-#include <omega/core/name/entity_name.hpp>
+#include <omega_ecs/component/component_system.hpp>
+#include <omega/name/entity_name.hpp>
 #include <omega/core/math/vector4.hpp>
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/graphics/resources/light_data_provider.hpp>

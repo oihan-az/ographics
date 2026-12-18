@@ -5,8 +5,8 @@
 
 #include <omega/core/filesystem/file_io.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>
-#include <omega/core/hierarchy/hierarchy_system.hpp>
-#include <omega/core/name/name.hpp>
+#include <omega_ecs/hierarchy/hierarchy_system.hpp>
+#include <omega/name/name.hpp>
 #include <omega/core/uuid.hpp>
 
 #include <omega/atmosphere/atmosphere.hpp>
@@ -181,8 +181,8 @@ void test_scene_round_trip()
     require(components.add(sibling, SpotShadow{.near_plane = 0.5f}), "Could not add spot shadow");
 
     require(components.add(editor_camera, UnsupportedComponent{}), "Could not add transient component");
-    require(source.hierarchy.set_parent(sibling, parent, HierarchyTransformMode::KeepLocal), "Could not set sibling");
-    require(source.hierarchy.set_parent(child, parent, HierarchyTransformMode::KeepLocal), "Could not set child");
+    require(static_cast<bool>(source.hierarchy.set_parent(sibling, parent)), "Could not set sibling");
+    require(static_cast<bool>(source.hierarchy.set_parent(child, parent)), "Could not set child");
 
     source.update();
 

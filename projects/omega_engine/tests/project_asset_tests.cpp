@@ -5,7 +5,7 @@
 #include <omega/component_serializer/component_serialization_registry.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>
-#include <omega/core/hierarchy/hierarchy_system.hpp>
+#include <omega_ecs/hierarchy/hierarchy_system.hpp>
 #include <omega/core/uuid.hpp>
 #include <omega/graphics/assets/loading/processed_asset_store.hpp>
 #include <omega/renderable/pbr_opaque_renderable.hpp>

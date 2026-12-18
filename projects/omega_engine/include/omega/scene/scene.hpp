@@ -1,7 +1,7 @@
 #ifndef OMEGA_SCENE_HPP
 #define OMEGA_SCENE_HPP
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 
 #include <string>
 #include <unordered_map>

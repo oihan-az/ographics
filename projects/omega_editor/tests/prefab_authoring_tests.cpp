@@ -4,7 +4,7 @@
 
 #include <omega/asset_serializer/register_asset_serializers.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>
-#include <omega/core/hierarchy/hierarchy_system.hpp>
+#include <omega_ecs/hierarchy/hierarchy_system.hpp>
 #include <omega/prefab/prefab_system.hpp>
 
 #include <iostream>
@@ -67,7 +67,7 @@ void test_authoring()
 
         const auto root = world.entities.create_entity();
         const auto child = world.entities.create_entity();
-        world.hierarchy.set_parent(child, root, HierarchyTransformMode::KeepLocal);
+        world.hierarchy.set_parent(child, root);
         world.components.add(root, Value{42});
         world.components.add(child, Value{7});
         world.update();

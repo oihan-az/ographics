@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_CAMERA_INSPECTOR_HPP
 #define OMEGA_EDITOR_CAMERA_INSPECTOR_HPP
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 
 namespace omega
 {

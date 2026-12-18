@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_COMPONENT_HIGHLIGHT_CONTEXT_HPP
 #define OMEGA_EDITOR_COMPONENT_HIGHLIGHT_CONTEXT_HPP
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 #include <omega/core/math/matrix4.hpp>
 #include <omega/core/math/vector3.hpp>
 #include <omega/core/math/vector4.hpp>

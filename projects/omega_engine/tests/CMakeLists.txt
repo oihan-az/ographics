@@ -29,3 +29,9 @@ target_link_libraries(omega_prefab_tests PRIVATE omega_engine::omega_engine)
 target_compile_features(omega_prefab_tests PRIVATE cxx_std_20)
 
 add_test(NAME omega_prefab_tests COMMAND omega_prefab_tests)
+
+add_executable(omega_transform_hierarchy_tests transform_hierarchy_tests.cpp)
+target_link_libraries(omega_transform_hierarchy_tests PRIVATE omega_engine::omega_engine)
+target_compile_features(omega_transform_hierarchy_tests PRIVATE cxx_std_20)
+
+add_test(NAME omega_transform_hierarchy_tests COMMAND omega_transform_hierarchy_tests)

@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_VIEWPORT_TOOLBAR_HPP
 #define OMEGA_EDITOR_VIEWPORT_TOOLBAR_HPP
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 
 #include <optional>
 #include <string>

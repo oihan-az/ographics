@@ -3,7 +3,7 @@
 
 #include <omega_editor/camera/editor_camera_controls.hpp>
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 #include <omega/core/math/vector3.hpp>
 
 namespace omega

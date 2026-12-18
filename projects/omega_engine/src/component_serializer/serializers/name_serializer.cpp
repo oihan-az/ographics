@@ -1,5 +1,5 @@
 #include <omega/component_serializer/serializers/name_serializer.hpp>
-#include <omega/core/name/name.hpp>
+#include <omega/name/name.hpp>
 
 namespace omega
 {

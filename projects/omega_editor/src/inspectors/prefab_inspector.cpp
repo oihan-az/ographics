@@ -8,7 +8,7 @@
 
 #include <omega/prefab/prefab_system.hpp>
 #include <omega/component_serializer/component_serialization_registry.hpp>
-#include <omega/core/name/name.hpp>
+#include <omega/name/name.hpp>
 #include <map>
 #include <exception>
 

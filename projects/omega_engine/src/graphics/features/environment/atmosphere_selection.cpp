@@ -2,8 +2,8 @@
 
 #include <omega/atmosphere/atmosphere.hpp>
 #include <omega/lighting/directional_light.hpp>
-#include <omega/core/entity/entity_system.hpp>
-#include <omega/core/component/component_system.hpp>
+#include <omega_ecs/entity/entity_system.hpp>
+#include <omega_ecs/component/component_system.hpp>
 
 namespace omega
 {

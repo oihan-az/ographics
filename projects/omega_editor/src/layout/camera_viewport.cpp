@@ -1,6 +1,6 @@
 #include <omega_editor/layout/camera_viewport.hpp>
 
-#include <omega/core/component/component_system.hpp>
+#include <omega_ecs/component/component_system.hpp>
 #include <omega/camera/camera.hpp>
 
 #include <algorithm>

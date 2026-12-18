@@ -19,7 +19,7 @@
 #include <omega/graphics/resources/shadow_debug_resources.hpp>
 #include <omega/graphics/features/volumetric/volumetric_fog_feature.hpp>
 
-#include <omega/core/component/component_system.hpp>
+#include <omega_ecs/component/component_system.hpp>
 #include <omega/transform/transform_system.hpp>
 #include <omega/renderable/pbr_opaque_renderable.hpp>
 #include <omega/material/materials/opaque_material_gpu_traits.hpp>

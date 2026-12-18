@@ -1,7 +1,7 @@
 #ifndef OMEGA_SCENE_PIPELINE_HPP
 #define OMEGA_SCENE_PIPELINE_HPP
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 #include <omega/camera/camera_type.hpp>
 #include <omega/graphics/pipelines/render_debug_resources.hpp>
 

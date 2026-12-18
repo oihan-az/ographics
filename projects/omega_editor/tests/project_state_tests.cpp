@@ -1,6 +1,6 @@
 #include <omega/project/project_system.hpp>
-#include <omega/core/entity/entity_system.hpp>
-#include <omega/core/component/component_system.hpp>
+#include <omega_ecs/entity/entity_system.hpp>
+#include <omega_ecs/component/component_system.hpp>
 #include <omega/lighting/directional_light.hpp>
 #include <omega/atmosphere/atmosphere.hpp>
 #include <omega/shadows/directional_shadow.hpp>

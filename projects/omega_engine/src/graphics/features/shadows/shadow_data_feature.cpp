@@ -8,7 +8,7 @@
 #include <ogfx/resource_allocator.hpp>
 #include <ogfx/sampler.hpp>
 
-#include <omega/core/component/component_system.hpp>
+#include <omega_ecs/component/component_system.hpp>
 #include <omega/core/event/event_system.hpp>
 #include <omega/graphics/graphics_system.hpp>
 

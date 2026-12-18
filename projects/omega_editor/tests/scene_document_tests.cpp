@@ -3,8 +3,8 @@
 #include <omega/component_serializer/component_serialization_registry.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>
-#include <omega/core/hierarchy/hierarchy_system.hpp>
-#include <omega/core/name/name.hpp>
+#include <omega_ecs/hierarchy/hierarchy_system.hpp>
+#include <omega/name/name.hpp>
 #include <omega/project/project_system.hpp>
 #include <omega/transform/transform.hpp>
 
@@ -77,7 +77,7 @@ void test_scene_document()
     const auto child = world.entities.create_entity();
     world.components.add(parent, Name{"Root"});
     world.components.add(child, Transform{.position = {2.0f, 4.0f, 6.0f}});
-    require(world.hierarchy.set_parent(child, parent, HierarchyTransformMode::KeepLocal), "Could not parent child");
+    require(static_cast<bool>(world.hierarchy.set_parent(child, parent)), "Could not parent child");
     world.update();
 
     require(document.has_changes({}), "New document should be unsaved");

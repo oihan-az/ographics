@@ -56,14 +56,6 @@ target_sources(
 
         "src/event/event_system.cpp"
 
-        "src/entity/entity_iterator.cpp"
-        "src/entity/entity_system.cpp"
-
-        "src/hierarchy/hierarchy_system.cpp"
-
-        "src/component/component_dependency_graph.cpp"
-        "src/component/component_system.cpp"
-
         "src/memory/range_allocator.cpp"
 
         "src/filesystem/path.cpp"
@@ -76,8 +68,6 @@ target_sources(
         "src/performance/performance_system.cpp"
         "src/performance/process_memory_info.cpp"
         "src/performance/memory_monitor.cpp"
-
-        "src/name/entity_name.cpp" 
 
         "src/loading/loading_context.cpp"
         "src/loading/loading_executor.cpp"

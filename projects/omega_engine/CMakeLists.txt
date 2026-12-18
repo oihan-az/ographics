@@ -40,6 +40,7 @@ target_sources(
     omega_engine
     PRIVATE
         src/engine/engine.cpp
+        src/name/entity_name.cpp
 
         src/project/project.cpp
         src/project/project_serializer.cpp
@@ -161,6 +162,7 @@ target_link_libraries(
         orendergraph::orendergraph
         orenderer::orenderer
         omega_engine_core::omega_engine_core
+        omega_ecs::omega_ecs
         nlohmann_json::nlohmann_json
 
     PRIVATE

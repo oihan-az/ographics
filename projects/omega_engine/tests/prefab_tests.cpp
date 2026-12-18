@@ -2,7 +2,7 @@
 #include <omega/asset_serializer/register_asset_serializers.hpp>
 #include <omega/component_serializer/component_serialization_registry.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>
-#include <omega/core/hierarchy/hierarchy_system.hpp>
+#include <omega_ecs/hierarchy/hierarchy_system.hpp>
 #include <omega/core/uuid.hpp>
 #include <omega/project/assets/project_asset_system.hpp>
 
@@ -163,8 +163,8 @@ void test_prefab_roundtrip()
         const Entity parent = world.entities.create_entity();
         const Entity root = world.entities.create_entity();
         const Entity child = world.entities.create_entity();
-        world.hierarchy.set_parent(root, parent, HierarchyTransformMode::KeepLocal);
-        world.hierarchy.set_parent(child, root, HierarchyTransformMode::KeepLocal);
+        world.hierarchy.set_parent(root, parent);
+        world.hierarchy.set_parent(child, root);
         world.components.add(root, Link{child, world.assets.handle, 42});
         world.components.add(child, Link{root, world.assets.handle, 7});
         world.update();

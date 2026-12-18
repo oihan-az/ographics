@@ -3,7 +3,7 @@
 
 #include <omega/entity_hierarchy/entity_hierarchy_desc.hpp>
 #include <omega/component_serializer/component_serialization_context.hpp>
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 
 #include <unordered_map>
 

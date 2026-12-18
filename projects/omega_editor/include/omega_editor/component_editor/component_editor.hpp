@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_COMPONENT_EDITOR_HPP
 #define OMEGA_EDITOR_COMPONENT_EDITOR_HPP
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 #include <omega_editor/icons/icons.hpp>
 
 #include <typeindex>

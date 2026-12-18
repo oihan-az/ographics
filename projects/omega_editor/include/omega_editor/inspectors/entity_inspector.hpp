@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_ENTITY_INSPECTOR_HPP
 #define OMEGA_EDITOR_ENTITY_INSPECTOR_HPP
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 
 #include <omega_editor/component_editor/component_editor.hpp>
 #include <omega_editor/component_editor/component_editor_context.hpp>

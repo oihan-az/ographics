@@ -2,13 +2,13 @@
 #include <omega/transform/transform_event.hpp>
 #include <omega/transform/transform_system.hpp>
 
-#include <omega/core/component/component_event.hpp>
-#include <omega/core/component/component_system.hpp>
-#include <omega/core/entity/entity_event.hpp>
-#include <omega/core/entity/entity_system.hpp>
+#include <omega_ecs/component/component_event.hpp>
+#include <omega_ecs/component/component_system.hpp>
+#include <omega_ecs/entity/entity_event.hpp>
+#include <omega_ecs/entity/entity_system.hpp>
 #include <omega/core/event/event_system.hpp>
-#include <omega/core/hierarchy/hierarchy_event.hpp>
-#include <omega/core/hierarchy/hierarchy_system.hpp>
+#include <omega_ecs/hierarchy/hierarchy_event.hpp>
+#include <omega_ecs/hierarchy/hierarchy_system.hpp>
 #include <omega/core/math/quaternion.hpp>
 
 #include <utility>
@@ -16,58 +16,70 @@
 namespace omega
 {
 
+namespace
+{
+
+struct KeepWorldHierarchyRequest
+{
+    HierarchyChangeId request_id;
+};
+
+} // namespace
+
 TransformSystem::TransformSystem(EventSystem& events, ComponentSystem& components, HierarchySystem& hierarchy,
                                  EntitySystem& entities)
-    : m_events(events), m_components(components), m_hierarchy(hierarchy), m_entities(entities)
+    : m_components(components), m_hierarchy(hierarchy), m_entities(entities), m_events(events)
 {
+}
+
+bool TransformSystem::set_parent_keep_world(Entity child, Entity parent)
+{
+    const auto result = m_hierarchy.set_parent(child, parent);
+    if (result.request_id != 0)
+        m_events.publish(KeepWorldHierarchyRequest{result.request_id});
+
+    return result.accepted;
+}
+
+bool TransformSystem::clear_parent_keep_world(Entity child)
+{
+    const auto result = m_hierarchy.clear_parent(child);
+    if (result.request_id != 0)
+        m_events.publish(KeepWorldHierarchyRequest{result.request_id});
+
+    return result.accepted;
 }
 
 void TransformSystem::prepare_hierarchy_changes()
 {
     m_hierarchy_snapshots.clear();
+    m_keep_world_requests.clear();
 
-    // These events describe requested changes that the hierarchy
-    // system will apply later in this same frame
-    const auto& parent_events = m_events.get_queue<HierarchyParentChangedEvent>().get_events();
-    for (const auto& event : parent_events)
+    for (const auto& event : m_events.get_queue<KeepWorldHierarchyRequest>().get_events())
+        m_keep_world_requests.insert(event.request_id);
+
+    // Capture original transforms before structural changes are applied
+    const auto capture = [this](Entity entity, bool keep_world)
     {
-        const Entity entity = event.child;
         if (!m_entities.is_alive(entity))
-            continue;
+            return;
 
-        // Capture the original world transform only once
-        if (m_hierarchy_snapshots.contains(entity))
-            continue;
+        const HierarchySnapshot original{
+            .entity = entity, .old_parent = m_hierarchy.get_parent(entity), .world = std::nullopt};
+        auto& snapshot = m_hierarchy_snapshots.try_emplace(entity, original).first->second;
 
-        HierarchySnapshot snapshot{};
-
-        snapshot.entity = entity;
-        snapshot.old_parent = m_hierarchy.get_parent(entity);
-        snapshot.mode = event.mode;
-        if (snapshot.mode == HierarchyTransformMode::KeepWorld)
-        {
+        if (keep_world && !snapshot.world)
             snapshot.world = calculate_world_uncached(entity);
-        }
+    };
 
-        m_hierarchy_snapshots.emplace(entity, std::move(snapshot));
-    }
+    for (const auto& event : m_events.get_queue<HierarchyParentChangeRequestedEvent>().get_events())
+        capture(event.child, m_keep_world_requests.contains(event.request_id));
 
-    // Track surviving children affected by parent destruction
-    const auto& removed_events = m_events.get_queue<EntityRemovedEvent>().get_events();
-    for (const auto& event : removed_events)
+    // Preserve surviving children's world transforms when a parent is destroyed
+    for (const auto& event : m_events.get_queue<EntityRemovedEvent>().get_events())
     {
         for (Entity child : m_hierarchy.get_children(event.entity))
-        {
-            if (!m_entities.is_alive(child))
-                continue;
-
-            if (m_hierarchy_snapshots.contains(child))
-                continue;
-
-            m_hierarchy_snapshots.emplace(child, HierarchySnapshot{.entity = child,
-                                                                   .old_parent = event.entity,
-                                                                   .world = calculate_world_uncached(child)});
-        }
+            capture(child, true);
     }
 }
 
@@ -152,13 +164,13 @@ Matrix4 TransformSystem::calculate_world_uncached(Entity entity)
 
 void TransformSystem::apply_hierarchy_changes()
 {
-    // Determine the transform mode from the committed hierarchy event, rather than the requested hierarchy event
+    // Resolve spatial policy from the last committed structural change
     const auto& events = m_events.get_queue<HierarchyModifiedEvent>().get_events();
     for (const auto& event : events)
     {
         const auto it = m_hierarchy_snapshots.find(event.entity);
         if (it != m_hierarchy_snapshots.end())
-            it->second.mode = event.mode;
+            it->second.keep_world = event.request_id == 0 || m_keep_world_requests.contains(event.request_id);
     }
 
     std::unordered_set<Entity, EntityHash> processed;
@@ -182,7 +194,7 @@ void TransformSystem::apply_hierarchy_change(Entity entity, std::unordered_set<E
 
     const HierarchySnapshot& snapshot = it->second;
 
-    // Read the final parent after
+    // Read the final parent
     const Entity new_parent = m_hierarchy.get_parent(entity);
 
     // Resolve the new parent first if it was also reparented
@@ -199,7 +211,7 @@ void TransformSystem::apply_hierarchy_change(Entity entity, std::unordered_set<E
         return;
 
     // Preserve the local transform
-    if (snapshot.mode == HierarchyTransformMode::KeepLocal)
+    if (!snapshot.keep_world || !snapshot.world)
     {
         invalidate(entity);
         mark_descendants_dirty(entity);
@@ -219,7 +231,7 @@ void TransformSystem::apply_hierarchy_change(Entity entity, std::unordered_set<E
     const Matrix4 parent_world = new_parent.is_valid() ? calculate_world_uncached(new_parent) : Matrix4(1.0f);
 
     // Preserve the entity's original world transform
-    const Matrix4 new_local = omega::inverse(parent_world) * snapshot.world;
+    const Matrix4 new_local = omega::inverse(parent_world) * snapshot.world.value();
 
     Vector3 position;
     Quaternion rotation;

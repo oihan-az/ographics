@@ -2,7 +2,8 @@
   "name": "omega_importing",
   "version": "0.1.0",
   "internal": {
-    "omega_engine": "0.1.0"
+    "omega_engine": "0.1.0",
+    "omega_ecs": "0.1.0"
   },
   "external": [
     "assimp",

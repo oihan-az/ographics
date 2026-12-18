@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_PANEL_HIERARCHY_HPP
 #define OMEGA_EDITOR_PANEL_HIERARCHY_HPP
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 #include <omega_editor/layout/panel_content.hpp>
 #include <omega_editor/widgets/entity_rename.hpp>
 #include <omega_editor/selection/selection.hpp>

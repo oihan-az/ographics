@@ -188,6 +188,7 @@ target_link_libraries(
         orendergraph::orendergraph
         orenderer::orenderer
         omega_engine_core::omega_engine_core
+        omega_ecs::omega_ecs
         omega_engine::omega_engine
         omega_importing::omega_importing
         imgui::imgui

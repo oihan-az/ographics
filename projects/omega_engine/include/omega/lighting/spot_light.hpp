@@ -4,7 +4,7 @@
 #include <omega/core/math/vector3.hpp>
 #include <omega/core/math/angle.hpp>
 
-#include <omega/core/component/component_traits.hpp>
+#include <omega_ecs/component/component_traits.hpp>
 #include <omega/transform/transform.hpp>
 
 namespace omega

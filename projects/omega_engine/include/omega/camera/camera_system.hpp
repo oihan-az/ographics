@@ -1,8 +1,8 @@
 #ifndef OMEGA_CAMERA_SYSTEM_HPP
 #define OMEGA_CAMERA_SYSTEM_HPP
 
-#include <omega/core/component/component_cache.hpp>
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/component/component_cache.hpp>
+#include <omega_ecs/entity/entity.hpp>
 #include <omega/core/math/matrix4.hpp>
 
 #include <omega/camera/camera.hpp>

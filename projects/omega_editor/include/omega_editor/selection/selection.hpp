@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_SELECTION_HPP
 #define OMEGA_EDITOR_SELECTION_HPP
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 #include <omega/graphics/assets/core/asset_id.hpp>
 
 #include <optional>

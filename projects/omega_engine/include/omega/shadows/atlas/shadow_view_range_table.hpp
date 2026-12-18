@@ -1,7 +1,7 @@
 #ifndef OMEGA_SHADOW_VIEW_RANGE_TABLE_HPP
 #define OMEGA_SHADOW_VIEW_RANGE_TABLE_HPP
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 #include <omega/core/memory/range_allocator.hpp>
 
 #include <cstddef>

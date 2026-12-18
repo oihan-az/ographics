@@ -1,8 +1,8 @@
 #ifndef OMEGA_GPU_COMPONENT_BUFFER_HPP
 #define OMEGA_GPU_COMPONENT_BUFFER_HPP
 
-#include <omega/core/component/component_event.hpp>
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/component/component_event.hpp>
+#include <omega_ecs/entity/entity.hpp>
 #include <omega/graphics/resources/gpu_dynamic_buffer.hpp>
 #include <omega/graphics/resources/gpu_component_data.hpp>
 

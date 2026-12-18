@@ -1,7 +1,7 @@
 #ifndef OMEGA_OPAQUE_MATERIAL_RENDERABLE_HPP
 #define OMEGA_OPAQUE_MATERIAL_RENDERABLE_HPP
 
-#include <omega/core/component/component_traits.hpp>
+#include <omega_ecs/component/component_traits.hpp>
 #include <omega/renderable/material_renderable.hpp>
 #include <omega/renderable/opaque_renderable.hpp>
 #include <omega/graphics/assets/graphics_asset_system.hpp>

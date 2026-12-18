@@ -1,7 +1,7 @@
 #ifndef OMEGA_GPU_COMPONENT_BUFFER_TPP
 #define OMEGA_GPU_COMPONENT_BUFFER_TPP
 
-#include <omega/core/component/component_system.hpp>
+#include <omega_ecs/component/component_system.hpp>
 
 #include <orendergraph/render_graph.hpp>
 

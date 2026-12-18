@@ -6,8 +6,8 @@
 #include <orendergraph/resource_descriptors.hpp>
 #include <orendergraph/resource_handle.hpp>
 
-#include <omega/core/component/component_event.hpp>
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/component/component_event.hpp>
+#include <omega_ecs/entity/entity.hpp>
 #include <omega/frames_in_flight/frame_event_queue.hpp>
 #include <omega/graphics/resources/gpu_component_buffer.hpp>
 #include <omega/graphics/resources/gpu_dynamic_buffer.hpp>

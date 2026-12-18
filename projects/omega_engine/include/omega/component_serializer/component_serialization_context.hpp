@@ -2,7 +2,7 @@
 #define OMEGA_COMPONENT_SERIALIZATION_CONTEXT_HPP
 
 #include <omega/asset_serializer/asset_reference.hpp>
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 
 namespace omega
 {

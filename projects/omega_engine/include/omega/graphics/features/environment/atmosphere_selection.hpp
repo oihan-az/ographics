@@ -1,7 +1,7 @@
 #ifndef OMEGA_ATMOSPHERE_SELECTION_HPP
 #define OMEGA_ATMOSPHERE_SELECTION_HPP
 
-#include <omega/core/entity/entity.hpp>
+#include <omega_ecs/entity/entity.hpp>
 
 namespace omega
 {
