@@ -14,7 +14,7 @@ Omega Engine Core provides the fundamental data structures and runtime systems f
 - **Mathematics:** vectors, matrices, quaternions, transformations and projection utilities.
 - **Runtime infrastructure:** range allocation, asynchronous loading and task execution, CPU timing and process memory monitoring.
 
-Entity and component management is provided separately by [Omega ECS](../omega_ecs/README.md), which builds on these generic primitives.
+Entity and component management is provided separately by [Omega ECS](../ecs/README.md), which builds on these generic primitives.
 
 ## Building
 

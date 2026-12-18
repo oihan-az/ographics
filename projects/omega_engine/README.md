@@ -23,7 +23,7 @@ The raster rendering pipeline combines independent rendering features that can a
 
 ## Engine systems
 
-Entity and component storage and structural hierarchies are provided by [Omega ECS](../omega_ecs/README.md). Scene membership, prefabs, names and spatial transforms are provided by [Omega Scene](../omega_scene/README.md). Generic component, asset and entity hierarchy serialization is provided by [Omega Serialization](../omega_serialization/README.md).
+Entity and component storage and structural hierarchies are provided by [Omega ECS](ecs/README.md). Scene membership, prefabs, names and spatial transforms are provided by [Omega Scene](scene/README.md). Generic component, asset and entity hierarchy serialization is provided by [Omega Serialization](serialization/README.md).
 
 - **Scene management:** entities, components, hierarchical transforms, cameras, lights and renderables.
 - **Graphics assets:** asynchronous mesh and texture streaming, CPU/GPU memory budgets, residency policies and submission-aware resource lifetime.

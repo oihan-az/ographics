@@ -4,7 +4,7 @@ target_compile_features(omega_pbr_editor PUBLIC cxx_std_20)
 
 target_include_directories(omega_pbr_editor
     PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
-    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../include"
+    PRIVATE "${omega_editor_SOURCE_DIR}/include"
 )
 target_sources(omega_pbr_editor PRIVATE
     src/asset_authoring/authorers/opaque_material_authoring.cpp

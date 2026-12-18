@@ -14,18 +14,37 @@ def read(p):
 def dump(obj):
     return json.dumps(obj, indent=2, ensure_ascii=False) + '\n'
 
+def discover_modules(projects):
+    modules = {}
+    ignored = {'build', 'out', '_deps', '.git', 'CMakeFiles', 'vcpkg_installed'}
+    for directory, children, files in os.walk(projects):
+        if 'CMakeCache.txt' in files:
+            children.clear()
+            continue
+        children[:] = sorted(child for child in children if child not in ignored)
+        if 'module.json' not in files:
+            continue
+
+        path = Path(directory)
+        metadata = read(path / 'module.json')
+        name = metadata['name']
+        if 'CMakeLists.txt' not in files:
+            raise ValueError(f'Module {name} has no CMakeLists.txt: {path}')
+        if name in modules:
+            raise ValueError(f'Duplicate module {name}: {modules[name][0]} and {path}')
+        modules[name] = (path, metadata)
+
+    if not modules:
+        raise ValueError(f'No module metadata found in {projects}')
+    return dict(sorted(modules.items()))
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--report-versions', action='store_true')
     parser.add_argument('--vcpkg-root', type=Path, default=os.environ.get('VCPKG_ROOT'))
     a = parser.parse_args()
-    paths = sorted(ROOT.glob('projects/*/module.json'))
-    mods = {read(p)['name']: (p.parent, read(p)) for p in paths}
-    if not mods:
-        raise ValueError('No module metadata found in projects/')
-    if len(mods) != len(paths):
-        raise ValueError('Duplicate module names in projects/')
+    mods = discover_modules(ROOT / 'projects')
     policy = read(ROOT / 'dependency-versions.json')
     baseline = policy['builtin-baseline']
     overrides = policy.get('overrides', [])

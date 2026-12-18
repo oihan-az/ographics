@@ -201,7 +201,8 @@ find_package(Threads REQUIRED)
 target_link_libraries(omega_editor PRIVATE glm::glm glfw Threads::Threads)
 
 include(cmake/Shaders.cmake)
-add_subdirectory(pbr)
+set(OMEGA_PBR_EDITOR_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../omega_graphics_modules/omega_pbr/editor")
+add_subdirectory("${OMEGA_PBR_EDITOR_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/pbr")
 target_link_libraries(omega_editor PRIVATE omega_pbr_editor::omega_pbr_editor)
 
 get_target_property(_pbr_shader_sources omega_pbr::omega_pbr OG_SHADER_SOURCE_DIR)
