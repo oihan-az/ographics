@@ -1,13 +1,12 @@
-#include <omega_editor/rendering/wireframe_feature.hpp>
+#include <omega_editor/rendering/viewport_mesh_feature.hpp>
 
-#include <omega_ecs/component/component_system.hpp>
+#include "viewport_renderables.hpp"
+
 #include <omega_graphics/graphics_system.hpp>
 #include <omega_graphics/render_view_utils.hpp>
 #include <omega_graphics/assets/assets/mesh/mesh_metadata.hpp>
 #include <omega_graphics/loader/loader.hpp>
 #include <omega_graphics/mesh/vertex.hpp>
-#include <omega_graphics/renderable/renderable.hpp>
-#include <omega_scene/transform/transform.hpp>
 #include <omega_scene/transform/transform_system.hpp>
 
 #include <orenderer/render_feature_context.hpp>
@@ -34,18 +33,21 @@ struct DrawConstants
 static_assert(sizeof(DrawConstants) == 128);
 } // namespace
 
-WireframeRenderFeature::WireframeRenderFeature(const omega::ScenePipelineDesc& desc) : m_desc(desc) {}
+ViewportMeshRenderFeature::ViewportMeshRenderFeature(const ViewportMeshFeatureDesc& desc)
+    : m_desc(desc.scene), m_mode(desc.mode)
+{
+}
 
-omega::RenderExtent WireframeRenderFeature::resolve_extent() const
+omega::RenderExtent ViewportMeshRenderFeature::resolve_extent() const
 {
     const auto& swapchain = m_desc.graphics.swapchain();
     const omega::RenderExtent extent{swapchain.width(), swapchain.height()};
     if (!extent.is_valid())
-        throw std::runtime_error("Invalid Wireframe render extent");
+        throw std::runtime_error("Invalid viewport mesh render extent");
     return extent;
 }
 
-void WireframeRenderFeature::create_output_resources(orendergraph::RenderGraph& rg)
+void ViewportMeshRenderFeature::create_output_resources(orendergraph::RenderGraph& rg)
 {
     const auto create =
         [&](omega::ScenePipelineImage& output, ogfx::Format format, ogfx::ImageUsage usage, ogfx::ImageAspect aspect)
@@ -59,7 +61,7 @@ void WireframeRenderFeature::create_output_resources(orendergraph::RenderGraph& 
         if (!output.image.is_valid())
             output.image = rg.create_resource<ogfx::Image>(image);
         else if (!rg.replace_resource<ogfx::Image>(output.image, image))
-            throw std::runtime_error("Failed to recreate Wireframe image");
+            throw std::runtime_error("Failed to recreate viewport mesh image");
         else
             rg.reset_resource_state(output.image);
 
@@ -69,7 +71,7 @@ void WireframeRenderFeature::create_output_resources(orendergraph::RenderGraph& 
         if (!output.view.is_valid())
             output.view = rg.create_resource<ogfx::ImageView>(view);
         else if (!rg.replace_resource<ogfx::ImageView>(output.view, view))
-            throw std::runtime_error("Failed to recreate Wireframe image view");
+            throw std::runtime_error("Failed to recreate viewport mesh image view");
         else
             rg.reset_resource_state(output.view);
     };
@@ -82,19 +84,20 @@ void WireframeRenderFeature::create_output_resources(orendergraph::RenderGraph& 
            ogfx::ImageAspect::Depth);
 }
 
-void WireframeRenderFeature::build(orenderer::RenderFeatureContext& ctx)
+void ViewportMeshRenderFeature::build(orenderer::RenderFeatureContext& ctx)
 {
     auto& rg = ctx.render_graph();
     m_extent = resolve_extent();
     create_output_resources(rg);
     m_node = rg.add_node<orendergraph::RasterContext>(
-        "Wireframe", [this](orendergraph::RenderGraph& graph, orendergraph::RasterContext::Desc& desc)
+        m_mode == ViewportMeshMode::Unlit ? "Unlit" : "Wireframe",
+        [this](orendergraph::RenderGraph& graph, orendergraph::RasterContext::Desc& desc)
         { describe_pipeline(graph, desc); });
     m_node->set_execute([this](orendergraph::RenderGraph& graph, ogfx::CommandBuffer& cmd,
                                orendergraph::RenderGraphNode<orendergraph::RasterContext>&) { execute(graph, cmd); });
 }
 
-void WireframeRenderFeature::describe_extent(orendergraph::RenderGraph& rg, orendergraph::RasterContext::Desc& desc)
+void ViewportMeshRenderFeature::describe_extent(orendergraph::RenderGraph& rg, orendergraph::RasterContext::Desc& desc)
 {
     ogfx::FramebufferDesc framebuffer{};
     framebuffer.attachments = {rg.get_resource(m_color.view), rg.get_resource(m_depth.view)};
@@ -115,7 +118,8 @@ void WireframeRenderFeature::describe_extent(orendergraph::RenderGraph& rg, oren
     desc.height = m_extent.height;
 }
 
-void WireframeRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, orendergraph::RasterContext::Desc& desc)
+void ViewportMeshRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg,
+                                                  orendergraph::RasterContext::Desc& desc)
 {
     rg.write(m_color.image, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color}, ogfx::ImageState::RenderTarget,
              true);
@@ -143,13 +147,13 @@ void WireframeRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     ogfx::ShaderDesc vertex{};
     vertex.stage = ogfx::ShaderStage::Vertex;
     vertex.entry_point = "VSMain";
-    vertex.bytecode = load_shader(shader_dir / ("wireframe/wireframe.vert." OGRAPHICS_SHADER_FORMAT));
+    vertex.bytecode = load_shader(shader_dir / ("viewport_mesh/viewport_mesh.vert." OGRAPHICS_SHADER_FORMAT));
     desc.vertex_shader_desc = vertex;
 
     ogfx::ShaderDesc fragment{};
     fragment.stage = ogfx::ShaderStage::Fragment;
     fragment.entry_point = "PSMain";
-    fragment.bytecode = load_shader(shader_dir / ("wireframe/wireframe.frag." OGRAPHICS_SHADER_FORMAT));
+    fragment.bytecode = load_shader(shader_dir / ("viewport_mesh/viewport_mesh.frag." OGRAPHICS_SHADER_FORMAT));
     desc.fragment_shader_desc = fragment;
 
     ogfx::InlineConstantRange constants{};
@@ -171,7 +175,7 @@ void WireframeRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     desc.depth_stencil.stencil_test_enable = false;
     ogfx::ColorBlendAttachmentDesc blend{};
     blend.blend_enable = false;
-    blend.write_mask = ogfx::ColorComponent::None;
+    blend.write_mask = m_mode == ViewportMeshMode::Unlit ? ogfx::ColorComponent::All : ogfx::ColorComponent::None;
     desc.color_blend.attachments = {blend};
     desc.viewport.dynamic_viewport = false;
     desc.viewport.dynamic_scissor = false;
@@ -180,7 +184,7 @@ void WireframeRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     describe_extent(rg, desc);
 }
 
-void WireframeRenderFeature::on_swapchain_recreated(orenderer::RenderFeatureContext& ctx)
+void ViewportMeshRenderFeature::on_swapchain_recreated(orenderer::RenderFeatureContext& ctx)
 {
     const auto extent = resolve_extent();
     if (extent == m_extent)
@@ -200,55 +204,43 @@ void WireframeRenderFeature::on_swapchain_recreated(orenderer::RenderFeatureCont
     raster.create_pipeline(rg, desc);
 }
 
-void WireframeRenderFeature::update(const omega::SceneFrameContext& frame)
+void ViewportMeshRenderFeature::update(const omega::SceneFrameContext& frame)
 {
     m_desc.camera = frame.camera;
     m_desc.camera_type = frame.camera_type;
 }
 
-omega::ScenePipelineOutput WireframeRenderFeature::output() const
+omega::ScenePipelineOutput ViewportMeshRenderFeature::output() const
 {
     return {m_color, m_depth};
 }
 
-void WireframeRenderFeature::prepare(omega::AssetUsageContext& usage)
+void ViewportMeshRenderFeature::prepare(omega::AssetUsageContext& usage)
 {
     m_prepared.clear();
     auto& assets = m_desc.graphics.assets();
-    const auto& components = m_desc.components;
-    const auto prepare_mesh = [&](const omega::Renderable& renderable, const omega::Matrix4& model)
-    {
-        const auto* metadata = assets.metadata(renderable.mesh);
-        if (!metadata)
-            return;
-        auto input = omega::position_vertex_layout(metadata->vertex_input);
-        if (!input)
-            return;
+    for_each_viewport_renderable(
+        m_desc.entities, m_desc.components,
+        [&](omega::Entity entity, const omega::Renderable& renderable)
+        {
+            const auto* metadata = assets.metadata(renderable.mesh);
+            if (!metadata)
+                return;
+            auto input = omega::position_vertex_layout(metadata->vertex_input);
+            if (!input)
+                return;
 
-        const auto mesh = assets.acquire(renderable.mesh, usage,
-                                         {.priority = omega::AssetPriority::Interactive, .allow_fallback = false});
-        if (!mesh || !mesh.view->is_valid())
-            return;
-        m_prepared.push_back({*mesh.view, model, std::move(*input)});
-    };
+            const auto mesh = assets.acquire(renderable.mesh, usage,
+                                             {.priority = omega::AssetPriority::Interactive, .allow_fallback = false});
+            if (!mesh || !mesh.view->is_valid())
+                return;
 
-    // Include every registered renderable base, independently of material type
-    for (omega::Entity entity : components.entities_with<omega::Transform>())
-    {
-        const auto derived = components.get_derived<omega::Renderable>(entity);
-        const auto* direct = components.get<omega::Renderable>(entity);
-        if (!direct && derived.empty())
-            continue;
-        const omega::Matrix4 model = m_desc.transforms.get_world_matrix(entity);
-        if (direct && std::find(derived.begin(), derived.end(), direct) == derived.end())
-            prepare_mesh(*direct, model);
-        for (const omega::Renderable* renderable : derived)
-            prepare_mesh(*renderable, model);
-    }
+            m_prepared.push_back({*mesh.view, m_desc.transforms.get_world_matrix(entity), std::move(*input)});
+        });
 }
 
-ogfx::GraphicsPipeline* WireframeRenderFeature::get_pipeline(orendergraph::RenderGraph& rg,
-                                                             const ogfx::VertexInputStateDesc& input, bool wireframe)
+ogfx::GraphicsPipeline* ViewportMeshRenderFeature::get_pipeline(orendergraph::RenderGraph& rg,
+                                                                const ogfx::VertexInputStateDesc& input, bool wireframe)
 {
     auto& context = m_node->context();
     const auto& desc = m_node->descriptor();
@@ -288,17 +280,16 @@ ogfx::GraphicsPipeline* WireframeRenderFeature::get_pipeline(orendergraph::Rende
     return pipeline;
 }
 
-void WireframeRenderFeature::execute(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd)
+void ViewportMeshRenderFeature::execute(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd)
 {
-    if (!ogfx::has_flag(m_desc.graphics.device().enabled_features(), ogfx::DeviceFeature::NonSolidFill))
-        return;
-
-    // Fill scene depth first so hidden edges and selection overlays respect occlusion
     draw_pass(rg, cmd, false);
-    draw_pass(rg, cmd, true);
+
+    // In Wireframe the fill pass writes depth so hidden edges stay occluded
+    if (m_mode == ViewportMeshMode::Wireframe)
+        draw_pass(rg, cmd, true);
 }
 
-void WireframeRenderFeature::draw_pass(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, bool wireframe)
+void ViewportMeshRenderFeature::draw_pass(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd, bool wireframe)
 {
     auto& context = m_node->context();
     DrawConstants constants{};

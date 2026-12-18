@@ -102,3 +102,8 @@ add_test(NAME omega_prefab_import_tests COMMAND omega_prefab_import_tests)
 add_executable(omega_assimp_import_tests ../pbr/tests/assimp_import_tests.cpp)
 target_link_libraries(omega_assimp_import_tests PRIVATE omega_pbr_editor::omega_pbr_editor omega_importing::omega_importing omega_pbr::omega_pbr)
 add_test(NAME omega_assimp_import_tests COMMAND omega_assimp_import_tests)
+
+add_executable(omega_editor_viewport_renderables_tests viewport_renderables_tests.cpp)
+target_include_directories(omega_editor_viewport_renderables_tests PRIVATE ../src/rendering)
+target_link_libraries(omega_editor_viewport_renderables_tests PRIVATE omega_graphics::omega_graphics)
+add_test(NAME omega_editor_viewport_renderables_tests COMMAND omega_editor_viewport_renderables_tests)

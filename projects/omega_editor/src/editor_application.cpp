@@ -16,7 +16,7 @@
 #include <oplatform/file_dialog.hpp>
 #include <oplatform/user_directories.hpp>
 #include <omega_editor/rendering/editor_pipeline.hpp>
-#include <omega_editor/rendering/wireframe_pipeline.hpp>
+#include <omega_editor/rendering/register_viewport_pipelines.hpp>
 
 #include <omega/core/loading/loading_executor.hpp>
 
@@ -61,9 +61,7 @@ EditorApplication::EditorApplication(EditorModule module)
 
     auto& graphics = m_engine.graphics();
     const bool wireframe = ogfx::has_flag(graphics.device().enabled_features(), ogfx::DeviceFeature::NonSolidFill);
-    if (wireframe || graphics.scene_pipelines().entries().empty())
-        graphics.scene_pipelines().register_pipeline<WireframePipeline>("wireframe",
-                                                                        wireframe ? "Wireframe" : "Empty Viewport");
+    register_viewport_pipelines(graphics.scene_pipelines(), wireframe);
 }
 
 EditorApplication::~EditorApplication() = default;

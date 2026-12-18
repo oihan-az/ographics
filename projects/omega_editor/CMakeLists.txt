@@ -63,8 +63,8 @@ target_sources(
         "src/scene/scene_document.cpp"
         "src/scene/scene_dialog.cpp"
         "src/rendering/editor_pipeline.cpp"
-        "src/rendering/wireframe_pipeline.cpp"
-        "src/rendering/wireframe_feature.cpp"
+        "src/rendering/register_viewport_pipelines.cpp"
+        "src/rendering/viewport_mesh_feature.cpp"
         "src/rendering/ui_feature.cpp"
 
         "src/rendering/preview_pipeline.cpp"

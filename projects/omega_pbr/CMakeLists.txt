@@ -33,7 +33,6 @@ target_sources(omega_pbr PRIVATE
     src/features/environment/irradiance_map_gen.cpp
     src/features/environment/skybox_feature.cpp
     src/features/geometry/pbr_opaque_feature.cpp
-    src/features/geometry/unlit_feature.cpp
     src/features/lighting/light_data_feature.cpp
     src/features/post_processing/auto_exposure_feature.cpp
     src/features/post_processing/dithering_feature.cpp
@@ -44,7 +43,6 @@ target_sources(omega_pbr PRIVATE
     src/pipelines/pbr_pipeline/pbr_component_serializers.cpp
     src/pipelines/pbr_pipeline/pbr_pipeline.cpp
     src/pipelines/pbr_pipeline/pbr_runtime_module.cpp
-    src/pipelines/unlit_pipeline/unlit_pipeline.cpp
     src/shadows/atlas/shadow_atlas_allocator.cpp
     src/shadows/atlas/shadow_atlas_manager.cpp
     src/shadows/atlas/shadow_change_journal.cpp
