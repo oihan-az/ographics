@@ -2,99 +2,56 @@
 #define OMEGA_EDITOR_PREVIEW_PIPELINE_HPP
 
 #include <omega/graphics/assets/rendering/asset_prepared_pipeline.hpp>
-
-#include <omega_editor/rendering/static_light_data_feature.hpp>
-#include <omega_editor/rendering/empty_shadow_data_feature.hpp>
-#include <omega_editor/rendering/constant_cubemap_feature.hpp>
-#include <omega/graphics/features/environment/brdf_lut_gen.hpp>
-#include <omega/graphics/features/geometry/pbr_opaque_feature.hpp>
-
+#include <omega/graphics/assets/residency/asset_request.hpp>
 #include <omega/graphics/render_extent.hpp>
 #include <omega/graphics/render_view.hpp>
 #include <omega/graphics/render_view_pose.hpp>
-#include <omega/graphics/render_item.hpp>
-
-#include <omega/mesh/mesh_handle.hpp>
-
-#include <omega/material/materials/opaque_material.hpp>
-#include <omega/material/materials/pbr_opaque_material.hpp>
-
-#include <vector>
-
-namespace omega
-{
-struct LoadedModel;
-} // namespace omega
+#include <ogfx/format.hpp>
+#include <omega_editor/rendering/preview_scene.hpp>
 
 namespace omega_editor
 {
-
-struct PreviewPipelineDesc
-{
-    omega::GraphicsSystem& graphics;
-};
 
 class PreviewPipeline : public omega::AssetPreparedPipeline
 {
   public:
     using omega::AssetPreparedPipeline::AssetPreparedPipeline;
 
+    bool set_scene(const PreviewScene& scene);
     void prepare(omega::AssetUsageContext&) override;
     bool prepare_preview(omega::AssetUsageContext&, omega::AssetPriority);
-    void setup(PreviewPipelineDesc& desc);
-
-    void set_material(omega::MaterialHandle<omega::PbrOpaqueMaterial> material);
-    void set_mesh(omega::MeshHandle mesh);
-    bool set_model_preview(const omega::LoadedModel& model);
-
-    void set_material_preview(omega::MaterialHandle<omega::PbrOpaqueMaterial> material);
-    bool set_mesh_preview(omega::MeshHandle mesh);
-    bool supports_mesh_preview(omega::MeshHandle mesh) const;
 
     void set_copy_target(ogfx::Image* image);
-
     bool copy_recorded() const;
-
     omega::RenderExtent extent() const;
 
-    orendergraph::ResourceHandle<ogfx::Image> out_image() const;
-    orendergraph::ResourceHandle<ogfx::ImageView> out_image_view() const;
+    virtual ogfx::Format output_format() const = 0;
+    virtual orendergraph::ResourceHandle<ogfx::Image> out_image() const = 0;
+    virtual orendergraph::ResourceHandle<ogfx::ImageView> out_image_view() const = 0;
+
+  protected:
+    // Called after the concrete pipeline has created its output resources
+    void setup_preview();
+
+    const omega::RenderView& view() const { return m_view; }
+    const omega::RenderViewPose& view_pose() const { return m_view_pose; }
+
+    virtual bool configure_scene(const PreviewScene&) = 0;
+    virtual bool prepare_scene(omega::AssetUsageContext&, omega::AssetPriority) = 0;
 
   private:
-    omega::MeshHandle m_mesh;
-
-    omega::GraphicsSystem* m_graphics = nullptr;
-
-    omega::MeshHandle m_sphere_mesh;
-
-    omega::Matrix4 m_model{1.0f};
-
-    std::vector<omega::RenderItem<omega::PbrOpaqueMaterial>> m_model_items;
-
     omega::RenderExtent m_extent{256, 256};
-
     omega::RenderView m_view;
     omega::RenderViewPose m_view_pose;
 
-    void setup_camera();
-
     ogfx::Image* m_copy_target = nullptr;
-
-    bool m_has_render_item = false;
+    bool m_scene_configured = false;
+    bool m_scene_ready = false;
     bool m_copy_recorded = false;
 
+    void setup_camera();
     void add_copy_node();
-
     void copy_output(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd);
-
-    StaticLightDataFeature* m_light_data_feature = nullptr;
-    EmptyShadowDataFeature* m_shadow_data_feature = nullptr;
-    ConstantCubemapFeature* m_irradiance_map = nullptr;
-    ConstantCubemapFeature* m_environment_map = nullptr;
-    omega::BrdfLutGen* m_brdf_lut_gen = nullptr;
-    omega::PbrOpaqueRenderFeature* m_pbr_opaque_feature = nullptr;
-
-    omega::MaterialHandle<omega::PbrOpaqueMaterial> m_material;
 };
 
 } // namespace omega_editor

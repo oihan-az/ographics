@@ -74,6 +74,13 @@ target_sources(
         "src/rendering/ui_feature.cpp"
 
         "src/rendering/preview_pipeline.cpp"
+        "src/rendering/preview_scene.cpp"
+        "src/rendering/create_preview_pipeline.cpp"
+        "src/rendering/pipelines/pbr_preview_pipeline.cpp"
+        "src/rendering/register_preview_providers.cpp"
+        "src/rendering/providers/mesh_preview_provider.cpp"
+        "src/rendering/providers/model_preview_provider.cpp"
+        "src/rendering/providers/pbr_opaque_preview_provider.cpp"
         "src/rendering/static_light_data_feature.cpp"
         "src/rendering/empty_shadow_data_feature.cpp"
         "src/rendering/constant_cubemap_feature.cpp"

@@ -71,3 +71,14 @@ target_include_directories(omega_editor_inspector_tests PRIVATE "${CMAKE_CURRENT
 target_link_libraries(omega_editor_inspector_tests PRIVATE omega_engine::omega_engine)
 
 add_test(NAME omega_editor_inspector_tests COMMAND omega_editor_inspector_tests)
+
+add_executable(omega_editor_preview_scene_tests
+    preview_scene_tests.cpp
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/rendering/preview_scene.cpp"
+)
+
+target_compile_features(omega_editor_preview_scene_tests PRIVATE cxx_std_20)
+target_include_directories(omega_editor_preview_scene_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../include")
+target_link_libraries(omega_editor_preview_scene_tests PRIVATE omega_engine::omega_engine glm::glm)
+
+add_test(NAME omega_editor_preview_scene_tests COMMAND omega_editor_preview_scene_tests)

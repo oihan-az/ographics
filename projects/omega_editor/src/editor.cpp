@@ -20,6 +20,8 @@
 #include <omega/model/model_system.hpp>
 
 #include <omega_editor/rendering/preview_pipeline.hpp>
+#include <omega_editor/rendering/create_preview_pipeline.hpp>
+#include <omega_editor/rendering/register_preview_providers.hpp>
 #include <omega_editor/rendering/editor_pipeline.hpp>
 #include <omega_editor/assets/texture_thumbnail_cache.hpp>
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
@@ -147,7 +149,6 @@ void Editor::initialize()
                                                .select_mesh = select_mesh}});
 
     initialize_preview_renderer();
-    initialize_mesh_preview_material();
 }
 
 void Editor::initialize_preview_renderer()
@@ -168,34 +169,7 @@ void Editor::initialize_preview_renderer()
         frame.command_buffer = std::make_unique<ogfx::CommandBuffer>(*frame.command_pool);
     }
 
-    // Preview pipeline
-    m_preview_pipeline = &m_preview_renderer.create_pipeline<PreviewPipeline>();
-    m_preview_renderer.set_active_pipeline(0);
-
-    PreviewPipelineDesc desc{m_engine.graphics()};
-    m_preview_renderer.setup<PreviewPipeline>(desc);
-    m_preview_renderer.compile();
-}
-
-void Editor::initialize_mesh_preview_material()
-{
-    auto& materials = m_engine.graphics().assets();
-
-    omega::OpaqueMaterial opaque{};
-
-    opaque.base_color_factor = {0.65f, 0.65f, 0.65f, 1.0f};
-
-    m_mesh_preview_opaque = materials.create(opaque, {"Mesh preview opaque", omega::ResidencyPolicy::Pinned});
-
-    omega::PbrOpaqueMaterial material{};
-
-    material.opaque_material = m_mesh_preview_opaque;
-
-    material.metallic_factor = 0.0f;
-
-    material.roughness_factor = 0.65f;
-
-    m_mesh_preview_material = materials.create(material, {"Mesh preview material", omega::ResidencyPolicy::Pinned});
+    m_preview_pipeline = &create_preview_pipeline(m_preview_renderer, graphics);
 }
 
 void Editor::begin_preview_frame()
@@ -560,68 +534,7 @@ void Editor::set_imgui_layer(ImGuiLayer& imgui)
     m_texture_thumbnails = std::make_unique<TextureThumbnailCache>(graphics, imgui);
     m_rendered_thumbnails = std::make_unique<RenderedThumbnailCache>(graphics, imgui);
 
-    m_rendered_thumbnails->register_type(typeid(omega::MeshHandle),
-                                         [this](PreviewPipeline& pipeline, const widgets::AssetBrowserKey& key)
-                                         {
-                                             if (!pipeline.set_mesh_preview({key.index, key.generation}))
-                                                 return false;
-                                             pipeline.set_material(m_mesh_preview_material);
-                                             return true;
-                                         });
-
-    m_rendered_thumbnails->register_type(typeid(omega::MaterialHandle<omega::PbrOpaqueMaterial>),
-                                         [](PreviewPipeline& pipeline, const widgets::AssetBrowserKey& key)
-                                         {
-                                             pipeline.set_material_preview({key.index, key.generation});
-                                             return true;
-                                         });
-
-    m_rendered_thumbnails->register_type(
-        typeid(omega::ModelHandle),
-
-        // Preview configuration
-        [this](PreviewPipeline& pipeline, const widgets::AssetBrowserKey& key)
-        {
-            const omega::ModelHandle handle{key.index, key.generation};
-
-            const auto* model = m_models.get(handle);
-
-            return model && pipeline.set_model_preview(*model);
-        },
-
-        // Model validity
-        [this](const widgets::AssetBrowserKey& key) { return m_models.is_valid({key.index, key.generation}); },
-
-        // Model content revision
-        [this](const widgets::AssetBrowserKey& key) -> uint64_t
-        {
-            const auto* model = m_models.get({key.index, key.generation});
-            if (!model)
-                return 0;
-
-            const auto& assets = m_engine.graphics().assets();
-
-            uint64_t revision = 1;
-
-            const auto combine = [&](omega::AssetId id)
-            {
-                const uint64_t value = assets.dependency_revision(id);
-                revision ^=
-                    value + omega::AssetIdHash{}(id) + 0x9e3779b97f4a7c15ull + (revision << 6) + (revision >> 2);
-            };
-
-            for (const auto& mesh : model->meshes)
-            {
-                for (const auto& primitive : mesh.primitives)
-                {
-                    combine(omega::AssetId::from(primitive.mesh));
-
-                    combine(primitive.material);
-                }
-            }
-
-            return revision;
-        });
+    register_preview_providers(*m_rendered_thumbnails, graphics, m_models);
 
     m_texture_assets_content.set_thumbnail_cache(*m_texture_thumbnails);
     m_material_assets_content.set_texture_thumbnail_cache(*m_texture_thumbnails);

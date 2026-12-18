@@ -1,13 +1,7 @@
 #ifndef OMEGA_EDITOR_MODEL_PREVIEW_HPP
 #define OMEGA_EDITOR_MODEL_PREVIEW_HPP
 
-#include <omega/graphics/assets/assets/mesh/mesh_metadata.hpp>
-#include <omega/graphics/assets/core/asset_id.hpp>
-#include <omega/core/math/matrix4.hpp>
-#include <omega/mesh/mesh_handle.hpp>
-
-#include <optional>
-#include <vector>
+#include <omega_editor/rendering/preview_scene.hpp>
 
 namespace omega
 {
@@ -20,16 +14,9 @@ struct LoadedModel;
 namespace omega_editor
 {
 
-struct ModelPreviewItem
-{
-    omega::MeshHandle mesh;
-    omega::AssetId material;
-    omega::Matrix4 model;
-};
-
 struct ModelPreview
 {
-    std::vector<ModelPreviewItem> items;
+    std::vector<PreviewItem> items;
 
     omega::MeshBounds bounds;
 };

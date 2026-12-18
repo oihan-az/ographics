@@ -2,7 +2,7 @@
 #define OMEGA_EDITOR_RENDERED_THUMBNAIL_CACHE_HPP
 
 #include <omega_editor/assets/thumbnail_cache.hpp>
-#include <omega_editor/widgets/asset_browser.hpp>
+#include <omega_editor/rendering/preview_scene.hpp>
 #include <omega/graphics/assets/core/asset_id.hpp>
 #include <omega/graphics/assets/acquisition/asset_usage_context.hpp>
 
@@ -26,13 +26,13 @@ class ImGuiLayer;
 class RenderedThumbnailCache
 {
   public:
-    using Key = widgets::AssetBrowserKey;
-    using Configure = std::function<bool(PreviewPipeline&, const Key&)>;
+    using Key = omega::AssetId;
+    using Build = std::function<std::optional<PreviewScene>(const Key&)>;
     using Validate = std::function<bool(const Key&)>;
     using Revision = std::function<uint64_t(const Key&)>;
 
     RenderedThumbnailCache(omega::GraphicsSystem&, ImGuiLayer&);
-    void register_type(std::type_index type, Configure configure, Validate validate = {}, Revision revision = {});
+    void register_type(std::type_index type, Build build, Validate validate = {}, Revision revision = {});
     std::optional<ImTextureID> get_thumbnail(const Key&, bool priority = false);
     void begin_frame(uint32_t frame_slot);
     bool prepare_render(PreviewPipeline&, omega::AssetUsageContext&);
@@ -42,7 +42,7 @@ class RenderedThumbnailCache
   private:
     struct Handler
     {
-        Configure configure;
+        Build build;
         Validate validate;
         Revision revision;
     };
@@ -56,7 +56,7 @@ class RenderedThumbnailCache
 
     omega::GraphicsSystem& m_graphics;
     ImGuiLayer& m_imgui;
-    ThumbnailCache<Key, widgets::AssetBrowserKeyHash> m_cache;
+    ThumbnailCache<Key, omega::AssetIdHash> m_cache;
     std::unordered_map<std::type_index, Handler> m_handlers;
     std::vector<std::optional<Pending>> m_pending;
     std::optional<Pending> m_prepared;

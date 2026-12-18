@@ -46,8 +46,6 @@
 #include <omega_editor/gizmos/transform_gizmo.hpp>
 
 #include <omega/engine/engine.hpp>
-#include <omega/material/materials/opaque_material.hpp>
-#include <omega/material/materials/pbr_opaque_material.hpp>
 
 #include <orenderer/renderer.hpp>
 
@@ -155,10 +153,6 @@ class Editor
 
     std::unique_ptr<TextureThumbnailCache> m_texture_thumbnails;
     std::unique_ptr<RenderedThumbnailCache> m_rendered_thumbnails;
-
-    omega::MaterialHandle<omega::OpaqueMaterial> m_mesh_preview_opaque;
-    omega::MaterialHandle<omega::PbrOpaqueMaterial> m_mesh_preview_material;
-    void initialize_mesh_preview_material();
 
     void begin_preview_frame();
 

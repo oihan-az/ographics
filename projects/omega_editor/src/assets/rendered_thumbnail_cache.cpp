@@ -10,7 +10,7 @@ namespace omega_editor
 {
 namespace
 {
-bool key_less(const widgets::AssetBrowserKey& a, const widgets::AssetBrowserKey& b)
+bool key_less(const RenderedThumbnailCache::Key& a, const RenderedThumbnailCache::Key& b)
 {
     return std::tie(a.type, a.index, a.generation) < std::tie(b.type, b.index, b.generation);
 }
@@ -24,17 +24,16 @@ RenderedThumbnailCache::RenderedThumbnailCache(omega::GraphicsSystem& graphics, 
 {
 }
 
-void RenderedThumbnailCache::register_type(std::type_index type, Configure configure, Validate validate,
-                                           Revision revision)
+void RenderedThumbnailCache::register_type(std::type_index type, Build build, Validate validate, Revision revision)
 {
-    if (!configure)
+    if (!build)
         return;
 
     if (!validate)
     {
         validate = [this](const Key& key)
         {
-            return m_graphics.assets().inspect(omega::AssetId{key.type, key.index, key.generation}) != nullptr;
+            return m_graphics.assets().inspect(key) != nullptr;
         };
     }
 
@@ -42,11 +41,11 @@ void RenderedThumbnailCache::register_type(std::type_index type, Configure confi
     {
         revision = [this](const Key& key)
         {
-            return m_graphics.assets().dependency_revision({key.type, key.index, key.generation});
+            return m_graphics.assets().dependency_revision(key);
         };
     }
 
-    m_handlers.insert_or_assign(type, Handler{std::move(configure), std::move(validate), std::move(revision)});
+    m_handlers.insert_or_assign(type, Handler{std::move(build), std::move(validate), std::move(revision)});
 }
 
 bool RenderedThumbnailCache::valid(const Key& key) const
@@ -111,7 +110,8 @@ bool RenderedThumbnailCache::prepare_render(PreviewPipeline& pipeline, omega::As
     const auto attempt = [&](const Key& key, bool priority)
     {
         const uint64_t content = revision(key);
-        if (!m_handlers.at(key.type).configure(pipeline, key))
+        const auto scene = m_handlers.at(key.type).build(key);
+        if (!scene || !pipeline.set_scene(*scene))
         {
             m_cache.mark_unsupported(key);
             return false;
@@ -124,7 +124,7 @@ bool RenderedThumbnailCache::prepare_render(PreviewPipeline& pipeline, omega::As
 
         const auto extent = pipeline.extent();
         auto image =
-            create_thumbnail_image(m_graphics, m_imgui, {extent.width, extent.height, ogfx::Format::RGBA16_FLOAT});
+            create_thumbnail_image(m_graphics, m_imgui, {extent.width, extent.height, pipeline.output_format()});
         if (!image)
             return false;
 
