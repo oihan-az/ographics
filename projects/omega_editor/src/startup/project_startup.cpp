@@ -2,7 +2,7 @@
 
 #include <omega_editor/project/recent_projects.hpp>
 
-#include <omega/project/project_system.hpp>
+#include <omega_project/project_system.hpp>
 
 #include <stdexcept>
 #include <system_error>

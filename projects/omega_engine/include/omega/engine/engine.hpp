@@ -12,7 +12,7 @@
 
 #include <omega/platform/platform_system.hpp>
 #include <omega/graphics/graphics_system.hpp>
-#include <omega/project/project_system.hpp>
+#include <omega_project/project_system.hpp>
 #include <omega/project/assets/project_asset_system.hpp>
 #include <omega_scene/prefab/prefab_system.hpp>
 #include <omega_serialization/component/component_serialization_registry.hpp>

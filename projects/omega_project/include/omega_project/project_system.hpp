@@ -1,7 +1,7 @@
 #ifndef OMEGA_PROJECT_SYSTEM_HPP
 #define OMEGA_PROJECT_SYSTEM_HPP
 
-#include <omega/project/project.hpp>
+#include <omega_project/project.hpp>
 
 #include <optional>
 

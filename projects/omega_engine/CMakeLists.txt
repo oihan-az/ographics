@@ -41,11 +41,6 @@ target_sources(
     PRIVATE
         src/engine/engine.cpp
 
-        src/project/project.cpp
-        src/project/project_serializer.cpp
-        src/project/project_system.cpp
-        src/project/project_validation.cpp
-
 
         src/project/assets/project_asset_system.cpp
 
@@ -151,6 +146,7 @@ target_link_libraries(
         omega_ecs::omega_ecs
         omega_serialization::omega_serialization
         omega_scene::omega_scene
+        omega_project::omega_project
         omega_assets::omega_assets
         nlohmann_json::nlohmann_json
 

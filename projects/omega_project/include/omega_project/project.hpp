@@ -1,7 +1,7 @@
 #ifndef OMEGA_PROJECT_HPP
 #define OMEGA_PROJECT_HPP
 
-#include <omega/project/project_desc.hpp>
+#include <omega_project/project_desc.hpp>
 
 namespace omega
 {

@@ -1,6 +1,6 @@
 #include <omega/core/filesystem/path.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>
-#include <omega/project/project_system.hpp>
+#include <omega_project/project_system.hpp>
 
 #include <omega_editor/startup/project_launcher.hpp>
 #include <omega_editor/startup/project_startup.hpp>

@@ -1,0 +1,10 @@
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+@OG_FIND_DEPENDENCIES@
+find_dependency(nlohmann_json CONFIG)
+include("${CMAKE_CURRENT_LIST_DIR}/omega_projectTargets.cmake")
+set_target_properties(omega_project::omega_project PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")
+if(NOT TARGET ographics::omega_project)
+    add_library(ographics::omega_project ALIAS omega_project::omega_project)
+endif()
+check_required_components(omega_project)

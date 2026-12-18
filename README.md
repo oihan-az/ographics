@@ -25,6 +25,9 @@ flowchart BT
     Serialization --> Engine
     Serialization --> Scene["Omega Scene"]
     Scene --> Engine
+    Core --> Project["Omega Project"]
+    Project --> Engine
+    Project --> Editor
     Core --> Assets["Omega Assets"]
     Assets --> Engine
     Assets --> Scene
@@ -39,7 +42,7 @@ flowchart BT
     classDef engine fill:#1B1E22,stroke:#D6A653,color:#D6A653,stroke-width:2px
     classDef editor fill:#D6A653,stroke:#FABD49,color:#141619,stroke-width:2px
 
-    class GFX,Platform,Graph,Renderer,Core,ECS,Serialization,Assets,Scene,Importing library
+    class GFX,Platform,Graph,Renderer,Core,ECS,Serialization,Assets,Scene,Project,Importing library
     class Engine engine
     class Editor editor
 
@@ -59,6 +62,7 @@ Arrows indicate how the architectural layers build on one another, from foundati
 - [Omega Assets](projects/omega_assets/README.md)
 - [Omega Serialization](projects/omega_serialization/README.md)
 - [Omega Scene](projects/omega_scene/README.md)
+- [Omega Project](projects/omega_project/README.md)
 - [Omega Engine](projects/omega_engine/README.md)
 - [Omega Importing](projects/omega_importing/README.md)
 - [Omega Editor](projects/omega_editor/README.md)

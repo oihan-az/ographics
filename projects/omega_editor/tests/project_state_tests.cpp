@@ -1,4 +1,4 @@
-#include <omega/project/project_system.hpp>
+#include <omega_project/project_system.hpp>
 #include <omega_ecs/entity/entity_system.hpp>
 #include <omega_ecs/component/component_system.hpp>
 #include <omega/lighting/directional_light.hpp>

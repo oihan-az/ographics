@@ -11,7 +11,8 @@
     "omega_importing": "0.1.0",
     "omega_ecs": "0.1.0",
     "omega_serialization": "0.1.0",
-    "omega_scene": "0.1.0"
+    "omega_scene": "0.1.0",
+    "omega_project": "0.1.0"
   },
   "external": [
     "glm",

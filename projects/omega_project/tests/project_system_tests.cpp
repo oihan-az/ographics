@@ -1,5 +1,5 @@
-#include <omega/project/project_serializer.hpp>
-#include <omega/project/project_system.hpp>
+#include <omega_project/project_serializer.hpp>
+#include <omega_project/project_system.hpp>
 
 #include <omega/core/filesystem/temporary_directory.hpp>
 

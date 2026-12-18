@@ -1,4 +1,4 @@
-#include <omega/project/project.hpp>
+#include <omega_project/project.hpp>
 
 #include "project_validation.hpp"
 

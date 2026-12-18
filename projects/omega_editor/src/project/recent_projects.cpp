@@ -1,6 +1,6 @@
 #include <omega_editor/project/recent_projects.hpp>
 
-#include <omega/project/project.hpp>
+#include <omega_project/project.hpp>
 
 #include <omega/core/filesystem/atomic_file_writer.hpp>
 #include <omega/core/filesystem/file_io.hpp>
