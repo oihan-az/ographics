@@ -40,6 +40,7 @@ target_sources(
     omega_engine
     PRIVATE
         src/engine/engine.cpp
+        src/engine/runtime_module.cpp
 
 
         src/project/assets/project_asset_system.cpp
@@ -94,11 +95,11 @@ target_sources(
 
         src/graphics/graphics_system.cpp
 
-        src/renderable/register_renderables.cpp
-
         src/graphics/pipelines/scene_pipeline_registry.cpp
         src/graphics/pipelines/scene_presentation_pipeline.cpp
         src/graphics/pipelines/pbr_pipeline/pbr_pipeline.cpp
+        src/graphics/pipelines/pbr_pipeline/pbr_runtime_module.cpp
+        src/graphics/pipelines/pbr_pipeline/pbr_component_serializers.cpp
         src/graphics/pipelines/unlit_pipeline/unlit_pipeline.cpp
         src/graphics/features/geometry/pbr_opaque_feature.cpp
         src/graphics/features/geometry/unlit_feature.cpp

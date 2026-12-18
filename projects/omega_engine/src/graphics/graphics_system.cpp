@@ -1,5 +1,4 @@
 #include <omega/graphics/graphics_system.hpp>
-#include <omega/renderable/register_renderables.hpp>
 #include <omega/graphics/assets/rendering/asset_prepared_pipeline.hpp>
 #include <omega/mesh/mesh_primitives.hpp>
 #include <omega/rendering/asset_consumer.hpp>
@@ -77,9 +76,6 @@ GraphicsSystem::GraphicsSystem(const std::string& application_name, uint32_t max
     {
         m_render_finished.push_back(std::make_unique<ogfx::Semaphore>(m_device));
     }
-
-    // Renderables
-    register_renderables(m_asset_usage);
 
     // Profiling
     const auto timestamp_properties =

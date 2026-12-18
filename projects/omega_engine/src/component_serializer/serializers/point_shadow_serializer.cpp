@@ -3,6 +3,8 @@
 #include <omega/component_serializer/serializers/shadow_settings_serializer.hpp>
 #include <omega_serialization/json/json_value.hpp>
 
+#include <omega_serialization/component/component_serialization_registry.hpp>
+
 namespace omega
 {
 
@@ -19,6 +21,11 @@ PointShadow deserialize_point_shadow(const nlohmann::json& data)
     deserialize_shadow_settings(data, result.map, result.compare, result.filter);
     result.near_plane = json_float(data.at("near_plane"));
     return result;
+}
+
+void register_point_shadow_serializer(ComponentSerializationRegistry& registry)
+{
+    registry.register_component<PointShadow>("omega.point_shadow", 1, serialize_point_shadow, deserialize_point_shadow);
 }
 
 } // namespace omega

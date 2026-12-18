@@ -6,10 +6,14 @@
 namespace omega
 {
 
+class ComponentSerializationRegistry;
+
 struct Atmosphere;
 
 nlohmann::json serialize_atmosphere(const Atmosphere& value);
 Atmosphere deserialize_atmosphere(const nlohmann::json& data);
+
+void register_atmosphere_serializer(ComponentSerializationRegistry& registry);
 
 } // namespace omega
 

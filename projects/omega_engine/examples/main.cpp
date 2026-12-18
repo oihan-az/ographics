@@ -1,4 +1,5 @@
 #include <omega/engine/engine.hpp>
+#include <omega/graphics/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
 
 #include <omega_scene/prefab/prefab_system.hpp>
 #include <omega/project/assets/project_asset_system.hpp>
@@ -8,6 +9,7 @@
 
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/graphics/pipelines/scene_presentation_pipeline.hpp>
+#include <omega/graphics/pipelines/pbr_pipeline/pbr_pipeline.hpp>
 
 #include <omega_scene/transform/transform.hpp>
 #include <omega/camera/camera.hpp>
@@ -37,6 +39,7 @@ int main(int argc, char** argv)
         .fullscreen = false,
     };
     desc.max_frames_in_flight = 2;
+    desc.runtime_modules = {omega::pbr_runtime_module()};
 
     omega::Engine engine(desc);
 

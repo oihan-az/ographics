@@ -12,9 +12,6 @@
 namespace omega
 {
 
-inline constexpr std::string_view PBR_SCENE_PIPELINE_ID = "pbr";
-inline constexpr std::string_view UNLIT_SCENE_PIPELINE_ID = "unlit";
-
 class ScenePipelineRegistry
 {
   public:
@@ -26,8 +23,6 @@ class ScenePipelineRegistry
         std::string name;
         Factory factory;
     };
-
-    ScenePipelineRegistry();
 
     void register_pipeline(std::string_view id, std::string_view name, Factory factory);
 

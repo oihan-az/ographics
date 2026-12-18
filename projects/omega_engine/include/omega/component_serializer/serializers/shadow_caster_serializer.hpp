@@ -8,8 +8,12 @@
 namespace omega
 {
 
+class ComponentSerializationRegistry;
+
 nlohmann::json serialize_shadow_caster(const ShadowCaster&);
 ShadowCaster deserialize_shadow_caster(const nlohmann::json& data);
+
+void register_shadow_caster_serializer(ComponentSerializationRegistry& registry);
 
 } // namespace omega
 

@@ -2,6 +2,8 @@
 #include <omega/lighting/spot_light.hpp>
 #include <omega_serialization/json/json_math.hpp>
 
+#include <omega_serialization/component/component_serialization_registry.hpp>
+
 namespace omega
 {
 
@@ -22,6 +24,11 @@ SpotLight deserialize_spot_light(const nlohmann::json& data)
         .inner_angle = json_float(data.at("inner_angle")),
         .outer_angle = json_float(data.at("outer_angle")),
     };
+}
+
+void register_spot_light_serializer(ComponentSerializationRegistry& registry)
+{
+    registry.register_component<SpotLight>("omega.spot_light", 1, serialize_spot_light, deserialize_spot_light);
 }
 
 } // namespace omega

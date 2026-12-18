@@ -5,6 +5,8 @@
 
 #include <stdexcept>
 
+#include <omega_serialization/component/component_serialization_registry.hpp>
+
 namespace omega
 {
 
@@ -68,6 +70,12 @@ DirectionalShadow deserialize_directional_shadow(const nlohmann::json& data)
     cascades.max_occluder_distance = json_float(settings.at("max_occluder_distance"));
     cascades.max_shadow_distance = json_float(settings.at("max_shadow_distance"));
     return result;
+}
+
+void register_directional_shadow_serializer(ComponentSerializationRegistry& registry)
+{
+    registry.register_component<DirectionalShadow>("omega.directional_shadow", 1, serialize_directional_shadow,
+                                                   deserialize_directional_shadow);
 }
 
 } // namespace omega

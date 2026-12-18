@@ -9,10 +9,14 @@
 namespace omega
 {
 
+class ComponentSerializationRegistry;
+
 nlohmann::json serialize_pbr_opaque_renderable(const PbrOpaqueRenderable& value,
                                                const ComponentSerializationContext& context);
 PbrOpaqueRenderable deserialize_pbr_opaque_renderable(const nlohmann::json& data,
                                                       const ComponentSerializationContext& context);
+
+void register_pbr_opaque_renderable_serializer(ComponentSerializationRegistry& registry);
 
 } // namespace omega
 

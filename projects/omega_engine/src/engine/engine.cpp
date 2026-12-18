@@ -20,6 +20,7 @@ Engine::Engine(const EngineDesc& desc)
     register_component_serializers(m_component_serializers);
     register_graphics_asset_serializers(m_asset_serializers, m_graphics.assets());
     register_prefab_asset_serializer(m_asset_serializers, m_prefabs);
+    register_runtime_modules(desc.runtime_modules, {m_component_serializers, m_asset_serializers, m_graphics});
 }
 
 void Engine::initialize()

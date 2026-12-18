@@ -2,6 +2,8 @@
 #include <omega/atmosphere/atmosphere.hpp>
 #include <omega_serialization/json/json_math.hpp>
 
+#include <omega_serialization/component/component_serialization_registry.hpp>
+
 namespace omega
 {
 
@@ -31,6 +33,11 @@ Atmosphere deserialize_atmosphere(const nlohmann::json& data)
         .mie_anisotropy = json_float(data.at("mie_anisotropy")),
         .ground_offset = json_float(data.at("ground_offset")),
     };
+}
+
+void register_atmosphere_serializer(ComponentSerializationRegistry& registry)
+{
+    registry.register_component<Atmosphere>("omega.atmosphere", 1, serialize_atmosphere, deserialize_atmosphere);
 }
 
 } // namespace omega

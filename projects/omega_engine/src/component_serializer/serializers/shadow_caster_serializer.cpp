@@ -2,6 +2,8 @@
 
 #include <stdexcept>
 
+#include <omega_serialization/component/component_serialization_registry.hpp>
+
 namespace omega
 {
 
@@ -16,6 +18,12 @@ ShadowCaster deserialize_shadow_caster(const nlohmann::json& data)
         throw std::invalid_argument("Invalid shadow caster payload");
 
     return {};
+}
+
+void register_shadow_caster_serializer(ComponentSerializationRegistry& registry)
+{
+    registry.register_component<ShadowCaster>("omega.shadow_caster", 1, serialize_shadow_caster,
+                                              deserialize_shadow_caster);
 }
 
 } // namespace omega

@@ -1,6 +1,7 @@
 #ifndef OMEGA_ENGINE_HPP
 #define OMEGA_ENGINE_HPP
 
+#include <omega/engine/runtime_module.hpp>
 #include <omega/core/event/event_system.hpp>
 #include <omega_ecs/entity/entity_system.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
@@ -18,6 +19,7 @@
 #include <omega_serialization/component/component_serialization_registry.hpp>
 
 #include <cstdint>
+#include <vector>
 
 namespace omega
 {
@@ -29,6 +31,7 @@ struct EngineDesc
     oplatform::WindowDesc window;
 
     uint32_t max_frames_in_flight = 2;
+    std::vector<RuntimeModule> runtime_modules;
 };
 
 class Engine

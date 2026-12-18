@@ -1,5 +1,6 @@
 #include <omega_serialization/component/component_serialization_registry.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
+#include <omega/graphics/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
 #include <omega_scene/scene/scene_serializer.hpp>
 #include <omega_serialization/json/json_value.hpp>
 
@@ -129,6 +130,7 @@ void test_scene_round_trip()
 {
     ComponentSerializationRegistry registry;
     register_component_serializers(registry);
+    register_pbr_component_serializers(registry);
     register_test_serializers(registry);
 
     TestWorld source;
@@ -242,6 +244,7 @@ void test_invalid_scenes()
 {
     ComponentSerializationRegistry registry;
     register_component_serializers(registry);
+    register_pbr_component_serializers(registry);
     register_test_serializers(registry);
 
     TestWorld target;

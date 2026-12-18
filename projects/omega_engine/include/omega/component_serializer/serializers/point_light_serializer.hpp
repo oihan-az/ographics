@@ -6,10 +6,14 @@
 namespace omega
 {
 
+class ComponentSerializationRegistry;
+
 struct PointLight;
 
 nlohmann::json serialize_point_light(const PointLight& value);
 PointLight deserialize_point_light(const nlohmann::json& data);
+
+void register_point_light_serializer(ComponentSerializationRegistry& registry);
 
 } // namespace omega
 

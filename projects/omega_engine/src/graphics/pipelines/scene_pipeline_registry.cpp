@@ -1,18 +1,10 @@
 #include <omega/graphics/pipelines/scene_pipeline_registry.hpp>
-#include <omega/graphics/pipelines/pbr_pipeline/pbr_pipeline.hpp>
-#include <omega/graphics/pipelines/unlit_pipeline/unlit_pipeline.hpp>
 
 #include <algorithm>
 #include <stdexcept>
 
 namespace omega
 {
-
-ScenePipelineRegistry::ScenePipelineRegistry()
-{
-    register_pipeline<PbrPipeline>(PBR_SCENE_PIPELINE_ID, "PBR");
-    register_pipeline<UnlitPipeline>(UNLIT_SCENE_PIPELINE_ID, "Unlit");
-}
 
 void ScenePipelineRegistry::register_pipeline(std::string_view id, std::string_view name, Factory factory)
 {

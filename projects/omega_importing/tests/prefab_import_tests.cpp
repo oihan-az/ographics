@@ -3,6 +3,7 @@
 
 #include <omega_scene/name/name.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
+#include <omega/graphics/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
 #include <omega/renderable/pbr_opaque_renderable.hpp>
 #include <omega/shadows/shadow_caster.hpp>
 #include <omega_importing/model/materials/pbr_opaque_model_material.hpp>
@@ -48,6 +49,7 @@ void test_prefab_builder()
 {
     ComponentSerializationRegistry serializers;
     register_component_serializers(serializers);
+    register_pbr_component_serializers(serializers);
     serializers.register_component<CustomComponent>(
         "test.custom", 1,
         [](const CustomComponent& value, const ComponentSerializationContext& context)

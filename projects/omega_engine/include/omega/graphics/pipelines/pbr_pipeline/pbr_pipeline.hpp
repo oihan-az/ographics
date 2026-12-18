@@ -3,8 +3,12 @@
 
 #include <omega/graphics/pipelines/scene_pipeline.hpp>
 
+#include <string_view>
+
 namespace omega
 {
+
+inline constexpr std::string_view PBR_SCENE_PIPELINE_ID = "pbr";
 
 class EnvironmentMapGen;
 class ShadowMapGen;

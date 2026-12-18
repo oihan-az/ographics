@@ -34,6 +34,12 @@ The [graphics asset management system](https://oihan-az.github.io/omega_engine/d
 
 For technical articles, diagrams and interactive explanations of rendering techniques, see the [graphics documentation](https://oihan-az.github.io/omega_engine/docs/graphics/index.html).
 
+## Runtime registration
+
+The demo and Editor select the built-in PBR runtime through `EngineDesc::runtime_modules`. The PBR registration installs its component and material serializers, renderable asset tracking, and the PBR and Unlit pipeline factories. Both built-in pipelines consume the same renderable type.
+
+Applications can provide additional runtime module descriptors before constructing Engine. Modules register their types in descriptor order before any project content is loaded. Pipeline selection uses the registered pipeline IDs.
+
 ## Building
 
 From the project directory on Windows, with Visual Studio 2022, CMake 3.25+ and `VCPKG_ROOT` configured:

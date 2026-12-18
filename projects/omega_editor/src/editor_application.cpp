@@ -1,6 +1,7 @@
 #include <omega_editor/editor_application.hpp>
 #include <omega_serialization/asset/component_asset_references.hpp>
 #include <omega_importing/register_asset_file_importers.hpp>
+#include <omega/graphics/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
 
 #include <omega_editor/editor.hpp>
 #include <omega_editor/scene/scene_dialog.hpp>
@@ -79,6 +80,7 @@ omega::EngineDesc EditorApplication::make_engine_desc()
                    .centered = true};
 
     desc.max_frames_in_flight = 2;
+    desc.runtime_modules = {omega::pbr_runtime_module()};
 
     return desc;
 }
@@ -704,7 +706,11 @@ void EditorApplication::initialize_editor()
 
 void EditorApplication::initialize_editor_pipeline()
 {
-    install_editor_pipeline(std::string(omega::PBR_SCENE_PIPELINE_ID));
+    const auto& pipelines = m_engine.graphics().scene_pipelines().entries();
+    if (pipelines.empty())
+        throw std::runtime_error("No scene pipeline registered");
+
+    install_editor_pipeline(pipelines.front().id);
     m_editor->set_imgui_layer(m_imgui_layer);
 }
 

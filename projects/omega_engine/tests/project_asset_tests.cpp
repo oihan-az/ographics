@@ -5,6 +5,7 @@
 #include <omega/asset_serializer/serializers/pbr_opaque_material_serializer.hpp>
 #include <omega_serialization/component/component_serialization_registry.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
+#include <omega/graphics/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
 #include <omega/core/uuid.hpp>
@@ -133,6 +134,7 @@ void test_project_asset_round_trip()
 
     ComponentSerializationRegistry serializers;
     register_component_serializers(serializers);
+    register_pbr_component_serializers(serializers);
     TestWorld source;
     Scene scene;
     const Entity entity = source.entities.create_entity();
