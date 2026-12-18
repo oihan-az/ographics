@@ -20,10 +20,6 @@
 
 #include <omega/core/loading/loading_executor.hpp>
 
-#include <omega/lighting/directional_light.hpp>
-
-#include <omega/atmosphere/atmosphere.hpp>
-
 #include <omega/graphics/features/presentation/to_swapchain_feature.hpp>
 
 #include <ImGuizmo.h>
@@ -604,7 +600,6 @@ void EditorApplication::create_initial_scene()
         open_scene(*project->desc().startup_scene);
         m_engine.update();
         finish_scene_open();
-        refresh_scene_atmosphere();
         return;
     }
 
@@ -621,7 +616,6 @@ void EditorApplication::create_initial_scene()
     // There is no scene pipeline yet; commit the initial scene before capturing it
     m_engine.update();
     save_scene(initial);
-    refresh_scene_atmosphere();
 }
 
 void EditorApplication::open_scene(const std::filesystem::path& relative)
@@ -696,26 +690,6 @@ void EditorApplication::set_startup_scene(const std::filesystem::path& relative)
     }
 }
 
-void EditorApplication::refresh_scene_atmosphere()
-{
-    const auto& components = m_engine.components();
-    const auto valid = [&](omega::Entity entity)
-    {
-        return m_engine.entities().is_alive(entity) && components.has<omega::Atmosphere>(entity) &&
-               components.has<omega::DirectionalLight>(entity);
-    };
-
-    if (valid(m_directional_light))
-        return;
-
-    m_directional_light = {};
-    for (const auto entity : components.entities_with<omega::Atmosphere>())
-    {
-        if (valid(entity) && (!m_directional_light.is_valid() || entity.index < m_directional_light.index))
-            m_directional_light = entity;
-    }
-}
-
 // ============================================================
 // Editor initialization
 // ============================================================
@@ -741,7 +715,7 @@ void EditorApplication::install_editor_pipeline(std::string id)
 
     EditorPipelineDesc desc{.scene = {.camera = m_editor->camera_viewport().camera().entity,
                                       .camera_type = m_editor->camera_viewport().camera().type,
-                                      .atmosphere = m_directional_light,
+                                      .entities = m_engine.entities(),
                                       .components = m_engine.components(),
                                       .events = m_engine.events(),
                                       .transforms = m_engine.transforms(),
@@ -1113,8 +1087,6 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
         scene_request.reset();
         project_request.reset();
 
-        refresh_scene_atmosphere();
-
         {
             omega::ScopedCpuTimer timer(m_engine.performance(), "Editor");
 
@@ -1155,7 +1127,7 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
             opening_switcher = false;
 
             const auto& camera = m_editor->camera_viewport().camera();
-            m_pipeline->update({camera.entity, camera.type, delta_time, m_directional_light});
+            m_pipeline->update({camera.entity, camera.type, delta_time});
 
             m_imgui_layer.end_frame();
 

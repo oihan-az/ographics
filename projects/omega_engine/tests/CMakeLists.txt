@@ -23,3 +23,9 @@ target_link_libraries(omega_asset_file_importer_tests PRIVATE omega_engine::omeg
 target_compile_features(omega_asset_file_importer_tests PRIVATE cxx_std_20)
 
 add_test(NAME omega_asset_file_importer_tests COMMAND omega_asset_file_importer_tests)
+
+add_executable(omega_atmosphere_selection_tests atmosphere_selection_tests.cpp)
+target_link_libraries(omega_atmosphere_selection_tests PRIVATE omega_engine::omega_engine)
+target_compile_features(omega_atmosphere_selection_tests PRIVATE cxx_std_20)
+
+add_test(NAME omega_atmosphere_selection_tests COMMAND omega_atmosphere_selection_tests)

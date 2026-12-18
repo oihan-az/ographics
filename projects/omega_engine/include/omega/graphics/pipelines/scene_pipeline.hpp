@@ -20,6 +20,7 @@ class RenderPipeline;
 namespace omega
 {
 
+class EntitySystem;
 class ComponentSystem;
 class EventSystem;
 class TransformSystem;
@@ -31,8 +32,8 @@ struct ScenePipelineDesc
 {
     Entity camera;
     CameraType camera_type;
-    Entity atmosphere;
 
+    EntitySystem& entities;
     ComponentSystem& components;
     EventSystem& events;
     TransformSystem& transforms;
@@ -45,8 +46,6 @@ struct SceneFrameContext
     Entity camera;
     CameraType camera_type;
     float delta_time = 0.0f;
-    // Omitted by callers that keep a fixed atmosphere; an invalid entity disables it
-    std::optional<Entity> atmosphere = std::nullopt;
 };
 
 struct ScenePipelineImage

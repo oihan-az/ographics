@@ -61,8 +61,6 @@ class EditorApplication
     // Startup resources
     std::filesystem::path m_asset_directory;
 
-    omega::Entity m_directional_light;
-
     bool m_splash_active = false;
     SceneTemplateRegistry m_scene_templates;
     std::unique_ptr<SceneTemplate> m_scene_template;
@@ -110,8 +108,6 @@ class EditorApplication
     void save_scene(std::filesystem::path relative);
     void new_scene();
     void set_startup_scene(const std::filesystem::path& relative);
-
-    void refresh_scene_atmosphere();
 
     void initialize_editor();
 

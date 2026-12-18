@@ -26,6 +26,10 @@ class PbrPipeline : public IScenePipeline
     Entity m_camera{};
     CameraType m_camera_type{};
 
+    const EntitySystem* m_entities = nullptr;
+    const ComponentSystem* m_components = nullptr;
+    Entity m_atmosphere{};
+
     EnvironmentMapGen* m_environment_map_gen = nullptr;
     ShadowMapGen* m_shadow_map_gen = nullptr;
     PbrOpaqueRenderFeature* m_pbr_opaque_feature = nullptr;

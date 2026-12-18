@@ -5,6 +5,7 @@
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/graphics/features/geometry/pbr_opaque_feature.hpp>
 #include <omega/graphics/features/environment/environment_map_gen.hpp>
+#include <omega/graphics/features/environment/atmosphere_selection.hpp>
 #include <omega/graphics/features/environment/skybox_feature.hpp>
 #include <omega/graphics/features/post_processing/dithering_feature.hpp>
 #include <omega/graphics/features/environment/irradiance_map_gen.hpp>
@@ -37,8 +38,11 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
     m_camera = desc.camera;
     m_camera_type = desc.camera_type;
 
-    EnvironmentMapGenDesc environment_desc{desc.camera, desc.atmosphere, desc.components, desc.transforms,
-                                           desc.graphics};
+    m_entities = &desc.entities;
+    m_components = &desc.components;
+    m_atmosphere = select_atmosphere(*m_entities, *m_components, m_atmosphere);
+
+    EnvironmentMapGenDesc environment_desc{desc.camera, m_atmosphere, desc.components, desc.transforms, desc.graphics};
 
     m_environment_map_gen = &pipeline.add_feature<EnvironmentMapGen>(environment_desc, "Env. Map Gen.");
 
@@ -191,8 +195,8 @@ void PbrPipeline::update(const SceneFrameContext& frame)
         m_volumetric_fog_feature->set_camera(m_camera, m_camera_type);
     }
 
-    if (frame.atmosphere)
-        m_environment_map_gen->set_atmosphere(*frame.atmosphere);
+    m_atmosphere = select_atmosphere(*m_entities, *m_components, m_atmosphere);
+    m_environment_map_gen->set_atmosphere(m_atmosphere);
 
     m_auto_exposure_feature->set_delta_time(frame.delta_time);
 }

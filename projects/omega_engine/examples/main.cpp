@@ -153,7 +153,7 @@ int main(int argc, char** argv)
     omega::ScenePresentationPipelineDesc pipeline_desc{
         .scene = {.camera = camera_entity,
                   .camera_type = omega::CameraType::Perspective,
-                  .atmosphere = directional_light_entity,
+                  .entities = engine.entities(),
                   .components = engine.components(),
                   .events = engine.events(),
                   .transforms = engine.transforms(),

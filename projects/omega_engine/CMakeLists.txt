@@ -120,6 +120,7 @@ target_sources(
         src/graphics/features/geometry/unlit_feature.cpp
         src/graphics/features/presentation/to_swapchain_feature.cpp
         src/graphics/features/environment/environment_map_gen.cpp
+        src/graphics/features/environment/atmosphere_selection.cpp
         src/graphics/features/environment/skybox_feature.cpp
         src/graphics/features/post_processing/dithering_feature.cpp
         src/graphics/features/environment/environment_prefilter_feature.cpp
