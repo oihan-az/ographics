@@ -29,6 +29,16 @@
         "vulkan"
       ]
     },
+    "omega-assets": {
+      "description": "omega_assets dependency closure",
+      "dependencies": [
+        "glm"
+      ]
+    },
+    "omega-assets-examples": {
+      "description": "omega_assets example dependencies",
+      "dependencies": []
+    },
     "omega-ecs": {
       "description": "omega_ecs dependency closure",
       "dependencies": [

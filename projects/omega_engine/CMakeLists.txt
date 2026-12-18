@@ -163,6 +163,7 @@ target_link_libraries(
         omega_engine_core::omega_engine_core
         omega_ecs::omega_ecs
         omega_serialization::omega_serialization
+        omega_assets::omega_assets
         nlohmann_json::nlohmann_json
 
     PRIVATE

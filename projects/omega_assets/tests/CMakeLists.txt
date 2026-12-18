@@ -1,0 +1,3 @@
+add_executable(omega_asset_pool_tests asset_pool_tests.cpp)
+target_link_libraries(omega_asset_pool_tests PRIVATE omega_assets::omega_assets)
+add_test(NAME omega_asset_pool_tests COMMAND omega_asset_pool_tests)
