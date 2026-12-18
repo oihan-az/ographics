@@ -29,6 +29,18 @@ THandle AssetAuthoringContext::create(std::string base_name, TFactory&& factory)
     return handle;
 }
 
+template <typename THandle, typename TFactory>
+THandle AssetAuthoringRegistry::author(std::string base_name, TFactory&& factory)
+{
+    if (!is_open())
+        throw std::logic_error("No open project");
+
+    AssetAuthoringContext context(m_project, m_serializers);
+    const auto handle = context.create<THandle>(std::move(base_name), std::forward<TFactory>(factory));
+    context.commit(omega::AssetId::from(handle));
+    return handle;
+}
+
 template <typename THandle>
 void AssetAuthoringRegistry::register_type(std::string name, AssetAuthoring<THandle> authoring)
 {

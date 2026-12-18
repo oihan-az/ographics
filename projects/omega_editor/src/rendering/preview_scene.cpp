@@ -3,6 +3,8 @@
 #include <omega/core/math/angle.hpp>
 
 #include <array>
+#include <algorithm>
+#include <omega/core/math/vector4.hpp>
 #include <cmath>
 #include <limits>
 
@@ -90,6 +92,38 @@ std::optional<omega::Matrix4> make_preview_normalization(const omega::MeshBounds
 }
 
 } // namespace
+
+bool extend_preview_bounds(omega::MeshBounds& destination, const omega::MeshBounds& source,
+                           const omega::Matrix4& transform)
+{
+    // Transform every corner of the local-space AABB
+    for (unsigned corner = 0; corner < 8; ++corner)
+    {
+        const omega::Vector4 position{corner & 1 ? source.maximum[0] : source.minimum[0],
+
+                                      corner & 2 ? source.maximum[1] : source.minimum[1],
+
+                                      corner & 4 ? source.maximum[2] : source.minimum[2],
+
+                                      1.0f};
+
+        const auto transformed = transform * position;
+
+        for (size_t axis = 0; axis < 3; ++axis)
+        {
+            const float value = transformed[axis];
+
+            if (!std::isfinite(value))
+                return false;
+
+            destination.minimum[axis] = std::min(destination.minimum[axis], value);
+
+            destination.maximum[axis] = std::max(destination.maximum[axis], value);
+        }
+    }
+
+    return true;
+}
 
 bool normalize_preview_scene(PreviewScene& scene, const omega::MeshBounds& bounds)
 {

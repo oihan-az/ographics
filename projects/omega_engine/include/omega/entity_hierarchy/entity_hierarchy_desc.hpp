@@ -1,7 +1,7 @@
 #ifndef OMEGA_ENTITY_HIERARCHY_DESC_HPP
 #define OMEGA_ENTITY_HIERARCHY_DESC_HPP
 
-#include <nlohmann/json.hpp>
+#include <omega/component_serializer/serialized_component.hpp>
 
 #include <cstdint>
 #include <map>
@@ -12,19 +12,11 @@
 namespace omega
 {
 
-struct SerializedComponent
-{
-    uint32_t version = 1;
-    nlohmann::json data = nlohmann::json::object();
-
-    bool operator==(const SerializedComponent&) const = default;
-};
-
 struct EntityHierarchyEntry
 {
     std::string id;
     std::optional<std::string> parent;
-    std::map<std::string, SerializedComponent> components;
+    SerializedComponents components;
 
     bool operator==(const EntityHierarchyEntry&) const = default;
 };

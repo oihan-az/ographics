@@ -6,6 +6,7 @@
 #include <omega_editor/widgets/entity_rename.hpp>
 #include <omega_editor/selection/selection.hpp>
 #include <omega/model/model_handle.hpp>
+#include <omega/prefab/prefab_handle.hpp>
 
 #include <optional>
 #include <string>
@@ -25,12 +26,15 @@ namespace omega_editor
 {
 
 class ComponentEditorRegistry;
+class AssetAuthoringRegistry;
+class AssetSelectionRegistry;
 
 class HierarchyPanel : public PanelContent
 {
   public:
     HierarchyPanel(omega::Engine& engine, omega::ModelSystem& models, EditorSelection& selection,
-                   omega::Entity& excluded_entity, ComponentEditorRegistry& registry);
+                   omega::Entity& excluded_entity, ComponentEditorRegistry& registry, AssetAuthoringRegistry& authoring,
+                   AssetSelectionRegistry& asset_selection);
 
     const char* title() const override;
     void render() override;
@@ -62,6 +66,18 @@ class HierarchyPanel : public PanelContent
         std::optional<omega::Entity> parent;
     };
 
+    struct PendingPrefabInstantiation
+    {
+        omega::PrefabHandle prefab;
+        std::optional<omega::Entity> parent;
+    };
+
+    std::optional<PendingPrefabInstantiation> m_pending_prefab_instantiation;
+    std::optional<omega::Entity> m_pending_prefab_capture;
+    std::string m_prefab_error;
+
+    AssetAuthoringRegistry& m_authoring;
+    AssetSelectionRegistry& m_asset_selection;
     omega::Engine& m_engine;
     EditorSelection& m_selection;
     omega::Entity& m_excluded_entity;
@@ -107,6 +123,7 @@ class HierarchyPanel : public PanelContent
     std::optional<omega::Entity> m_open_after_drop;
     void accept_drop(std::optional<omega::Entity> parent);
     void instantiate_model(const PendingInstantiation& action);
+    void instantiate_prefab(const PendingPrefabInstantiation& action);
 
     ComponentEditorRegistry& m_registry;
     omega::ModelSystem& m_models;

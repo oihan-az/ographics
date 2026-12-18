@@ -82,3 +82,15 @@ target_include_directories(omega_editor_preview_scene_tests PRIVATE "${CMAKE_CUR
 target_link_libraries(omega_editor_preview_scene_tests PRIVATE omega_engine::omega_engine glm::glm)
 
 add_test(NAME omega_editor_preview_scene_tests COMMAND omega_editor_preview_scene_tests)
+
+add_executable(omega_editor_prefab_authoring_tests
+    prefab_authoring_tests.cpp
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/asset_authoring/asset_authoring_registry.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/asset_authoring/authorers/prefab_authoring.cpp"
+)
+
+target_compile_features(omega_editor_prefab_authoring_tests PRIVATE cxx_std_20)
+target_include_directories(omega_editor_prefab_authoring_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../include")
+target_link_libraries(omega_editor_prefab_authoring_tests PRIVATE omega_engine::omega_engine nlohmann_json::nlohmann_json)
+
+add_test(NAME omega_editor_prefab_authoring_tests COMMAND omega_editor_prefab_authoring_tests)

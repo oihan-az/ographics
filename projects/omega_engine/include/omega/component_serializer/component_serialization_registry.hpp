@@ -5,6 +5,10 @@
 #include <omega/component_serializer/component_serialization_context.hpp>
 
 #include <nlohmann/json.hpp>
+#include <omega/component_serializer/serialized_component.hpp>
+
+#include <any>
+#include <optional>
 
 #include <cstdint>
 #include <functional>
@@ -30,6 +34,10 @@ class ComponentSerializationRegistry
                             std::function<nlohmann::json(const T&, const ComponentSerializationContext&)> serialize,
                             std::function<T(const nlohmann::json&, const ComponentSerializationContext&)> deserialize);
 
+    template <typename T>
+    std::optional<T> decode_component(const SerializedComponents& components,
+                                      const ComponentSerializationContext& context = {}) const;
+
   private:
     friend class EntityHierarchySerializer;
 
@@ -40,6 +48,7 @@ class ComponentSerializationRegistry
         std::type_index type;
         uint32_t version;
         std::function<nlohmann::json(const ComponentSystem&, Entity, const ComponentSerializationContext&)> serialize;
+        std::function<std::any(const nlohmann::json&, const ComponentSerializationContext&)> decode;
         std::function<ApplyComponent(const nlohmann::json&, const ComponentSerializationContext&)> prepare;
         std::function<void(ComponentSystem&)> register_storage;
     };

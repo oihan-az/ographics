@@ -25,6 +25,8 @@
 #include <omega_editor/panels/asset_settings_panel.hpp>
 #include <omega_editor/panels/model_assets_panel.hpp>
 #include <omega_editor/inspectors/model_inspector.hpp>
+#include <omega_editor/panels/prefab_assets_panel.hpp>
+#include <omega_editor/inspectors/prefab_inspector.hpp>
 
 #include <omega_editor/inspectors/entity_inspector.hpp>
 #include <omega_editor/inspectors/mesh_inspector.hpp>
@@ -196,12 +198,14 @@ class Editor
     EditorCameraController m_editor_camera_controller;
     void update_editor_camera();
 
-    HierarchyPanel m_hierarchy_content{m_engine, m_models, m_selection, m_camera_entity, m_component_editors};
+    HierarchyPanel m_hierarchy_content{
+        m_engine, m_models, m_selection, m_camera_entity, m_component_editors, m_asset_authoring, m_asset_selection};
     EntityInspector m_entity_inspector{m_engine, m_component_editors};
     MeshInspector m_mesh_inspector{m_engine.graphics().assets()};
     TextureInspector m_texture_inspector{m_engine.graphics().assets()};
     MaterialInspector m_material_inspector{m_engine.graphics().assets()};
     ModelInspector m_model_inspector{m_models};
+    PrefabInspector m_prefab_inspector{m_engine.prefabs(), m_engine.component_serializers()};
     EditorCameraInspector m_camera_inspector{m_engine, m_editor_camera_controls, m_component_editors};
     InspectorPanel m_inspector_content{m_selection, m_inspectors};
     PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(),
@@ -211,6 +215,7 @@ class Editor
     TextureAssetsPanel m_texture_assets_content{m_engine.graphics().assets(), m_selection, m_asset_importer};
     MaterialAssetsPanel m_material_assets_content{m_engine.graphics().assets(), m_material_editors, m_selection};
     ModelAssetsPanel m_model_assets_content{m_models, m_selection, m_asset_importer};
+    PrefabAssetsPanel m_prefab_assets_content{m_engine.prefabs(), m_selection};
     AssetSettingsPanel m_asset_settings_content{m_engine.graphics().assets()};
 
     void render_panels(const PanelBounds& work_area);

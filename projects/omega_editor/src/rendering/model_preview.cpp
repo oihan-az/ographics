@@ -1,53 +1,14 @@
 #include <omega_editor/rendering/model_preview.hpp>
 
-#include <omega/core/math/vector4.hpp>
 #include <omega/graphics/assets/graphics_asset_system.hpp>
 #include <omega/model/loaded_model.hpp>
 #include <omega/transform/matrix_transform.hpp>
 
-#include <algorithm>
-#include <cmath>
 #include <limits>
 #include <utility>
 
 namespace omega_editor
 {
-
-namespace
-{
-
-bool extend_bounds(omega::MeshBounds& destination, const omega::MeshBounds& source, const omega::Matrix4& transform)
-{
-    // Transform every corner of the local-space AABB
-    for (unsigned corner = 0; corner < 8; ++corner)
-    {
-        const omega::Vector4 position{corner & 1 ? source.maximum[0] : source.minimum[0],
-
-                                      corner & 2 ? source.maximum[1] : source.minimum[1],
-
-                                      corner & 4 ? source.maximum[2] : source.minimum[2],
-
-                                      1.0f};
-
-        const auto transformed = transform * position;
-
-        for (size_t axis = 0; axis < 3; ++axis)
-        {
-            const float value = transformed[axis];
-
-            if (!std::isfinite(value))
-                return false;
-
-            destination.minimum[axis] = std::min(destination.minimum[axis], value);
-
-            destination.maximum[axis] = std::max(destination.maximum[axis], value);
-        }
-    }
-
-    return true;
-}
-
-} // namespace
 
 std::optional<ModelPreview> build_model_preview(const omega::LoadedModel& model,
                                                 const omega::GraphicsAssetSystem& assets)
@@ -111,7 +72,7 @@ std::optional<ModelPreview> build_model_preview(const omega::LoadedModel& model,
                     return std::nullopt;
                 }
 
-                if (!extend_bounds(result.bounds, *metadata->bounds, world))
+                if (!extend_preview_bounds(result.bounds, *metadata->bounds, world))
                 {
                     return std::nullopt;
                 }

@@ -90,13 +90,15 @@ void Editor::initialize()
     m_assets_panel.add_content(m_texture_assets_content);
     m_assets_panel.add_content(m_material_assets_content);
     m_assets_panel.add_content(m_model_assets_content);
+    m_assets_panel.add_content(m_prefab_assets_content);
 
     omega::register_asset_file_importers(m_asset_importer, m_engine.graphics().assets(), m_models);
-    register_asset_authoring(m_asset_authoring, m_engine.graphics().assets());
+    register_asset_authoring(m_asset_authoring, m_engine.graphics().assets(), m_engine.prefabs());
     m_mesh_assets_content.set_authoring(m_asset_authoring);
     m_texture_assets_content.set_authoring(m_asset_authoring);
     m_material_assets_content.set_authoring(m_asset_authoring);
     m_model_assets_content.set_authoring(m_asset_authoring);
+    m_prefab_assets_content.set_authoring(m_asset_authoring);
 
     // Thumbnail providers
     const auto mesh_thumbnail = [this](omega::MeshHandle handle)
@@ -534,16 +536,19 @@ void Editor::set_imgui_layer(ImGuiLayer& imgui)
     m_texture_thumbnails = std::make_unique<TextureThumbnailCache>(graphics, imgui);
     m_rendered_thumbnails = std::make_unique<RenderedThumbnailCache>(graphics, imgui);
 
-    register_preview_providers(*m_rendered_thumbnails, graphics, m_models);
+    register_preview_providers(*m_rendered_thumbnails, graphics, m_models, m_engine.prefabs(),
+                               m_engine.component_serializers());
 
     m_texture_assets_content.set_thumbnail_cache(*m_texture_thumbnails);
     m_material_assets_content.set_texture_thumbnail_cache(*m_texture_thumbnails);
     m_material_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
     m_model_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
+    m_prefab_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
     m_mesh_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
     m_texture_inspector.set_thumbnail_cache(*m_texture_thumbnails);
     m_mesh_inspector.set_thumbnail_cache(*m_rendered_thumbnails);
     m_model_inspector.set_thumbnail_cache(*m_rendered_thumbnails);
+    m_prefab_inspector.set_thumbnail_cache(*m_rendered_thumbnails);
 }
 
 omega::Entity Editor::editor_camera() const

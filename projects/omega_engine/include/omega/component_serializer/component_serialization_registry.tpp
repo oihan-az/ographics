@@ -44,6 +44,8 @@ void ComponentSerializationRegistry::register_component(
             .serialize = [serialize = std::move(serialize)](const ComponentSystem& components, Entity entity,
                                                             const ComponentSerializationContext& context)
             { return serialize(*components.get<T>(entity), context); },
+            .decode = [deserialize](const nlohmann::json& data, const ComponentSerializationContext& context)
+            { return std::any(deserialize(data, context)); },
             .prepare = [deserialize = std::move(deserialize)](
                            const nlohmann::json& data, const ComponentSerializationContext& context) -> ApplyComponent
             {
@@ -56,6 +58,26 @@ void ComponentSerializationRegistry::register_component(
             },
             .register_storage = [](ComponentSystem& components) { static_cast<void>(components.get_storage<T>()); },
         });
+}
+
+template <typename T>
+std::optional<T> ComponentSerializationRegistry::decode_component(const SerializedComponents& components,
+                                                                  const ComponentSerializationContext& context) const
+{
+    for (const auto& [name, entry] : m_entries)
+    {
+        if (entry.type != typeid(T))
+            continue;
+
+        const auto component = components.find(name);
+        if (component == components.end())
+            return std::nullopt;
+        if (component->second.version != entry.version)
+            throw std::invalid_argument("Unsupported component version: " + name);
+
+        return std::any_cast<T>(entry.decode(component->second.data, context));
+    }
+    return std::nullopt;
 }
 
 } // namespace omega

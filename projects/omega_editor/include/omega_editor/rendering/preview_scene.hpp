@@ -25,6 +25,9 @@ struct PreviewScene
     std::vector<PreviewItem> items;
 };
 
+bool extend_preview_bounds(omega::MeshBounds& destination, const omega::MeshBounds& source,
+                           const omega::Matrix4& transform);
+
 bool normalize_preview_scene(PreviewScene& scene, const omega::MeshBounds& bounds);
 
 } // namespace omega_editor

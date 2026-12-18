@@ -3,6 +3,11 @@
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega_editor/widgets/model_drag_drop.hpp>
+#include <omega_editor/widgets/prefab_drag_drop.hpp>
+#include <omega_editor/asset_authoring/authorers/prefab_authoring.hpp>
+#include <omega_editor/asset_authoring/asset_authoring_registry.hpp>
+#include <omega_editor/selection/asset_selection_registry.hpp>
+#include <exception>
 #include <omega_editor/widgets/search_bar.hpp>
 #include <omega_editor/widgets/unsaved_status.hpp>
 
@@ -152,8 +157,11 @@ bool entity_menu_item(const char* label, omega_editor::icons::DrawIcon icon, flo
 } // namespace
 
 HierarchyPanel::HierarchyPanel(omega::Engine& engine, omega::ModelSystem& models, EditorSelection& selection,
-                               omega::Entity& excluded_entity, ComponentEditorRegistry& registry)
-    : m_engine(engine),
+                               omega::Entity& excluded_entity, ComponentEditorRegistry& registry,
+                               AssetAuthoringRegistry& authoring, AssetSelectionRegistry& asset_selection)
+    : m_authoring(authoring),
+      m_asset_selection(asset_selection),
+      m_engine(engine),
       m_selection(selection),
       m_excluded_entity(excluded_entity),
       m_models(models),
@@ -291,7 +299,8 @@ void HierarchyPanel::render()
     // Root drop target layout
     const ImGuiPayload* payload = ImGui::GetDragDropPayload();
 
-    const bool dragging_to_hierarchy = (payload && payload->IsDataType("ENTITY")) || widgets::is_dragging_model();
+    const bool dragging_to_hierarchy =
+        (payload && payload->IsDataType("ENTITY")) || widgets::is_dragging_model() || widgets::is_dragging_prefab();
 
     const float available_height = ImGui::GetContentRegionAvail().y;
 
@@ -344,6 +353,19 @@ void HierarchyPanel::render()
         render_empty_space(true, true);
 
     apply_pending_actions();
+
+    if (!m_prefab_error.empty())
+        ImGui::OpenPopup("Prefab Error");
+    if (ImGui::BeginPopupModal("Prefab Error", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::TextWrapped("%s", m_prefab_error.c_str());
+        if (ImGui::Button("Close"))
+        {
+            m_prefab_error.clear();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
 }
 
 void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem& hierarchy, int depth)
@@ -584,6 +606,11 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
 
             ImGui::Separator();
 
+            if (ImGui::MenuItem("Create Prefab", nullptr, false, m_authoring.is_open()))
+                m_pending_prefab_capture = entity;
+
+            ImGui::Separator();
+
             // Delete only the selected entity
             if (entity_menu_item("Delete Entity", icons::draw_delete, menu_width))
             {
@@ -633,7 +660,7 @@ void HierarchyPanel::render_empty_space(bool has_entities, bool show_root_hint)
     const ImGuiPayload* active_payload = ImGui::GetDragDropPayload();
 
     const bool dragging_entity = active_payload && active_payload->IsDataType("ENTITY");
-    const bool dragging_model = widgets::is_dragging_model();
+    const bool dragging_asset = widgets::is_dragging_model() || widgets::is_dragging_prefab();
 
     const ImVec2 min = ImGui::GetItemRectMin();
     const ImVec2 max = ImGui::GetItemRectMax();
@@ -645,9 +672,9 @@ void HierarchyPanel::render_empty_space(bool has_entities, bool show_root_hint)
 
         const char* message = nullptr;
 
-        if ((dragging_entity || dragging_model) && show_root_hint)
+        if ((dragging_entity || dragging_asset) && show_root_hint)
         {
-            message = dragging_model ? "Drop here to instantiate at root" : "Drop here to move to root";
+            message = dragging_asset ? "Drop here to instantiate at root" : "Drop here to move to root";
 
             const ImVec2 border_min(min.x + 2.0f, min.y + 2.0f);
 
@@ -778,6 +805,29 @@ void HierarchyPanel::apply_pending_actions()
     {
         instantiate_model(*action);
     }
+
+    try
+    {
+        if (const auto root = std::exchange(m_pending_prefab_capture, std::nullopt))
+        {
+            if (*root != m_excluded_entity && entities.is_alive(*root))
+            {
+                if (is_in_subtree(hierarchy, *root, m_excluded_entity))
+                    throw std::invalid_argument("Cannot capture the editor camera");
+
+                const auto handle = capture_prefab(m_authoring, m_engine.prefabs(), *root,
+                                                   omega::entity_display_name(*root, m_engine.components()));
+                m_asset_selection.navigate(omega::AssetId::from(handle));
+            }
+        }
+
+        if (const auto action = std::exchange(m_pending_prefab_instantiation, std::nullopt))
+            instantiate_prefab(*action);
+    }
+    catch (const std::exception& error)
+    {
+        m_prefab_error = error.what();
+    }
 }
 
 bool HierarchyPanel::collect_search_matches(omega::Entity entity, omega::HierarchySystem& hierarchy)
@@ -871,7 +921,35 @@ void HierarchyPanel::accept_drop(std::optional<omega::Entity> parent)
         }
     }
 
+    else if (active && active->IsDataType(widgets::prefab_payload_type))
+    {
+        const bool valid_parent = !parent || (*parent != m_excluded_entity && m_engine.entities().is_alive(*parent));
+        if (valid_parent)
+        {
+            if (const auto prefab = widgets::accept_prefab_payload(m_engine.prefabs()))
+                m_pending_prefab_instantiation = PendingPrefabInstantiation{*prefab, parent};
+        }
+    }
+
     ImGui::EndDragDropTarget();
+}
+
+void HierarchyPanel::instantiate_prefab(const PendingPrefabInstantiation& action)
+{
+    if (!m_engine.prefabs().is_valid(action.prefab))
+        return;
+
+    const auto parent = action.parent.value_or(omega::Entity{});
+    if (action.parent && (parent == m_excluded_entity || !m_engine.entities().is_alive(parent)))
+        return;
+
+    const auto instance = m_engine.prefabs().instantiate(action.prefab, parent);
+    m_rename.cancel();
+    m_rename_request.reset();
+    m_search_query.clear();
+    if (!instance.roots.empty())
+        m_selection.set(instance.roots.front());
+    m_open_after_drop = action.parent;
 }
 
 void HierarchyPanel::instantiate_model(const PendingInstantiation& action)

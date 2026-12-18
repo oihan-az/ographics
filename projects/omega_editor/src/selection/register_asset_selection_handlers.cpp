@@ -4,6 +4,7 @@
 #include <omega_editor/selection/handlers/mesh_selection_handler.hpp>
 #include <omega_editor/selection/handlers/texture_selection_handler.hpp>
 #include <omega_editor/selection/handlers/model_selection_handler.hpp>
+#include <omega_editor/selection/handlers/prefab_selection_handler.hpp>
 #include <omega_editor/selection/handlers/material_selection_handler.hpp>
 
 namespace omega_editor
@@ -19,6 +20,8 @@ void Editor::register_asset_selection_handlers()
                                        navigation);
     register_model_selection_handler(m_asset_selection, m_models, m_model_inspector, m_model_assets_content,
                                      navigation);
+    register_prefab_selection_handler(m_asset_selection, m_engine.prefabs(), m_prefab_inspector,
+                                      m_prefab_assets_content, navigation);
     register_material_selection_handler(m_asset_selection, assets, m_material_editors, m_material_inspector,
                                         m_material_assets_content, navigation);
 }

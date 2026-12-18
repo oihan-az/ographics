@@ -56,6 +56,8 @@ class AssetAuthoringRegistry
 
     template <typename THandle> void register_type(std::string name, AssetAuthoring<THandle> authoring);
 
+    template <typename THandle, typename TFactory> THandle author(std::string base_name, TFactory&& factory);
+
     const std::map<std::type_index, AssetAuthoringEntry>& entries() const;
     bool is_open() const;
     bool can_edit(omega::AssetId source) const;
