@@ -1,6 +1,7 @@
 #ifndef OMEGA_ASSET_POOL_HPP
 #define OMEGA_ASSET_POOL_HPP
 
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -57,10 +58,12 @@ template <typename THandle, typename TRecord> class AssetPool
         return slot.generation == handle.generation ? slot.record.get() : nullptr;
     }
 
-    bool erase(THandle handle)
+    bool erase(THandle handle) { return static_cast<bool>(extract(handle)); }
+
+    std::unique_ptr<TRecord> extract(THandle handle)
     {
         if (!get(handle))
-            return false;
+            return {};
 
         // Never allow generation wraparound to resurrect an old handle
         auto& slot = m_slots[handle.index];
@@ -70,8 +73,7 @@ template <typename THandle, typename TRecord> class AssetPool
             ++slot.generation;
         }
 
-        slot.record.reset();
-        return true;
+        return std::move(slot.record);
     }
 
     template <typename TCallback> void for_each(TCallback&& f)
@@ -86,6 +88,16 @@ template <typename THandle, typename TRecord> class AssetPool
         for (const auto& slot : m_slots)
             if (slot.record)
                 f(std::as_const(*slot.record));
+    }
+
+    template <typename TCallback> void for_each_with_handle(TCallback&& f) const
+    {
+        for (std::size_t i = 0; i < m_slots.size(); ++i)
+        {
+            const auto& slot = m_slots[i];
+            if (slot.record)
+                f(THandle{static_cast<uint32_t>(i), slot.generation}, std::as_const(*slot.record));
+        }
     }
 
   private:

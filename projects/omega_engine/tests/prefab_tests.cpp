@@ -228,6 +228,15 @@ void test_rejection_and_lifetime()
     auto replacement = world.prefabs.create(asset);
     require(replacement.index == prefab.index && replacement != prefab && !world.prefabs.is_valid(prefab),
             "Stale prefab handle remained valid");
+    size_t enumerated = 0;
+    world.prefabs.for_each(
+        [&](PrefabHandle handle, const PrefabAsset& stored)
+        {
+            require(handle == replacement && &stored == world.prefabs.get(replacement),
+                    "Prefab iteration returned a stale handle or record");
+            ++enumerated;
+        });
+    require(enumerated == 1, "Prefab iteration did not return exactly one live record");
     require(world.prefabs.destroy(replacement), "Could not destroy replacement");
 
     asset.hierarchy.entities[0].components["test.link"] = {

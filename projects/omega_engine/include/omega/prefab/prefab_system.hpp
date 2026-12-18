@@ -3,6 +3,7 @@
 
 #include <omega/prefab/prefab_asset.hpp>
 #include <omega/prefab/prefab_handle.hpp>
+#include <omega_assets/asset_pool.hpp>
 #include <omega_serialization/entity_hierarchy/entity_hierarchy_serializer.hpp>
 #include <omega_serialization/asset/asset_serialization_registry.hpp>
 
@@ -34,21 +35,17 @@ class PrefabSystem
 
     template <typename F> void for_each(F&& callback) const
     {
-        for (size_t i = 0; i < m_slots.size(); ++i)
-            if (const auto& slot = m_slots[i]; slot.asset)
-                callback(PrefabHandle{static_cast<uint32_t>(i), slot.generation}, *slot.asset);
+        m_prefabs.for_each_with_handle([&callback](PrefabHandle handle, const Record& record)
+                                       { callback(handle, record.asset); });
     }
 
   private:
-    struct Slot
+    struct Record
     {
-        uint32_t generation = 0;
+        PrefabAsset asset;
         uint32_t owners = 0;
-        std::optional<PrefabAsset> asset;
     };
 
-    Slot* find(PrefabHandle handle);
-    const Slot* find(PrefabHandle handle) const;
     void release_dependencies(const PrefabAsset& asset);
 
     EntitySystem& m_entities;
@@ -57,8 +54,7 @@ class PrefabSystem
     const ComponentSerializationRegistry& m_component_serializers;
     const AssetSerializationRegistry& m_assets;
 
-    std::vector<Slot> m_slots;
-    std::vector<uint32_t> m_free;
+    AssetPool<PrefabHandle, Record> m_prefabs;
     std::vector<PrefabHandle> m_pending_instances;
 };
 

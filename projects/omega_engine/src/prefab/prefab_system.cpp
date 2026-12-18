@@ -4,6 +4,7 @@
 #include <omega/core/uuid.hpp>
 
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <utility>
 
@@ -24,29 +25,13 @@ PrefabSystem::PrefabSystem(EntitySystem& entities, ComponentSystem& components, 
 PrefabSystem::~PrefabSystem()
 {
     update();
-    for (const auto& slot : m_slots)
-        if (slot.asset)
-            release_dependencies(*slot.asset);
-}
-
-const PrefabSystem::Slot* PrefabSystem::find(PrefabHandle handle) const
-{
-    if (handle.index >= m_slots.size())
-        return nullptr;
-
-    const auto& slot = m_slots[handle.index];
-    return slot.asset && slot.generation == handle.generation ? &slot : nullptr;
-}
-
-PrefabSystem::Slot* PrefabSystem::find(PrefabHandle handle)
-{
-    return const_cast<Slot*>(std::as_const(*this).find(handle));
+    m_prefabs.for_each([this](const Record& record) { release_dependencies(record.asset); });
 }
 
 const PrefabAsset* PrefabSystem::get(PrefabHandle handle) const
 {
-    const auto* slot = find(handle);
-    return slot ? &*slot->asset : nullptr;
+    const auto* record = m_prefabs.get(handle);
+    return record ? &record->asset : nullptr;
 }
 
 PrefabHandle PrefabSystem::create(PrefabAsset asset)
@@ -76,24 +61,7 @@ PrefabHandle PrefabSystem::create(PrefabAsset asset)
             retained.push_back(handle);
         }
 
-        uint32_t index;
-        if (m_free.empty())
-        {
-            if (m_slots.size() >= PrefabHandle::invalid_index)
-                throw std::overflow_error("Prefab storage exhausted");
-
-            index = static_cast<uint32_t>(m_slots.size());
-            m_slots.emplace_back();
-        }
-        else
-        {
-            index = m_free.back();
-            m_free.pop_back();
-        }
-
-        auto& slot = m_slots[index];
-        slot.asset.emplace(std::move(asset));
-        return {index, slot.generation};
+        return m_prefabs.insert(std::make_unique<Record>(std::move(asset)));
     }
     catch (...)
     {
@@ -178,31 +146,31 @@ EntityHierarchyInstance PrefabSystem::instantiate(PrefabHandle handle, Entity pa
 
 bool PrefabSystem::rename(PrefabHandle handle, std::string name)
 {
-    auto* slot = find(handle);
-    if (!slot || name.find_first_not_of(" \t\r\n") == std::string::npos)
+    auto* record = m_prefabs.get(handle);
+    if (!record || name.find_first_not_of(" \t\r\n") == std::string::npos)
         return false;
 
-    slot->asset->name = std::move(name);
+    record->asset.name = std::move(name);
     return true;
 }
 
 bool PrefabSystem::retain(PrefabHandle handle)
 {
-    auto* slot = find(handle);
-    if (!slot || slot->owners == std::numeric_limits<uint32_t>::max())
+    auto* record = m_prefabs.get(handle);
+    if (!record || record->owners == std::numeric_limits<uint32_t>::max())
         return false;
 
-    ++slot->owners;
+    ++record->owners;
     return true;
 }
 
 bool PrefabSystem::release(PrefabHandle handle)
 {
-    auto* slot = find(handle);
-    if (!slot || !slot->owners)
+    auto* record = m_prefabs.get(handle);
+    if (!record || !record->owners)
         return false;
 
-    --slot->owners;
+    --record->owners;
     return true;
 }
 
@@ -214,17 +182,12 @@ void PrefabSystem::release_dependencies(const PrefabAsset& asset)
 
 bool PrefabSystem::destroy(PrefabHandle handle)
 {
-    auto* slot = find(handle);
-    if (!slot || slot->owners)
+    auto* record = m_prefabs.get(handle);
+    if (!record || record->owners)
         return false;
 
-    if (slot->generation != std::numeric_limits<uint32_t>::max())
-        m_free.push_back(handle.index);
-
-    release_dependencies(*slot->asset);
-    slot->asset.reset();
-    if (slot->generation != std::numeric_limits<uint32_t>::max())
-        ++slot->generation;
+    auto removed = m_prefabs.extract(handle);
+    release_dependencies(removed->asset);
     return true;
 }
 
