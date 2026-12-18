@@ -71,6 +71,7 @@ void Editor::initialize()
     register_render_feature_editors(m_render_feature_editors, m_engine.components());
     register_material_editors(m_material_editors);
     register_asset_selection_handlers();
+    register_inspectors();
     register_component_highlights(m_component_highlights);
 
     // Hierarchy

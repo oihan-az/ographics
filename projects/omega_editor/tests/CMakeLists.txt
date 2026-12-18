@@ -60,3 +60,14 @@ target_include_directories(omega_editor_asset_selection_tests PRIVATE "${CMAKE_C
 target_link_libraries(omega_editor_asset_selection_tests PRIVATE omega_engine::omega_engine)
 
 add_test(NAME omega_editor_asset_selection_tests COMMAND omega_editor_asset_selection_tests)
+
+add_executable(omega_editor_inspector_tests
+    inspector_registry_tests.cpp
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/inspectors/inspector_registry.cpp"
+)
+
+target_compile_features(omega_editor_inspector_tests PRIVATE cxx_std_20)
+target_include_directories(omega_editor_inspector_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../include")
+target_link_libraries(omega_editor_inspector_tests PRIVATE omega_engine::omega_engine)
+
+add_test(NAME omega_editor_inspector_tests COMMAND omega_editor_inspector_tests)

@@ -55,6 +55,8 @@ target_sources(
         ${OMEGA_EDITOR_SCENE_TEMPLATE_SOURCES}
         "main.cpp"
         "src/editor.cpp"
+        "src/inspectors/inspector_registry.cpp"
+        "src/inspectors/register_inspectors.cpp"
         "src/selection/asset_selection_registry.cpp"
         "src/selection/register_asset_selection_handlers.cpp"
         "src/scene/scene_document.cpp"

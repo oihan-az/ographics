@@ -5,6 +5,7 @@
 
 #include <omega_editor/selection/selection.hpp>
 #include <omega_editor/selection/asset_selection_registry.hpp>
+#include <omega_editor/inspectors/inspector_registry.hpp>
 #include <omega_editor/asset_authoring/asset_authoring_registry.hpp>
 
 #include <omega_editor/layout/main_menu_bar.hpp>
@@ -163,6 +164,8 @@ class Editor
 
     EditorSelection m_selection;
     AssetSelectionRegistry m_asset_selection;
+    InspectorRegistry m_inspectors;
+    void register_inspectors();
     void register_asset_selection_handlers();
     Selection m_last_selection;
     void validate_selection();
@@ -207,8 +210,7 @@ class Editor
     MaterialInspector m_material_inspector{m_engine.graphics().assets()};
     ModelInspector m_model_inspector{m_models};
     EditorCameraInspector m_camera_inspector{m_engine, m_editor_camera_controls, m_component_editors};
-    InspectorPanel m_inspector_content{m_selection, m_camera_entity, m_entity_inspector, m_camera_inspector,
-                                       m_asset_selection};
+    InspectorPanel m_inspector_content{m_selection, m_inspectors};
     PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(),
                                            m_engine.graphics().gpu_memory_monitor(), m_engine.graphics().assets()};
     RenderFeaturesPanel m_render_features_content{m_render_feature_editors};
