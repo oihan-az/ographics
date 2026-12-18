@@ -3,7 +3,7 @@
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/ui/imgui_layer.hpp>
 
-#include <omega/assets/texture_loader.hpp>
+#include <omega_importing/stb/stb_texture_reader.hpp>
 #include <omega/core/loading/loading_snapshot.hpp>
 #include <omega/graphics/graphics_system.hpp>
 
@@ -34,7 +34,7 @@ bool SplashScreen::initialize(const std::filesystem::path& image_path)
     // Load the CPU-side image
     omega::TextureAsset texture;
 
-    if (!omega::TextureLoader::load(image_path, texture))
+    if (!omega::importing::read_stb_texture(image_path, texture))
         return false;
 
     // Splash artwork is expected to be an ordinary

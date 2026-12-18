@@ -141,9 +141,9 @@ PersistentAssetId ProjectAssetSystem::persist(AssetId handle, std::string source
     return *m_registry.find_id(handle);
 }
 
-void ProjectAssetSystem::persist(std::span<const AssetId> handles)
+void ProjectAssetSystem::persist(std::span<const AssetId> handles, std::string source_key)
 {
-    persist_assets(handles, {});
+    persist_assets(handles, source_key);
 }
 
 bool ProjectAssetSystem::is_pending(AssetId handle) const

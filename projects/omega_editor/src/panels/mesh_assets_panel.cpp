@@ -20,7 +20,7 @@ namespace omega_editor
 {
 
 MeshAssetsPanel::MeshAssetsPanel(const omega::GraphicsAssetSystem& assets, EditorSelection& selection,
-                                 omega::AssetFileImporter& importer)
+                                 omega::importing::AssetFileImporter& importer)
     : AssetImportPanel(importer), m_assets(assets), m_selection(selection)
 {
 }

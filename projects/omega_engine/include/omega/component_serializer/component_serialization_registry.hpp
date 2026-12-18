@@ -35,6 +35,10 @@ class ComponentSerializationRegistry
                             std::function<T(const nlohmann::json&, const ComponentSerializationContext&)> deserialize);
 
     template <typename T>
+    void encode_component(SerializedComponents& components, const T& value,
+                          const ComponentSerializationContext& context = {}) const;
+
+    template <typename T>
     std::optional<T> decode_component(const SerializedComponents& components,
                                       const ComponentSerializationContext& context = {}) const;
 
@@ -48,6 +52,7 @@ class ComponentSerializationRegistry
         std::type_index type;
         uint32_t version;
         std::function<nlohmann::json(const ComponentSystem&, Entity, const ComponentSerializationContext&)> serialize;
+        std::function<nlohmann::json(const void*, const ComponentSerializationContext&)> encode;
         std::function<std::any(const nlohmann::json&, const ComponentSerializationContext&)> decode;
         std::function<ApplyComponent(const nlohmann::json&, const ComponentSerializationContext&)> prepare;
         std::function<void(ComponentSystem&)> register_storage;

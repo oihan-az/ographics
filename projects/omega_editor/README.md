@@ -11,7 +11,7 @@ Omega Editor provides a graphical environment for interacting with Omega Engine.
 ## Editor capabilities
 
 - **Scene editing:** entity hierarchy, component inspectors, editor camera navigation, transform gizmos and configurable snapping.
-- **Asset inspection:** model, mesh, texture and material browsers, with offscreen previews and cached thumbnails.
+- **Asset inspection:** prefab, mesh, texture and material browsers, with offscreen previews and cached thumbnails.
 - **Rendering tools:** technique-specific controls and diagnostic views, including shadow atlas visualization and volumetric fog configuration.
 - **Viewport visualization:** selection outlines, occluded mesh highlights, light gizmos and camera frustums.
 - **Performance tools:** CPU and GPU profiling, per-feature timings and graphics memory inspection.

@@ -8,8 +8,11 @@ namespace omega
 
 class EntitySystem;
 class ComponentSystem;
-class ModelImporter;
-class ModelSystem;
+class PrefabSystem;
+namespace importing
+{
+class AssetFileImporter;
+} // namespace importing
 class ProjectAssetSystem;
 
 } // namespace omega
@@ -21,8 +24,8 @@ struct SceneTemplateContext
 {
     omega::EntitySystem& entities;
     omega::ComponentSystem& components;
-    omega::ModelImporter& importer;
-    omega::ModelSystem& models;
+    omega::importing::AssetFileImporter& importer;
+    omega::PrefabSystem& prefabs;
     omega::ProjectAssetSystem& assets;
     const std::filesystem::path& asset_directory;
 };

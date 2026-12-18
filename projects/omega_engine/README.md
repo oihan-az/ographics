@@ -25,7 +25,7 @@ The raster rendering pipeline combines independent rendering features that can a
 
 - **Scene management:** entities, components, hierarchical transforms, cameras, lights and renderables.
 - **Graphics assets:** asynchronous mesh and texture streaming, CPU/GPU memory budgets, residency policies and submission-aware resource lifetime.
-- **Materials and geometry:** typed materials, imported models and textures, mesh primitives and GPU material binding management.
+- **Materials and geometry:** typed materials, native prefabs, textures, mesh primitives and GPU material binding management.
 - **Performance instrumentation:** CPU and GPU timings, rendering feature profiling and memory monitoring.
 
 The [graphics asset management system](https://oihan-az.github.io/omega_engine/docs/graphics/systems/graphics-asset-management.html) separates asset identity from CPU and GPU representations, allowing scene rendering and editor tools to acquire resources on demand under a common residency model.
@@ -42,3 +42,5 @@ cmake --build --preset windows-release
 ```
 
 Use `windows-debug` for a Debug build or `windows-relwithdebinfo` for Release with debug information.
+
+The standalone demo uses procedural geometry by default. To load native assets, pass the project Assets directory and optionally a prefab persistent ID, rather than a source model file.

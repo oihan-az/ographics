@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_ASSET_IMPORT_PANEL_HPP
 #define OMEGA_EDITOR_ASSET_IMPORT_PANEL_HPP
 
-#include <omega/assets/asset_file_importer.hpp>
+#include <omega_importing/asset_file_importer.hpp>
 #include <omega_editor/layout/panel_content.hpp>
 #include <omega_editor/widgets/asset_import.hpp>
 
@@ -18,7 +18,7 @@ class AssetImportTarget : public PanelContent
 template <typename THandle> class AssetImportPanel : public AssetImportTarget
 {
   public:
-    explicit AssetImportPanel(omega::AssetFileImporter& importer) : m_importer(importer) {}
+    explicit AssetImportPanel(omega::importing::AssetFileImporter& importer) : m_importer(importer) {}
 
     void import_file(const std::filesystem::path& path) final
     {
@@ -40,7 +40,7 @@ template <typename THandle> class AssetImportPanel : public AssetImportTarget
     }
 
   private:
-    omega::AssetFileImporter& m_importer;
+    omega::importing::AssetFileImporter& m_importer;
 };
 
 } // namespace omega_editor

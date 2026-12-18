@@ -59,10 +59,8 @@ target_sources(
         src/asset_serializer/serializers/texture_asset_persistence.cpp
         src/asset_serializer/serializers/opaque_material_asset_persistence.cpp
         src/asset_serializer/serializers/pbr_opaque_material_asset_persistence.cpp
-        src/asset_serializer/serializers/model_asset_persistence.cpp
         src/asset_serializer/serializers/prefab_asset_persistence.cpp
         src/asset_serializer/register_asset_serializers.cpp
-        src/asset_serializer/serializers/model_serializer.cpp
         src/asset_serializer/serializers/opaque_material_serializer.cpp
         src/asset_serializer/serializers/pbr_opaque_material_serializer.cpp
 
@@ -141,15 +139,7 @@ target_sources(
         src/graphics/performance/gpu_memory_monitor.cpp
 
         src/loader/loader.cpp
-        "src/assets/assimp/assimp_importer.cpp"
-        src/assets/texture_loader.cpp
 
-        src/model/model_system.cpp
-        src/model/model_import_context.cpp
-        src/model/model_material_import_registry.cpp
-        src/model/model_primitive_registry.cpp
-        src/model/register_model_materials.cpp
-        src/model/materials/pbr_opaque_model_material.cpp
 
         src/shadows/shadow_cascades.cpp
         src/shadows/shadow_lod.cpp
@@ -158,16 +148,9 @@ target_sources(
         src/shadows/atlas/shadow_view_range_table.cpp
         src/shadows/atlas/shadow_change_journal.cpp
         src/graphics/assets/loading/cpu_load_workers.cpp
-        src/assets/asset_file_importer.cpp
-        src/assets/register_asset_file_importers.cpp
-        src/assets/importers/texture_file_importer.cpp
-        src/assets/importers/mesh_file_importer.cpp
-        src/assets/importers/model_file_importer.cpp
 )
 
 find_package(Threads REQUIRED)
-find_package(assimp CONFIG REQUIRED)
-find_package(Stb REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 
 target_link_libraries(
@@ -181,7 +164,6 @@ target_link_libraries(
         nlohmann_json::nlohmann_json
 
     PRIVATE
-        assimp::assimp
         Threads::Threads
 )
 
@@ -206,7 +188,6 @@ target_precompile_headers(
 
 find_package(glm CONFIG REQUIRED)
 target_link_libraries(omega_engine PRIVATE glm::glm)
-target_include_directories(omega_engine PRIVATE ${Stb_INCLUDE_DIR} ${Stb_INCLUDE_DIRS})
 
 set_target_properties(omega_engine PROPERTIES OG_BACKEND "${OMEGA_ENGINE_GRAPHICS_BACKEND}" OG_PLATFORM_BACKEND "${OMEGA_ENGINE_PLATFORM_BACKEND}")
 

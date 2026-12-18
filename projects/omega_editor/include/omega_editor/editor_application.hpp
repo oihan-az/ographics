@@ -3,8 +3,7 @@
 
 #include <omega/engine/engine.hpp>
 
-#include <omega/assets/model_importer.hpp>
-#include <omega/model/model_system.hpp>
+#include <omega_importing/asset_file_importer.hpp>
 
 #include <omega/core/loading/loading_sequence.hpp>
 
@@ -46,8 +45,7 @@ class EditorApplication
     // Application resources
     omega::Engine m_engine;
 
-    omega::ModelImporter m_importer;
-    omega::ModelSystem m_models;
+    omega::importing::AssetFileImporter m_importer{&m_engine.project_assets()};
     SceneDocument m_scene;
     std::optional<std::filesystem::path> m_pending_scene_open;
 

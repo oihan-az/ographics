@@ -19,13 +19,15 @@ flowchart BT
     Platform --> Engine["Omega Engine"]
     Renderer --> Engine
     Core["omega_engine_core"] --> Engine
+    Engine --> Importing["Omega Importing"]
     Engine --> Editor["Omega Editor"]
+    Importing --> Editor
 
     classDef library fill:#23262B,stroke:#363B43,color:#E1E4E9
     classDef engine fill:#1B1E22,stroke:#D6A653,color:#D6A653,stroke-width:2px
     classDef editor fill:#D6A653,stroke:#FABD49,color:#141619,stroke-width:2px
 
-    class GFX,Platform,Graph,Renderer,Core library
+    class GFX,Platform,Graph,Renderer,Core,Importing library
     class Engine engine
     class Editor editor
 
@@ -42,6 +44,7 @@ Arrows indicate how the architectural layers build on one another, from foundati
 - [orenderer](projects/orenderer/README.md)
 - [Omega Engine Core](projects/omega_engine_core/README.md)
 - [Omega Engine](projects/omega_engine/README.md)
+- [Omega Importing](projects/omega_importing/README.md)
 - [Omega Editor](projects/omega_editor/README.md)
 
 ## Building

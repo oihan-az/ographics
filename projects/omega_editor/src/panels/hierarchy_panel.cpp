@@ -2,7 +2,6 @@
 #include <omega_editor/panels/hierarchy_panel.hpp>
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/component_editor/component_editor_registry.hpp>
-#include <omega_editor/widgets/model_drag_drop.hpp>
 #include <omega_editor/widgets/prefab_drag_drop.hpp>
 #include <omega_editor/asset_authoring/authorers/prefab_authoring.hpp>
 #include <omega_editor/asset_authoring/asset_authoring_registry.hpp>
@@ -16,7 +15,6 @@
 #include <omega/core/hierarchy/hierarchy_system.hpp>
 #include <omega/core/component/component_system.hpp>
 #include <omega/engine/engine.hpp>
-#include <omega/model/model_system.hpp>
 
 #include <imgui.h>
 
@@ -156,15 +154,14 @@ bool entity_menu_item(const char* label, omega_editor::icons::DrawIcon icon, flo
 
 } // namespace
 
-HierarchyPanel::HierarchyPanel(omega::Engine& engine, omega::ModelSystem& models, EditorSelection& selection,
-                               omega::Entity& excluded_entity, ComponentEditorRegistry& registry,
-                               AssetAuthoringRegistry& authoring, AssetSelectionRegistry& asset_selection)
+HierarchyPanel::HierarchyPanel(omega::Engine& engine, EditorSelection& selection, omega::Entity& excluded_entity,
+                               ComponentEditorRegistry& registry, AssetAuthoringRegistry& authoring,
+                               AssetSelectionRegistry& asset_selection)
     : m_authoring(authoring),
       m_asset_selection(asset_selection),
       m_engine(engine),
       m_selection(selection),
       m_excluded_entity(excluded_entity),
-      m_models(models),
       m_registry(registry)
 {
 }
@@ -299,8 +296,7 @@ void HierarchyPanel::render()
     // Root drop target layout
     const ImGuiPayload* payload = ImGui::GetDragDropPayload();
 
-    const bool dragging_to_hierarchy =
-        (payload && payload->IsDataType("ENTITY")) || widgets::is_dragging_model() || widgets::is_dragging_prefab();
+    const bool dragging_to_hierarchy = (payload && payload->IsDataType("ENTITY")) || widgets::is_dragging_prefab();
 
     const float available_height = ImGui::GetContentRegionAvail().y;
 
@@ -660,7 +656,7 @@ void HierarchyPanel::render_empty_space(bool has_entities, bool show_root_hint)
     const ImGuiPayload* active_payload = ImGui::GetDragDropPayload();
 
     const bool dragging_entity = active_payload && active_payload->IsDataType("ENTITY");
-    const bool dragging_asset = widgets::is_dragging_model() || widgets::is_dragging_prefab();
+    const bool dragging_asset = widgets::is_dragging_prefab();
 
     const ImVec2 min = ImGui::GetItemRectMin();
     const ImVec2 max = ImGui::GetItemRectMax();
@@ -800,12 +796,6 @@ void HierarchyPanel::apply_pending_actions()
         delete_entity(action);
     }
 
-    // Instantiate models
-    if (const auto action = std::exchange(m_pending_instantiation, std::nullopt))
-    {
-        instantiate_model(*action);
-    }
-
     try
     {
         if (const auto root = std::exchange(m_pending_prefab_capture, std::nullopt))
@@ -908,18 +898,6 @@ void HierarchyPanel::accept_drop(std::optional<omega::Entity> parent)
             }
         }
     }
-    else if (active && active->IsDataType(widgets::model_payload_type))
-    {
-        const bool valid_parent = !parent || (*parent != m_excluded_entity && m_engine.entities().is_alive(*parent));
-
-        if (valid_parent)
-        {
-            if (const auto model = widgets::accept_model_payload(m_models))
-            {
-                m_pending_instantiation = PendingInstantiation{*model, parent};
-            }
-        }
-    }
 
     else if (active && active->IsDataType(widgets::prefab_payload_type))
     {
@@ -949,36 +927,6 @@ void HierarchyPanel::instantiate_prefab(const PendingPrefabInstantiation& action
     m_search_query.clear();
     if (!instance.roots.empty())
         m_selection.set(instance.roots.front());
-    m_open_after_drop = action.parent;
-}
-
-void HierarchyPanel::instantiate_model(const PendingInstantiation& action)
-{
-    if (!m_models.is_valid(action.model))
-        return;
-
-    const omega::Entity parent = action.parent.value_or(omega::Entity{});
-
-    if (action.parent && (parent == m_excluded_entity || !m_engine.entities().is_alive(parent)))
-    {
-        return;
-    }
-
-    omega::Entity root;
-
-    if (!m_models.instantiate(action.model, root, parent))
-    {
-        return;
-    }
-
-    m_rename.cancel();
-
-    m_rename_request.reset();
-
-    m_search_query.clear();
-
-    m_selection.set(root);
-
     m_open_after_drop = action.parent;
 }
 

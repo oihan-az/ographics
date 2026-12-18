@@ -1,8 +1,7 @@
 #include <omega/engine/engine.hpp>
 
-#include <omega/assets/model_importer.hpp>
-#include <omega/model/model_system.hpp>
-#include <omega/model/register_model_materials.hpp>
+#include <omega/prefab/prefab_system.hpp>
+#include <omega/project/assets/project_asset_system.hpp>
 #include <omega/lighting/directional_light.hpp>
 #include <omega/lighting/point_light.hpp>
 #include <omega/lighting/spot_light.hpp>
@@ -43,21 +42,26 @@ int main(int argc, char** argv)
 
     engine.initialize();
 
-    // An external model can be passed as the first argument
-    // The procedural fallback lets the standalone example run without Sponza assets
-    omega::ModelImporter importer;
-    omega::ModelSystem models(engine.entities(), engine.hierarchy(), engine.components(), engine.graphics().assets(),
-                              engine.graphics().asset_usage(), importer);
-    omega::register_model_materials(models);
-    const std::filesystem::path asset_dir = OMEGA_ASSET_DIR;
-    const std::filesystem::path model_path =
-        argc > 1 ? std::filesystem::path(argv[1]) : asset_dir / "models/sponza_glTF/Sponza.gltf";
-    if (argc > 1 || std::filesystem::exists(model_path))
+    // Optionally load a native project asset directory and prefab identity
+    if (argc > 1)
     {
-        const omega::ModelHandle model = models.load(model_path);
-        omega::Entity root;
-        if (!models.instantiate(model, root))
-            throw std::runtime_error("Failed to instantiate model");
+        auto& project = engine.project_assets();
+        project.open(std::filesystem::absolute(argv[1]));
+        const auto& registry = project.registry();
+        const omega::ProjectAssetDesc* entry = nullptr;
+        if (argc > 2)
+            entry = registry.find(argv[2]);
+        else
+            for (const auto& [id, asset] : registry.entries())
+                if (asset.type == "prefab")
+                {
+                    entry = &asset;
+                    break;
+                }
+
+        if (!entry || entry->type != "prefab")
+            throw std::runtime_error("No native prefab found");
+        engine.prefabs().instantiate(registry.resolve<omega::PrefabHandle>(entry->id));
     }
     else
     {

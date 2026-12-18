@@ -2,8 +2,7 @@
 
 #include <omega_editor/scene_template/default_scene_environment.hpp>
 
-#include <omega/assets/model_importer.hpp>
-#include <omega/model/model_system.hpp>
+#include <omega/prefab/prefab_system.hpp>
 #include <omega/project/assets/project_asset_system.hpp>
 #include <omega/core/loading/loading_sequence.hpp>
 #include <omega/core/entity/entity_system.hpp>
@@ -51,12 +50,12 @@ void SponzaSceneTemplate::resolve_assets(SceneTemplateContext context)
 {
     const auto& registry = context.assets.registry();
     if (const auto* entry = registry.find_source(source_key))
-        m_model = registry.resolve<omega::ModelHandle>(entry->id);
+        m_prefab = registry.resolve<omega::PrefabHandle>(entry->id);
 }
 
 void SponzaSceneTemplate::prepare_assets(SceneTemplateContext context, omega::LoadingContext& loading)
 {
-    if (m_model)
+    if (m_prefab)
     {
         loading.set_status("Using project template assets...");
         loading.set_progress(1.0f);
@@ -64,14 +63,7 @@ void SponzaSceneTemplate::prepare_assets(SceneTemplateContext context, omega::Lo
     }
 
     loading.set_status("Importing scene geometry and textures...");
-    auto imported = context.importer.import(context.asset_directory / model_asset);
-
-    loading.check_cancellation();
-    loading.set_progress(0.65f);
-    loading.set_status("Preparing processed assets...");
-    loading.set_indeterminate(true);
-
-    m_prepared_model.emplace(context.models.prepare(std::move(imported)));
+    m_prepared.emplace(context.importer.prepare(typeid(omega::PrefabHandle), context.asset_directory / model_asset));
 
     loading.check_cancellation();
     loading.set_progress(1.0f);
@@ -79,21 +71,19 @@ void SponzaSceneTemplate::prepare_assets(SceneTemplateContext context, omega::Lo
 
 void SponzaSceneTemplate::instantiate(SceneTemplateContext context)
 {
-    if (!m_model)
+    if (!m_prefab)
     {
-        if (!m_prepared_model)
+        if (!m_prepared)
             throw std::logic_error("Initial scene has not been prepared");
 
-        m_model = context.models.register_model(std::move(*m_prepared_model));
-        m_prepared_model.reset();
-
-        if (context.assets.is_open())
-            context.assets.persist(omega::AssetId::from(*m_model), source_key);
+        const auto imported = context.importer.commit(std::move(*m_prepared), source_key);
+        m_prepared.reset();
+        if (imported.size() != 1)
+            throw std::runtime_error("Template import did not produce a prefab");
+        m_prefab = omega::PrefabHandle{imported.front().index, imported.front().generation};
     }
 
-    omega::Entity root;
-    if (!context.models.instantiate(*m_model, root))
-        throw std::runtime_error("Failed to instantiate initial scene");
+    context.prefabs.instantiate(*m_prefab);
 
     create_default_scene_environment(context.entities, context.components);
     create_lights(context);

@@ -3,8 +3,8 @@
 
 #include <omega_editor/scene_template/scene_template.hpp>
 
-#include <omega/model/model_handle.hpp>
-#include <omega/model/prepared_model.hpp>
+#include <omega/prefab/prefab_handle.hpp>
+#include <omega_importing/asset_file_importer.hpp>
 
 #include <optional>
 
@@ -29,8 +29,8 @@ class SponzaSceneTemplate final : public SceneTemplate
     void prepare_assets(SceneTemplateContext context, omega::LoadingContext& loading);
     static void create_lights(SceneTemplateContext context);
 
-    std::optional<omega::PreparedModel> m_prepared_model;
-    std::optional<omega::ModelHandle> m_model;
+    std::optional<omega::importing::PreparedAssetImport> m_prepared;
+    std::optional<omega::PrefabHandle> m_prefab;
 };
 
 } // namespace omega_editor

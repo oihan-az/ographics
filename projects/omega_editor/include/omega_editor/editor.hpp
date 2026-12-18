@@ -23,8 +23,6 @@
 #include <omega_editor/panels/texture_assets_panel.hpp>
 #include <omega_editor/panels/material_assets_panel.hpp>
 #include <omega_editor/panels/asset_settings_panel.hpp>
-#include <omega_editor/panels/model_assets_panel.hpp>
-#include <omega_editor/inspectors/model_inspector.hpp>
 #include <omega_editor/panels/prefab_assets_panel.hpp>
 #include <omega_editor/inspectors/prefab_inspector.hpp>
 
@@ -53,7 +51,7 @@
 
 #include <oplatform/file_drop_source.hpp>
 
-#include <omega/assets/asset_file_importer.hpp>
+#include <omega_importing/asset_file_importer.hpp>
 
 #include <string>
 #include <string_view>
@@ -74,7 +72,6 @@ class RenderPipeline;
 
 namespace omega
 {
-class ModelSystem;
 } // namespace omega
 
 namespace omega_editor
@@ -89,7 +86,7 @@ class TextureThumbnailCache;
 class Editor
 {
   public:
-    Editor(omega::Engine& engine, omega::ModelSystem& models);
+    Editor(omega::Engine& engine, omega::importing::AssetFileImporter& importer);
     ~Editor();
 
     void initialize();
@@ -120,7 +117,6 @@ class Editor
 
   private:
     omega::Engine& m_engine;
-    omega::ModelSystem& m_models;
     AssetAuthoringRegistry m_asset_authoring{m_engine.project_assets(), m_engine.asset_serializers()};
 
     EditorPipeline* m_pipeline = nullptr;
@@ -130,7 +126,7 @@ class Editor
     std::optional<SceneMenuAction> m_scene_request;
 
     oplatform::FileDropSource m_file_drops{m_engine.platform().window()};
-    omega::AssetFileImporter m_asset_importer{&m_engine.project_assets()};
+    omega::importing::AssetFileImporter& m_asset_importer;
 
     std::vector<std::string> m_import_errors;
     bool m_open_import_errors = false;
@@ -198,13 +194,12 @@ class Editor
     EditorCameraController m_editor_camera_controller;
     void update_editor_camera();
 
-    HierarchyPanel m_hierarchy_content{
-        m_engine, m_models, m_selection, m_camera_entity, m_component_editors, m_asset_authoring, m_asset_selection};
+    HierarchyPanel m_hierarchy_content{m_engine,          m_selection,      m_camera_entity, m_component_editors,
+                                       m_asset_authoring, m_asset_selection};
     EntityInspector m_entity_inspector{m_engine, m_component_editors};
     MeshInspector m_mesh_inspector{m_engine.graphics().assets()};
     TextureInspector m_texture_inspector{m_engine.graphics().assets()};
     MaterialInspector m_material_inspector{m_engine.graphics().assets()};
-    ModelInspector m_model_inspector{m_models};
     PrefabInspector m_prefab_inspector{m_engine.prefabs(), m_engine.component_serializers()};
     EditorCameraInspector m_camera_inspector{m_engine, m_editor_camera_controls, m_component_editors};
     InspectorPanel m_inspector_content{m_selection, m_inspectors};
@@ -214,8 +209,7 @@ class Editor
     MeshAssetsPanel m_mesh_assets_content{m_engine.graphics().assets(), m_selection, m_asset_importer};
     TextureAssetsPanel m_texture_assets_content{m_engine.graphics().assets(), m_selection, m_asset_importer};
     MaterialAssetsPanel m_material_assets_content{m_engine.graphics().assets(), m_material_editors, m_selection};
-    ModelAssetsPanel m_model_assets_content{m_models, m_selection, m_asset_importer};
-    PrefabAssetsPanel m_prefab_assets_content{m_engine.prefabs(), m_selection};
+    PrefabAssetsPanel m_prefab_assets_content{m_engine.prefabs(), m_selection, m_asset_importer};
     AssetSettingsPanel m_asset_settings_content{m_engine.graphics().assets()};
 
     void render_panels(const PanelBounds& work_area);

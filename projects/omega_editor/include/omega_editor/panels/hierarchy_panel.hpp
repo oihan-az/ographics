@@ -5,7 +5,6 @@
 #include <omega_editor/layout/panel_content.hpp>
 #include <omega_editor/widgets/entity_rename.hpp>
 #include <omega_editor/selection/selection.hpp>
-#include <omega/model/model_handle.hpp>
 #include <omega/prefab/prefab_handle.hpp>
 
 #include <optional>
@@ -18,7 +17,6 @@ namespace omega
 
 class Engine;
 class HierarchySystem;
-class ModelSystem;
 
 } // namespace omega
 
@@ -32,8 +30,8 @@ class AssetSelectionRegistry;
 class HierarchyPanel : public PanelContent
 {
   public:
-    HierarchyPanel(omega::Engine& engine, omega::ModelSystem& models, EditorSelection& selection,
-                   omega::Entity& excluded_entity, ComponentEditorRegistry& registry, AssetAuthoringRegistry& authoring,
+    HierarchyPanel(omega::Engine& engine, EditorSelection& selection, omega::Entity& excluded_entity,
+                   ComponentEditorRegistry& registry, AssetAuthoringRegistry& authoring,
                    AssetSelectionRegistry& asset_selection);
 
     const char* title() const override;
@@ -59,13 +57,6 @@ class HierarchyPanel : public PanelContent
         DeleteMode mode = DeleteMode::Entity;
     };
 
-    struct PendingInstantiation
-    {
-        omega::ModelHandle model;
-
-        std::optional<omega::Entity> parent;
-    };
-
     struct PendingPrefabInstantiation
     {
         omega::PrefabHandle prefab;
@@ -86,7 +77,6 @@ class HierarchyPanel : public PanelContent
 
     std::optional<PendingDelete> m_pending_delete;
     std::optional<PendingReparent> m_pending_reparent;
-    std::optional<PendingInstantiation> m_pending_instantiation;
 
     // Entity renaming
     widgets::EntityRename m_rename;
@@ -122,11 +112,9 @@ class HierarchyPanel : public PanelContent
     // Drag and drop
     std::optional<omega::Entity> m_open_after_drop;
     void accept_drop(std::optional<omega::Entity> parent);
-    void instantiate_model(const PendingInstantiation& action);
     void instantiate_prefab(const PendingPrefabInstantiation& action);
 
     ComponentEditorRegistry& m_registry;
-    omega::ModelSystem& m_models;
 };
 
 } // namespace omega_editor

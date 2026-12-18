@@ -4,7 +4,7 @@
 #include <omega/prefab/prefab_handle.hpp>
 
 #include <utility>
-#include <omega_editor/layout/panel_content.hpp>
+#include <omega_editor/panels/asset_import_panel.hpp>
 #include <omega_editor/selection/selection.hpp>
 #include <omega_editor/widgets/asset_browser.hpp>
 
@@ -23,10 +23,11 @@ namespace omega_editor
 
 class RenderedThumbnailCache;
 
-class PrefabAssetsPanel : public PanelContent
+class PrefabAssetsPanel : public AssetImportPanel<omega::PrefabHandle>
 {
   public:
-    PrefabAssetsPanel(const omega::PrefabSystem& prefabs, EditorSelection& selection);
+    PrefabAssetsPanel(const omega::PrefabSystem& prefabs, EditorSelection& selection,
+                      omega::importing::AssetFileImporter& importer);
 
     const char* title() const override;
 
@@ -38,7 +39,7 @@ class PrefabAssetsPanel : public PanelContent
 
     void set_thumbnail_cache(RenderedThumbnailCache& cache);
 
-    bool select(omega::PrefabHandle handle);
+    bool select(omega::PrefabHandle handle) override;
 
     std::optional<ImTextureID> get_thumbnail(omega::PrefabHandle handle, bool priority = false);
 

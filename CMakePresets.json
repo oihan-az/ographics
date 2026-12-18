@@ -77,6 +77,15 @@
       "cacheVariables": {
         "OGRAPHICS_MODULE": "omega_engine_core"
       }
+    },
+    {
+      "name": "windows-importing",
+      "displayName": "windows-importing",
+      "inherits": "windows-x64",
+      "binaryDir": "${sourceDir}/build/windows-importing",
+      "cacheVariables": {
+        "OGRAPHICS_MODULE": "omega_importing"
+      }
     }
   ],
   "buildPresets": [
@@ -141,6 +150,16 @@
     {
       "name": "windows-core-release",
       "configurePreset": "windows-core",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-importing-debug",
+      "configurePreset": "windows-importing",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-importing-release",
+      "configurePreset": "windows-importing",
       "configuration": "Release"
     }
   ]

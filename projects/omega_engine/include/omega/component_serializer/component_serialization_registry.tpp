@@ -41,9 +41,12 @@ void ComponentSerializationRegistry::register_component(
         Entry{
             .type = type,
             .version = version,
-            .serialize = [serialize = std::move(serialize)](const ComponentSystem& components, Entity entity,
-                                                            const ComponentSerializationContext& context)
+            .serialize = [serialize](const ComponentSystem& components, Entity entity,
+                                     const ComponentSerializationContext& context)
             { return serialize(*components.get<T>(entity), context); },
+            .encode =
+                [serialize = std::move(serialize)](const void* value, const ComponentSerializationContext& context)
+            { return serialize(*static_cast<const T*>(value), context); },
             .decode = [deserialize](const nlohmann::json& data, const ComponentSerializationContext& context)
             { return std::any(deserialize(data, context)); },
             .prepare = [deserialize = std::move(deserialize)](
@@ -58,6 +61,24 @@ void ComponentSerializationRegistry::register_component(
             },
             .register_storage = [](ComponentSystem& components) { static_cast<void>(components.get_storage<T>()); },
         });
+}
+
+template <typename T>
+void ComponentSerializationRegistry::encode_component(SerializedComponents& components, const T& value,
+                                                      const ComponentSerializationContext& context) const
+{
+    for (const auto& [name, entry] : m_entries)
+    {
+        if (entry.type != typeid(T))
+            continue;
+
+        if (components.contains(name))
+            throw std::invalid_argument("Duplicate serialized component: " + name);
+
+        components.emplace(name, SerializedComponent{entry.version, entry.encode(&value, context)});
+        return;
+    }
+    throw std::invalid_argument("No serializer for component");
 }
 
 template <typename T>

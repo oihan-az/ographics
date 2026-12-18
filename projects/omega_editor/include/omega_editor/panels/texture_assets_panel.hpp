@@ -25,7 +25,7 @@ class TextureAssetsPanel : public AssetImportPanel<omega::TextureHandle>
 {
   public:
     TextureAssetsPanel(const omega::GraphicsAssetSystem& assets, EditorSelection& selection,
-                       omega::AssetFileImporter& importer);
+                       omega::importing::AssetFileImporter& importer);
 
     const char* title() const override;
 

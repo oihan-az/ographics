@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 set(OG_WORKSPACE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 set(OGRAPHICS_MODULE "all" CACHE STRING "Workspace module or group")
-set_property(CACHE OGRAPHICS_MODULE PROPERTY STRINGS all graphics ogfx oplatform orendergraph orenderer omega_engine_core omega_engine omega_editor)
+set_property(CACHE OGRAPHICS_MODULE PROPERTY STRINGS all graphics ogfx oplatform orendergraph orenderer omega_engine_core omega_engine omega_importing omega_editor)
 option(OGRAPHICS_BUILD_EXAMPLES "Build examples of selected modules" OFF)
 option(OGRAPHICS_BUILD_TESTS "Build tests of selected modules" OFF)
 option(OGRAPHICS_ENABLE_PCH "Enable precompiled headers" ON)

@@ -16,8 +16,9 @@
 namespace omega_editor
 {
 
-PrefabAssetsPanel::PrefabAssetsPanel(const omega::PrefabSystem& prefabs, EditorSelection& selection)
-    : m_prefabs(prefabs), m_selection(selection)
+PrefabAssetsPanel::PrefabAssetsPanel(const omega::PrefabSystem& prefabs, EditorSelection& selection,
+                                     omega::importing::AssetFileImporter& importer)
+    : AssetImportPanel(importer), m_prefabs(prefabs), m_selection(selection)
 {
 }
 

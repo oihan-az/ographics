@@ -1,0 +1,18 @@
+#ifndef OMEGA_IMPORTING_OPAQUE_MODEL_MATERIAL_HPP
+#define OMEGA_IMPORTING_OPAQUE_MODEL_MATERIAL_HPP
+
+#include <omega_importing/model/materials/imported_opaque_material.hpp>
+#include <omega/material/materials/opaque_material.hpp>
+#include <omega/material/material_handle.hpp>
+
+namespace omega::importing
+{
+
+class ModelImportContext;
+
+MaterialHandle<OpaqueMaterial> import_opaque_material(const ImportedOpaqueMaterial& source,
+                                                      ModelImportContext& context);
+
+} // namespace omega::importing
+
+#endif // OMEGA_IMPORTING_OPAQUE_MODEL_MATERIAL_HPP

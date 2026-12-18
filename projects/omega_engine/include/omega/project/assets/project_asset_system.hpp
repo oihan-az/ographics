@@ -22,7 +22,8 @@ class ProjectAssetSystem
     const ProjectAssetRegistry& registry() const;
 
     PersistentAssetId persist(AssetId handle, std::string source_key = {});
-    void persist(std::span<const AssetId> handles);
+    // The optional source key identifies the first asset in the batch
+    void persist(std::span<const AssetId> handles, std::string source_key = {});
 
     void register_assets(std::span<const AssetId> handles);
     void rename(AssetId handle, std::string name);

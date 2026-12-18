@@ -2,7 +2,6 @@
 set(_omega_engine_prefix "${PACKAGE_PREFIX_DIR}")
 include(CMakeFindDependencyMacro)
 @OG_FIND_DEPENDENCIES@
-find_dependency(assimp CONFIG)
 find_dependency(glm CONFIG)
 find_dependency(nlohmann_json CONFIG)
 find_dependency(Threads)

@@ -62,7 +62,6 @@ target_sources(
         "src/selection/register_asset_selection_handlers.cpp"
         "src/selection/handlers/mesh_selection_handler.cpp"
         "src/selection/handlers/texture_selection_handler.cpp"
-        "src/selection/handlers/model_selection_handler.cpp"
         "src/selection/handlers/prefab_selection_handler.cpp"
         "src/selection/handlers/material_selection_handler.cpp"
         "src/scene/scene_document.cpp"
@@ -80,7 +79,6 @@ target_sources(
         "src/rendering/pipelines/pbr_preview_pipeline.cpp"
         "src/rendering/register_preview_providers.cpp"
         "src/rendering/providers/mesh_preview_provider.cpp"
-        "src/rendering/providers/model_preview_provider.cpp"
         "src/rendering/providers/prefab_preview_provider.cpp"
         "src/rendering/providers/pbr_opaque_preview_provider.cpp"
         "src/rendering/providers/pbr_opaque_prefab_preview.cpp"
@@ -104,11 +102,8 @@ target_sources(
         "src/panels/performance_panel.cpp"
         "src/panels/texture_assets_panel.cpp"
         "src/panels/material_assets_panel.cpp"
-        "src/panels/model_assets_panel.cpp"
         "src/panels/prefab_assets_panel.cpp"
-        "src/inspectors/model_inspector.cpp"
         "src/inspectors/prefab_inspector.cpp"
-        "src/rendering/model_preview.cpp"
 
         "src/icons/icons.cpp"
         "src/gizmos/transform_gizmo.cpp"
@@ -194,6 +189,7 @@ target_link_libraries(
         orenderer::orenderer
         omega_engine_core::omega_engine_core
         omega_engine::omega_engine
+        omega_importing::omega_importing
         imgui::imgui
         imguizmo::imguizmo
         nlohmann_json::nlohmann_json

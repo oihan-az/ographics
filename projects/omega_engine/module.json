@@ -9,8 +9,6 @@
     "omega_engine_core": "0.1.0"
   },
   "external": [
-    "assimp",
-    "stb",
     "glm",
     {
       "name": "directx-dxc",

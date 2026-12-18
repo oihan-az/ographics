@@ -30,7 +30,7 @@ class MeshAssetsPanel : public AssetImportPanel<omega::MeshHandle>
 {
   public:
     MeshAssetsPanel(const omega::GraphicsAssetSystem& assets, EditorSelection& selection,
-                    omega::AssetFileImporter& importer);
+                    omega::importing::AssetFileImporter& importer);
 
     const char* title() const override;
 

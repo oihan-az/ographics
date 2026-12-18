@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "builtin-baseline": "0170365f2ac2048e9ef5ab5faffa4064d803867d",
   "dependencies": [
-    "assimp",
     {
       "name": "directx-dxc",
       "host": true
@@ -12,7 +11,6 @@
     "glm",
     "magic-enum",
     "nlohmann-json",
-    "stb",
     "vulkan"
   ],
   "features": {

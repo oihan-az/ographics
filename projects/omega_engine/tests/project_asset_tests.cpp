@@ -1,5 +1,4 @@
 #include <omega/project/assets/project_asset_system.hpp>
-#include <omega/asset_serializer/serializers/model_serializer.hpp>
 #include <map>
 #include <omega/asset_serializer/serializers/opaque_material_serializer.hpp>
 #include <omega/asset_serializer/serializers/pbr_opaque_material_serializer.hpp>
@@ -9,7 +8,6 @@
 #include <omega/core/hierarchy/hierarchy_system.hpp>
 #include <omega/core/uuid.hpp>
 #include <omega/graphics/assets/loading/processed_asset_store.hpp>
-#include <omega/model/model_system.hpp>
 #include <omega/renderable/pbr_opaque_renderable.hpp>
 #include <omega/scene/scene_serializer.hpp>
 #include <omega/shadows/shadow_caster.hpp>
@@ -74,14 +72,12 @@ void test_project_asset_round_trip()
     const auto texture_id = generate_uuid();
     const auto opaque_id = generate_uuid();
     const auto material_id = generate_uuid();
-    const auto model_id = generate_uuid();
     const auto mesh_blob = generate_uuid();
     const auto texture_blob = generate_uuid();
     const MeshHandle mesh{3, 1};
     const TextureHandle texture{4, 2};
     const MaterialHandle<OpaqueMaterial> opaque{5, 3};
     const MaterialHandle<PbrOpaqueMaterial> material{6, 4};
-    const ModelHandle model_handle{7, 5};
 
     MeshAsset geometry;
     geometry.vertex_count = 3;
@@ -132,14 +128,6 @@ void test_project_asset_round_trip()
     registry.put({material_id, "pbr_opaque_material", "PBR", {}, serialize_pbr_opaque_material(pbr, write)});
     registry.bind(material_id, AssetId::from(material), {"pbr_opaque_material", typeid(decltype(material))});
 
-    LoadedModel model;
-    model.name = "Triangle model";
-    model.meshes.push_back({"Triangle", {{mesh, AssetId::from(material)}}});
-    model.nodes.push_back({.name = "Root", .local_transform = {}, .meshes = {0}, .children = {}});
-    model.root_nodes = {0};
-    model.references = {AssetId::from(mesh), AssetId::from(texture), AssetId::from(opaque), AssetId::from(material)};
-    registry.put({model_id, "model", model.name, "template:test", serialize_model(model, write)});
-    registry.bind(model_id, AssetId::from(model_handle), {"model", typeid(decltype(model_handle))});
     registry.save();
 
     ComponentSerializationRegistry serializers;
@@ -165,7 +153,6 @@ void test_project_asset_round_trip()
     ProjectAssetRegistry reopened;
     reopened.load(relocated);
     require(!reopened.find_handle(mesh_id), "Runtime handles leaked across sessions");
-    require(reopened.find_source("template:test")->id == model_id, "Template asset identity lost");
 
     const MeshHandle new_mesh{101, 9};
     const TextureHandle new_texture{102, 8};
@@ -208,12 +195,6 @@ void test_project_asset_round_trip()
     require(restored_pbr.opaque_material == new_opaque && restored_pbr.normal_texture == new_texture &&
                 restored_pbr.roughness_factor == 0.25f,
             "PBR material mismatch");
-    const auto restored_model = deserialize_model(reopened.find(model_id)->data, reopened);
-    require(restored_model.meshes.front().primitives.front().mesh == new_mesh &&
-                restored_model.meshes.front().primitives.front().material == AssetId::from(new_material) &&
-                restored_model.references.size() == 4,
-            "Model references mismatch");
-
     TestWorld target;
     const auto restored_scene = SceneSerializer::instantiate(captured, target.entities, target.components,
                                                              target.hierarchy, serializers, {.assets = &reopened});

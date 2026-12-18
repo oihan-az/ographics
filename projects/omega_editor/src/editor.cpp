@@ -1,6 +1,5 @@
 #include <omega_editor/editor.hpp>
 #include <omega_editor/asset_authoring/register_asset_authoring.hpp>
-#include <omega/assets/register_asset_file_importers.hpp>
 #include <omega_editor/panels/asset_import_panel.hpp>
 
 #include <omega_editor/component_editor/register_component_editors.hpp>
@@ -17,7 +16,6 @@
 #include <omega/engine/engine.hpp>
 #include <omega/transform/transform.hpp>
 #include <omega/camera/camera.hpp>
-#include <omega/model/model_system.hpp>
 
 #include <omega_editor/rendering/preview_pipeline.hpp>
 #include <omega_editor/rendering/create_preview_pipeline.hpp>
@@ -45,9 +43,9 @@
 namespace omega_editor
 {
 
-Editor::Editor(omega::Engine& engine, omega::ModelSystem& models)
+Editor::Editor(omega::Engine& engine, omega::importing::AssetFileImporter& importer)
     : m_engine(engine),
-      m_models(models),
+      m_asset_importer(importer),
       m_preview_renderer(engine.graphics().physical_device(), engine.graphics().device(),
                          engine.graphics().resource_allocator()),
       m_camera_viewport(engine.components()),
@@ -89,15 +87,12 @@ void Editor::initialize()
     m_assets_panel.add_content(m_mesh_assets_content);
     m_assets_panel.add_content(m_texture_assets_content);
     m_assets_panel.add_content(m_material_assets_content);
-    m_assets_panel.add_content(m_model_assets_content);
     m_assets_panel.add_content(m_prefab_assets_content);
 
-    omega::register_asset_file_importers(m_asset_importer, m_engine.graphics().assets(), m_models);
     register_asset_authoring(m_asset_authoring, m_engine.graphics().assets(), m_engine.prefabs());
     m_mesh_assets_content.set_authoring(m_asset_authoring);
     m_texture_assets_content.set_authoring(m_asset_authoring);
     m_material_assets_content.set_authoring(m_asset_authoring);
-    m_model_assets_content.set_authoring(m_asset_authoring);
     m_prefab_assets_content.set_authoring(m_asset_authoring);
 
     // Thumbnail providers
@@ -536,18 +531,15 @@ void Editor::set_imgui_layer(ImGuiLayer& imgui)
     m_texture_thumbnails = std::make_unique<TextureThumbnailCache>(graphics, imgui);
     m_rendered_thumbnails = std::make_unique<RenderedThumbnailCache>(graphics, imgui);
 
-    register_preview_providers(*m_rendered_thumbnails, graphics, m_models, m_engine.prefabs(),
-                               m_engine.component_serializers());
+    register_preview_providers(*m_rendered_thumbnails, graphics, m_engine.prefabs(), m_engine.component_serializers());
 
     m_texture_assets_content.set_thumbnail_cache(*m_texture_thumbnails);
     m_material_assets_content.set_texture_thumbnail_cache(*m_texture_thumbnails);
     m_material_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
-    m_model_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
     m_prefab_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
     m_mesh_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
     m_texture_inspector.set_thumbnail_cache(*m_texture_thumbnails);
     m_mesh_inspector.set_thumbnail_cache(*m_rendered_thumbnails);
-    m_model_inspector.set_thumbnail_cache(*m_rendered_thumbnails);
     m_prefab_inspector.set_thumbnail_cache(*m_rendered_thumbnails);
 }
 

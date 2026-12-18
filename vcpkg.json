@@ -60,7 +60,6 @@
     "omega-engine": {
       "description": "omega_engine dependency closure",
       "dependencies": [
-        "assimp",
         {
           "name": "directx-dxc",
           "host": true
@@ -69,7 +68,6 @@
         "glm",
         "magic-enum",
         "nlohmann-json",
-        "stb",
         "vulkan"
       ]
     },
@@ -94,6 +92,26 @@
     },
     "omega-engine-core-examples": {
       "description": "omega_engine_core example dependencies",
+      "dependencies": []
+    },
+    "omega-importing": {
+      "description": "omega_importing dependency closure",
+      "dependencies": [
+        "assimp",
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "glm",
+        "magic-enum",
+        "nlohmann-json",
+        "stb",
+        "vulkan"
+      ]
+    },
+    "omega-importing-examples": {
+      "description": "omega_importing example dependencies",
       "dependencies": []
     },
     "oplatform": {
