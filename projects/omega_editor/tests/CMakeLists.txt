@@ -107,3 +107,11 @@ add_executable(omega_editor_viewport_renderables_tests viewport_renderables_test
 target_include_directories(omega_editor_viewport_renderables_tests PRIVATE ../src/rendering)
 target_link_libraries(omega_editor_viewport_renderables_tests PRIVATE omega_graphics::omega_graphics)
 add_test(NAME omega_editor_viewport_renderables_tests COMMAND omega_editor_viewport_renderables_tests)
+
+add_executable(omega_editor_project_modules_tests
+    project_modules_tests.cpp
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/project/project_modules.cpp"
+)
+target_include_directories(omega_editor_project_modules_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../include")
+target_link_libraries(omega_editor_project_modules_tests PRIVATE omega_engine::omega_engine)
+add_test(NAME omega_editor_project_modules_tests COMMAND omega_editor_project_modules_tests)

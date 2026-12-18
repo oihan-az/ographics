@@ -34,4 +34,10 @@ Use `windows-debug` for a Debug build or `windows-relwithdebinfo` for Release wi
 
 The Editor application activates `omega_pbr_editor` by default. The companion provides the PBR runtime registration, material and component tools, model-to-prefab mapping, rendered previews, scene templates, and shadow debug visualization.
 
-Run `omega_editor --no-pbr` to skip that activation for a session. Start with a new Empty Scene to exercise the generic editor path. Unlit is available as the fallback viewport mode and displays mesh renderables independently of their materials. Projects authored with PBR components or materials require the corresponding registrations to open. The companion and shader bundles are built and packaged with the Editor.
+An Empty Scene with no enabled runtime modules uses Unlit as the fallback viewport mode. Projects authored with PBR components or materials require the corresponding registrations to open. The companion and shader bundles are built and packaged with the Editor.
+
+## Project runtime settings
+
+Use **Project → Settings** to choose runtime modules and a default game pipeline from the built-in catalog. **Save and Reopen** applies the changes through the normal unsaved-change flow. Viewport modes such as Unlit and Wireframe are selected separately.
+
+The `--no-pbr` flag selects empty defaults for new projects and for manifests without runtime settings. Saved project selections take precedence. Disabling a module does not convert scenes or assets authored with its types.

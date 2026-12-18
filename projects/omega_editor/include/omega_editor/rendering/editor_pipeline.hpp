@@ -34,7 +34,7 @@ struct EditorPipelineDesc
 
     const HighlightDrawList& highlight_draw_list;
     const SelectionHighlightSettings& highlight_settings;
-    DebugVisualizationRegistration register_debug_visualizations = nullptr;
+    std::span<const EditorModule> modules;
 };
 
 class EditorPipeline : public omega::AssetPreparedPipeline

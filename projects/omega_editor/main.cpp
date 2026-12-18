@@ -1,6 +1,7 @@
 #include <omega_editor/editor_application.hpp>
 #include <omega_pbr_editor/pbr_editor_module.hpp>
 
+#include <array>
 #include <cstdlib>
 #include <exception>
 #include <iostream>
@@ -10,7 +11,13 @@
 int main(int argc, char** argv)
 {
     const bool use_pbr = argc < 2 || std::string_view(argv[1]) != "--no-pbr";
-    const auto module = use_pbr ? omega_editor::pbr_editor_module() : omega_editor::EditorModule{};
+    const std::array catalog{omega_editor::pbr_editor_module()};
+    omega::ProjectRuntimeConfig default_runtime;
+    if (use_pbr)
+    {
+        default_runtime.modules.emplace_back(catalog.front().runtime.id);
+        default_runtime.default_pipeline = catalog.front().pipelines.front();
+    }
 
     try
     {
@@ -19,7 +26,7 @@ int main(int argc, char** argv)
         do
         {
             // Destroy the previous engine and editor session before opening another
-            omega_editor::EditorApplication application(module);
+            omega_editor::EditorApplication application(catalog, default_runtime);
             next_session = application.run(next_session);
         } while (next_session);
 

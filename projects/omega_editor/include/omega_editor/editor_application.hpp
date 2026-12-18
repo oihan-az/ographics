@@ -20,6 +20,8 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
+#include <vector>
 #include <string>
 
 namespace omega_editor
@@ -33,7 +35,7 @@ struct ProjectLauncherRequest;
 class EditorApplication
 {
   public:
-    explicit EditorApplication(EditorModule module = {});
+    EditorApplication(std::span<const EditorModule> catalog, omega::ProjectRuntimeConfig defaults);
     ~EditorApplication();
 
     EditorApplication(const EditorApplication&) = delete;
@@ -44,7 +46,9 @@ class EditorApplication
 
   private:
     // Application resources
-    EditorModule m_module;
+    std::span<const EditorModule> m_catalog;
+    omega::ProjectRuntimeConfig m_default_runtime;
+    std::vector<EditorModule> m_modules;
     omega::Engine m_engine;
 
     omega::importing::AssetFileImporter m_importer{&m_engine.project_assets()};
@@ -63,6 +67,7 @@ class EditorApplication
 
     bool m_splash_active = false;
     SceneTemplateRegistry m_scene_templates;
+    SceneTemplateRegistry m_active_scene_templates;
     std::unique_ptr<SceneTemplate> m_scene_template;
 
     EditorSettings m_editor_settings;
@@ -74,7 +79,10 @@ class EditorApplication
     bool m_recent_projects_writable = false;
 
     // Startup configuration
-    static omega::EngineDesc make_engine_desc(const EditorModule& module);
+    static omega::EngineDesc make_engine_desc();
+
+    void open_project(omega::ProjectSystem& projects, const std::filesystem::path& manifest);
+    void activate_project_modules();
 
     void load_editor_configuration();
     void save_editor_settings();

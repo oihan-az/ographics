@@ -4,6 +4,7 @@
 #include <omega_importing/importers/prefab_file_importer.hpp>
 #include <omega_importing/model/prefab_importer.hpp>
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
+#include <omega_pbr/pipelines/pbr_pipeline/pbr_pipeline.hpp>
 #include <omega_pbr_editor/assimp/materials/pbr_opaque_material_reader.hpp>
 #include <omega_pbr_editor/asset_authoring/authorers/opaque_material_authoring.hpp>
 #include <omega_pbr_editor/asset_authoring/authorers/pbr_opaque_material_authoring.hpp>
@@ -24,12 +25,10 @@ void register_pbr_component_highlights(ComponentHighlightRegistry& registry);
 namespace
 {
 
-void register_project_tools(omega::Engine& engine, SceneTemplateRegistry& templates,
-                            omega::importing::AssetFileImporter& importer)
+void register_importers(omega::Engine& engine, omega::importing::AssetFileImporter& importer)
 {
     using namespace omega::importing;
 
-    register_scene_templates(templates);
     register_prefab_file_importer(importer, engine.graphics().assets(), engine.prefabs(),
                                   engine.component_serializers(), read_assimp_pbr_opaque_material,
                                   [](PrefabImporter& adapter)
@@ -58,8 +57,11 @@ void register_previews(RenderedThumbnailCache& cache, omega::Engine& engine)
 
 EditorModule pbr_editor_module()
 {
+    static constexpr std::string_view pipelines[] = {omega::PBR_SCENE_PIPELINE_ID};
     return {.runtime = {omega::PBR_RUNTIME_MODULE_ID, omega::register_pbr_runtime},
-            .register_project_tools = register_project_tools,
+            .pipelines = pipelines,
+            .register_scene_templates = register_scene_templates,
+            .register_importers = register_importers,
             .register_tools = register_tools,
             .create_preview_pipeline = create_preview_pipeline,
             .register_previews = register_previews,

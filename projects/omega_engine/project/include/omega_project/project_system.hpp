@@ -20,6 +20,7 @@ class ProjectSystem
     const Project& open(const std::filesystem::path& manifest_path);
 
     void save() const;
+    void save_runtime_configuration(ProjectRuntimeConfig config);
     void close() noexcept; // Does not save pending changes
 
     // A project-relative path in Scenes; the referenced file need not exist yet

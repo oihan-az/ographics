@@ -1,4 +1,5 @@
 #include <omega_editor/editor_application.hpp>
+#include <omega_editor/project/project_modules.hpp>
 #include <omega_serialization/asset/component_asset_references.hpp>
 #include <omega_importing/register_asset_file_importers.hpp>
 
@@ -25,6 +26,7 @@
 #include <ImGuizmo.h>
 #include <imgui.h>
 
+#include <algorithm>
 #include <chrono>
 #include <iostream>
 #include <stdexcept>
@@ -40,33 +42,155 @@ namespace omega_editor
 // ============================================================
 // Application lifetime
 // ============================================================
-EditorApplication::EditorApplication(EditorModule module)
-    : m_module(module),
-      m_engine(make_engine_desc(m_module)),
+namespace
+{
+
+class EmptySceneTemplate final : public SceneTemplate
+{
+  public:
+    void instantiate(SceneTemplateContext) override {}
+};
+
+SceneTemplateRegistry make_scene_templates(std::span<const EditorModule> modules)
+{
+    SceneTemplateRegistry templates;
+    for (const auto& module : modules)
+    {
+        if (module.register_scene_templates)
+            module.register_scene_templates(templates);
+    }
+
+    templates.register_template<EmptySceneTemplate>(
+        {.key = "empty", .name = "Empty Scene", .description = "Start with an empty scene"});
+    return templates;
+}
+
+bool draw_project_settings(std::optional<omega::ProjectRuntimeConfig>& draft, std::span<const EditorModule> catalog)
+{
+    bool save = false;
+    if (!ImGui::BeginPopupModal("Project Settings", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        return false;
+
+    for (const auto& module : catalog)
+    {
+        const std::string id(module.runtime.id);
+        const auto enabled = std::find(draft->modules.begin(), draft->modules.end(), id);
+        bool checked = enabled != draft->modules.end();
+        if (ImGui::Checkbox(id.c_str(), &checked))
+        {
+            if (checked)
+                draft->modules.push_back(id);
+            else
+            {
+                draft->modules.erase(enabled);
+                if (draft->default_pipeline &&
+                    std::ranges::find(module.pipelines, *draft->default_pipeline) != module.pipelines.end())
+                    draft->default_pipeline.reset();
+            }
+        }
+    }
+
+    if (ImGui::BeginCombo("Default game pipeline", draft->default_pipeline ? draft->default_pipeline->c_str() : "None"))
+    {
+        if (ImGui::Selectable("None", !draft->default_pipeline))
+            draft->default_pipeline.reset();
+
+        for (const auto& module : catalog)
+        {
+            if (std::ranges::find(draft->modules, module.runtime.id) == draft->modules.end())
+                continue;
+            for (const auto pipeline : module.pipelines)
+            {
+                const std::string id(pipeline);
+                if (ImGui::Selectable(id.c_str(), draft->default_pipeline == id))
+                    draft->default_pipeline = id;
+            }
+        }
+        ImGui::EndCombo();
+    }
+
+    ImGui::TextWrapped("Scenes and assets still require the modules that define their types.");
+    if (ImGui::Button("Save and Reopen"))
+    {
+        save = true;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel"))
+    {
+        draft.reset();
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+    return save;
+}
+
+} // namespace
+
+EditorApplication::EditorApplication(std::span<const EditorModule> catalog, omega::ProjectRuntimeConfig defaults)
+    : m_catalog(catalog),
+      m_default_runtime(std::move(defaults)),
+      m_engine(make_engine_desc()),
       m_scene(m_engine.entities(), m_engine.components(), m_engine.hierarchy(), m_engine.component_serializers()),
       m_splash(m_engine.graphics(), m_imgui_layer),
       m_asset_directory(OMEGA_ASSET_DIR)
 {
-    omega::importing::register_asset_file_importers(m_importer, m_engine.graphics().assets());
-    if (m_module.register_project_tools)
-        m_module.register_project_tools(m_engine, m_scene_templates, m_importer);
+    m_scene_templates = make_scene_templates(resolve_project_modules(m_default_runtime, m_catalog));
+}
 
-    class EmptySceneTemplate final : public SceneTemplate
+void EditorApplication::open_project(omega::ProjectSystem& projects, const std::filesystem::path& manifest)
+{
+    const auto& project = projects.open(manifest);
+    try
     {
-      public:
-        void instantiate(SceneTemplateContext) override {}
-    };
-    m_scene_templates.register_template<EmptySceneTemplate>(
-        {.key = "empty", .name = "Empty Scene", .description = "Start with an empty scene"});
+        const auto modules = resolve_project_modules(project.desc().runtime.value_or(m_default_runtime), m_catalog);
+        const auto templates = make_scene_templates(modules);
+        initial_scene_template(project.desc(), templates);
+    }
+    catch (...)
+    {
+        projects.close();
+        throw;
+    }
+}
+
+void EditorApplication::activate_project_modules()
+{
+    const auto config = m_engine.projects().active_project()->desc().runtime.value_or(m_default_runtime);
+    m_modules = resolve_project_modules(config, m_catalog);
+    m_active_scene_templates = make_scene_templates(m_modules);
+
+    std::vector<omega::RuntimeModule> runtime;
+    runtime.reserve(m_modules.size());
+    for (const auto& module : m_modules)
+        runtime.push_back(module.runtime);
 
     auto& graphics = m_engine.graphics();
+    omega::register_runtime_modules(runtime, m_engine.component_serializers(), m_engine.asset_serializers(), graphics);
+    if (config.default_pipeline)
+    {
+        const auto& pipelines = graphics.scene_pipelines().entries();
+        const auto entry = std::find_if(pipelines.begin(), pipelines.end(),
+                                        [&](const auto& pipeline) { return pipeline.id == *config.default_pipeline; });
+        if (entry == pipelines.end())
+            throw std::logic_error("Selected modules did not register the default pipeline: " +
+                                   *config.default_pipeline);
+    }
+
+    omega::importing::register_asset_file_importers(m_importer, graphics.assets());
+    for (const auto& module : m_modules)
+    {
+        if (module.register_importers)
+            module.register_importers(m_engine, m_importer);
+    }
+
     const bool wireframe = ogfx::has_flag(graphics.device().enabled_features(), ogfx::DeviceFeature::NonSolidFill);
     register_viewport_pipelines(graphics.scene_pipelines(), wireframe);
 }
 
 EditorApplication::~EditorApplication() = default;
 
-omega::EngineDesc EditorApplication::make_engine_desc(const EditorModule& module)
+omega::EngineDesc EditorApplication::make_engine_desc()
 {
     omega::EngineDesc desc;
 
@@ -87,8 +211,6 @@ omega::EngineDesc EditorApplication::make_engine_desc(const EditorModule& module
                    .centered = true};
 
     desc.max_frames_in_flight = 2;
-    if (module.runtime.register_types)
-        desc.runtime_modules = {module.runtime};
 
     return desc;
 }
@@ -101,7 +223,7 @@ std::optional<EditorSessionRequest> EditorApplication::run(const std::optional<E
     {
         try
         {
-            open_editor_project(m_engine.projects(), *manifest, m_scene_templates);
+            open_project(m_engine.projects(), *manifest);
         }
         catch (const std::exception& error)
         {
@@ -144,8 +266,9 @@ std::optional<EditorSessionRequest> EditorApplication::run(const std::optional<E
                                   .custom_title_bar = false});
     }
 
+    activate_project_modules();
     if (const auto* registration =
-            initial_scene_template(m_engine.projects().active_project()->desc(), m_scene_templates))
+            initial_scene_template(m_engine.projects().active_project()->desc(), m_active_scene_templates))
         m_scene_template = registration->create();
 
     initialize_splash();
@@ -353,7 +476,7 @@ bool EditorApplication::apply_launcher_request(ProjectLauncher& launcher, const 
             return false;
 
         case ProjectLauncherAction::OpenProject:
-            open_editor_project(projects, request.path, m_scene_templates);
+            open_project(projects, request.path);
             return true;
 
         case ProjectLauncherAction::CreateProject:
@@ -367,6 +490,7 @@ bool EditorApplication::apply_launcher_request(ProjectLauncher& launcher, const 
                 .name = request.name,
                 .location = request.path,
                 .initial_scene_template = scene_template->desc.key,
+                .runtime = m_default_runtime,
             });
             try
             {
@@ -706,7 +830,7 @@ void EditorApplication::set_startup_scene(const std::filesystem::path& relative)
 // ============================================================
 void EditorApplication::initialize_editor()
 {
-    m_editor = std::make_unique<Editor>(m_engine, m_importer, m_module);
+    m_editor = std::make_unique<Editor>(m_engine, m_importer, m_modules);
 
     m_editor->initialize();
     m_scene.exclude(m_editor->editor_camera());
@@ -741,7 +865,7 @@ void EditorApplication::install_editor_pipeline(std::string id)
                             .platform = m_engine.platform(),
                             .highlight_draw_list = m_editor->highlight_draw_list(),
                             .highlight_settings = m_editor->highlight_settings(),
-                            .register_debug_visualizations = m_module.register_debug_visualizations};
+                            .modules = m_modules};
 
     if (renderer.has_active_pipeline())
     {
@@ -856,6 +980,10 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
     std::optional<ProjectLauncher> switcher;
     std::optional<ProjectMenuRequest> menu_request;
     bool opening_switcher = false;
+    bool opening_project_settings = false;
+    std::optional<omega::ProjectRuntimeConfig> settings_draft;
+    std::optional<omega::ProjectRuntimeConfig> settings_request;
+    std::optional<EditorSessionRequest> restart;
 
     struct NewScene
     {
@@ -867,7 +995,7 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
     struct Exit
     {
     };
-    using Navigation = std::variant<NewScene, OpenScene, ProjectMenuRequest, Exit>;
+    using Navigation = std::variant<NewScene, OpenScene, ProjectMenuRequest, Exit, omega::ProjectRuntimeConfig>;
 
     SceneDialog scene_dialog;
     std::optional<Navigation> pending;
@@ -905,14 +1033,24 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
                 }
                 else if constexpr (std::is_same_v<T, Exit>)
                     exiting = true;
+                else if constexpr (std::is_same_v<T, omega::ProjectRuntimeConfig>)
+                {
+                    auto& projects = m_engine.projects();
+                    const auto modules = resolve_project_modules(action, m_catalog);
+                    const auto templates = make_scene_templates(modules);
+                    initial_scene_template(projects.active_project()->desc(), templates);
+                    projects.save_runtime_configuration(std::move(action));
+                    restart = EditorSessionRequest{projects.active_project()->manifest_path()};
+                }
             },
             std::move(navigation));
     };
 
     const auto navigate = [&](Navigation navigation)
     {
-        const bool leaving_project =
-            std::holds_alternative<ProjectMenuRequest>(navigation) || std::holds_alternative<Exit>(navigation);
+        const bool leaving_project = std::holds_alternative<ProjectMenuRequest>(navigation) ||
+                                     std::holds_alternative<Exit>(navigation) ||
+                                     std::holds_alternative<omega::ProjectRuntimeConfig>(navigation);
         pending_scene_dirty = true;
         pending_assets_dirty = leaving_project;
         try
@@ -967,7 +1105,7 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
         if (m_engine.should_close())
         {
             m_engine.platform().window().cancel_close();
-            if (!scene_dialog.active() && !switcher)
+            if (!scene_dialog.active() && !switcher && !settings_draft)
             {
                 close_requested = true;
                 auto& window = m_engine.platform().window();
@@ -994,7 +1132,7 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
         if (m_engine.should_close())
         {
             m_engine.platform().window().cancel_close();
-            if (!scene_dialog.active() && !switcher)
+            if (!scene_dialog.active() && !switcher && !settings_draft)
                 close_requested = true;
         }
 
@@ -1002,7 +1140,7 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
         try
         {
             finish_scene_open();
-            if (close_requested && !scene_dialog.active() && !switcher)
+            if (close_requested && !scene_dialog.active() && !switcher && !settings_draft)
                 navigate(Exit{});
             else if (dialog_result)
             {
@@ -1052,9 +1190,16 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
                     break;
                 }
             }
-            else if (!scene_dialog.active() && !switcher && !close_requested)
+            else if (!scene_dialog.active() && !switcher && !settings_draft && !close_requested)
             {
-                if (project_request)
+                if (settings_request)
+                    navigate(std::move(*std::exchange(settings_request, std::nullopt)));
+                else if (project_request && project_request->action == ProjectMenuAction::Settings)
+                {
+                    settings_draft = m_engine.projects().active_project()->desc().runtime.value_or(m_default_runtime);
+                    opening_project_settings = true;
+                }
+                else if (project_request)
                     navigate(std::move(*project_request));
                 else if (scene_request)
                 {
@@ -1112,8 +1257,8 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
             ImGuizmo::BeginFrame();
 
             const auto scene_name = m_scene.path() ? omega::path_to_utf8(m_scene.path()->stem()) : "Untitled";
-            const bool input_blocked =
-                switcher.has_value() || scene_dialog.active() || transition.has_value() || exiting;
+            const bool input_blocked = switcher.has_value() || settings_draft.has_value() || scene_dialog.active() ||
+                                       transition.has_value() || exiting || restart.has_value();
             if (!input_blocked)
                 m_scene.refresh_dirty_state(
                     omega::make_component_serialization_context(m_engine.project_assets().registry()));
@@ -1143,6 +1288,14 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
             }
 
             opening_switcher = false;
+
+            if (opening_project_settings)
+            {
+                ImGui::OpenPopup("Project Settings");
+                opening_project_settings = false;
+            }
+            if (settings_draft && draw_project_settings(settings_draft, m_catalog))
+                settings_request = std::exchange(settings_draft, std::nullopt);
 
             const auto& camera = m_editor->camera_viewport().camera();
             m_pipeline->update({camera.entity, camera.type, delta_time});
@@ -1193,6 +1346,8 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
             }
         }
 
+        if (restart)
+            return restart;
         if (exiting)
             break;
 

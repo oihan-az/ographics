@@ -37,6 +37,7 @@ set(OMEGA_EDITOR_PROJECT_STATE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/settings/editor_settings_serializer.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/settings/editor_storage_paths.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/project/recent_projects.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/project/project_modules.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/startup/project_startup.cpp"
 )
 

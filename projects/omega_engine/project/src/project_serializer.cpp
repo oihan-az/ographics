@@ -12,6 +12,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
+#include <string_view>
+#include <utility>
+#include <unordered_set>
 
 namespace omega
 {
@@ -21,6 +24,12 @@ namespace
 
 constexpr uint32_t format_version = 1;
 constexpr size_t max_manifest_size = 1024 * 1024;
+
+bool is_runtime_id(std::string_view id)
+{
+    constexpr std::string_view allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-";
+    return !id.empty() && id.size() <= 128 && id.find_first_not_of(allowed) == std::string_view::npos;
+}
 
 void validate_desc(const ProjectDesc& desc)
 {
@@ -33,6 +42,20 @@ void validate_desc(const ProjectDesc& desc)
     if (desc.initial_scene_template &&
         (desc.initial_scene_template->empty() || desc.initial_scene_template->size() > 128))
         throw std::invalid_argument("Invalid initial scene template identifier");
+
+    if (desc.runtime)
+    {
+        std::unordered_set<std::string_view> ids;
+        for (const auto& id : desc.runtime->modules)
+        {
+            if (!is_runtime_id(id) || !ids.insert(id).second)
+                throw std::invalid_argument("Invalid or duplicate project runtime module ID: " + id);
+        }
+
+        if (desc.runtime->default_pipeline &&
+            (!is_runtime_id(*desc.runtime->default_pipeline) || desc.runtime->modules.empty()))
+            throw std::invalid_argument("Invalid project default pipeline");
+    }
 }
 
 } // namespace
@@ -69,6 +92,17 @@ ProjectDesc ProjectSerializer::load(const std::filesystem::path& manifest_path)
         if (document.contains("initial_scene_template") && !document.at("initial_scene_template").is_null())
             desc.initial_scene_template = document.at("initial_scene_template").get<std::string>();
 
+        if (const auto runtime = document.find("runtime"); runtime != document.end())
+        {
+            ProjectRuntimeConfig config;
+            config.modules = runtime->at("modules").get<std::vector<std::string>>();
+            const auto& pipeline = runtime->at("default_pipeline");
+            if (!pipeline.is_null())
+                config.default_pipeline = pipeline.get<std::string>();
+
+            desc.runtime = std::move(config);
+        }
+
         validate_desc(desc);
 
         return desc;
@@ -94,6 +128,15 @@ void ProjectSerializer::save(const std::filesystem::path& manifest_path, const P
 
     if (desc.initial_scene_template)
         document["initial_scene_template"] = *desc.initial_scene_template;
+
+    if (desc.runtime)
+    {
+        nlohmann::json runtime = {{"modules", desc.runtime->modules}, {"default_pipeline", nullptr}};
+        if (desc.runtime->default_pipeline)
+            runtime["default_pipeline"] = *desc.runtime->default_pipeline;
+
+        document["runtime"] = std::move(runtime);
+    }
 
     const std::string contents = document.dump(4) + '\n';
     if (contents.size() > max_manifest_size)

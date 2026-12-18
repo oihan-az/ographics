@@ -28,9 +28,12 @@ void EditorPipeline::setup(EditorPipelineDesc& desc)
     if (!output.color.image.is_valid() || !output.color.view.is_valid())
         throw std::logic_error("Scene pipeline did not produce a valid color output");
 
-    if (desc.register_debug_visualizations)
+    for (const auto& module : desc.modules)
     {
-        desc.register_debug_visualizations(
+        if (!module.register_debug_visualizations)
+            continue;
+
+        module.register_debug_visualizations(
             *this, m_debug_visualizations, m_scene_pipeline->debug_resources(), output, desc.scene,
             [this, &cameras = desc.scene.cameras]()
             { return omega::make_render_view(m_camera, m_camera_type, cameras); },

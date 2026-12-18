@@ -11,6 +11,7 @@ enum class ProjectMenuAction
     NewProject,
     OpenProject,
     OpenRecentProject,
+    Settings,
     ReturnToLauncher
 };
 

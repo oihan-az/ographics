@@ -228,6 +228,30 @@ void test_scene_paths_and_failed_save()
     require(!std::filesystem::exists(projects.active_project()->cache_directory()), "Open unexpectedly modified disk");
 }
 
+void test_runtime_configuration()
+{
+    omega::TemporaryDirectory directory;
+    omega::ProjectSystem projects;
+    const omega::ProjectRuntimeConfig pbr{{"omega.pbr"}, "pbr"};
+    const auto path =
+        projects.create({.name = "Runtime", .location = directory.path(), .runtime = pbr}).manifest_path();
+    projects.close();
+    require(projects.open(path).desc().runtime == pbr, "Runtime settings did not roundtrip");
+
+    const auto old_manifest = read_file(path);
+    require_failure([&] { projects.save_runtime_configuration({{"omega.pbr", "omega.pbr"}, "pbr"}); },
+                    "Duplicate module ID was accepted");
+    require_failure([&] { projects.save_runtime_configuration({{}, "pbr"}); },
+                    "Pipeline was accepted for an empty module list");
+    require(projects.active_project()->desc().runtime == pbr && read_file(path) == old_manifest,
+            "Failed settings save changed the project");
+
+    const omega::ProjectRuntimeConfig empty;
+    projects.save_runtime_configuration(empty);
+    projects.close();
+    require(projects.open(path).desc().runtime == empty, "Explicit empty runtime settings were lost");
+}
+
 void test_invalid_manifests()
 {
     omega::TemporaryDirectory directory;
@@ -269,6 +293,7 @@ int main()
         test_invalid_creation();
         test_scene_paths_and_failed_save();
         test_invalid_manifests();
+        test_runtime_configuration();
 
         std::cout << "All project system tests passed\n";
         return 0;

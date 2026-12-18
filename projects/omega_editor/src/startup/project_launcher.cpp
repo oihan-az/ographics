@@ -127,6 +127,8 @@ bool ProjectLauncher::render_editor_dialog(const ProjectMenuRequest& menu, bool 
     const char* title = nullptr;
     switch (menu.action)
     {
+    case ProjectMenuAction::Settings:
+        return false;
     case ProjectMenuAction::NewProject:
         title = "New Project";
         break;
@@ -149,6 +151,8 @@ bool ProjectLauncher::render_editor_dialog(const ProjectMenuRequest& menu, bool 
 
     switch (menu.action)
     {
+    case ProjectMenuAction::Settings:
+        break;
     case ProjectMenuAction::NewProject:
         render_create_dialog(native_dialogs, true);
         break;

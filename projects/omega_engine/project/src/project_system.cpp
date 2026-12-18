@@ -32,7 +32,8 @@ const Project& ProjectSystem::create(const ProjectCreateDesc& desc)
     Project project(root / file_name, {.id = generate_uuid(),
                                        .name = desc.name,
                                        .startup_scene = {},
-                                       .initial_scene_template = desc.initial_scene_template});
+                                       .initial_scene_template = desc.initial_scene_template,
+                                       .runtime = desc.runtime});
 
     const std::array directories{
         project.assets_directory(), project.assets_directory() / "Processed",
@@ -87,6 +88,15 @@ void ProjectSystem::save() const
 {
     const auto& project = require_active();
     ProjectSerializer::save(project.manifest_path(), project.desc());
+}
+
+void ProjectSystem::save_runtime_configuration(ProjectRuntimeConfig config)
+{
+    auto& project = require_active();
+    auto desc = project.desc();
+    desc.runtime = std::move(config);
+    ProjectSerializer::save(project.manifest_path(), desc);
+    project.m_desc = std::move(desc);
 }
 
 void ProjectSystem::close() noexcept

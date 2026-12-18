@@ -88,7 +88,7 @@ class TextureThumbnailCache;
 class Editor
 {
   public:
-    Editor(omega::Engine& engine, omega::importing::AssetFileImporter& importer, const EditorModule& module);
+    Editor(omega::Engine& engine, omega::importing::AssetFileImporter& importer, std::span<const EditorModule> modules);
     ~Editor();
 
     void initialize();
@@ -119,7 +119,8 @@ class Editor
 
   private:
     omega::Engine& m_engine;
-    EditorModule m_module;
+    std::span<const EditorModule> m_modules;
+    const EditorModule* m_preview_module = nullptr;
     AssetAuthoringRegistry m_asset_authoring{m_engine.project_assets(), m_engine.asset_serializers()};
 
     EditorPipeline* m_pipeline = nullptr;

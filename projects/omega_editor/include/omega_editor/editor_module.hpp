@@ -7,6 +7,7 @@
 #include <omega_graphics/render_view_pose.hpp>
 
 #include <functional>
+#include <span>
 
 namespace omega
 {
@@ -56,8 +57,9 @@ using DebugVisualizationRegistration = void (*)(orenderer::RenderPipeline&, Debu
 struct EditorModule
 {
     omega::RuntimeModule runtime{};
-    void (*register_project_tools)(omega::Engine&, SceneTemplateRegistry&,
-                                   omega::importing::AssetFileImporter&) = nullptr;
+    std::span<const std::string_view> pipelines;
+    void (*register_scene_templates)(SceneTemplateRegistry&) = nullptr;
+    void (*register_importers)(omega::Engine&, omega::importing::AssetFileImporter&) = nullptr;
     void (*register_tools)(omega::Engine&, const EditorRegistrationContext&) = nullptr;
     PreviewPipeline& (*create_preview_pipeline)(orenderer::Renderer&, omega::GraphicsSystem&) = nullptr;
     void (*register_previews)(RenderedThumbnailCache&, omega::Engine&) = nullptr;

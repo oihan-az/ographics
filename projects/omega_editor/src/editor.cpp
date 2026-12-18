@@ -39,9 +39,10 @@
 namespace omega_editor
 {
 
-Editor::Editor(omega::Engine& engine, omega::importing::AssetFileImporter& importer, const EditorModule& module)
+Editor::Editor(omega::Engine& engine, omega::importing::AssetFileImporter& importer,
+               std::span<const EditorModule> modules)
     : m_engine(engine),
-      m_module(module),
+      m_modules(modules),
       m_asset_importer(importer),
       m_preview_renderer(engine.graphics().physical_device(), engine.graphics().device(),
                          engine.graphics().resource_allocator()),
@@ -85,10 +86,13 @@ void Editor::initialize()
     m_assets_panel.add_content(m_prefab_assets_content);
 
     register_asset_authoring(m_asset_authoring, m_engine.prefabs());
-    if (m_module.register_tools)
+    for (const auto& module : m_modules)
     {
-        m_module.register_tools(m_engine, {m_component_editors, m_component_highlights, m_material_editors,
-                                           m_render_feature_editors, m_asset_authoring});
+        if (module.register_tools)
+            module.register_tools(m_engine, {m_component_editors, m_component_highlights, m_material_editors,
+                                             m_render_feature_editors, m_asset_authoring});
+        if (!m_preview_module && module.create_preview_pipeline)
+            m_preview_module = &module;
     }
     m_mesh_assets_content.set_authoring(m_asset_authoring);
     m_texture_assets_content.set_authoring(m_asset_authoring);
@@ -145,7 +149,7 @@ void Editor::initialize()
                                                .mesh_thumbnail = mesh_thumbnail,
                                                .select_mesh = select_mesh}});
 
-    if (m_module.create_preview_pipeline)
+    if (m_preview_module)
         initialize_preview_renderer();
 }
 
@@ -167,7 +171,7 @@ void Editor::initialize_preview_renderer()
         frame.command_buffer = std::make_unique<ogfx::CommandBuffer>(*frame.command_pool);
     }
 
-    m_preview_pipeline = &m_module.create_preview_pipeline(m_preview_renderer, graphics);
+    m_preview_pipeline = &m_preview_module->create_preview_pipeline(m_preview_renderer, graphics);
 }
 
 void Editor::begin_preview_frame()
@@ -534,8 +538,8 @@ void Editor::set_imgui_layer(ImGuiLayer& imgui)
     m_texture_thumbnails = std::make_unique<TextureThumbnailCache>(graphics, imgui);
     m_rendered_thumbnails = std::make_unique<RenderedThumbnailCache>(graphics, imgui);
 
-    if (m_preview_pipeline && m_module.register_previews)
-        m_module.register_previews(*m_rendered_thumbnails, m_engine);
+    if (m_preview_pipeline && m_preview_module->register_previews)
+        m_preview_module->register_previews(*m_rendered_thumbnails, m_engine);
 
     m_texture_assets_content.set_thumbnail_cache(*m_texture_thumbnails);
     m_material_assets_content.set_texture_thumbnail_cache(*m_texture_thumbnails);
