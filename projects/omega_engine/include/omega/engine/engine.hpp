@@ -14,6 +14,7 @@
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/project/project_system.hpp>
 #include <omega/project/assets/project_asset_system.hpp>
+#include <omega/prefab/prefab_system.hpp>
 #include <omega/component_serializer/component_serialization_registry.hpp>
 
 #include <cstdint>
@@ -56,6 +57,7 @@ class Engine
     ProjectSystem& projects();
     AssetSerializationRegistry& asset_serializers();
     ProjectAssetSystem& project_assets();
+    PrefabSystem& prefabs();
     PerformanceSystem& performance();
 
   private:
@@ -71,6 +73,7 @@ class Engine
     ProjectSystem m_projects;
     GraphicsSystem m_graphics;
     AssetSerializationRegistry m_asset_serializers;
+    PrefabSystem m_prefabs;
     ProjectAssetSystem m_project_assets;
 };
 

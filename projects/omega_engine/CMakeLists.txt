@@ -48,6 +48,8 @@ target_sources(
 
         src/scene/scene.cpp
         src/scene/scene_serializer.cpp
+        src/entity_hierarchy/entity_hierarchy_serializer.cpp
+        src/prefab/prefab_system.cpp
 
         src/project/assets/project_asset_registry.cpp
         src/project/assets/project_asset_system.cpp
@@ -58,6 +60,7 @@ target_sources(
         src/asset_serializer/serializers/opaque_material_asset_persistence.cpp
         src/asset_serializer/serializers/pbr_opaque_material_asset_persistence.cpp
         src/asset_serializer/serializers/model_asset_persistence.cpp
+        src/asset_serializer/serializers/prefab_asset_persistence.cpp
         src/asset_serializer/register_asset_serializers.cpp
         src/asset_serializer/serializers/model_serializer.cpp
         src/asset_serializer/serializers/opaque_material_serializer.cpp

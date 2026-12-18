@@ -27,7 +27,7 @@ class SceneSerializer
                              const ComponentSerializationContext& context = {});
 
     // Queue creation through the normal ECS APIs; the caller advances the engine normally
-    // Existing entities are not modified, and all component payloads are decoded before creation
+    // Existing entities are not modified; all component payloads are decoded before component requests
     static Scene instantiate(const SceneDesc& scene, EntitySystem& entities, ComponentSystem& components,
                              HierarchySystem& hierarchy, const ComponentSerializationRegistry& registry,
                              const ComponentSerializationContext& context = {});

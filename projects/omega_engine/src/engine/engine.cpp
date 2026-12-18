@@ -13,10 +13,12 @@ Engine::Engine(const EngineDesc& desc)
       m_cameras(m_events, m_components, m_hierarchy, m_entities, m_transforms),
       m_platform(desc.window),
       m_graphics(desc.application_name, desc.max_frames_in_flight, m_platform, m_events, m_components, m_performance),
+      m_prefabs(m_entities, m_components, m_hierarchy, m_component_serializers, m_asset_serializers),
       m_project_assets(m_asset_serializers)
 {
     register_component_serializers(m_component_serializers);
     register_graphics_asset_serializers(m_asset_serializers, m_graphics.assets());
+    register_prefab_asset_serializer(m_asset_serializers, m_prefabs);
 }
 
 void Engine::initialize()
@@ -67,6 +69,8 @@ void Engine::update()
         ScopedCpuTimer timer(m_performance, "Graphics");
         m_graphics.update();
     }
+
+    m_prefabs.update();
 }
 
 void Engine::render()
@@ -184,6 +188,11 @@ AssetSerializationRegistry& Engine::asset_serializers()
 ProjectAssetSystem& Engine::project_assets()
 {
     return m_project_assets;
+}
+
+PrefabSystem& Engine::prefabs()
+{
+    return m_prefabs;
 }
 
 PerformanceSystem& Engine::performance()

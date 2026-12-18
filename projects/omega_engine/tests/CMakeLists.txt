@@ -35,3 +35,9 @@ target_link_libraries(omega_model_registry_tests PRIVATE omega_engine::omega_eng
 target_compile_features(omega_model_registry_tests PRIVATE cxx_std_20)
 
 add_test(NAME omega_model_registry_tests COMMAND omega_model_registry_tests)
+
+add_executable(omega_prefab_tests prefab_tests.cpp)
+target_link_libraries(omega_prefab_tests PRIVATE omega_engine::omega_engine)
+target_compile_features(omega_prefab_tests PRIVATE cxx_std_20)
+
+add_test(NAME omega_prefab_tests COMMAND omega_prefab_tests)

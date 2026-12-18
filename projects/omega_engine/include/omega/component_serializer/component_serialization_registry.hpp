@@ -31,7 +31,7 @@ class ComponentSerializationRegistry
                             std::function<T(const nlohmann::json&, const ComponentSerializationContext&)> deserialize);
 
   private:
-    friend class SceneSerializer;
+    friend class EntityHierarchySerializer;
 
     using ApplyComponent = std::function<bool(ComponentSystem&, Entity)>;
 
