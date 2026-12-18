@@ -2,7 +2,7 @@
 #define OMEGA_IMPORTING_PREFAB_IMPORT_BUILDER_HPP
 
 #include <omega_serialization/component/component_serialization_registry.hpp>
-#include <omega/prefab/prefab_asset.hpp>
+#include <omega_scene/prefab/prefab_asset.hpp>
 
 #include <unordered_map>
 

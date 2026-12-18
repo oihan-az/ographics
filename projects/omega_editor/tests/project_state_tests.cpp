@@ -4,7 +4,7 @@
 #include <omega/lighting/directional_light.hpp>
 #include <omega/atmosphere/atmosphere.hpp>
 #include <omega/shadows/directional_shadow.hpp>
-#include <omega/transform/transform.hpp>
+#include <omega_scene/transform/transform.hpp>
 
 #include <omega/core/filesystem/temporary_directory.hpp>
 #include <oplatform/user_directories.hpp>

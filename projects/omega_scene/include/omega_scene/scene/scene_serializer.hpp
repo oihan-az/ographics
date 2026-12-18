@@ -1,9 +1,9 @@
 #ifndef OMEGA_SCENE_SERIALIZER_HPP
 #define OMEGA_SCENE_SERIALIZER_HPP
 
-#include <omega/scene/scene.hpp>
+#include <omega_scene/scene/scene.hpp>
 #include <omega_serialization/component/component_serialization_context.hpp>
-#include <omega/scene/scene_desc.hpp>
+#include <omega_scene/scene/scene_desc.hpp>
 
 #include <filesystem>
 

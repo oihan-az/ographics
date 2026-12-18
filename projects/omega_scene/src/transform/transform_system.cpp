@@ -1,6 +1,6 @@
-#include <omega/transform/matrix_transform.hpp>
-#include <omega/transform/transform_event.hpp>
-#include <omega/transform/transform_system.hpp>
+#include <omega_scene/transform/matrix_transform.hpp>
+#include <omega_scene/transform/transform_event.hpp>
+#include <omega_scene/transform/transform_system.hpp>
 
 #include <omega_ecs/component/component_event.hpp>
 #include <omega_ecs/component/component_system.hpp>

@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_PREFAB_DRAG_DROP_HPP
 #define OMEGA_EDITOR_PREFAB_DRAG_DROP_HPP
 
-#include <omega/prefab/prefab_system.hpp>
+#include <omega_scene/prefab/prefab_system.hpp>
 
 #include <imgui.h>
 

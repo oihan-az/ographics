@@ -5,7 +5,7 @@
 #include <omega_editor/widgets/prefab_drag_drop.hpp>
 #include <omega_editor/widgets/asset_toolbar.hpp>
 
-#include <omega/prefab/prefab_system.hpp>
+#include <omega_scene/prefab/prefab_system.hpp>
 
 #include <imgui.h>
 

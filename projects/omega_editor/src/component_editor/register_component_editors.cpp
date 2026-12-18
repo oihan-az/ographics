@@ -25,7 +25,7 @@
 #include <omega/shadows/point_shadow.hpp>
 #include <omega/shadows/shadow_caster.hpp>
 #include <omega/shadows/spot_shadow.hpp>
-#include <omega/transform/transform.hpp>
+#include <omega_scene/transform/transform.hpp>
 #include <omega/renderable/pbr_opaque_renderable.hpp>
 
 namespace omega_editor

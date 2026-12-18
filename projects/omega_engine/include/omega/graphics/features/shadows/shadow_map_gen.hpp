@@ -26,7 +26,7 @@
 
 #include <omega/camera/camera_system.hpp>
 #include <omega/camera/camera_type.hpp>
-#include <omega/transform/transform.hpp>
+#include <omega_scene/transform/transform.hpp>
 
 #include <omega/graphics/assets/graphics_asset_system.hpp>
 #include <omega/graphics/assets/assets/material/material_binding_cache.hpp>

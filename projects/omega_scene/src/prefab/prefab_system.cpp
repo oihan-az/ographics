@@ -1,4 +1,4 @@
-#include <omega/prefab/prefab_system.hpp>
+#include <omega_scene/prefab/prefab_system.hpp>
 #include <omega_ecs/entity/entity_system.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
 #include <omega/core/uuid.hpp>

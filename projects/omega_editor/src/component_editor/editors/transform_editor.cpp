@@ -3,7 +3,7 @@
 
 #include <omega/core/math/angle.hpp>
 #include <omega/core/math/quaternion.hpp>
-#include <omega/transform/transform.hpp>
+#include <omega_scene/transform/transform.hpp>
 
 #include <imgui.h>
 

@@ -12,8 +12,8 @@
 #include <omega/core/math/vector4.hpp>
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/loader/loader.hpp>
-#include <omega/transform/transform.hpp>
-#include <omega/transform/transform_system.hpp>
+#include <omega_scene/transform/transform.hpp>
+#include <omega_scene/transform/transform_system.hpp>
 #include <omega/lighting/directional_light.hpp>
 #include <omega/graphics/resources/gpu_light_data.hpp>
 #include <omega/atmosphere/atmosphere.hpp>

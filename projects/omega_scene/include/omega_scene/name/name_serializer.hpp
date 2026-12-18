@@ -1,15 +1,12 @@
 #ifndef OMEGA_NAME_SERIALIZER_HPP
 #define OMEGA_NAME_SERIALIZER_HPP
 
-#include <nlohmann/json.hpp>
-
 namespace omega
 {
 
-struct Name;
+class ComponentSerializationRegistry;
 
-nlohmann::json serialize_name(const Name& value);
-Name deserialize_name(const nlohmann::json& data);
+void register_name_serializer(ComponentSerializationRegistry& registry);
 
 } // namespace omega
 

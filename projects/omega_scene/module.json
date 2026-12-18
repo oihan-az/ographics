@@ -1,0 +1,13 @@
+{
+  "name": "omega_scene",
+  "version": "0.1.0",
+  "internal": {
+    "omega_engine_core": "0.1.0",
+    "omega_ecs": "0.1.0",
+    "omega_assets": "0.1.0",
+    "omega_serialization": "0.1.0"
+  },
+  "external": [],
+  "example_internal": {},
+  "example_external": []
+}

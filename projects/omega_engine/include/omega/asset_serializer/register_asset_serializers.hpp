@@ -6,10 +6,8 @@ namespace omega
 
 class AssetSerializationRegistry;
 class GraphicsAssetSystem;
-class PrefabSystem;
 
 void register_graphics_asset_serializers(AssetSerializationRegistry& registry, GraphicsAssetSystem& assets);
-void register_prefab_asset_serializer(AssetSerializationRegistry& registry, PrefabSystem& prefabs);
 
 } // namespace omega
 

@@ -1,6 +1,7 @@
 #include <omega/engine/engine.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
 #include <omega/asset_serializer/register_asset_serializers.hpp>
+#include <omega_scene/prefab/prefab_asset_persistence.hpp>
 
 namespace omega
 {

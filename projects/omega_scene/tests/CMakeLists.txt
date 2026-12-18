@@ -1,0 +1,7 @@
+add_executable(omega_transform_hierarchy_tests transform_hierarchy_tests.cpp)
+target_link_libraries(omega_transform_hierarchy_tests PRIVATE omega_scene::omega_scene)
+add_test(NAME omega_transform_hierarchy_tests COMMAND omega_transform_hierarchy_tests)
+
+add_executable(omega_scene_headless_tests scene_headless_tests.cpp)
+target_link_libraries(omega_scene_headless_tests PRIVATE omega_scene::omega_scene)
+add_test(NAME omega_scene_headless_tests COMMAND omega_scene_headless_tests)

@@ -1,4 +1,4 @@
-#include <omega/scene/scene_serializer.hpp>
+#include <omega_scene/scene/scene_serializer.hpp>
 #include <omega_serialization/entity_hierarchy/entity_hierarchy_serializer.hpp>
 #include <omega_serialization/json/json_value.hpp>
 

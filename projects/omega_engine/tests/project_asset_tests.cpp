@@ -10,7 +10,7 @@
 #include <omega/core/uuid.hpp>
 #include <omega/graphics/assets/loading/processed_asset_store.hpp>
 #include <omega/renderable/pbr_opaque_renderable.hpp>
-#include <omega/scene/scene_serializer.hpp>
+#include <omega_scene/scene/scene_serializer.hpp>
 #include <omega/shadows/shadow_caster.hpp>
 
 #include <array>

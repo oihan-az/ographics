@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_PREFAB_ASSETS_PANEL_HPP
 #define OMEGA_EDITOR_PREFAB_ASSETS_PANEL_HPP
 
-#include <omega/prefab/prefab_handle.hpp>
+#include <omega_scene/prefab/prefab_handle.hpp>
 
 #include <utility>
 #include <omega_editor/panels/asset_import_panel.hpp>

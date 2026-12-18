@@ -1,7 +1,7 @@
 #ifndef OMEGA_IMPORTING_MODEL_NODE_HPP
 #define OMEGA_IMPORTING_MODEL_NODE_HPP
 
-#include <omega/transform/transform.hpp>
+#include <omega_scene/transform/transform.hpp>
 
 #include <cstdint>
 #include <string>

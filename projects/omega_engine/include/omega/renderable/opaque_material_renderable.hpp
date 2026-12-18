@@ -5,7 +5,7 @@
 #include <omega/renderable/material_renderable.hpp>
 #include <omega/renderable/opaque_renderable.hpp>
 #include <omega/graphics/assets/graphics_asset_system.hpp>
-#include <omega/transform/transform.hpp>
+#include <omega_scene/transform/transform.hpp>
 
 namespace omega
 {

@@ -7,7 +7,7 @@
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/ui/fonts.hpp>
 
-#include <omega/name/entity_name.hpp>
+#include <omega_scene/name/entity_name.hpp>
 
 #include <omega/engine/engine.hpp>
 

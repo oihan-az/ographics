@@ -40,17 +40,12 @@ target_sources(
     omega_engine
     PRIVATE
         src/engine/engine.cpp
-        src/name/entity_name.cpp
 
         src/project/project.cpp
         src/project/project_serializer.cpp
         src/project/project_system.cpp
         src/project/project_validation.cpp
 
-        src/scene/scene.cpp
-        src/scene/scene_serializer.cpp
-
-        src/prefab/prefab_system.cpp
 
         src/project/assets/project_asset_system.cpp
 
@@ -59,7 +54,6 @@ target_sources(
         src/asset_serializer/serializers/texture_asset_persistence.cpp
         src/asset_serializer/serializers/opaque_material_asset_persistence.cpp
         src/asset_serializer/serializers/pbr_opaque_material_asset_persistence.cpp
-        src/asset_serializer/serializers/prefab_asset_persistence.cpp
         src/asset_serializer/register_asset_serializers.cpp
         src/asset_serializer/serializers/opaque_material_serializer.cpp
         src/asset_serializer/serializers/pbr_opaque_material_serializer.cpp
@@ -70,7 +64,6 @@ target_sources(
         src/component_serializer/serializers/atmosphere_serializer.cpp
         src/component_serializer/serializers/directional_light_serializer.cpp
         src/component_serializer/serializers/directional_shadow_serializer.cpp
-        src/component_serializer/serializers/name_serializer.cpp
         src/component_serializer/serializers/orthogonal_camera_serializer.cpp
         src/component_serializer/serializers/perspective_camera_serializer.cpp
         src/component_serializer/serializers/point_light_serializer.cpp
@@ -78,12 +71,8 @@ target_sources(
         src/component_serializer/serializers/shadow_settings_serializer.cpp
         src/component_serializer/serializers/spot_light_serializer.cpp
         src/component_serializer/serializers/spot_shadow_serializer.cpp
-        src/component_serializer/serializers/transform_serializer.cpp
 
         src/platform/platform_system.cpp
-
-        src/transform/matrix_transform.cpp
-        src/transform/transform_system.cpp
 
         src/camera/matrix_camera.cpp
         src/camera/camera_system.cpp
@@ -95,7 +84,6 @@ target_sources(
         src/mesh/mesh_primitives.cpp
 
         src/texture/texture_asset.cpp
-
 
         src/graphics/assets/graphics_asset_system.cpp
         src/graphics/assets/graphics_asset_usage_system.cpp
@@ -140,7 +128,6 @@ target_sources(
 
         src/loader/loader.cpp
 
-
         src/shadows/shadow_cascades.cpp
         src/shadows/shadow_lod.cpp
         src/shadows/atlas/shadow_atlas_allocator.cpp
@@ -163,6 +150,7 @@ target_link_libraries(
         omega_engine_core::omega_engine_core
         omega_ecs::omega_ecs
         omega_serialization::omega_serialization
+        omega_scene::omega_scene
         omega_assets::omega_assets
         nlohmann_json::nlohmann_json
 

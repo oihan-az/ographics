@@ -2,8 +2,8 @@
 
 #include <omega_ecs/component/component_system.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
-#include <omega/transform/transform.hpp>
-#include <omega/transform/transform_system.hpp>
+#include <omega_scene/transform/transform.hpp>
+#include <omega_scene/transform/transform_system.hpp>
 
 #include <omega/core/math/matrix4.hpp>
 #include <omega/core/math/vector4.hpp>

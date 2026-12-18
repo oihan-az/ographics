@@ -11,7 +11,7 @@
 #include <omega_editor/widgets/unsaved_status.hpp>
 
 #include <omega_ecs/entity/entity_system.hpp>
-#include <omega/name/entity_name.hpp>
+#include <omega_scene/name/entity_name.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
 #include <omega_ecs/component/component_system.hpp>
 #include <omega/engine/engine.hpp>

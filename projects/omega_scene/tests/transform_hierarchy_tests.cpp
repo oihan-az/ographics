@@ -2,7 +2,7 @@
 #include <omega_ecs/component/component_system.hpp>
 #include <omega_ecs/entity/entity_system.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
-#include <omega/transform/transform_system.hpp>
+#include <omega_scene/transform/transform_system.hpp>
 
 #include <cmath>
 #include <iostream>

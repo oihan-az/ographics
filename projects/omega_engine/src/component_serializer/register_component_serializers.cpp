@@ -4,7 +4,7 @@
 #include <omega/component_serializer/serializers/atmosphere_serializer.hpp>
 #include <omega/component_serializer/serializers/directional_light_serializer.hpp>
 #include <omega/component_serializer/serializers/directional_shadow_serializer.hpp>
-#include <omega/component_serializer/serializers/name_serializer.hpp>
+#include <omega_scene/name/name_serializer.hpp>
 #include <omega/component_serializer/serializers/pbr_opaque_renderable_serializer.hpp>
 #include <omega/component_serializer/serializers/shadow_caster_serializer.hpp>
 #include <omega/component_serializer/serializers/orthogonal_camera_serializer.hpp>
@@ -13,18 +13,16 @@
 #include <omega/component_serializer/serializers/point_shadow_serializer.hpp>
 #include <omega/component_serializer/serializers/spot_light_serializer.hpp>
 #include <omega/component_serializer/serializers/spot_shadow_serializer.hpp>
-#include <omega/component_serializer/serializers/transform_serializer.hpp>
+#include <omega_scene/transform/transform_serializer.hpp>
 
 #include <omega/atmosphere/atmosphere.hpp>
 #include <omega/camera/camera.hpp>
-#include <omega/name/name.hpp>
 #include <omega/lighting/directional_light.hpp>
 #include <omega/lighting/point_light.hpp>
 #include <omega/lighting/spot_light.hpp>
 #include <omega/shadows/directional_shadow.hpp>
 #include <omega/shadows/point_shadow.hpp>
 #include <omega/shadows/spot_shadow.hpp>
-#include <omega/transform/transform.hpp>
 
 namespace omega
 {
@@ -35,8 +33,8 @@ void register_component_serializers(ComponentSerializationRegistry& registry)
                                                      deserialize_pbr_opaque_renderable);
     registry.register_component<ShadowCaster>("omega.shadow_caster", 1, serialize_shadow_caster,
                                               deserialize_shadow_caster);
-    registry.register_component<Name>("omega.name", 1, serialize_name, deserialize_name);
-    registry.register_component<Transform>("omega.transform", 1, serialize_transform, deserialize_transform);
+    register_name_serializer(registry);
+    register_transform_serializer(registry);
     registry.register_component<PerspectiveCamera>("omega.perspective_camera", 1, serialize_perspective_camera,
                                                    deserialize_perspective_camera);
     registry.register_component<OrthogonalCamera>("omega.orthogonal_camera", 1, serialize_orthogonal_camera,

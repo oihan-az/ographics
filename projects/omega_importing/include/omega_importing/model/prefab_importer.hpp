@@ -4,7 +4,7 @@
 #include <omega_importing/model/prepared_model.hpp>
 #include <omega_importing/model/model_material_import_registry.hpp>
 #include <omega_importing/model/model_primitive_registry.hpp>
-#include <omega/prefab/prefab_handle.hpp>
+#include <omega_scene/prefab/prefab_handle.hpp>
 
 namespace omega
 {

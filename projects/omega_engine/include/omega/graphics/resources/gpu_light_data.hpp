@@ -10,7 +10,7 @@
 #include <omega/lighting/point_light.hpp>
 #include <omega/lighting/spot_light.hpp>
 
-#include <omega/transform/transform_system.hpp>
+#include <omega_scene/transform/transform_system.hpp>
 
 namespace omega
 {

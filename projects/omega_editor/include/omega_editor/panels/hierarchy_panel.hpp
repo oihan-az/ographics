@@ -5,7 +5,7 @@
 #include <omega_editor/layout/panel_content.hpp>
 #include <omega_editor/widgets/entity_rename.hpp>
 #include <omega_editor/selection/selection.hpp>
-#include <omega/prefab/prefab_handle.hpp>
+#include <omega_scene/prefab/prefab_handle.hpp>
 
 #include <optional>
 #include <string>

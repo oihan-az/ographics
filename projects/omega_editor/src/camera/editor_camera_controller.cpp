@@ -6,7 +6,7 @@
 
 #include <omega/camera/camera.hpp>
 #include <omega/engine/engine.hpp>
-#include <omega/transform/transform.hpp>
+#include <omega_scene/transform/transform.hpp>
 
 #include <ImGuizmo.h>
 #include <imgui.h>

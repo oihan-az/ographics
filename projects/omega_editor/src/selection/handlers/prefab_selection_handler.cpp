@@ -3,7 +3,7 @@
 #include <omega_editor/selection/asset_selection_navigation.hpp>
 #include <omega_editor/inspectors/prefab_inspector.hpp>
 #include <omega_editor/panels/prefab_assets_panel.hpp>
-#include <omega/prefab/prefab_system.hpp>
+#include <omega_scene/prefab/prefab_system.hpp>
 
 #include <string>
 

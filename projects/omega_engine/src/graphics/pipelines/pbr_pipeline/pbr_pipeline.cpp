@@ -20,7 +20,7 @@
 #include <omega/graphics/features/volumetric/volumetric_fog_feature.hpp>
 
 #include <omega_ecs/component/component_system.hpp>
-#include <omega/transform/transform_system.hpp>
+#include <omega_scene/transform/transform_system.hpp>
 #include <omega/renderable/pbr_opaque_renderable.hpp>
 #include <omega/material/materials/opaque_material_gpu_traits.hpp>
 #include <omega/graphics/render_view_utils.hpp>

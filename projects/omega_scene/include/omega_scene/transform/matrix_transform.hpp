@@ -2,7 +2,7 @@
 #define OMEGA_MATRIX_TRANSFORM_HPP
 
 #include <omega/core/math/matrix4.hpp>
-#include <omega/transform/transform.hpp>
+#include <omega_scene/transform/transform.hpp>
 
 namespace omega
 {

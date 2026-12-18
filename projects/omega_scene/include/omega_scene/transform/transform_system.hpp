@@ -6,7 +6,7 @@
 #include <omega_ecs/hierarchy/hierarchy_event.hpp>
 #include <omega/core/math/matrix4.hpp>
 
-#include <omega/transform/transform.hpp>
+#include <omega_scene/transform/transform.hpp>
 
 #include <optional>
 #include <unordered_map>

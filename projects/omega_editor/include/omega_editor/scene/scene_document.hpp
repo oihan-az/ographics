@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_SCENE_DOCUMENT_HPP
 #define OMEGA_EDITOR_SCENE_DOCUMENT_HPP
 
-#include <omega/scene/scene_serializer.hpp>
+#include <omega_scene/scene/scene_serializer.hpp>
 
 #include <chrono>
 #include <filesystem>

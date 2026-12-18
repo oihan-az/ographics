@@ -1,12 +1,12 @@
 #include <omega_serialization/component/component_serialization_registry.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
-#include <omega/scene/scene_serializer.hpp>
+#include <omega_scene/scene/scene_serializer.hpp>
 #include <omega_serialization/json/json_value.hpp>
 
 #include <omega/core/filesystem/file_io.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
-#include <omega/name/name.hpp>
+#include <omega_scene/name/name.hpp>
 #include <omega/core/uuid.hpp>
 
 #include <omega/atmosphere/atmosphere.hpp>
@@ -16,7 +16,7 @@
 #include <omega/shadows/directional_shadow.hpp>
 #include <omega/shadows/point_shadow.hpp>
 #include <omega/shadows/spot_shadow.hpp>
-#include <omega/transform/transform.hpp>
+#include <omega_scene/transform/transform.hpp>
 
 #include <algorithm>
 #include <filesystem>

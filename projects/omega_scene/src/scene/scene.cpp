@@ -1,4 +1,4 @@
-#include <omega/scene/scene.hpp>
+#include <omega_scene/scene/scene.hpp>
 #include <omega/core/uuid.hpp>
 
 #include <stdexcept>

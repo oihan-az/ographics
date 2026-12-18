@@ -6,9 +6,9 @@
 #include <omega_editor/widgets/asset_thumbnail.hpp>
 #include <omega_editor/widgets/inspector.hpp>
 
-#include <omega/prefab/prefab_system.hpp>
+#include <omega_scene/prefab/prefab_system.hpp>
 #include <omega_serialization/component/component_serialization_registry.hpp>
-#include <omega/name/name.hpp>
+#include <omega_scene/name/name.hpp>
 #include <map>
 #include <exception>
 

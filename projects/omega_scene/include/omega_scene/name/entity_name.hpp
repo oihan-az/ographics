@@ -2,7 +2,7 @@
 #define OMEGA_ENTITY_NAME_HPP
 
 #include <omega_ecs/entity/entity.hpp>
-#include <omega/name/name.hpp>
+#include <omega_scene/name/name.hpp>
 
 #include <string>
 

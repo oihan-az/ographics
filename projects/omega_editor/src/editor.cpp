@@ -11,10 +11,10 @@
 #include <omega/core/math/angle.hpp>
 #include <omega/core/math/quaternion.hpp>
 #include <omega_ecs/component/component_system.hpp>
-#include <omega/name/entity_name.hpp>
+#include <omega_scene/name/entity_name.hpp>
 
 #include <omega/engine/engine.hpp>
-#include <omega/transform/transform.hpp>
+#include <omega_scene/transform/transform.hpp>
 #include <omega/camera/camera.hpp>
 
 #include <omega_editor/rendering/preview_pipeline.hpp>

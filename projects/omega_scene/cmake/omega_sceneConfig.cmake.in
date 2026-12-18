@@ -1,0 +1,9 @@
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+@OG_FIND_DEPENDENCIES@
+include("${CMAKE_CURRENT_LIST_DIR}/omega_sceneTargets.cmake")
+set_target_properties(omega_scene::omega_scene PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")
+if(NOT TARGET ographics::omega_scene)
+    add_library(ographics::omega_scene ALIAS omega_scene::omega_scene)
+endif()
+check_required_components(omega_scene)

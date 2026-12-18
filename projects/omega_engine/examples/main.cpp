@@ -1,6 +1,6 @@
 #include <omega/engine/engine.hpp>
 
-#include <omega/prefab/prefab_system.hpp>
+#include <omega_scene/prefab/prefab_system.hpp>
 #include <omega/project/assets/project_asset_system.hpp>
 #include <omega/lighting/directional_light.hpp>
 #include <omega/lighting/point_light.hpp>
@@ -9,7 +9,7 @@
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/graphics/pipelines/scene_presentation_pipeline.hpp>
 
-#include <omega/transform/transform.hpp>
+#include <omega_scene/transform/transform.hpp>
 #include <omega/camera/camera.hpp>
 #include <omega/atmosphere/atmosphere.hpp>
 #include <omega/shadows/directional_shadow.hpp>

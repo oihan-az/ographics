@@ -3,7 +3,7 @@
 
 #include <omega_editor/scene_template/scene_template.hpp>
 
-#include <omega/prefab/prefab_handle.hpp>
+#include <omega_scene/prefab/prefab_handle.hpp>
 #include <omega_importing/asset_file_importer.hpp>
 
 #include <optional>

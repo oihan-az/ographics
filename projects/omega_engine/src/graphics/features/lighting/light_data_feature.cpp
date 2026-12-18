@@ -7,7 +7,7 @@
 #include <omega/core/event/event_system.hpp>
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/graphics/resources/light_data_layout.hpp>
-#include <omega/transform/transform_system.hpp>
+#include <omega_scene/transform/transform_system.hpp>
 
 #include <cassert>
 

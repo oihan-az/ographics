@@ -134,6 +134,17 @@
       "description": "omega_importing example dependencies",
       "dependencies": []
     },
+    "omega-scene": {
+      "description": "omega_scene dependency closure",
+      "dependencies": [
+        "glm",
+        "nlohmann-json"
+      ]
+    },
+    "omega-scene-examples": {
+      "description": "omega_scene example dependencies",
+      "dependencies": []
+    },
     "omega-serialization": {
       "description": "omega_serialization dependency closure",
       "dependencies": [

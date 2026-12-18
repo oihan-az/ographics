@@ -1,8 +1,8 @@
 #ifndef OMEGA_PREFAB_SYSTEM_HPP
 #define OMEGA_PREFAB_SYSTEM_HPP
 
-#include <omega/prefab/prefab_asset.hpp>
-#include <omega/prefab/prefab_handle.hpp>
+#include <omega_scene/prefab/prefab_asset.hpp>
+#include <omega_scene/prefab/prefab_handle.hpp>
 #include <omega_assets/asset_pool.hpp>
 #include <omega_serialization/entity_hierarchy/entity_hierarchy_serializer.hpp>
 #include <omega_serialization/asset/asset_serialization_registry.hpp>

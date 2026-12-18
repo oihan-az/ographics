@@ -1,5 +1,5 @@
-#include <omega/asset_serializer/register_asset_serializers.hpp>
-#include <omega/prefab/prefab_system.hpp>
+#include <omega_scene/prefab/prefab_asset_persistence.hpp>
+#include <omega_scene/prefab/prefab_system.hpp>
 #include <omega_serialization/entity_hierarchy/entity_hierarchy_serializer.hpp>
 #include <omega_serialization/json/json_value.hpp>
 

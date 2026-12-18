@@ -2,12 +2,12 @@
 
 #include <omega_editor/scene_template/default_scene_environment.hpp>
 
-#include <omega/prefab/prefab_system.hpp>
+#include <omega_scene/prefab/prefab_system.hpp>
 #include <omega/project/assets/project_asset_system.hpp>
 #include <omega/core/loading/loading_sequence.hpp>
 #include <omega_ecs/entity/entity_system.hpp>
 #include <omega_ecs/component/component_system.hpp>
-#include <omega/transform/transform.hpp>
+#include <omega_scene/transform/transform.hpp>
 #include <omega/lighting/point_light.hpp>
 #include <omega/lighting/spot_light.hpp>
 #include <omega/shadows/point_shadow.hpp>

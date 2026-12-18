@@ -4,7 +4,7 @@
 #include <omega/core/math/projection.hpp>
 
 #include <omega_ecs/component/component_traits.hpp>
-#include <omega/transform/transform.hpp>
+#include <omega_scene/transform/transform.hpp>
 
 namespace omega
 {

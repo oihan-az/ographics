@@ -1,7 +1,7 @@
 #include <omega_importing/model/model_primitive_registry.hpp>
 #include <omega_importing/prefab_import_builder.hpp>
 
-#include <omega/name/name.hpp>
+#include <omega_scene/name/name.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
 #include <omega/renderable/pbr_opaque_renderable.hpp>
 #include <omega/shadows/shadow_caster.hpp>

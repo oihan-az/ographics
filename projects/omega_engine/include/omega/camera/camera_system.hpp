@@ -7,8 +7,8 @@
 
 #include <omega/camera/camera.hpp>
 #include <omega/camera/camera_type.hpp>
-#include <omega/transform/transform_system.hpp>
-#include <omega/transform/transform_event.hpp>
+#include <omega_scene/transform/transform_system.hpp>
+#include <omega_scene/transform/transform_event.hpp>
 
 namespace omega
 {

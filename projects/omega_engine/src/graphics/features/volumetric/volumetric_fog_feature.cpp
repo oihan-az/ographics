@@ -13,7 +13,7 @@
 
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/camera/camera_system.hpp>
-#include <omega/transform/transform_system.hpp>
+#include <omega_scene/transform/transform_system.hpp>
 #include <omega/core/math/matrix4.hpp>
 #include <omega/core/math/vector4.hpp>
 #include <omega/loader/loader.hpp>

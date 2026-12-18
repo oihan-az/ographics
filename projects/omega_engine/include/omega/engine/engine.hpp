@@ -7,14 +7,14 @@
 #include <omega_ecs/component/component_system.hpp>
 #include <omega/core/performance/performance_system.hpp>
 
-#include <omega/transform/transform_system.hpp>
+#include <omega_scene/transform/transform_system.hpp>
 #include <omega/camera/camera_system.hpp>
 
 #include <omega/platform/platform_system.hpp>
 #include <omega/graphics/graphics_system.hpp>
 #include <omega/project/project_system.hpp>
 #include <omega/project/assets/project_asset_system.hpp>
-#include <omega/prefab/prefab_system.hpp>
+#include <omega_scene/prefab/prefab_system.hpp>
 #include <omega_serialization/component/component_serialization_registry.hpp>
 
 #include <cstdint>

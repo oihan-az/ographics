@@ -2,9 +2,9 @@
 #include <omega_editor/rendering/prefab_preview_registry.hpp>
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 
-#include <omega/prefab/prefab_system.hpp>
+#include <omega_scene/prefab/prefab_system.hpp>
 #include <omega/graphics/assets/graphics_asset_system.hpp>
-#include <omega/transform/matrix_transform.hpp>
+#include <omega_scene/transform/matrix_transform.hpp>
 
 #include <exception>
 #include <limits>

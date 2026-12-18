@@ -9,7 +9,8 @@
     "omega_engine_core": "0.1.0",
     "omega_ecs": "0.1.0",
     "omega_serialization": "0.1.0",
-    "omega_assets": "0.1.0"
+    "omega_assets": "0.1.0",
+    "omega_scene": "0.1.0"
   },
   "external": [
     "glm",

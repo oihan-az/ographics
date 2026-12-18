@@ -1,7 +1,7 @@
 #include <omega_editor/asset_authoring/authorers/prefab_authoring.hpp>
 #include <omega_editor/asset_authoring/asset_authoring_registry.hpp>
 
-#include <omega/prefab/prefab_system.hpp>
+#include <omega_scene/prefab/prefab_system.hpp>
 
 #include <stdexcept>
 #include <utility>

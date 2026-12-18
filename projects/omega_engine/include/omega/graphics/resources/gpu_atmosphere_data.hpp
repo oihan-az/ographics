@@ -7,7 +7,7 @@
 #include <omega/atmosphere/atmosphere.hpp>
 #include <omega/core/math/vector4.hpp>
 #include <omega/lighting/directional_light.hpp>
-#include <omega/transform/transform_system.hpp>
+#include <omega_scene/transform/transform_system.hpp>
 
 namespace omega
 {

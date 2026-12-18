@@ -7,8 +7,8 @@
 #include <omega/loader/loader.hpp>
 #include <omega/mesh/vertex.hpp>
 #include <omega/renderable/renderable.hpp>
-#include <omega/transform/transform.hpp>
-#include <omega/transform/transform_system.hpp>
+#include <omega_scene/transform/transform.hpp>
+#include <omega_scene/transform/transform_system.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/render_graph.hpp>

@@ -4,9 +4,9 @@
 #include <omega/component_serializer/register_component_serializers.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
-#include <omega/name/name.hpp>
+#include <omega_scene/name/name.hpp>
 #include <omega/project/project_system.hpp>
-#include <omega/transform/transform.hpp>
+#include <omega_scene/transform/transform.hpp>
 
 #include <filesystem>
 #include <iostream>

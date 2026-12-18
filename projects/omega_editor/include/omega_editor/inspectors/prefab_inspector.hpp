@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_PREFAB_INSPECTOR_HPP
 #define OMEGA_EDITOR_PREFAB_INSPECTOR_HPP
 
-#include <omega/prefab/prefab_handle.hpp>
+#include <omega_scene/prefab/prefab_handle.hpp>
 
 namespace omega
 {

@@ -19,7 +19,7 @@
 #include <omega/loader/loader.hpp>
 #include <omega/mesh/vertex.hpp>
 #include <omega/renderable/opaque_renderable.hpp>
-#include <omega/transform/transform_system.hpp>
+#include <omega_scene/transform/transform_system.hpp>
 #include <omega/material/materials/opaque_material.hpp>
 #include <omega/material/materials/opaque_material_gpu_traits.hpp>
 #include <omega/graphics/assets/assets/material/material_bindings.hpp>
