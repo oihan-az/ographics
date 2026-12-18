@@ -21,6 +21,7 @@ namespace omega_editor
 {
 
 class ComponentEditorRegistry;
+class InspectorRegistry;
 
 class EntityInspector
 {
@@ -58,6 +59,8 @@ class EntityInspector
 
     void clear_pending_action();
 };
+
+void register_entity_inspector(InspectorRegistry& registry, EntityInspector& inspector);
 
 } // namespace omega_editor
 

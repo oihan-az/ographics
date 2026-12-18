@@ -15,6 +15,7 @@ namespace omega_editor
 
 class EditorCameraControls;
 class ComponentEditorRegistry;
+class InspectorRegistry;
 
 class EditorCameraInspector
 {
@@ -35,6 +36,9 @@ class EditorCameraInspector
     void render_navigation_settings();
     void render_navigation_bindings();
 };
+
+void register_editor_camera_inspector(InspectorRegistry& registry, const omega::Entity& camera_entity,
+                                      EditorCameraInspector& inspector);
 
 } // namespace omega_editor
 

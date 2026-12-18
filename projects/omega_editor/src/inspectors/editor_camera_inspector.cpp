@@ -1,4 +1,6 @@
 #include <omega_editor/inspectors/editor_camera_inspector.hpp>
+#include <omega_editor/inspectors/inspector_registry.hpp>
+#include <omega_editor/inspectors/scoped_inspector_id.hpp>
 
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega_editor/camera/editor_camera_controls.hpp>
@@ -372,6 +374,22 @@ void EditorCameraInspector::render_components(omega::Entity entity)
 
         ImGui::PopID();
     }
+}
+
+void register_editor_camera_inspector(InspectorRegistry& registry, const omega::Entity& camera_entity,
+                                      EditorCameraInspector& inspector)
+{
+    registry.register_inspector<omega::Entity>(
+        "EditorCameraInspector", {.priority = 10,
+                                  .matches = [&camera_entity](omega::Entity entity) { return entity == camera_entity; },
+                                  .render =
+                                      [&inspector](omega::Entity entity)
+                                  {
+                                      const ScopedInspectorId scope("EditorCameraInspector");
+                                      inspector.render(entity);
+                                      return true;
+                                  },
+                                  .reset = {}});
 }
 
 } // namespace omega_editor

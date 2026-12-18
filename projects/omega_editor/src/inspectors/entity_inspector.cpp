@@ -1,4 +1,6 @@
 #include <omega_editor/inspectors/entity_inspector.hpp>
+#include <omega_editor/inspectors/inspector_registry.hpp>
+#include <omega_editor/inspectors/scoped_inspector_id.hpp>
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega_editor/layout/property_section.hpp>
 #include <omega_editor/widgets/component_header.hpp>
@@ -873,6 +875,25 @@ void EntityInspector::clear_pending_action()
     m_pending_action = ComponentAction::None;
     m_pending_type.reset();
     m_confirmation_open = false;
+}
+
+void register_entity_inspector(InspectorRegistry& registry, EntityInspector& inspector)
+{
+    registry.register_inspector<omega::Entity>("EntityInspector", {.matches = {},
+                                                                   .render =
+                                                                       [&inspector](omega::Entity entity)
+                                                                   {
+                                                                       const ScopedInspectorId scope("EntityInspector");
+                                                                       inspector.render(entity);
+                                                                       return true;
+                                                                   },
+                                                                   .reset =
+                                                                       [&inspector]
+                                                                   {
+                                                                       // Popup identifiers must use the same scope as rendering
+                                                                       const ScopedInspectorId scope("EntityInspector");
+                                                                       inspector.reset();
+                                                                   }});
 }
 
 } // namespace omega_editor
