@@ -616,7 +616,7 @@ void Editor::set_imgui_layer(ImGuiLayer& imgui)
                 {
                     combine(omega::AssetId::from(primitive.mesh));
 
-                    combine(omega::AssetId::from(primitive.material));
+                    combine(primitive.material);
                 }
             }
 

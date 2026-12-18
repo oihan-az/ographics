@@ -2,8 +2,7 @@
 
 #include <omega/core/math/vector4.hpp>
 #include <omega/graphics/assets/graphics_asset_system.hpp>
-#include <omega/mesh/vertex.hpp>
-#include <omega/model/model_system.hpp>
+#include <omega/model/loaded_model.hpp>
 #include <omega/transform/matrix_transform.hpp>
 
 #include <algorithm>
@@ -75,8 +74,6 @@ std::optional<ModelPreview> build_model_preview(const omega::LoadedModel& model,
         pending.push_back({root, omega::Matrix4{1.0f}});
     }
 
-    const auto standard_layout = omega::standard_vertex_layout();
-
     size_t visited_count = 0;
 
     while (!pending.empty())
@@ -109,8 +106,7 @@ std::optional<ModelPreview> build_model_preview(const omega::LoadedModel& model,
             {
                 const auto* metadata = assets.metadata(primitive.mesh);
 
-                if (!metadata || !metadata->bounds || !metadata->vertex_count ||
-                    !omega::same_layout(metadata->vertex_input, standard_layout) || !assets.get(primitive.material))
+                if (!metadata || !metadata->bounds || !metadata->vertex_count || !assets.inspect(primitive.material))
                 {
                     return std::nullopt;
                 }

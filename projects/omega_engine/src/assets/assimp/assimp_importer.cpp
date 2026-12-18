@@ -1,6 +1,7 @@
 #include <omega/assets/model_importer.hpp>
 
 #include <omega/assets/imported_model.hpp>
+#include <omega/assets/imported_pbr_opaque_material.hpp>
 #include <omega/assets/texture_loader.hpp>
 #include <omega/assets/mesh_importer.hpp>
 #include <omega/mesh/vertex.hpp>
@@ -426,7 +427,7 @@ ImportedModel ModelImporter::import(const std::filesystem::path& path)
 
         const uint32_t node_index = static_cast<uint32_t>(result.nodes.size());
 
-        ImportedNode node;
+        ModelNode node;
         node.name = source.mName.C_Str();
         node.local_transform = convert_transform(source.mTransformation);
 

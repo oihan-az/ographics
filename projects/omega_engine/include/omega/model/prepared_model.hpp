@@ -40,9 +40,9 @@ struct PreparedModel
 
     std::vector<PreparedMesh> meshes;
     std::vector<PreparedTexture> textures;
-    std::vector<ImportedPbrOpaqueMaterial> materials;
+    std::vector<std::any> materials;
 
-    std::vector<ImportedNode> nodes;
+    std::vector<ModelNode> nodes;
     std::vector<uint32_t> root_nodes;
 };
 

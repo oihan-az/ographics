@@ -1,4 +1,5 @@
 #include <omega_editor/editor_application.hpp>
+#include <omega/model/register_model_materials.hpp>
 #include <omega/asset_serializer/register_asset_serializers.hpp>
 
 #include <omega_editor/editor.hpp>
@@ -42,12 +43,14 @@ namespace omega_editor
 // ============================================================
 EditorApplication::EditorApplication()
     : m_engine(make_engine_desc()),
-      m_models(m_engine.entities(), m_engine.hierarchy(), m_engine.components(), m_engine.graphics(), m_importer),
+      m_models(m_engine.entities(), m_engine.hierarchy(), m_engine.components(), m_engine.graphics().assets(),
+               m_engine.graphics().asset_usage(), m_importer),
       m_scene(m_engine.entities(), m_engine.components(), m_engine.hierarchy(), m_engine.component_serializers()),
       m_splash(m_engine.graphics(), m_imgui_layer),
       m_asset_directory(OMEGA_ASSET_DIR)
 {
     register_scene_templates(m_scene_templates);
+    omega::register_model_materials(m_models);
     omega::register_model_asset_serializer(m_engine.asset_serializers(), m_models);
 
     auto& graphics = m_engine.graphics();

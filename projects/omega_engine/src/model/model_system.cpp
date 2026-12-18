@@ -4,26 +4,29 @@
 #include <omega/core/name/entity_name.hpp>
 #include <omega/core/hierarchy/hierarchy_system.hpp>
 #include <omega/core/component/component_system.hpp>
-#include <omega/graphics/graphics_system.hpp>
 #include <omega/graphics/assets/graphics_asset_system.hpp>
-#include <omega/material/material_handle.hpp>
-#include <omega/material/materials/pbr_opaque_material.hpp>
-#include <omega/renderable/pbr_opaque_renderable.hpp>
+#include <omega/graphics/assets/graphics_asset_usage_system.hpp>
+#include <omega/model/model_import_context.hpp>
 #include <omega/transform/transform.hpp>
-#include <omega/shadows/shadow_caster.hpp>
 #include <omega/assets/model_importer.hpp>
 
 #include <vector>
 #include <stdexcept>
 #include <limits>
 #include <utility>
+#include <unordered_set>
 
 namespace omega
 {
 
 ModelSystem::ModelSystem(EntitySystem& entities, HierarchySystem& hierarchy, ComponentSystem& components,
-                         GraphicsSystem& graphics, ModelImporter& importer)
-    : m_entities(entities), m_hierarchy(hierarchy), m_components(components), m_graphics(graphics), m_importer(importer)
+                         GraphicsAssetSystem& assets, GraphicsAssetUsageSystem& usage, ModelImporter& importer)
+    : m_importer(importer),
+      m_entities(entities),
+      m_hierarchy(hierarchy),
+      m_components(components),
+      m_assets(assets),
+      m_usage(usage)
 {
 }
 
@@ -32,7 +35,7 @@ ModelSystem::~ModelSystem()
     for (auto& slot : m_models)
         if (slot.occupied)
             for (auto id : slot.model.references)
-                m_graphics.assets().release(id);
+                m_assets.release(id);
 }
 
 ModelHandle ModelSystem::load(const std::filesystem::path& path)
@@ -88,14 +91,14 @@ PreparedModel ModelSystem::prepare(ImportedModel imported)
 
 ModelHandle ModelSystem::register_model(PreparedModel prepared)
 {
-    auto& assets = m_graphics.assets();
+    auto& assets = m_assets;
 
     LoadedModel model;
     model.name = std::move(prepared.name);
     model.nodes = std::move(prepared.nodes);
     model.root_nodes = std::move(prepared.root_nodes);
 
-    size_t count = prepared.textures.size() + 2 * prepared.materials.size();
+    size_t count = prepared.textures.size() + prepared.materials.size();
 
     for (const auto& mesh : prepared.meshes)
     {
@@ -104,18 +107,11 @@ ModelHandle ModelSystem::register_model(PreparedModel prepared)
 
     model.references.reserve(count);
 
-    auto own = [&](auto handle)
-    {
-        if (!assets.retain(handle))
-        {
-            assets.destroy(handle);
-            throw std::runtime_error("Failed to retain model asset");
-        }
+    for (const auto& source : prepared.materials)
+        if (!m_material_importers.contains(source.type()))
+            throw std::invalid_argument("Unsupported imported material type");
 
-        model.references.push_back(AssetId::from(handle));
-
-        return handle;
-    };
+    ModelImportContext context(assets, model.references);
 
     try
     {
@@ -124,39 +120,23 @@ ModelHandle ModelSystem::register_model(PreparedModel prepared)
         textures.reserve(prepared.textures.size());
         for (auto& texture : prepared.textures)
         {
-            textures.push_back(own(assets.create(std::move(texture.metadata), std::move(texture.source))));
+            textures.push_back(
+                context.create([&](GraphicsAssetSystem& system)
+                               { return system.create(std::move(texture.metadata), std::move(texture.source)); }));
         }
 
-        auto resolve_texture = [&](uint32_t index)
-        {
-            return index == invalid_imported_index ? TextureHandle{} : textures.at(index);
-        };
+        context.m_textures = textures;
 
-        // Register materials
-        std::vector<MaterialHandle<PbrOpaqueMaterial>> materials;
+        // Convert imported material descriptions through their registered adapters
+        std::vector<AssetId> materials;
         materials.reserve(prepared.materials.size());
         for (const auto& source : prepared.materials)
         {
-            OpaqueMaterial opaque{};
-            opaque.base_color_factor = source.base_color_factor;
-            opaque.base_color_texture = resolve_texture(source.base_color_texture);
+            const auto material = m_material_importers.import(source, context);
+            if (!m_primitive_handlers.contains(material.type))
+                throw std::invalid_argument("No primitive handler for imported model material");
 
-            opaque.alpha_mask = source.alpha_mask;
-            opaque.alpha_cutoff = source.alpha_cutoff;
-
-            PbrOpaqueMaterial material{};
-            material.opaque_material = own(assets.create(opaque));
-            material.metallic_factor = source.metallic_factor;
-            material.roughness_factor = source.roughness_factor;
-            material.emissive_factor = source.emissive_factor;
-            material.normal_scale = source.normal_scale;
-            material.occlusion_strength = source.occlusion_strength;
-            material.metallic_roughness_texture = resolve_texture(source.metallic_roughness_texture);
-            material.normal_texture = resolve_texture(source.normal_texture);
-            material.occlusion_texture = resolve_texture(source.occlusion_texture);
-            material.emissive_texture = resolve_texture(source.emissive_texture);
-
-            materials.push_back(own(assets.create(material)));
+            materials.push_back(material);
         }
 
         // Register meshes
@@ -174,8 +154,11 @@ ModelHandle ModelSystem::register_model(PreparedModel prepared)
             {
                 const auto material = materials.at(primitive.material);
 
-                const auto handle =
-                    own(assets.create(std::move(primitive.metadata), std::move(primitive.source), {loaded.name}));
+                const auto handle = context.create(
+                    [&](GraphicsAssetSystem& system)
+                    {
+                        return system.create(std::move(primitive.metadata), std::move(primitive.source), {loaded.name});
+                    });
 
                 loaded.primitives.push_back({handle, material});
             }
@@ -222,7 +205,28 @@ ModelHandle ModelSystem::insert_model(LoadedModel&& model)
 
 ModelHandle ModelSystem::register_model(LoadedModel model)
 {
-    auto& assets = m_graphics.assets();
+    auto& assets = m_assets;
+
+    // Ensure every primitive asset is retained even when a caller omits it from references
+    std::unordered_set<AssetId, AssetIdHash> seen;
+    std::vector<AssetId> references;
+    const auto append = [&](AssetId id)
+    {
+        if (seen.insert(id).second)
+            references.push_back(id);
+    };
+    for (const auto& id : model.references)
+        append(id);
+    for (const auto& mesh : model.meshes)
+        for (const auto& primitive : mesh.primitives)
+        {
+            if (!primitive.mesh.is_valid() || !m_primitive_handlers.contains(primitive.material.type))
+                throw std::invalid_argument("Unsupported model primitive");
+            append(AssetId::from(primitive.mesh));
+            append(primitive.material);
+        }
+    model.references = std::move(references);
+
     size_t retained = 0;
     try
     {
@@ -261,7 +265,7 @@ bool ModelSystem::remove_model(ModelHandle model, bool discard_assets)
 
     ModelSlot& slot = m_models[model.index];
 
-    auto& assets = m_graphics.assets();
+    auto& assets = m_assets;
     for (const auto id : slot.model.references)
         assets.release(id);
 
@@ -320,16 +324,22 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root, Entity parent)
         return false;
     }
 
-    if (imported_model->nodes.empty() || imported_model->root_nodes.empty())
+    if (imported_model->nodes.empty() || imported_model->root_nodes.size() != 1 ||
+        imported_model->root_nodes.front() >= imported_model->nodes.size())
         return false;
 
-    // Validate node references before creating anything
-    for (const ImportedNode& node : imported_model->nodes)
+    // Validate node references and reserve rollback storage before creating anything
+    size_t entity_count = imported_model->nodes.size();
+    for (const ModelNode& node : imported_model->nodes)
     {
         for (uint32_t mesh_index : node.meshes)
         {
             if (mesh_index >= imported_model->meshes.size())
                 return false;
+            const auto count = imported_model->meshes[mesh_index].primitives.size();
+            if (count > std::numeric_limits<size_t>::max() - entity_count)
+                return false;
+            entity_count += count;
         }
 
         for (uint32_t child_index : node.children)
@@ -339,8 +349,16 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root, Entity parent)
         }
     }
 
+    // Reject unsupported or missing primitive assets before creating entities
+    for (const auto& mesh : imported_model->meshes)
+        for (const auto& primitive : mesh.primitives)
+            if (!m_primitive_handlers.contains(primitive.material.type) || !m_assets.inspect(primitive.mesh) ||
+                !m_assets.inspect(primitive.material))
+                return false;
+
     std::vector<Entity> node_entities(imported_model->nodes.size());
     std::vector<Entity> created_entities;
+    created_entities.reserve(entity_count);
 
     auto rollback = [&]()
     {
@@ -350,152 +368,135 @@ bool ModelSystem::instantiate(ModelHandle model, Entity& root, Entity parent)
         }
     };
 
-    // Create node entities and their transforms
-    for (uint32_t i = 0; i < imported_model->nodes.size(); ++i)
+    try
     {
-        const ImportedNode& node = imported_model->nodes[i];
-
-        const Entity entity = m_entities.create_entity();
-
-        if (!entity.is_valid())
+        // Create node entities and their transforms
+        for (uint32_t i = 0; i < imported_model->nodes.size(); ++i)
         {
-            rollback();
-            return false;
-        }
+            const ModelNode& node = imported_model->nodes[i];
 
-        node_entities[i] = entity;
-        created_entities.push_back(entity);
+            const Entity entity = m_entities.create_entity();
 
-        // Preserve the imported node name
-        if (!node.name.empty())
-            set_entity_name(entity, m_components, node.name);
-
-        if (!m_components.add<Transform>(entity, imported_model->nodes[i].local_transform))
-        {
-            rollback();
-            return false;
-        }
-    }
-
-    // Create a renderable child entity for every primitive
-    for (uint32_t i = 0; i < imported_model->nodes.size(); ++i)
-    {
-        const ImportedNode& node = imported_model->nodes[i];
-        const Entity parent = node_entities[i];
-
-        for (uint32_t mesh_index : node.meshes)
-        {
-            const auto& imported_mesh = imported_model->meshes[mesh_index];
-
-            for (uint32_t primitive_index = 0; primitive_index < imported_mesh.primitives.size(); ++primitive_index)
+            if (!entity.is_valid())
             {
-                const LoadedPrimitive& primitive = imported_mesh.primitives[primitive_index];
-
-                const Entity renderable_entity = m_entities.create_entity();
-
-                if (!renderable_entity.is_valid())
-                {
-                    rollback();
-                    return false;
-                }
-
-                created_entities.push_back(renderable_entity);
-
-                // Preserve the imported mesh name
-                std::string name = imported_mesh.name;
-                if (name.empty())
-                    name = "Mesh " + std::to_string(mesh_index);
-
-                // Distinguish primitives belonging to the same mesh
-                if (imported_mesh.primitives.size() > 1)
-                    name += " / Primitive " + std::to_string(primitive_index);
-
-                set_entity_name(renderable_entity, m_components, std::move(name));
-
-                if (!m_components.add<Transform>(renderable_entity, Transform{}))
-                {
-                    rollback();
-                    return false;
-                }
-
-                PbrOpaqueRenderable renderable{};
-                renderable.mesh = primitive.mesh;
-                renderable.material = primitive.material;
-
-                // Components are committed on the next ECS update. The
-                // model may be unloaded before that happens
-                auto& usage = m_graphics.asset_usage();
-                usage.hold_until_update(AssetId::from(renderable.mesh));
-                usage.hold_until_update(AssetId::from(renderable.material));
-
-                if (!m_components.add<PbrOpaqueRenderable>(renderable_entity, renderable))
-                {
-                    rollback();
-                    return false;
-                }
-
-                if (!m_components.add<ShadowCaster>(renderable_entity, ShadowCaster{}))
-                {
-                    rollback();
-                    return false;
-                }
-
-                if (!m_hierarchy.set_parent(renderable_entity, parent, HierarchyTransformMode::KeepLocal))
-                {
-                    rollback();
-                    return false;
-                }
+                rollback();
+                return false;
             }
-        }
-    }
 
-    // Reconstruct the imported node hierarchy
-    for (uint32_t i = 0; i < imported_model->nodes.size(); ++i)
-    {
-        for (uint32_t child_index : imported_model->nodes[i].children)
-        {
-            if (!m_hierarchy.set_parent(node_entities[child_index], node_entities[i],
-                                        HierarchyTransformMode::KeepLocal))
+            node_entities[i] = entity;
+            created_entities.push_back(entity);
+
+            // Preserve the imported node name
+            if (!node.name.empty())
+                set_entity_name(entity, m_components, node.name);
+
+            if (!m_components.add<Transform>(entity, imported_model->nodes[i].local_transform))
             {
                 rollback();
                 return false;
             }
         }
-    }
 
-    // Resolve the root entity
-    if (imported_model->root_nodes.size() != 1)
-    {
-        rollback();
-        return false;
-    }
-
-    const uint32_t root_index = imported_model->root_nodes.front();
-    if (root_index >= node_entities.size())
-    {
-        rollback();
-        return false;
-    }
-
-    const Entity instance_root = node_entities[root_index];
-
-    if (!imported_model->name.empty())
-    {
-        set_entity_name(instance_root, m_components, imported_model->name);
-    }
-
-    if (parent.is_valid())
-    {
-        if (!m_hierarchy.set_parent(instance_root, parent, HierarchyTransformMode::KeepLocal))
+        // Create a renderable child entity for every primitive
+        for (uint32_t i = 0; i < imported_model->nodes.size(); ++i)
         {
-            rollback();
-            return false;
+            const ModelNode& node = imported_model->nodes[i];
+            const Entity parent = node_entities[i];
+
+            for (uint32_t mesh_index : node.meshes)
+            {
+                const auto& imported_mesh = imported_model->meshes[mesh_index];
+
+                for (uint32_t primitive_index = 0; primitive_index < imported_mesh.primitives.size(); ++primitive_index)
+                {
+                    const LoadedPrimitive& primitive = imported_mesh.primitives[primitive_index];
+
+                    const Entity renderable_entity = m_entities.create_entity();
+
+                    if (!renderable_entity.is_valid())
+                    {
+                        rollback();
+                        return false;
+                    }
+
+                    created_entities.push_back(renderable_entity);
+
+                    // Preserve the imported mesh name
+                    std::string name = imported_mesh.name;
+                    if (name.empty())
+                        name = "Mesh " + std::to_string(mesh_index);
+
+                    // Distinguish primitives belonging to the same mesh
+                    if (imported_mesh.primitives.size() > 1)
+                        name += " / Primitive " + std::to_string(primitive_index);
+
+                    set_entity_name(renderable_entity, m_components, std::move(name));
+
+                    if (!m_components.add<Transform>(renderable_entity, Transform{}))
+                    {
+                        rollback();
+                        return false;
+                    }
+
+                    // Hold primitive assets until deferred component changes are committed
+                    m_usage.hold_until_update(AssetId::from(primitive.mesh));
+                    m_usage.hold_until_update(primitive.material);
+
+                    if (!m_primitive_handlers.instantiate(renderable_entity, primitive, m_components))
+                    {
+                        rollback();
+                        return false;
+                    }
+
+                    if (!m_hierarchy.set_parent(renderable_entity, parent, HierarchyTransformMode::KeepLocal))
+                    {
+                        rollback();
+                        return false;
+                    }
+                }
+            }
         }
+
+        // Reconstruct the imported node hierarchy
+        for (uint32_t i = 0; i < imported_model->nodes.size(); ++i)
+        {
+            for (uint32_t child_index : imported_model->nodes[i].children)
+            {
+                if (!m_hierarchy.set_parent(node_entities[child_index], node_entities[i],
+                                            HierarchyTransformMode::KeepLocal))
+                {
+                    rollback();
+                    return false;
+                }
+            }
+        }
+
+        // Resolve the root entity
+        const Entity instance_root = node_entities[imported_model->root_nodes.front()];
+
+        if (!imported_model->name.empty())
+        {
+            set_entity_name(instance_root, m_components, imported_model->name);
+        }
+
+        if (parent.is_valid())
+        {
+            if (!m_hierarchy.set_parent(instance_root, parent, HierarchyTransformMode::KeepLocal))
+            {
+                rollback();
+                return false;
+            }
+        }
+
+        root = instance_root;
+
+        return true;
     }
-
-    root = instance_root;
-
-    return true;
+    catch (...)
+    {
+        rollback();
+        throw;
+    }
 }
 
 } // namespace omega

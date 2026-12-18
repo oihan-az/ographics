@@ -7,8 +7,9 @@
 #include <omega/mesh/mesh_handle.hpp>
 #include <omega/graphics/assets/core/asset_id.hpp>
 #include <omega/graphics/assets/loading/processed_asset_store.hpp>
-#include <omega/material/material_handle.hpp>
-#include <omega/material/materials/pbr_opaque_material.hpp>
+#include <omega/model/loaded_model.hpp>
+#include <omega/model/model_material_import_registry.hpp>
+#include <omega/model/model_primitive_registry.hpp>
 #include <omega/model/prepared_model.hpp>
 
 #include <filesystem>
@@ -19,46 +20,23 @@ namespace omega
 class EntitySystem;
 class HierarchySystem;
 class ComponentSystem;
-class GraphicsSystem;
+class GraphicsAssetSystem;
+class GraphicsAssetUsageSystem;
 class ModelImporter;
-
-struct LoadedPrimitive
-{
-    MeshHandle mesh;
-    MaterialHandle<PbrOpaqueMaterial> material;
-};
-
-struct LoadedMesh
-{
-    std::string name;
-    std::vector<LoadedPrimitive> primitives;
-};
-
-struct LoadedModel
-{
-    std::string name;
-    std::vector<LoadedMesh> meshes;
-    std::vector<ImportedNode> nodes;
-    std::vector<uint32_t> root_nodes;
-    std::vector<AssetId> references;
-
-    size_t primitive_count() const
-    {
-        size_t count = 0;
-        for (const auto& mesh : meshes)
-            count += mesh.primitives.size();
-
-        return count;
-    }
-};
 
 class ModelSystem
 {
   public:
     ModelSystem(EntitySystem& entities, HierarchySystem& hierarchy, ComponentSystem& components,
-                GraphicsSystem& graphics, ModelImporter& importer);
+                GraphicsAssetSystem& assets, GraphicsAssetUsageSystem& usage, ModelImporter& importer);
 
     ~ModelSystem();
+
+    ModelSystem(const ModelSystem&) = delete;
+    ModelSystem& operator=(const ModelSystem&) = delete;
+
+    ModelMaterialImportRegistry& material_importers() { return m_material_importers; }
+    ModelPrimitiveRegistry& primitive_handlers() { return m_primitive_handlers; }
 
     ModelHandle load(const std::filesystem::path& path);
     PreparedModel prepare(ImportedModel imported);
@@ -112,7 +90,10 @@ class ModelSystem
     EntitySystem& m_entities;
     HierarchySystem& m_hierarchy;
     ComponentSystem& m_components;
-    GraphicsSystem& m_graphics;
+    GraphicsAssetSystem& m_assets;
+    GraphicsAssetUsageSystem& m_usage;
+    ModelMaterialImportRegistry m_material_importers;
+    ModelPrimitiveRegistry m_primitive_handlers;
 };
 
 } // namespace omega

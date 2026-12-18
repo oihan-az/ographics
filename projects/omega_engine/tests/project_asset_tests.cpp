@@ -134,7 +134,7 @@ void test_project_asset_round_trip()
 
     LoadedModel model;
     model.name = "Triangle model";
-    model.meshes.push_back({"Triangle", {{mesh, material}}});
+    model.meshes.push_back({"Triangle", {{mesh, AssetId::from(material)}}});
     model.nodes.push_back({.name = "Root", .local_transform = {}, .meshes = {0}, .children = {}});
     model.root_nodes = {0};
     model.references = {AssetId::from(mesh), AssetId::from(texture), AssetId::from(opaque), AssetId::from(material)};
@@ -210,7 +210,7 @@ void test_project_asset_round_trip()
             "PBR material mismatch");
     const auto restored_model = deserialize_model(reopened.find(model_id)->data, reopened);
     require(restored_model.meshes.front().primitives.front().mesh == new_mesh &&
-                restored_model.meshes.front().primitives.front().material == new_material &&
+                restored_model.meshes.front().primitives.front().material == AssetId::from(new_material) &&
                 restored_model.references.size() == 4,
             "Model references mismatch");
 

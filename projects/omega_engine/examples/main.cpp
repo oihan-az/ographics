@@ -2,6 +2,7 @@
 
 #include <omega/assets/model_importer.hpp>
 #include <omega/model/model_system.hpp>
+#include <omega/model/register_model_materials.hpp>
 #include <omega/lighting/directional_light.hpp>
 #include <omega/lighting/point_light.hpp>
 #include <omega/lighting/spot_light.hpp>
@@ -45,7 +46,9 @@ int main(int argc, char** argv)
     // An external model can be passed as the first argument
     // The procedural fallback lets the standalone example run without Sponza assets
     omega::ModelImporter importer;
-    omega::ModelSystem models(engine.entities(), engine.hierarchy(), engine.components(), engine.graphics(), importer);
+    omega::ModelSystem models(engine.entities(), engine.hierarchy(), engine.components(), engine.graphics().assets(),
+                              engine.graphics().asset_usage(), importer);
+    omega::register_model_materials(models);
     const std::filesystem::path asset_dir = OMEGA_ASSET_DIR;
     const std::filesystem::path model_path =
         argc > 1 ? std::filesystem::path(argv[1]) : asset_dir / "models/sponza_glTF/Sponza.gltf";

@@ -12,12 +12,20 @@ void GraphicsAssetUsageSystem::update()
 {
     for (auto& [type, tracker] : m_trackers)
         tracker.update();
+
+    for (const auto id : m_pending)
+        m_assets.release(id);
+    m_pending.clear();
 }
 
 void GraphicsAssetUsageSystem::clear()
 {
     for (auto& [type, tracker] : m_trackers)
         tracker.clear();
+
+    for (const auto id : m_pending)
+        m_assets.release(id);
+    m_pending.clear();
 }
 
 void GraphicsAssetUsageSystem::hold_until_update(AssetId id)

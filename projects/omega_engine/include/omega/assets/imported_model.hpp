@@ -3,7 +3,9 @@
 
 #include <omega/mesh/mesh_asset.hpp>
 #include <omega/texture/texture_asset.hpp>
-#include <omega/transform/transform.hpp>
+#include <omega/model/model_node.hpp>
+
+#include <any>
 
 #include <cstdint>
 #include <limits>
@@ -33,45 +35,15 @@ struct ImportedTexture
     TextureAsset texture;
 };
 
-struct ImportedPbrOpaqueMaterial
-{
-    Vector4 base_color_factor{1.0f};
-    float metallic_factor = 1.0f;
-    float roughness_factor = 1.0f;
-
-    Vector3 emissive_factor{0.0f};
-    float normal_scale = 1.0f;
-    float occlusion_strength = 1.0f;
-
-    uint32_t base_color_texture = invalid_imported_index;
-    uint32_t metallic_roughness_texture = invalid_imported_index;
-    uint32_t normal_texture = invalid_imported_index;
-    uint32_t occlusion_texture = invalid_imported_index;
-    uint32_t emissive_texture = invalid_imported_index;
-
-    bool alpha_mask = false;
-    float alpha_cutoff = 0.5f;
-};
-
-struct ImportedNode
-{
-    std::string name;
-
-    Transform local_transform;
-
-    std::vector<uint32_t> meshes;
-
-    std::vector<uint32_t> children;
-};
-
 struct ImportedModel
 {
     std::string name;
 
     std::vector<ImportedMesh> meshes;
     std::vector<ImportedTexture> textures;
-    std::vector<ImportedPbrOpaqueMaterial> materials;
-    std::vector<ImportedNode> nodes;
+    // Import adapters supply their own material description types
+    std::vector<std::any> materials;
+    std::vector<ModelNode> nodes;
 
     std::vector<uint32_t> root_nodes;
 };

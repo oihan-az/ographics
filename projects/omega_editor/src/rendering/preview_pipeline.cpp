@@ -309,12 +309,22 @@ bool PreviewPipeline::set_model_preview(const omega::LoadedModel& model)
     if (!normalization)
         return false;
 
-    for (auto& item : preview->items)
+    std::vector<omega::RenderItem<omega::PbrOpaqueMaterial>> items;
+    items.reserve(preview->items.size());
+    for (const auto& item : preview->items)
     {
-        item.model = *normalization * item.model;
+        using Handle = omega::MaterialHandle<omega::PbrOpaqueMaterial>;
+        if (item.material.type != typeid(Handle) || !supports_mesh_preview(item.mesh))
+            return false;
+
+        const Handle material{item.material.index, item.material.generation};
+        if (!m_graphics->assets().get(material))
+            return false;
+
+        items.push_back({item.mesh, material, *normalization * item.model});
     }
 
-    m_model_items = std::move(preview->items);
+    m_model_items = std::move(items);
 
     return true;
 }

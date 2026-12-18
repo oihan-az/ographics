@@ -1,6 +1,7 @@
 #include <omega/asset_serializer/serializers/model_serializer.hpp>
 #include <omega/component_serializer/serializers/transform_serializer.hpp>
-#include <omega/model/model_system.hpp>
+#include <omega/model/loaded_model.hpp>
+#include <omega/model/model_handle.hpp>
 #include <omega/serialization/json_value.hpp>
 
 #include <algorithm>
@@ -70,7 +71,7 @@ nlohmann::json serialize_model(const LoadedModel& model, const AssetReferenceWri
         {
             primitives.push_back({
                 {"mesh", serialize_asset_reference(primitive.mesh, write)},
-                {"material", serialize_asset_reference(primitive.material, write)},
+                {"material", write(primitive.material)},
             });
         }
         meshes.push_back({{"name", mesh.name}, {"primitives", std::move(primitives)}});
@@ -119,14 +120,14 @@ LoadedModel deserialize_model(const nlohmann::json& data, const ProjectAssetRegi
         for (const auto& primitive : primitives)
         {
             const auto geometry = deserialize_asset_reference<MeshHandle>(primitive.at("mesh"), registry);
-            const auto material =
-                deserialize_asset_reference<MaterialHandle<PbrOpaqueMaterial>>(primitive.at("material"), registry);
-            if (!geometry.is_valid() || !material.is_valid())
+            const auto material = registry.find_handle(primitive.at("material").get<PersistentAssetId>());
+            if (!geometry.is_valid() || !material || material->type == typeid(void) ||
+                material->type == typeid(ModelHandle))
                 throw std::invalid_argument("Missing model primitive asset");
 
-            loaded.primitives.push_back({geometry, material});
+            loaded.primitives.push_back({geometry, *material});
             dependencies.insert(AssetId::from(geometry));
-            dependencies.insert(AssetId::from(material));
+            dependencies.insert(*material);
         }
         model.meshes.push_back(std::move(loaded));
     }

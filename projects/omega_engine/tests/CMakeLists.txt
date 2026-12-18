@@ -29,3 +29,9 @@ target_link_libraries(omega_atmosphere_selection_tests PRIVATE omega_engine::ome
 target_compile_features(omega_atmosphere_selection_tests PRIVATE cxx_std_20)
 
 add_test(NAME omega_atmosphere_selection_tests COMMAND omega_atmosphere_selection_tests)
+
+add_executable(omega_model_registry_tests model_registry_tests.cpp)
+target_link_libraries(omega_model_registry_tests PRIVATE omega_engine::omega_engine)
+target_compile_features(omega_model_registry_tests PRIVATE cxx_std_20)
+
+add_test(NAME omega_model_registry_tests COMMAND omega_model_registry_tests)

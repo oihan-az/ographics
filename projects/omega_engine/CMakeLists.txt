@@ -142,6 +142,11 @@ target_sources(
         src/assets/texture_loader.cpp
 
         src/model/model_system.cpp
+        src/model/model_import_context.cpp
+        src/model/model_material_import_registry.cpp
+        src/model/model_primitive_registry.cpp
+        src/model/register_model_materials.cpp
+        src/model/materials/pbr_opaque_model_material.cpp
 
         src/shadows/shadow_cascades.cpp
         src/shadows/shadow_lod.cpp
