@@ -3,9 +3,9 @@
 
 #include <omega_importing/imported_model.hpp>
 
-#include <omega/graphics/assets/assets/mesh/mesh_metadata.hpp>
-#include <omega/graphics/assets/assets/texture/texture_metadata.hpp>
-#include <omega/graphics/assets/loading/asset_source.hpp>
+#include <omega_graphics/assets/assets/mesh/mesh_metadata.hpp>
+#include <omega_graphics/assets/assets/texture/texture_metadata.hpp>
+#include <omega_graphics/assets/loading/asset_source.hpp>
 
 #include <string>
 #include <vector>

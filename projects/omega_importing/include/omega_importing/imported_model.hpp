@@ -1,7 +1,7 @@
 #ifndef OMEGA_IMPORTING_IMPORTED_MODEL_HPP
 #define OMEGA_IMPORTING_IMPORTED_MODEL_HPP
 
-#include <omega/mesh/mesh_asset.hpp>
+#include <omega_graphics/mesh/mesh_asset.hpp>
 #include <omega_importing/imported_texture.hpp>
 #include <omega_importing/imported_index.hpp>
 #include <omega_importing/model/model_node.hpp>

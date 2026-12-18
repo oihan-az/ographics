@@ -1,26 +1,26 @@
 #include <omega/engine/engine.hpp>
-#include <omega/graphics/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
+#include <omega_pbr/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
 
 #include <omega_scene/prefab/prefab_system.hpp>
 #include <omega/project/assets/project_asset_system.hpp>
-#include <omega/lighting/directional_light.hpp>
-#include <omega/lighting/point_light.hpp>
-#include <omega/lighting/spot_light.hpp>
+#include <omega_pbr/lighting/directional_light.hpp>
+#include <omega_pbr/lighting/point_light.hpp>
+#include <omega_pbr/lighting/spot_light.hpp>
 
-#include <omega/graphics/graphics_system.hpp>
-#include <omega/graphics/pipelines/scene_presentation_pipeline.hpp>
-#include <omega/graphics/pipelines/pbr_pipeline/pbr_pipeline.hpp>
+#include <omega_graphics/graphics_system.hpp>
+#include <omega_graphics/pipelines/scene_presentation_pipeline.hpp>
+#include <omega_pbr/pipelines/pbr_pipeline/pbr_pipeline.hpp>
 
 #include <omega_scene/transform/transform.hpp>
-#include <omega/camera/camera.hpp>
-#include <omega/atmosphere/atmosphere.hpp>
-#include <omega/shadows/directional_shadow.hpp>
-#include <omega/shadows/point_shadow.hpp>
-#include <omega/shadows/spot_shadow.hpp>
-#include <omega/shadows/shadow_caster.hpp>
-#include <omega/renderable/pbr_opaque_renderable.hpp>
-#include <omega/material/materials/opaque_material.hpp>
-#include <omega/material/materials/pbr_opaque_material.hpp>
+#include <omega_graphics/camera/camera.hpp>
+#include <omega_pbr/atmosphere/atmosphere.hpp>
+#include <omega_pbr/shadows/directional_shadow.hpp>
+#include <omega_pbr/shadows/point_shadow.hpp>
+#include <omega_pbr/shadows/spot_shadow.hpp>
+#include <omega_pbr/shadows/shadow_caster.hpp>
+#include <omega_pbr/renderable/pbr_opaque_renderable.hpp>
+#include <omega_pbr/material/materials/opaque_material.hpp>
+#include <omega_pbr/material/materials/pbr_opaque_material.hpp>
 
 #include <chrono>
 #include <filesystem>
@@ -39,7 +39,7 @@ int main(int argc, char** argv)
         .fullscreen = false,
     };
     desc.max_frames_in_flight = 2;
-    desc.runtime_modules = {omega::pbr_runtime_module()};
+    desc.runtime_modules = {{omega::PBR_RUNTIME_MODULE_ID, omega::register_pbr_runtime}};
 
     omega::Engine engine(desc);
 

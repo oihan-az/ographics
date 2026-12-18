@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_PBR_OPAQUE_PREVIEW_PROVIDER_HPP
 #define OMEGA_EDITOR_PBR_OPAQUE_PREVIEW_PROVIDER_HPP
 
-#include <omega/mesh/mesh_handle.hpp>
+#include <omega_graphics/mesh/mesh_handle.hpp>
 
 namespace omega_editor
 {

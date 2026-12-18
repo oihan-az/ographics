@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_MESH_DRAG_DROP_HPP
 #define OMEGA_EDITOR_MESH_DRAG_DROP_HPP
 
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 
 #include <imgui.h>
 

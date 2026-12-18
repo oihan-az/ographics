@@ -1,9 +1,9 @@
 #include <omega_project/project_system.hpp>
 #include <omega_ecs/entity/entity_system.hpp>
 #include <omega_ecs/component/component_system.hpp>
-#include <omega/lighting/directional_light.hpp>
-#include <omega/atmosphere/atmosphere.hpp>
-#include <omega/shadows/directional_shadow.hpp>
+#include <omega_pbr/lighting/directional_light.hpp>
+#include <omega_pbr/atmosphere/atmosphere.hpp>
+#include <omega_pbr/shadows/directional_shadow.hpp>
 #include <omega_scene/transform/transform.hpp>
 
 #include <omega/core/filesystem/temporary_directory.hpp>

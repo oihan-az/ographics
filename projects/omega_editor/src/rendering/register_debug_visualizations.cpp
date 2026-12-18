@@ -2,7 +2,7 @@
 #include <omega_editor/rendering/debug_visualization_registry.hpp>
 #include <omega_editor/rendering/shadow_cascade_visualization.hpp>
 
-#include <omega/graphics/resources/shadow_debug_resources.hpp>
+#include <omega_pbr/resources/shadow_debug_resources.hpp>
 #include <orenderer/render_pipeline.hpp>
 
 namespace omega_editor

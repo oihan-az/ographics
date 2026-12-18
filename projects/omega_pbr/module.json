@@ -1,0 +1,16 @@
+{
+  "name": "omega_pbr",
+  "version": "0.1.0",
+  "internal": {
+    "omega_graphics": "0.1.0"
+  },
+  "external": [
+    "glm",
+    {
+      "name": "directx-dxc",
+      "host": true
+    }
+  ],
+  "example_internal": {},
+  "example_external": []
+}

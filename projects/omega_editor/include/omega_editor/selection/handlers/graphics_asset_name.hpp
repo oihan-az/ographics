@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_GRAPHICS_ASSET_NAME_HPP
 #define OMEGA_EDITOR_GRAPHICS_ASSET_NAME_HPP
 
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 
 #include <string>
 #include <string_view>

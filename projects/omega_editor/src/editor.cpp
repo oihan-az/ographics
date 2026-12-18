@@ -15,7 +15,7 @@
 
 #include <omega/engine/engine.hpp>
 #include <omega_scene/transform/transform.hpp>
-#include <omega/camera/camera.hpp>
+#include <omega_graphics/camera/camera.hpp>
 
 #include <omega_editor/rendering/preview_pipeline.hpp>
 #include <omega_editor/rendering/create_preview_pipeline.hpp>

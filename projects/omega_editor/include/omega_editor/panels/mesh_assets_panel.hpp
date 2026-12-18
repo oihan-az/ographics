@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_MESH_ASSETS_PANEL_HPP
 #define OMEGA_EDITOR_MESH_ASSETS_PANEL_HPP
 
-#include <omega/mesh/mesh_handle.hpp>
+#include <omega_graphics/mesh/mesh_handle.hpp>
 
 #include <utility>
 #include <omega_editor/panels/asset_import_panel.hpp>

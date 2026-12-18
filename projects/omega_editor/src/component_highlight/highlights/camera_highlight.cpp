@@ -2,8 +2,8 @@
 #include <omega_editor/component_highlight/highlights/camera_highlight.hpp>
 #include <omega_editor/rendering/highlight_draw_list.hpp>
 
-#include <omega/camera/camera.hpp>
-#include <omega/camera/matrix_camera.hpp>
+#include <omega_graphics/camera/camera.hpp>
+#include <omega_graphics/camera/matrix_camera.hpp>
 
 #include <cmath>
 

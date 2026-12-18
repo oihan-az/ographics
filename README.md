@@ -17,7 +17,11 @@ flowchart BT
     GFX --> Renderer["orenderer"]
     Graph --> Renderer
     Platform --> Engine["Omega Engine"]
-    Renderer --> Engine
+    Renderer --> Graphics["Omega Graphics"]
+    Graphics --> Engine
+    Graphics --> PBR["Omega PBR"]
+    PBR --> Editor
+    PBR --> Importing
     Core["omega_engine_core"] --> ECS["Omega ECS"]
     Core --> Engine
     ECS --> Serialization["Omega Serialization"]
@@ -42,7 +46,7 @@ flowchart BT
     classDef engine fill:#1B1E22,stroke:#D6A653,color:#D6A653,stroke-width:2px
     classDef editor fill:#D6A653,stroke:#FABD49,color:#141619,stroke-width:2px
 
-    class GFX,Platform,Graph,Renderer,Core,ECS,Serialization,Assets,Scene,Project,Importing library
+    class GFX,Platform,Graph,Renderer,Core,ECS,Serialization,Assets,Scene,Project,Graphics,PBR,Importing library
     class Engine engine
     class Editor editor
 
@@ -63,6 +67,8 @@ Arrows indicate how the architectural layers build on one another, from foundati
 - [Omega Serialization](projects/omega_serialization/README.md)
 - [Omega Scene](projects/omega_scene/README.md)
 - [Omega Project](projects/omega_project/README.md)
+- [Omega Graphics](projects/omega_graphics/README.md)
+- [Omega PBR](projects/omega_pbr/README.md)
 - [Omega Engine](projects/omega_engine/README.md)
 - [Omega Importing](projects/omega_importing/README.md)
 - [Omega Editor](projects/omega_editor/README.md)

@@ -9,10 +9,10 @@
 #include <omega/core/performance/performance_system.hpp>
 
 #include <omega_scene/transform/transform_system.hpp>
-#include <omega/camera/camera_system.hpp>
+#include <omega_graphics/camera/camera_system.hpp>
 
 #include <omega/platform/platform_system.hpp>
-#include <omega/graphics/graphics_system.hpp>
+#include <omega_graphics/graphics_system.hpp>
 #include <omega_project/project_system.hpp>
 #include <omega/project/assets/project_asset_system.hpp>
 #include <omega_scene/prefab/prefab_system.hpp>

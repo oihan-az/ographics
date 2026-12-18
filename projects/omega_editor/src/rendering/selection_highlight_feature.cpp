@@ -1,13 +1,13 @@
 #include <omega_editor/rendering/highlight_draw_list.hpp>
 #include <omega_editor/rendering/selection_highlight_feature.hpp>
 
-#include <omega/graphics/graphics_system.hpp>
-#include <omega/loader/loader.hpp>
+#include <omega_graphics/graphics_system.hpp>
+#include <omega_graphics/loader/loader.hpp>
 
-#include <omega/mesh/vertex.hpp>
+#include <omega_graphics/mesh/vertex.hpp>
 
-#include <omega/graphics/assets/graphics_asset_system.hpp>
-#include <omega/graphics/assets/assets/mesh/mesh_metadata.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/assets/mesh/mesh_metadata.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/render_graph.hpp>

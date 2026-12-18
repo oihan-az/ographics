@@ -1,4 +1,4 @@
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 #include <omega_editor/widgets/asset_status.hpp>
 #include <omega_editor/inspectors/mesh_inspector.hpp>
 

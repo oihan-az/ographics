@@ -3,8 +3,8 @@
 
 #include <omega_editor/assets/thumbnail_cache.hpp>
 
-#include <omega/texture/texture_handle.hpp>
-#include <omega/graphics/assets/lifetime/gpu_submission_tracker.hpp>
+#include <omega_graphics/texture/texture_handle.hpp>
+#include <omega_graphics/assets/lifetime/gpu_submission_tracker.hpp>
 
 #include <cstdint>
 #include <memory>

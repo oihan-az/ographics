@@ -1,11 +1,11 @@
 #ifndef OMEGA_EDITOR_PREVIEW_PIPELINE_HPP
 #define OMEGA_EDITOR_PREVIEW_PIPELINE_HPP
 
-#include <omega/graphics/assets/rendering/asset_prepared_pipeline.hpp>
-#include <omega/graphics/assets/residency/asset_request.hpp>
-#include <omega/graphics/render_extent.hpp>
-#include <omega/graphics/render_view.hpp>
-#include <omega/graphics/render_view_pose.hpp>
+#include <omega_graphics/assets/rendering/asset_prepared_pipeline.hpp>
+#include <omega_graphics/assets/residency/asset_request.hpp>
+#include <omega_graphics/render_extent.hpp>
+#include <omega_graphics/render_view.hpp>
+#include <omega_graphics/render_view_pose.hpp>
 #include <ogfx/format.hpp>
 #include <omega_editor/rendering/preview_scene.hpp>
 

@@ -1,18 +1,18 @@
 #include <omega/project/assets/project_asset_system.hpp>
 #include <omega_serialization/asset/component_asset_references.hpp>
 #include <map>
-#include <omega/asset_serializer/serializers/opaque_material_serializer.hpp>
-#include <omega/asset_serializer/serializers/pbr_opaque_material_serializer.hpp>
+#include <omega_pbr/asset_serializer/serializers/opaque_material_serializer.hpp>
+#include <omega_pbr/asset_serializer/serializers/pbr_opaque_material_serializer.hpp>
 #include <omega_serialization/component/component_serialization_registry.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
-#include <omega/graphics/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
+#include <omega_pbr/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
 #include <omega/core/uuid.hpp>
-#include <omega/graphics/assets/loading/processed_asset_store.hpp>
-#include <omega/renderable/pbr_opaque_renderable.hpp>
+#include <omega_graphics/assets/loading/processed_asset_store.hpp>
+#include <omega_pbr/renderable/pbr_opaque_renderable.hpp>
 #include <omega_scene/scene/scene_serializer.hpp>
-#include <omega/shadows/shadow_caster.hpp>
+#include <omega_pbr/shadows/shadow_caster.hpp>
 
 #include <array>
 #include <cstring>

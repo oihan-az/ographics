@@ -6,7 +6,7 @@
 #include <orendergraph/resource_handle.hpp>
 
 #include <omega/core/math/vector3.hpp>
-#include <omega/graphics/resources/gpu_dynamic_buffer.hpp>
+#include <omega_graphics/resources/gpu_dynamic_buffer.hpp>
 
 namespace ogfx
 {

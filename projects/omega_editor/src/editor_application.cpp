@@ -1,7 +1,7 @@
 #include <omega_editor/editor_application.hpp>
 #include <omega_serialization/asset/component_asset_references.hpp>
 #include <omega_importing/register_asset_file_importers.hpp>
-#include <omega/graphics/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
+#include <omega_pbr/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
 
 #include <omega_editor/editor.hpp>
 #include <omega_editor/scene/scene_dialog.hpp>
@@ -22,7 +22,7 @@
 
 #include <omega/core/loading/loading_executor.hpp>
 
-#include <omega/graphics/features/presentation/to_swapchain_feature.hpp>
+#include <omega_graphics/features/presentation/to_swapchain_feature.hpp>
 
 #include <ImGuizmo.h>
 #include <imgui.h>
@@ -80,7 +80,7 @@ omega::EngineDesc EditorApplication::make_engine_desc()
                    .centered = true};
 
     desc.max_frames_in_flight = 2;
-    desc.runtime_modules = {omega::pbr_runtime_module()};
+    desc.runtime_modules = {{omega::PBR_RUNTIME_MODULE_ID, omega::register_pbr_runtime}};
 
     return desc;
 }

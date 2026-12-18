@@ -1,6 +1,6 @@
 #include <omega_editor/material_editor/editors/opaque_material_editor.hpp>
 
-#include <omega/material/materials/opaque_material.hpp>
+#include <omega_pbr/material/materials/opaque_material.hpp>
 #include <omega_editor/widgets/texture_reference.hpp>
 #include <omega_editor/widgets/scalar_editor.hpp>
 

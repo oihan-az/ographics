@@ -1,6 +1,6 @@
 #include <omega_importing/model/model_import_context.hpp>
 
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 #include <omega_importing/imported_index.hpp>
 
 #include <stdexcept>

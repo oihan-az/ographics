@@ -7,12 +7,12 @@
 #include <orendergraph/node_context/raster_context.hpp>
 #include <orendergraph/resource_handle.hpp>
 
-#include <omega/graphics/render_view.hpp>
-#include <omega/graphics/resources/gpu_dynamic_buffer.hpp>
+#include <omega_graphics/render_view.hpp>
+#include <omega_graphics/resources/gpu_dynamic_buffer.hpp>
 
 #include <orendergraph/node_context/compute_context.hpp>
 
-#include <omega/graphics/assets/assets/mesh/gpu_mesh_representation.hpp>
+#include <omega_graphics/assets/assets/mesh/gpu_mesh_representation.hpp>
 
 #include <cstdint>
 #include <functional>

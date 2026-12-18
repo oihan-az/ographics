@@ -1,8 +1,8 @@
 #include <omega_editor/rendering/providers/pbr_opaque_preview_provider.hpp>
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 
-#include <omega/material/materials/pbr_opaque_material.hpp>
-#include <omega/material/material_handle.hpp>
+#include <omega_pbr/material/materials/pbr_opaque_material.hpp>
+#include <omega_graphics/material/material_handle.hpp>
 
 namespace omega_editor
 {

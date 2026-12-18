@@ -1,7 +1,7 @@
 #include <omega_editor/rendering/static_light_data_feature.hpp>
 
-#include <omega/graphics/resources/light_data_layout.hpp>
-#include <omega/graphics/resources/gpu_light_data.hpp>
+#include <omega_pbr/resources/light_data_layout.hpp>
+#include <omega_pbr/resources/gpu_light_data.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/render_graph.hpp>

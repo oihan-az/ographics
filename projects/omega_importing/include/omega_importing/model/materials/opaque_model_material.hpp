@@ -2,8 +2,8 @@
 #define OMEGA_IMPORTING_OPAQUE_MODEL_MATERIAL_HPP
 
 #include <omega_importing/model/materials/imported_opaque_material.hpp>
-#include <omega/material/materials/opaque_material.hpp>
-#include <omega/material/material_handle.hpp>
+#include <omega_pbr/material/materials/opaque_material.hpp>
+#include <omega_graphics/material/material_handle.hpp>
 
 namespace omega::importing
 {

@@ -1,7 +1,7 @@
 #include <omega_importing/assimp/assimp_scene_reader.hpp>
 #include <omega_importing/assimp/assimp_texture_reader.hpp>
 
-#include <omega/mesh/vertex.hpp>
+#include <omega_graphics/mesh/vertex.hpp>
 
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>

@@ -5,7 +5,7 @@
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/range_editor.hpp>
 
-#include <omega/camera/camera.hpp>
+#include <omega_graphics/camera/camera.hpp>
 
 #include <imgui.h>
 

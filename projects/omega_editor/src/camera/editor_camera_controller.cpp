@@ -4,7 +4,7 @@
 #include <omega/core/math/angle.hpp>
 #include <omega/core/math/quaternion.hpp>
 
-#include <omega/camera/camera.hpp>
+#include <omega_graphics/camera/camera.hpp>
 #include <omega/engine/engine.hpp>
 #include <omega_scene/transform/transform.hpp>
 

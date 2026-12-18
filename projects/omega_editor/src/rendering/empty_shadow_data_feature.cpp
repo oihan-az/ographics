@@ -1,7 +1,7 @@
 #include <omega_editor/rendering/empty_shadow_data_feature.hpp>
 
-#include <omega/graphics/resources/shadow_data_layout.hpp>
-#include <omega/graphics/resources/shadow_sampler_desc.hpp>
+#include <omega_pbr/resources/shadow_data_layout.hpp>
+#include <omega_pbr/resources/shadow_sampler_desc.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/render_graph.hpp>

@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.25)
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/Module.cmake")
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND (OMEGA_ENGINE_BUILD_TESTS OR OGRAPHICS_BUILD_TESTS))
+    list(APPEND VCPKG_MANIFEST_FEATURES examples)
+endif()
 og_prepare("${CMAKE_CURRENT_SOURCE_DIR}")
 project(omega_engine VERSION "${OG_MODULE_VERSION}" LANGUAGES CXX)
 og_require_option(OMEGA_ENGINE_GRAPHICS_BACKEND VULKAN)
@@ -42,95 +45,12 @@ target_sources(
         src/engine/engine.cpp
         src/engine/runtime_module.cpp
 
-
         src/project/assets/project_asset_system.cpp
 
-        src/asset_serializer/serializers/graphics_asset_serializer.cpp
-        src/asset_serializer/serializers/mesh_asset_persistence.cpp
-        src/asset_serializer/serializers/texture_asset_persistence.cpp
-        src/asset_serializer/serializers/opaque_material_asset_persistence.cpp
-        src/asset_serializer/serializers/pbr_opaque_material_asset_persistence.cpp
-        src/asset_serializer/register_asset_serializers.cpp
-        src/asset_serializer/serializers/opaque_material_serializer.cpp
-        src/asset_serializer/serializers/pbr_opaque_material_serializer.cpp
-
         src/component_serializer/register_component_serializers.cpp
-        src/component_serializer/serializers/pbr_opaque_renderable_serializer.cpp
-        src/component_serializer/serializers/shadow_caster_serializer.cpp
-        src/component_serializer/serializers/atmosphere_serializer.cpp
-        src/component_serializer/serializers/directional_light_serializer.cpp
-        src/component_serializer/serializers/directional_shadow_serializer.cpp
-        src/component_serializer/serializers/orthogonal_camera_serializer.cpp
-        src/component_serializer/serializers/perspective_camera_serializer.cpp
-        src/component_serializer/serializers/point_light_serializer.cpp
-        src/component_serializer/serializers/point_shadow_serializer.cpp
-        src/component_serializer/serializers/shadow_settings_serializer.cpp
-        src/component_serializer/serializers/spot_light_serializer.cpp
-        src/component_serializer/serializers/spot_shadow_serializer.cpp
 
         src/platform/platform_system.cpp
 
-        src/camera/matrix_camera.cpp
-        src/camera/camera_system.cpp
-
-        src/frustum/frustum.cpp
-
-        src/mesh/mesh_asset.cpp
-        src/mesh/vertex.cpp
-        src/mesh/mesh_primitives.cpp
-
-        src/texture/texture_asset.cpp
-
-        src/graphics/assets/graphics_asset_system.cpp
-        src/graphics/assets/graphics_asset_usage_system.cpp
-        src/graphics/assets/lifetime/gpu_submission_tracker.cpp
-        src/graphics/assets/loading/processed_asset_store.cpp
-        src/graphics/assets/assets/material/material_binding_cache.cpp
-        src/graphics/assets/assets/mesh/mesh_backend.cpp
-        src/graphics/assets/assets/mesh/mesh_metadata.cpp
-        src/graphics/assets/assets/texture/gpu_texture_representation.cpp
-        src/graphics/assets/assets/texture/texture_backend.cpp
-        src/graphics/assets/assets/texture/texture_metadata.cpp
-        src/graphics/assets/upload/gpu_upload_manager.cpp
-
-        src/graphics/graphics_system.cpp
-
-        src/graphics/pipelines/scene_pipeline_registry.cpp
-        src/graphics/pipelines/scene_presentation_pipeline.cpp
-        src/graphics/pipelines/pbr_pipeline/pbr_pipeline.cpp
-        src/graphics/pipelines/pbr_pipeline/pbr_runtime_module.cpp
-        src/graphics/pipelines/pbr_pipeline/pbr_component_serializers.cpp
-        src/graphics/pipelines/unlit_pipeline/unlit_pipeline.cpp
-        src/graphics/features/geometry/pbr_opaque_feature.cpp
-        src/graphics/features/geometry/unlit_feature.cpp
-        src/graphics/features/presentation/to_swapchain_feature.cpp
-        src/graphics/features/environment/environment_map_gen.cpp
-        src/graphics/features/environment/atmosphere_selection.cpp
-        src/graphics/features/environment/skybox_feature.cpp
-        src/graphics/features/post_processing/dithering_feature.cpp
-        src/graphics/features/environment/environment_prefilter_feature.cpp
-        src/graphics/features/environment/brdf_lut_gen.cpp
-        src/graphics/features/environment/irradiance_map_gen.cpp
-        src/graphics/features/post_processing/tone_mapping_feature.cpp
-        src/graphics/features/post_processing/auto_exposure_feature.cpp
-        src/graphics/features/shadows/shadow_map_gen.cpp
-        src/graphics/features/lighting/light_data_feature.cpp
-        src/graphics/features/shadows/shadow_data_feature.cpp
-        src/graphics/features/volumetric/volumetric_fog_feature.cpp
-
-        src/graphics/resources/gpu_dynamic_buffer.cpp
-
-        src/graphics/performance/gpu_memory_monitor.cpp
-
-        src/loader/loader.cpp
-
-        src/shadows/shadow_cascades.cpp
-        src/shadows/shadow_lod.cpp
-        src/shadows/atlas/shadow_atlas_allocator.cpp
-        src/shadows/atlas/shadow_atlas_manager.cpp
-        src/shadows/atlas/shadow_view_range_table.cpp
-        src/shadows/atlas/shadow_change_journal.cpp
-        src/graphics/assets/loading/cpu_load_workers.cpp
 )
 
 find_package(Threads REQUIRED)
@@ -147,6 +67,7 @@ target_link_libraries(
         omega_ecs::omega_ecs
         omega_serialization::omega_serialization
         omega_scene::omega_scene
+        omega_graphics::omega_graphics
         omega_project::omega_project
         omega_assets::omega_assets
         nlohmann_json::nlohmann_json
@@ -178,13 +99,6 @@ find_package(glm CONFIG REQUIRED)
 target_link_libraries(omega_engine PRIVATE glm::glm)
 
 set_target_properties(omega_engine PROPERTIES OG_BACKEND "${OMEGA_ENGINE_GRAPHICS_BACKEND}" OG_PLATFORM_BACKEND "${OMEGA_ENGINE_PLATFORM_BACKEND}")
-
-include(cmake/Shaders.cmake)
-og_compile_shaders(omega_engine BACKEND "${OMEGA_ENGINE_GRAPHICS_BACKEND}")
-include(GNUInstallDirs)
-get_target_property(_shader_output omega_engine OG_SHADER_OUTPUT_DIR)
-install(DIRECTORY "${_shader_output}/" DESTINATION "${CMAKE_INSTALL_DATADIR}/omega_engine/shaders/$<CONFIG>" FILES_MATCHING PATTERN "*.spv")
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/" DESTINATION "${CMAKE_INSTALL_DATADIR}/omega_engine/shader-source")
 
 og_install_library(omega_engine)
 

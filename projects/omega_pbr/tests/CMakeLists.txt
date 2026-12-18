@@ -1,0 +1,3 @@
+add_executable(omega_atmosphere_selection_tests atmosphere_selection_tests.cpp)
+target_link_libraries(omega_atmosphere_selection_tests PRIVATE omega_pbr::omega_pbr)
+add_test(NAME omega_atmosphere_selection_tests COMMAND omega_atmosphere_selection_tests)

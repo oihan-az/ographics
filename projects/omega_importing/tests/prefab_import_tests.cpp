@@ -3,9 +3,9 @@
 
 #include <omega_scene/name/name.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
-#include <omega/graphics/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
-#include <omega/renderable/pbr_opaque_renderable.hpp>
-#include <omega/shadows/shadow_caster.hpp>
+#include <omega_pbr/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
+#include <omega_pbr/renderable/pbr_opaque_renderable.hpp>
+#include <omega_pbr/shadows/shadow_caster.hpp>
 #include <omega_importing/model/materials/pbr_opaque_model_material.hpp>
 
 #include <iostream>

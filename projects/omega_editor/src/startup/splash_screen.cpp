@@ -5,7 +5,7 @@
 
 #include <omega_importing/stb/stb_texture_reader.hpp>
 #include <omega/core/loading/loading_snapshot.hpp>
-#include <omega/graphics/graphics_system.hpp>
+#include <omega_graphics/graphics_system.hpp>
 
 #include <ogfx/command_buffer.hpp>
 #include <ogfx/image.hpp>

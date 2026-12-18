@@ -1,7 +1,7 @@
 #include <omega_editor/rendering/ui_feature.hpp>
 #include <omega_editor/ui/imgui_layer.hpp>
 
-#include <omega/graphics/graphics_system.hpp>
+#include <omega_graphics/graphics_system.hpp>
 
 #include <ogfx/swapchain.hpp>
 

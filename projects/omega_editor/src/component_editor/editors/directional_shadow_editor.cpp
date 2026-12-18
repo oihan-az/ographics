@@ -9,8 +9,8 @@
 #include <omega_editor/widgets/icon_button.hpp>
 #include <omega_editor/ui/visualization_colors.hpp>
 
-#include <omega/shadows/directional_shadow.hpp>
-#include <omega/shadows/shadow_cascades.hpp>
+#include <omega_pbr/shadows/directional_shadow.hpp>
+#include <omega_pbr/shadows/shadow_cascades.hpp>
 
 #include <imgui.h>
 

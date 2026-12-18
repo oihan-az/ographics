@@ -1,6 +1,6 @@
 #include <omega/engine/engine.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
-#include <omega/asset_serializer/register_asset_serializers.hpp>
+#include <omega_graphics/asset_serializer/register_asset_serializers.hpp>
 #include <omega_scene/prefab/prefab_asset_persistence.hpp>
 
 namespace omega
@@ -13,14 +13,15 @@ Engine::Engine(const EngineDesc& desc)
       m_transforms(m_events, m_components, m_hierarchy, m_entities),
       m_cameras(m_events, m_components, m_hierarchy, m_entities, m_transforms),
       m_platform(desc.window),
-      m_graphics(desc.application_name, desc.max_frames_in_flight, m_platform, m_events, m_components, m_performance),
+      m_graphics(desc.application_name, desc.max_frames_in_flight, m_platform.runtime(), m_platform.window(), m_events,
+                 m_components, m_performance),
       m_prefabs(m_entities, m_components, m_hierarchy, m_component_serializers, m_asset_serializers),
       m_project_assets(m_asset_serializers)
 {
     register_component_serializers(m_component_serializers);
     register_graphics_asset_serializers(m_asset_serializers, m_graphics.assets());
     register_prefab_asset_serializer(m_asset_serializers, m_prefabs);
-    register_runtime_modules(desc.runtime_modules, {m_component_serializers, m_asset_serializers, m_graphics});
+    register_runtime_modules(desc.runtime_modules, m_component_serializers, m_asset_serializers, m_graphics);
 }
 
 void Engine::initialize()

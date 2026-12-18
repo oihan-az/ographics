@@ -1,11 +1,11 @@
 #ifndef OMEGA_EDITOR_WIDGET_ASSET_STATUS_HPP
 #define OMEGA_EDITOR_WIDGET_ASSET_STATUS_HPP
 
-#include <omega/graphics/assets/core/asset_info.hpp>
+#include <omega_graphics/assets/core/asset_info.hpp>
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/ui/semantic_colors.hpp>
-#include <omega/graphics/assets/acquisition/asset_consumer_usage.hpp>
-#include <omega/graphics/assets/upload/asset_streaming_info.hpp>
+#include <omega_graphics/assets/acquisition/asset_consumer_usage.hpp>
+#include <omega_graphics/assets/upload/asset_streaming_info.hpp>
 
 #include <imgui.h>
 

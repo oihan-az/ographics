@@ -5,7 +5,7 @@
 #include <omega_editor/widgets/material_reference.hpp>
 #include <omega_editor/widgets/mesh_reference.hpp>
 
-#include <omega/mesh/vertex.hpp>
+#include <omega_graphics/mesh/vertex.hpp>
 
 #include <imgui.h>
 

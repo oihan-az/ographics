@@ -4,7 +4,7 @@
 #include <omega/core/math/matrix4.hpp>
 #include <omega/core/math/vector3.hpp>
 #include <omega/core/math/vector4.hpp>
-#include <omega/mesh/mesh_handle.hpp>
+#include <omega_graphics/mesh/mesh_handle.hpp>
 
 #include <cstdint>
 #include <vector>

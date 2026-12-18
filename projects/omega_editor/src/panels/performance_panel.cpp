@@ -1,4 +1,4 @@
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 #include <omega_editor/panels/performance_panel.hpp>
 
 #include <omega_editor/layout/property_section.hpp>
@@ -9,7 +9,7 @@
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/plot.hpp>
 
-#include <omega/graphics/performance/gpu_memory_monitor.hpp>
+#include <omega_graphics/performance/gpu_memory_monitor.hpp>
 
 #include <orenderer/renderer.hpp>
 

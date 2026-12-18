@@ -4,7 +4,7 @@
 #include <omega_editor/assets/thumbnail_cache.hpp>
 #include <omega_editor/rendering/preview_scene.hpp>
 #include <omega/core/erased_handle.hpp>
-#include <omega/graphics/assets/acquisition/asset_usage_context.hpp>
+#include <omega_graphics/assets/acquisition/asset_usage_context.hpp>
 
 #include <functional>
 #include <optional>

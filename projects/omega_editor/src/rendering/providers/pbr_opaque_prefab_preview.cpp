@@ -1,7 +1,7 @@
 #include <omega_editor/rendering/providers/pbr_opaque_prefab_preview.hpp>
 #include <omega_editor/rendering/prefab_preview_registry.hpp>
 
-#include <omega/renderable/pbr_opaque_renderable.hpp>
+#include <omega_pbr/renderable/pbr_opaque_renderable.hpp>
 
 namespace omega_editor
 {

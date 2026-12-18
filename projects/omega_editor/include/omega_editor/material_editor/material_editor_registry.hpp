@@ -2,7 +2,7 @@
 #define OMEGA_EDITOR_MATERIAL_EDITOR_REGISTRY_HPP
 
 #include <omega_editor/material_editor/material_editor.hpp>
-#include <omega/material/material_handle.hpp>
+#include <omega_graphics/material/material_handle.hpp>
 
 #include <vector>
 

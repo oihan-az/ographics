@@ -2,7 +2,7 @@
 #include <omega_editor/rendering/providers/mesh_preview_provider.hpp>
 #include <omega_editor/rendering/providers/pbr_opaque_preview_provider.hpp>
 
-#include <omega/graphics/graphics_system.hpp>
+#include <omega_graphics/graphics_system.hpp>
 #include <omega_editor/rendering/prefab_preview_registry.hpp>
 #include <omega_editor/rendering/providers/prefab_preview_provider.hpp>
 #include <omega_editor/rendering/providers/pbr_opaque_prefab_preview.hpp>

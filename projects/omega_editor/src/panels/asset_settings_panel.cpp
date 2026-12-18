@@ -5,7 +5,7 @@
 #include <omega_editor/widgets/progress_bar.hpp>
 #include <omega_editor/widgets/icon_button.hpp>
 
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 
 #include <imgui.h>
 

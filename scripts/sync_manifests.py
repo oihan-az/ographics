@@ -88,7 +88,7 @@ def main():
         put(path/'vcpkg.json',dump(manifest(name,m['version'],deps,{'examples':feature('Example dependencies',extra),'tests':features['tests']})))
         cmake.append(f'set(OG_PATH_{name} "{path.relative_to(ROOT).as_posix()}")')
         for f in ('Module.cmake','Shaders.cmake','StageShaders.cmake'):
-            if f == 'Module.cmake' or name in ('omega_engine','omega_editor') or m.get('example_external'):
+            if f == 'Module.cmake' or name in ('omega_engine','omega_pbr','omega_editor') or m.get('example_external'):
                 put(path/'cmake'/f,(ROOT/'cmake'/f).read_text(encoding='utf-8'))
     for name,roots in groups.items():
         cmake.append(f'set(OG_ROOTS_{name} {" ".join(roots)})')

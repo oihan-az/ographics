@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_MESH_EDITOR_CONTEXT_HPP
 #define OMEGA_EDITOR_MESH_EDITOR_CONTEXT_HPP
 
-#include <omega/mesh/mesh_handle.hpp>
+#include <omega_graphics/mesh/mesh_handle.hpp>
 
 #include <imgui.h>
 

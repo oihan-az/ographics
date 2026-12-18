@@ -1,0 +1,11 @@
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+@OG_FIND_DEPENDENCIES@
+find_dependency(Threads)
+find_dependency(glm CONFIG)
+include("${CMAKE_CURRENT_LIST_DIR}/omega_graphicsTargets.cmake")
+set_target_properties(omega_graphics::omega_graphics PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")
+if(NOT TARGET ographics::omega_graphics)
+    add_library(ographics::omega_graphics ALIAS omega_graphics::omega_graphics)
+endif()
+check_required_components(omega_graphics)

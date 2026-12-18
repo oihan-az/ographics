@@ -1,10 +1,10 @@
 #ifndef OMEGA_EDITOR_PREVIEW_SCENE_HPP
 #define OMEGA_EDITOR_PREVIEW_SCENE_HPP
 
-#include <omega/graphics/assets/assets/mesh/mesh_metadata.hpp>
+#include <omega_graphics/assets/assets/mesh/mesh_metadata.hpp>
 #include <omega/core/erased_handle.hpp>
 #include <omega/core/math/matrix4.hpp>
-#include <omega/mesh/mesh_handle.hpp>
+#include <omega_graphics/mesh/mesh_handle.hpp>
 
 #include <optional>
 #include <vector>

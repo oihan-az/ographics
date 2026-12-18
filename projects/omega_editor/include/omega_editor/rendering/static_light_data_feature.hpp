@@ -4,11 +4,11 @@
 #include <orenderer/render_feature.hpp>
 #include <orendergraph/node_context/resource_set_context.hpp>
 
-#include <omega/graphics/resources/gpu_dynamic_buffer.hpp>
-#include <omega/graphics/resources/light_data_provider.hpp>
-#include <omega/lighting/directional_light.hpp>
-#include <omega/lighting/point_light.hpp>
-#include <omega/lighting/spot_light.hpp>
+#include <omega_graphics/resources/gpu_dynamic_buffer.hpp>
+#include <omega_pbr/resources/light_data_provider.hpp>
+#include <omega_pbr/lighting/directional_light.hpp>
+#include <omega_pbr/lighting/point_light.hpp>
+#include <omega_pbr/lighting/spot_light.hpp>
 
 #include <omega/core/math/matrix4.hpp>
 

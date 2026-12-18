@@ -3,9 +3,9 @@
 #include <omega_editor/rendering/selection_highlight_feature.hpp>
 #include <omega_editor/rendering/ui_feature.hpp>
 
-#include <omega/graphics/features/presentation/to_swapchain_feature.hpp>
-#include <omega/graphics/graphics_system.hpp>
-#include <omega/graphics/render_view_utils.hpp>
+#include <omega_graphics/features/presentation/to_swapchain_feature.hpp>
+#include <omega_graphics/graphics_system.hpp>
+#include <omega_graphics/render_view_utils.hpp>
 
 #include <imgui.h>
 

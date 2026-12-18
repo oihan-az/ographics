@@ -1,0 +1,75 @@
+{
+  "name": "omega-pbr",
+  "version": "0.1.0",
+  "builtin-baseline": "0170365f2ac2048e9ef5ab5faffa4064d803867d",
+  "dependencies": [
+    {
+      "name": "directx-dxc",
+      "host": true
+    },
+    "glfw3",
+    "glm",
+    "magic-enum",
+    "nlohmann-json",
+    "vulkan"
+  ],
+  "features": {
+    "examples": {
+      "description": "Example dependencies",
+      "dependencies": []
+    },
+    "tests": {
+      "description": "Unit-test dependencies",
+      "dependencies": [
+        "gtest"
+      ]
+    }
+  },
+  "overrides": [
+    {
+      "name": "assimp",
+      "version": "6.0.6"
+    },
+    {
+      "name": "directx-dxc",
+      "version": "2026-11-26"
+    },
+    {
+      "name": "glfw3",
+      "version": "3.5.1"
+    },
+    {
+      "name": "glm",
+      "version": "1.0.3"
+    },
+    {
+      "name": "gtest",
+      "version": "1.18.0"
+    },
+    {
+      "name": "imgui",
+      "version": "1.92.9"
+    },
+    {
+      "name": "imguizmo",
+      "version": "1.10"
+    },
+    {
+      "name": "magic-enum",
+      "version": "0.10.0"
+    },
+    {
+      "name": "nlohmann-json",
+      "version": "3.12.0",
+      "port-version": 2
+    },
+    {
+      "name": "stb",
+      "version": "2026-08-02"
+    },
+    {
+      "name": "vulkan",
+      "version": "2023-12-17"
+    }
+  ]
+}

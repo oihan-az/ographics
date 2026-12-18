@@ -1,8 +1,8 @@
 #include <omega_editor/asset_authoring/authorers/opaque_material_authoring.hpp>
 #include <omega_editor/asset_authoring/asset_authoring_registry.hpp>
 
-#include <omega/graphics/assets/graphics_asset_system.hpp>
-#include <omega/material/materials/opaque_material.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
+#include <omega_pbr/material/materials/opaque_material.hpp>
 
 #include <utility>
 

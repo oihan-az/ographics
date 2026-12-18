@@ -1,8 +1,8 @@
 #ifndef OMEGA_EDITOR_EDITOR_PIPELINE_HPP
 #define OMEGA_EDITOR_EDITOR_PIPELINE_HPP
 
-#include <omega/graphics/assets/rendering/asset_prepared_pipeline.hpp>
-#include <omega/graphics/pipelines/scene_pipeline.hpp>
+#include <omega_graphics/assets/rendering/asset_prepared_pipeline.hpp>
+#include <omega_graphics/pipelines/scene_pipeline.hpp>
 
 #include <omega_editor/rendering/debug_visualization_registry.hpp>
 

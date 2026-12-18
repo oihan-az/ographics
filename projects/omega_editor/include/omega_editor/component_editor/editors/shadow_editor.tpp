@@ -6,7 +6,7 @@
 #include <omega_editor/widgets/scalar_editor.hpp>
 #include <omega_editor/widgets/segmented_control.hpp>
 
-#include <omega/shadows/shadow_filter.hpp>
+#include <omega_pbr/shadows/shadow_filter.hpp>
 
 #include <omega_editor/widgets/inspector.hpp>
 

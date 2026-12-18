@@ -1,4 +1,4 @@
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 #ifndef OMEGA_EDITOR_TEXTURE_DRAG_DROP_HPP
 #define OMEGA_EDITOR_TEXTURE_DRAG_DROP_HPP
 

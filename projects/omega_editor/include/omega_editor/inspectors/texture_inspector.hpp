@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_TEXTURE_INSPECTOR_HPP
 #define OMEGA_EDITOR_TEXTURE_INSPECTOR_HPP
 
-#include <omega/texture/texture_handle.hpp>
+#include <omega_graphics/texture/texture_handle.hpp>
 
 namespace omega
 {

@@ -1,4 +1,4 @@
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 #include <omega_editor/panels/mesh_assets_panel.hpp>
 #include <omega_editor/widgets/mesh_drag_drop.hpp>
 
@@ -6,7 +6,7 @@
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/widgets/inspector.hpp>
 
-#include <omega/rendering/asset_consumer.hpp>
+#include <omega_graphics/rendering/asset_consumer.hpp>
 #include <omega_editor/rendering/asset_consumer.hpp>
 #include <omega_editor/widgets/asset_status.hpp>
 #include <omega_editor/widgets/asset_toolbar.hpp>

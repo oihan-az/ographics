@@ -1,10 +1,10 @@
 #ifndef OMEGA_EDITOR_SHADOW_CASCADE_VISUALIZATION_HPP
 #define OMEGA_EDITOR_SHADOW_CASCADE_VISUALIZATION_HPP
 
-#include <omega/graphics/pipelines/scene_pipeline.hpp>
-#include <omega/graphics/resources/shadow_debug_resources.hpp>
-#include <omega/graphics/render_view.hpp>
-#include <omega/graphics/render_view_pose.hpp>
+#include <omega_graphics/pipelines/scene_pipeline.hpp>
+#include <omega_pbr/resources/shadow_debug_resources.hpp>
+#include <omega_graphics/render_view.hpp>
+#include <omega_graphics/render_view_pose.hpp>
 
 #include <orenderer/render_feature.hpp>
 #include <orendergraph/node_context/compute_context.hpp>

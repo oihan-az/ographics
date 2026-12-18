@@ -7,8 +7,8 @@
 #include <omega_editor/ui/visualization_colors.hpp>
 #include <omega_editor/widgets/progress_bar.hpp>
 
-#include <omega/graphics/assets/graphics_asset_system.hpp>
-#include <omega/rendering/asset_consumer.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/rendering/asset_consumer.hpp>
 
 #include <imgui.h>
 

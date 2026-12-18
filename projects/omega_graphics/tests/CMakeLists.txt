@@ -1,0 +1,3 @@
+add_executable(omega_scene_pipeline_registry_tests scene_pipeline_registry_tests.cpp)
+target_link_libraries(omega_scene_pipeline_registry_tests PRIVATE omega_graphics::omega_graphics)
+add_test(NAME omega_scene_pipeline_registry_tests COMMAND omega_scene_pipeline_registry_tests)

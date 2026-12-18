@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_MESH_INSPECTOR_HPP
 #define OMEGA_EDITOR_MESH_INSPECTOR_HPP
 
-#include <omega/mesh/mesh_handle.hpp>
+#include <omega_graphics/mesh/mesh_handle.hpp>
 
 namespace omega
 {

@@ -1,7 +1,7 @@
 #ifndef OMEGA_IMPORTING_TEXTURE_BUILDER_HPP
 #define OMEGA_IMPORTING_TEXTURE_BUILDER_HPP
 
-#include <omega/texture/texture_asset.hpp>
+#include <omega_graphics/texture/texture_asset.hpp>
 
 namespace omega::importing
 {

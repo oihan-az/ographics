@@ -1,7 +1,7 @@
 #include <omega_editor/assets/thumbnail_image.hpp>
 #include <omega_editor/ui/imgui_layer.hpp>
 
-#include <omega/graphics/graphics_system.hpp>
+#include <omega_graphics/graphics_system.hpp>
 
 #include <algorithm>
 

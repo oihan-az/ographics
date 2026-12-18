@@ -1,9 +1,9 @@
 #ifndef OMEGA_EDITOR_REGISTER_DEBUG_VISUALIZATIONS_HPP
 #define OMEGA_EDITOR_REGISTER_DEBUG_VISUALIZATIONS_HPP
 
-#include <omega/graphics/pipelines/scene_pipeline.hpp>
-#include <omega/graphics/render_view.hpp>
-#include <omega/graphics/render_view_pose.hpp>
+#include <omega_graphics/pipelines/scene_pipeline.hpp>
+#include <omega_graphics/render_view.hpp>
+#include <omega_graphics/render_view_pose.hpp>
 
 #include <functional>
 

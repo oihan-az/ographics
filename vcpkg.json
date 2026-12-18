@@ -80,10 +80,6 @@
     "omega-engine": {
       "description": "omega_engine dependency closure",
       "dependencies": [
-        {
-          "name": "directx-dxc",
-          "host": true
-        },
         "glfw3",
         "glm",
         "magic-enum",
@@ -101,6 +97,7 @@
         "glfw3",
         "glm",
         "magic-enum",
+        "nlohmann-json",
         "vulkan"
       ]
     },
@@ -112,6 +109,20 @@
     },
     "omega-engine-core-examples": {
       "description": "omega_engine_core example dependencies",
+      "dependencies": []
+    },
+    "omega-graphics": {
+      "description": "omega_graphics dependency closure",
+      "dependencies": [
+        "glfw3",
+        "glm",
+        "magic-enum",
+        "nlohmann-json",
+        "vulkan"
+      ]
+    },
+    "omega-graphics-examples": {
+      "description": "omega_graphics example dependencies",
       "dependencies": []
     },
     "omega-importing": {
@@ -132,6 +143,24 @@
     },
     "omega-importing-examples": {
       "description": "omega_importing example dependencies",
+      "dependencies": []
+    },
+    "omega-pbr": {
+      "description": "omega_pbr dependency closure",
+      "dependencies": [
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "glm",
+        "magic-enum",
+        "nlohmann-json",
+        "vulkan"
+      ]
+    },
+    "omega-pbr-examples": {
+      "description": "omega_pbr example dependencies",
       "dependencies": []
     },
     "omega-project": {

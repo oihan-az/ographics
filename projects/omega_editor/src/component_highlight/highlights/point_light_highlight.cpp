@@ -2,7 +2,7 @@
 #include <omega_editor/component_highlight/highlights/point_light_highlight.hpp>
 #include <omega_editor/rendering/highlight_draw_list.hpp>
 
-#include <omega/lighting/point_light.hpp>
+#include <omega_pbr/lighting/point_light.hpp>
 
 namespace omega_editor
 {

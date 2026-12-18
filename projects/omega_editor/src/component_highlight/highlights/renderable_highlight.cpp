@@ -2,7 +2,7 @@
 #include <omega_editor/component_highlight/highlights/renderable_highlight.hpp>
 #include <omega_editor/rendering/highlight_draw_list.hpp>
 
-#include <omega/renderable/renderable.hpp>
+#include <omega_graphics/renderable/renderable.hpp>
 
 namespace omega_editor
 {

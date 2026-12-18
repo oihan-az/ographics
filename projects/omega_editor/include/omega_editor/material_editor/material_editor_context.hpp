@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_MATERIAL_EDITOR_CONTEXT_HPP
 #define OMEGA_EDITOR_MATERIAL_EDITOR_CONTEXT_HPP
 
-#include <omega/texture/texture_handle.hpp>
+#include <omega_graphics/texture/texture_handle.hpp>
 #include <omega_editor/widgets/asset_browser.hpp>
 
 #include <functional>

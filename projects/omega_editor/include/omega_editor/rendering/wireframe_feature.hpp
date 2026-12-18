@@ -1,9 +1,9 @@
 #ifndef OMEGA_EDITOR_WIREFRAME_FEATURE_HPP
 #define OMEGA_EDITOR_WIREFRAME_FEATURE_HPP
 
-#include <omega/graphics/pipelines/scene_pipeline.hpp>
-#include <omega/graphics/render_extent.hpp>
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/pipelines/scene_pipeline.hpp>
+#include <omega_graphics/render_extent.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 #include <omega/core/math/matrix4.hpp>
 #include <orenderer/render_feature.hpp>
 #include <orendergraph/node_context/raster_context.hpp>

@@ -2,7 +2,7 @@
 #define OMEGA_EDITOR_MATERIAL_EDITOR_HPP
 
 #include <omega_editor/widgets/asset_browser.hpp>
-#include <omega/texture/texture_handle.hpp>
+#include <omega_graphics/texture/texture_handle.hpp>
 
 #include <functional>
 #include <optional>

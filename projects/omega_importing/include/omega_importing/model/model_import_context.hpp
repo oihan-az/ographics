@@ -2,7 +2,7 @@
 #define OMEGA_IMPORTING_MODEL_IMPORT_CONTEXT_HPP
 
 #include <omega_importing/asset_file_importer.hpp>
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 
 #include <span>
 #include <type_traits>

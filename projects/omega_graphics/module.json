@@ -1,0 +1,21 @@
+{
+  "name": "omega_graphics",
+  "version": "0.1.0",
+  "internal": {
+    "ogfx": "0.1.0",
+    "oplatform": "0.1.0",
+    "orendergraph": "0.1.0",
+    "orenderer": "0.1.0",
+    "omega_engine_core": "0.1.0",
+    "omega_ecs": "0.1.0",
+    "omega_assets": "0.1.0",
+    "omega_scene": "0.1.0",
+    "omega_serialization": "0.1.0"
+  },
+  "external": [
+    "glm",
+    "nlohmann-json"
+  ],
+  "example_internal": {},
+  "example_external": []
+}

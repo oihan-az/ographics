@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_TEXTURE_ASSETS_PANEL_HPP
 #define OMEGA_EDITOR_TEXTURE_ASSETS_PANEL_HPP
 
-#include <omega/texture/texture_handle.hpp>
+#include <omega_graphics/texture/texture_handle.hpp>
 
 #include <utility>
 #include <omega_editor/panels/asset_import_panel.hpp>

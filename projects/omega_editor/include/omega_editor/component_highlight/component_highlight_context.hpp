@@ -6,7 +6,7 @@
 #include <omega/core/math/vector3.hpp>
 #include <omega/core/math/vector4.hpp>
 
-#include <omega/camera/camera_type.hpp>
+#include <omega_graphics/camera/camera_type.hpp>
 
 namespace omega_editor
 {

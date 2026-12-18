@@ -4,7 +4,7 @@
 #include <omega_editor/widgets/scalar_editor.hpp>
 #include <omega_editor/widgets/vector_editor.hpp>
 
-#include <omega/atmosphere/atmosphere.hpp>
+#include <omega_pbr/atmosphere/atmosphere.hpp>
 
 #include <imgui.h>
 

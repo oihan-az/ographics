@@ -7,13 +7,13 @@
 #include <omega_editor/component_highlight/highlights/point_light_highlight.hpp>
 #include <omega_editor/component_highlight/highlights/spot_light_highlight.hpp>
 
-#include <omega/lighting/directional_light.hpp>
-#include <omega/lighting/point_light.hpp>
-#include <omega/lighting/spot_light.hpp>
+#include <omega_pbr/lighting/directional_light.hpp>
+#include <omega_pbr/lighting/point_light.hpp>
+#include <omega_pbr/lighting/spot_light.hpp>
 
-#include <omega/camera/camera.hpp>
+#include <omega_graphics/camera/camera.hpp>
 
-#include <omega/renderable/renderable.hpp>
+#include <omega_graphics/renderable/renderable.hpp>
 
 namespace omega_editor
 {

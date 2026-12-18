@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_WIREFRAME_PIPELINE_HPP
 #define OMEGA_EDITOR_WIREFRAME_PIPELINE_HPP
 
-#include <omega/graphics/pipelines/scene_pipeline.hpp>
+#include <omega_graphics/pipelines/scene_pipeline.hpp>
 
 namespace omega_editor
 {

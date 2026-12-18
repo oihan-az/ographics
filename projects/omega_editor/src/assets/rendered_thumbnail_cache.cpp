@@ -1,6 +1,6 @@
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 #include <omega_editor/rendering/preview_pipeline.hpp>
-#include <omega/graphics/graphics_system.hpp>
+#include <omega_graphics/graphics_system.hpp>
 #include <algorithm>
 #include <tuple>
 #include <utility>

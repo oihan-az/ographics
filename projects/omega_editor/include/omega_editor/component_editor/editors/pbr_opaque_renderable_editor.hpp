@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_PBR_OPAQUE_RENDERABLE_EDITOR_HPP
 #define OMEGA_EDITOR_PBR_OPAQUE_RENDERABLE_EDITOR_HPP
 
-#include <omega/renderable/pbr_opaque_renderable.hpp>
+#include <omega_pbr/renderable/pbr_opaque_renderable.hpp>
 
 namespace omega_editor
 {

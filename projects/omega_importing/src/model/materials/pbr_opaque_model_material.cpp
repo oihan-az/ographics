@@ -4,11 +4,11 @@
 #include <omega_importing/model/materials/opaque_model_material.hpp>
 #include <omega_importing/model/model_material_import_registry.hpp>
 #include <omega_importing/model/model_primitive_registry.hpp>
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 #include <omega_importing/prefab_import_builder.hpp>
-#include <omega/material/materials/pbr_opaque_material.hpp>
-#include <omega/renderable/pbr_opaque_renderable.hpp>
-#include <omega/shadows/shadow_caster.hpp>
+#include <omega_pbr/material/materials/pbr_opaque_material.hpp>
+#include <omega_pbr/renderable/pbr_opaque_renderable.hpp>
+#include <omega_pbr/shadows/shadow_caster.hpp>
 
 namespace omega::importing
 {

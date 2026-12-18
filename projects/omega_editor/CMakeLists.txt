@@ -191,6 +191,8 @@ target_link_libraries(
         omega_ecs::omega_ecs
         omega_serialization::omega_serialization
         omega_scene::omega_scene
+        omega_graphics::omega_graphics
+        omega_pbr::omega_pbr
         omega_project::omega_project
         omega_engine::omega_engine
         omega_importing::omega_importing
@@ -234,8 +236,8 @@ find_package(Threads REQUIRED)
 target_link_libraries(omega_editor PRIVATE glm::glm glfw Threads::Threads)
 
 include(cmake/Shaders.cmake)
-get_target_property(_engine_shader_sources omega_engine::omega_engine OG_SHADER_SOURCE_DIR)
-og_compile_shaders(omega_editor BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}" INCLUDE_DIRS "${_engine_shader_sources}")
-og_stage_engine_shaders(omega_editor)
+get_target_property(_pbr_shader_sources omega_pbr::omega_pbr OG_SHADER_SOURCE_DIR)
+og_compile_shaders(omega_editor BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}" INCLUDE_DIRS "${_pbr_shader_sources}")
+og_stage_module_shaders(omega_editor omega_pbr)
 
 og_add_optional_targets()

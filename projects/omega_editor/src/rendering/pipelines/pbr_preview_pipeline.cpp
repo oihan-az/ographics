@@ -3,12 +3,12 @@
 #include <omega_editor/rendering/static_light_data_feature.hpp>
 #include <omega_editor/rendering/empty_shadow_data_feature.hpp>
 #include <omega_editor/rendering/constant_cubemap_feature.hpp>
-#include <omega/graphics/features/environment/brdf_lut_gen.hpp>
-#include <omega/graphics/features/geometry/pbr_opaque_feature.hpp>
-#include <omega/graphics/graphics_system.hpp>
-#include <omega/material/materials/opaque_material.hpp>
-#include <omega/material/materials/opaque_material_gpu_traits.hpp>
-#include <omega/mesh/vertex.hpp>
+#include <omega_pbr/features/environment/brdf_lut_gen.hpp>
+#include <omega_pbr/features/geometry/pbr_opaque_feature.hpp>
+#include <omega_graphics/graphics_system.hpp>
+#include <omega_pbr/material/materials/opaque_material.hpp>
+#include <omega_pbr/material/materials/opaque_material_gpu_traits.hpp>
+#include <omega_graphics/mesh/vertex.hpp>
 
 #include <cmath>
 #include <utility>

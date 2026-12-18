@@ -5,10 +5,10 @@
 #include <orendergraph/node_context/resource_set_context.hpp>
 #include <orendergraph/resource_handle.hpp>
 
-#include <omega/graphics/resources/gpu_dynamic_buffer.hpp>
-#include <omega/graphics/resources/gpu_light_data.hpp>
-#include <omega/graphics/resources/gpu_shadow_atlas_data.hpp>
-#include <omega/graphics/resources/shadow_data_provider.hpp>
+#include <omega_graphics/resources/gpu_dynamic_buffer.hpp>
+#include <omega_pbr/resources/gpu_light_data.hpp>
+#include <omega_pbr/resources/gpu_shadow_atlas_data.hpp>
+#include <omega_pbr/resources/shadow_data_provider.hpp>
 
 namespace ogfx
 {

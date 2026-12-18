@@ -1,10 +1,10 @@
 #include <omega_editor/render_feature_editor/editors/shadow_map_gen_editor.hpp>
 
 #include <omega_ecs/component/component_system.hpp>
-#include <omega/graphics/features/shadows/shadow_map_gen.hpp>
-#include <omega/shadows/directional_shadow.hpp>
-#include <omega/shadows/point_shadow.hpp>
-#include <omega/shadows/spot_shadow.hpp>
+#include <omega_pbr/features/shadows/shadow_map_gen.hpp>
+#include <omega_pbr/shadows/directional_shadow.hpp>
+#include <omega_pbr/shadows/point_shadow.hpp>
+#include <omega_pbr/shadows/spot_shadow.hpp>
 
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/plot.hpp>

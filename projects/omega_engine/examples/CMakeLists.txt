@@ -24,9 +24,10 @@ target_link_libraries(
         orenderer::orenderer
         omega_engine_core::omega_engine_core
         omega_engine::omega_engine
+        omega_pbr::omega_pbr
 )
 
 ogfx_compile_shaders(
     omega_egine_demo
 )
-og_stage_engine_shaders(omega_egine_demo)
+og_stage_module_shaders(omega_egine_demo omega_pbr)

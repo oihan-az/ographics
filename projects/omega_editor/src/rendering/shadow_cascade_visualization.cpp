@@ -3,12 +3,12 @@
 #include <omega_ecs/component/component_system.hpp>
 #include <omega_scene/name/entity_name.hpp>
 #include <omega/core/math/vector4.hpp>
-#include <omega/graphics/graphics_system.hpp>
-#include <omega/graphics/resources/light_data_provider.hpp>
-#include <omega/graphics/resources/shadow_data_provider.hpp>
-#include <omega/lighting/directional_light.hpp>
-#include <omega/shadows/directional_shadow.hpp>
-#include <omega/loader/loader.hpp>
+#include <omega_graphics/graphics_system.hpp>
+#include <omega_pbr/resources/light_data_provider.hpp>
+#include <omega_pbr/resources/shadow_data_provider.hpp>
+#include <omega_pbr/lighting/directional_light.hpp>
+#include <omega_pbr/shadows/directional_shadow.hpp>
+#include <omega_graphics/loader/loader.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/render_graph.hpp>

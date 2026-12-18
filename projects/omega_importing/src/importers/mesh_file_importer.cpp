@@ -2,8 +2,8 @@
 #include <omega_importing/asset_file_importer.hpp>
 #include <omega_importing/assimp/assimp_scene_reader.hpp>
 #include <omega/core/filesystem/path.hpp>
-#include <omega/graphics/assets/graphics_asset_system.hpp>
-#include <omega/graphics/assets/loading/processed_asset_store.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/loading/processed_asset_store.hpp>
 
 #include <utility>
 

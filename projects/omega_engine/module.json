@@ -11,14 +11,11 @@
     "omega_serialization": "0.1.0",
     "omega_assets": "0.1.0",
     "omega_scene": "0.1.0",
-    "omega_project": "0.1.0"
+    "omega_project": "0.1.0",
+    "omega_graphics": "0.1.0"
   },
   "external": [
     "glm",
-    {
-      "name": "directx-dxc",
-      "host": true
-    },
     "nlohmann-json"
   ],
   "example_internal": {
@@ -26,7 +23,8 @@
     "omega_engine_core": "0.1.0",
     "oplatform": "0.1.0",
     "orenderer": "0.1.0",
-    "orendergraph": "0.1.0"
+    "orendergraph": "0.1.0",
+    "omega_pbr": "0.1.0"
   },
   "example_external": [
     {

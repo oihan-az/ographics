@@ -1,7 +1,7 @@
 #include <omega_editor/rendering/preview_scene.hpp>
 
 #include <omega/core/math/vector4.hpp>
-#include <omega/material/material_handle.hpp>
+#include <omega_graphics/material/material_handle.hpp>
 
 #include <cmath>
 #include <cstdlib>

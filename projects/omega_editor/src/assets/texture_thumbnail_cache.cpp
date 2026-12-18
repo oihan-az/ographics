@@ -3,7 +3,7 @@
 #include <omega_editor/ui/imgui_layer.hpp>
 #include <omega_editor/rendering/asset_consumer.hpp>
 
-#include <omega/graphics/graphics_system.hpp>
+#include <omega_graphics/graphics_system.hpp>
 
 #include <ogfx/buffer.hpp>
 #include <ogfx/command_buffer.hpp>

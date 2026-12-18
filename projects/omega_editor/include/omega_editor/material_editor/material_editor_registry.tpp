@@ -1,4 +1,4 @@
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 #ifndef OMEGA_EDITOR_MATERIAL_EDITOR_REGISTRY_TPP
 #define OMEGA_EDITOR_MATERIAL_EDITOR_REGISTRY_TPP
 

@@ -1,28 +1,20 @@
+og_require_example_dependencies()
+
 add_executable(omega_scene_tests scene_tests.cpp)
 
-target_link_libraries(omega_scene_tests PRIVATE omega_engine::omega_engine)
+target_link_libraries(omega_scene_tests PRIVATE omega_engine::omega_engine omega_pbr::omega_pbr)
 target_compile_features(omega_scene_tests PRIVATE cxx_std_20)
 
 add_test(NAME omega_scene_tests COMMAND omega_scene_tests)
 
 add_executable(omega_project_asset_tests project_asset_tests.cpp)
-target_link_libraries(omega_project_asset_tests PRIVATE omega_engine::omega_engine)
+target_link_libraries(omega_project_asset_tests PRIVATE omega_engine::omega_engine omega_pbr::omega_pbr)
 target_compile_features(omega_project_asset_tests PRIVATE cxx_std_20)
 
 add_test(NAME omega_project_asset_tests COMMAND omega_project_asset_tests)
-
-add_executable(omega_atmosphere_selection_tests atmosphere_selection_tests.cpp)
-target_link_libraries(omega_atmosphere_selection_tests PRIVATE omega_engine::omega_engine)
-target_compile_features(omega_atmosphere_selection_tests PRIVATE cxx_std_20)
-
-add_test(NAME omega_atmosphere_selection_tests COMMAND omega_atmosphere_selection_tests)
 
 add_executable(omega_prefab_tests prefab_tests.cpp)
 target_link_libraries(omega_prefab_tests PRIVATE omega_engine::omega_engine)
 target_compile_features(omega_prefab_tests PRIVATE cxx_std_20)
 
 add_test(NAME omega_prefab_tests COMMAND omega_prefab_tests)
-
-add_executable(omega_scene_pipeline_registry_tests scene_pipeline_registry_tests.cpp)
-target_link_libraries(omega_scene_pipeline_registry_tests PRIVATE omega_engine::omega_engine)
-add_test(NAME omega_scene_pipeline_registry_tests COMMAND omega_scene_pipeline_registry_tests)

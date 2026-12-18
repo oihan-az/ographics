@@ -4,7 +4,7 @@
 #include <omega_editor/widgets/texture_reference.hpp>
 #include <omega_editor/widgets/scalar_editor.hpp>
 
-#include <omega/material/materials/pbr_opaque_material.hpp>
+#include <omega_pbr/material/materials/pbr_opaque_material.hpp>
 
 #include <imgui.h>
 

@@ -1,12 +1,12 @@
 #include <array>
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 #include <omega_editor/panels/texture_assets_panel.hpp>
 
 #include <omega_editor/assets/texture_thumbnail_cache.hpp>
 #include <omega_editor/widgets/asset_thumbnail.hpp>
 #include <omega_editor/widgets/texture_drag_drop.hpp>
 
-#include <omega/rendering/asset_consumer.hpp>
+#include <omega_graphics/rendering/asset_consumer.hpp>
 #include <omega_editor/rendering/asset_consumer.hpp>
 #include <omega_editor/widgets/asset_status.hpp>
 #include <omega_editor/widgets/asset_toolbar.hpp>

@@ -11,20 +11,15 @@ class AssetSerializationRegistry;
 class ComponentSerializationRegistry;
 class GraphicsSystem;
 
-struct RuntimeRegistrationContext
-{
-    ComponentSerializationRegistry& component_serializers;
-    AssetSerializationRegistry& asset_serializers;
-    GraphicsSystem& graphics;
-};
-
 struct RuntimeModule
 {
     std::string_view id;
-    void (*register_types)(const RuntimeRegistrationContext&) = nullptr;
+    void (*register_types)(ComponentSerializationRegistry&, AssetSerializationRegistry&, GraphicsSystem&) = nullptr;
 };
 
-void register_runtime_modules(std::span<const RuntimeModule> modules, const RuntimeRegistrationContext& context);
+void register_runtime_modules(std::span<const RuntimeModule> modules,
+                              ComponentSerializationRegistry& component_serializers,
+                              AssetSerializationRegistry& asset_serializers, GraphicsSystem& graphics);
 
 } // namespace omega
 

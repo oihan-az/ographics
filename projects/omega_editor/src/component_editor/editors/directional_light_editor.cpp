@@ -2,7 +2,7 @@
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/scalar_editor.hpp>
 
-#include <omega/lighting/directional_light.hpp>
+#include <omega_pbr/lighting/directional_light.hpp>
 
 #include <imgui.h>
 

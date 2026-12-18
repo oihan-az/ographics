@@ -1,10 +1,10 @@
 #include <omega_serialization/component/component_serialization_registry.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
 #include <omega_scene/name/name_serializer.hpp>
-#include <omega/component_serializer/serializers/orthogonal_camera_serializer.hpp>
-#include <omega/component_serializer/serializers/perspective_camera_serializer.hpp>
+#include <omega_graphics/component_serializer/serializers/orthogonal_camera_serializer.hpp>
+#include <omega_graphics/component_serializer/serializers/perspective_camera_serializer.hpp>
 #include <omega_scene/transform/transform_serializer.hpp>
-#include <omega/camera/camera.hpp>
+#include <omega_graphics/camera/camera.hpp>
 
 namespace omega
 {

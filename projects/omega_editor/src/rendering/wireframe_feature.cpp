@@ -1,12 +1,12 @@
 #include <omega_editor/rendering/wireframe_feature.hpp>
 
 #include <omega_ecs/component/component_system.hpp>
-#include <omega/graphics/graphics_system.hpp>
-#include <omega/graphics/render_view_utils.hpp>
-#include <omega/graphics/assets/assets/mesh/mesh_metadata.hpp>
-#include <omega/loader/loader.hpp>
-#include <omega/mesh/vertex.hpp>
-#include <omega/renderable/renderable.hpp>
+#include <omega_graphics/graphics_system.hpp>
+#include <omega_graphics/render_view_utils.hpp>
+#include <omega_graphics/assets/assets/mesh/mesh_metadata.hpp>
+#include <omega_graphics/loader/loader.hpp>
+#include <omega_graphics/mesh/vertex.hpp>
+#include <omega_graphics/renderable/renderable.hpp>
 #include <omega_scene/transform/transform.hpp>
 #include <omega_scene/transform/transform_system.hpp>
 

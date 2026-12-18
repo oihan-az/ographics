@@ -43,6 +43,8 @@ target_link_libraries(omega_importing PUBLIC
     omega_ecs::omega_ecs
     omega_serialization::omega_serialization
     omega_scene::omega_scene
+    omega_graphics::omega_graphics
+    omega_pbr::omega_pbr
     assimp::assimp
 )
 

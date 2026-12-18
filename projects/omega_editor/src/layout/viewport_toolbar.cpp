@@ -9,8 +9,8 @@
 #include <omega_editor/layout/viewport_snap_settings.hpp>
 
 #include <omega_ecs/component/component_system.hpp>
-#include <omega/camera/camera.hpp>
-#include <omega/graphics/pipelines/scene_pipeline_registry.hpp>
+#include <omega_graphics/camera/camera.hpp>
+#include <omega_graphics/pipelines/scene_pipeline_registry.hpp>
 
 #include <imgui.h>
 

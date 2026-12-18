@@ -2,7 +2,7 @@
 #define OMEGA_IMPORTING_MODEL_PRIMITIVE_REGISTRY_HPP
 
 #include <omega_importing/prefab_import_builder.hpp>
-#include <omega/mesh/mesh_handle.hpp>
+#include <omega_graphics/mesh/mesh_handle.hpp>
 
 #include <functional>
 #include <stdexcept>

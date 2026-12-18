@@ -1,7 +1,7 @@
 #include <omega_editor/component_editor/editors/shadow_editor.hpp>
 #include <omega_editor/component_editor/editors/point_shadow_editor.hpp>
 
-#include <omega/shadows/point_shadow.hpp>
+#include <omega_pbr/shadows/point_shadow.hpp>
 
 namespace omega_editor
 {

@@ -1,7 +1,7 @@
 #ifndef OMEGA_IMPORTING_STB_TEXTURE_READER_HPP
 #define OMEGA_IMPORTING_STB_TEXTURE_READER_HPP
 
-#include <omega/texture/texture_asset.hpp>
+#include <omega_graphics/texture/texture_asset.hpp>
 
 #include <filesystem>
 #include <span>

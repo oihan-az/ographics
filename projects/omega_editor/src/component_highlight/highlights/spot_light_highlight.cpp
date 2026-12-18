@@ -2,7 +2,7 @@
 #include <omega_editor/component_highlight/highlights/spot_light_highlight.hpp>
 #include <omega_editor/rendering/highlight_draw_list.hpp>
 
-#include <omega/lighting/spot_light.hpp>
+#include <omega_pbr/lighting/spot_light.hpp>
 
 #include <glm/geometric.hpp>
 

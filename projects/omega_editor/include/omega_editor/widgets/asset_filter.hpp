@@ -1,8 +1,8 @@
 #ifndef OMEGA_EDITOR_WIDGET_ASSET_FILTER_HPP
 #define OMEGA_EDITOR_WIDGET_ASSET_FILTER_HPP
 
-#include <omega/graphics/assets/acquisition/asset_consumer_usage.hpp>
-#include <omega/graphics/assets/core/asset_info.hpp>
+#include <omega_graphics/assets/acquisition/asset_consumer_usage.hpp>
+#include <omega_graphics/assets/core/asset_info.hpp>
 
 #include <imgui.h>
 

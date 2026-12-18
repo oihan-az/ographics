@@ -1,12 +1,12 @@
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 #include <omega_editor/material_editor/material_editor_registry.hpp>
 #include <omega_editor/material_editor/register_material_editors.hpp>
 
 #include <omega_editor/material_editor/editors/opaque_material_editor.hpp>
 #include <omega_editor/material_editor/editors/pbr_opaque_material_editor.hpp>
 
-#include <omega/material/materials/opaque_material.hpp>
-#include <omega/material/materials/pbr_opaque_material.hpp>
+#include <omega_pbr/material/materials/opaque_material.hpp>
+#include <omega_pbr/material/materials/pbr_opaque_material.hpp>
 
 namespace
 {

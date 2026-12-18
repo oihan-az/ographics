@@ -1,7 +1,7 @@
 #include <omega_editor/rendering/providers/mesh_preview_provider.hpp>
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 
 namespace omega_editor
 {

@@ -1,4 +1,4 @@
-#include <omega/graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
 #include <omega_editor/inspectors/material_inspector.hpp>
 
 #include <omega_editor/material_editor/material_editor_registry.hpp>

@@ -2,8 +2,8 @@
 #define OMEGA_EDITOR_PBR_PREVIEW_PIPELINE_HPP
 
 #include <omega_editor/rendering/preview_pipeline.hpp>
-#include <omega/graphics/render_item.hpp>
-#include <omega/material/materials/pbr_opaque_material.hpp>
+#include <omega_graphics/render_item.hpp>
+#include <omega_pbr/material/materials/pbr_opaque_material.hpp>
 
 #include <vector>
 

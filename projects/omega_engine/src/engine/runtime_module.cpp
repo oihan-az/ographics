@@ -7,7 +7,9 @@
 namespace omega
 {
 
-void register_runtime_modules(std::span<const RuntimeModule> modules, const RuntimeRegistrationContext& context)
+void register_runtime_modules(std::span<const RuntimeModule> modules,
+                              ComponentSerializationRegistry& component_serializers,
+                              AssetSerializationRegistry& asset_serializers, GraphicsSystem& graphics)
 {
     std::unordered_set<std::string_view> ids;
     for (const auto& module : modules)
@@ -19,7 +21,7 @@ void register_runtime_modules(std::span<const RuntimeModule> modules, const Runt
     }
 
     for (const auto& module : modules)
-        module.register_types(context);
+        module.register_types(component_serializers, asset_serializers, graphics);
 }
 
 } // namespace omega
