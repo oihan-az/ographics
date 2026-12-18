@@ -1,8 +1,8 @@
 #ifndef OMEGA_ENTITY_HIERARCHY_SERIALIZER_HPP
 #define OMEGA_ENTITY_HIERARCHY_SERIALIZER_HPP
 
-#include <omega/entity_hierarchy/entity_hierarchy_desc.hpp>
-#include <omega/component_serializer/component_serialization_context.hpp>
+#include <omega_serialization/entity_hierarchy/entity_hierarchy_desc.hpp>
+#include <omega_serialization/component/component_serialization_context.hpp>
 #include <omega_ecs/entity/entity.hpp>
 
 #include <unordered_map>

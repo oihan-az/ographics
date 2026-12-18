@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_ASSET_SELECTION_REGISTRY_HPP
 #define OMEGA_EDITOR_ASSET_SELECTION_REGISTRY_HPP
 
-#include <omega/graphics/assets/core/asset_id.hpp>
+#include <omega/core/erased_handle.hpp>
 
 #include <functional>
 #include <map>
@@ -24,19 +24,19 @@ class AssetSelectionRegistry
   public:
     // The erased overload allows registries (such as material editors) to
     // register types discovered at runtime
-    void register_handler(std::type_index type, AssetSelectionHandler<omega::AssetId> handler);
+    void register_handler(std::type_index type, AssetSelectionHandler<omega::ErasedHandle> handler);
 
     template <typename THandle> void register_handler(AssetSelectionHandler<THandle> handler);
 
-    bool is_valid(omega::AssetId id) const;
-    std::string display_name(omega::AssetId id) const;
-    bool inspect(omega::AssetId id) const;
-    bool navigate(omega::AssetId id) const;
+    bool is_valid(omega::ErasedHandle id) const;
+    std::string display_name(omega::ErasedHandle id) const;
+    bool inspect(omega::ErasedHandle id) const;
+    bool navigate(omega::ErasedHandle id) const;
 
   private:
-    const AssetSelectionHandler<omega::AssetId>* find(omega::AssetId id) const;
+    const AssetSelectionHandler<omega::ErasedHandle>* find(omega::ErasedHandle id) const;
 
-    std::map<std::type_index, AssetSelectionHandler<omega::AssetId>> m_handlers;
+    std::map<std::type_index, AssetSelectionHandler<omega::ErasedHandle>> m_handlers;
 };
 
 } // namespace omega_editor

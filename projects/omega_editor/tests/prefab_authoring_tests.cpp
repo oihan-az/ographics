@@ -87,8 +87,8 @@ void test_authoring()
         const auto prefab = capture_prefab(authoring, world.prefabs, root, "Example");
         require(project.has_changes(), "Capture was not marked pending");
         require(world.prefabs.get(prefab)->hierarchy.entities.size() == 2, "Incomplete capture");
-        const auto copy = authoring.duplicate(AssetId::from(prefab));
-        require(copy != AssetId::from(prefab), "Duplicate reused the source");
+        const auto copy = authoring.duplicate(ErasedHandle::from(prefab));
+        require(copy != ErasedHandle::from(prefab), "Duplicate reused the source");
         const auto copy_handle = PrefabHandle{copy.index, copy.generation};
         require(world.prefabs.get(copy_handle)->hierarchy.entities == world.prefabs.get(prefab)->hierarchy.entities,
                 "Duplicate modified the hierarchy");

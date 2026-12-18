@@ -72,7 +72,7 @@ PrefabHandle PrefabImporter::finalize(AssetImportContext& transaction, PreparedM
             [&assets = m_assets](TextureHandle handle) { assets.destroy(handle); }));
 
     ModelImportContext context(transaction, m_assets, textures);
-    std::vector<AssetId> materials;
+    std::vector<ErasedHandle> materials;
     materials.reserve(prepared.materials.size());
     for (const auto& source : prepared.materials)
     {
@@ -85,7 +85,7 @@ PrefabHandle PrefabImporter::finalize(AssetImportContext& transaction, PreparedM
     struct Primitive
     {
         MeshHandle mesh;
-        AssetId material;
+        ErasedHandle material;
     };
     std::vector<std::vector<Primitive>> meshes;
     meshes.reserve(prepared.meshes.size());

@@ -3,7 +3,7 @@
 
 #include <omega_editor/assets/thumbnail_cache.hpp>
 #include <omega_editor/rendering/preview_scene.hpp>
-#include <omega/graphics/assets/core/asset_id.hpp>
+#include <omega/core/erased_handle.hpp>
 #include <omega/graphics/assets/acquisition/asset_usage_context.hpp>
 
 #include <functional>
@@ -27,7 +27,7 @@ class ImGuiLayer;
 class RenderedThumbnailCache
 {
   public:
-    using Key = omega::AssetId;
+    using Key = omega::ErasedHandle;
     using Build = std::function<std::optional<PreviewScene>(const Key&)>;
     using Validate = std::function<bool(const Key&)>;
     using Revision = std::function<uint64_t(const Key&)>;
@@ -51,9 +51,9 @@ class RenderedThumbnailCache
 
     omega::GraphicsSystem& m_graphics;
     ImGuiLayer& m_imgui;
-    ThumbnailCache<Key, omega::AssetIdHash> m_cache;
+    ThumbnailCache<Key, omega::ErasedHandleHash> m_cache;
     std::unordered_map<std::type_index, Handler> m_handlers;
-    std::unordered_set<Key, omega::AssetIdHash> m_priority;
+    std::unordered_set<Key, omega::ErasedHandleHash> m_priority;
     bool valid(const Key&) const;
     uint64_t revision(const Key&) const;
 };

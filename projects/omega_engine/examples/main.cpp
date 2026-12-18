@@ -48,7 +48,7 @@ int main(int argc, char** argv)
         auto& project = engine.project_assets();
         project.open(std::filesystem::absolute(argv[1]));
         const auto& registry = project.registry();
-        const omega::ProjectAssetDesc* entry = nullptr;
+        const omega::PersistentAssetDesc* entry = nullptr;
         if (argc > 2)
             entry = registry.find(argv[2]);
         else

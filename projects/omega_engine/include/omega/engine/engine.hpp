@@ -15,7 +15,7 @@
 #include <omega/project/project_system.hpp>
 #include <omega/project/assets/project_asset_system.hpp>
 #include <omega/prefab/prefab_system.hpp>
-#include <omega/component_serializer/component_serialization_registry.hpp>
+#include <omega_serialization/component/component_serialization_registry.hpp>
 
 #include <cstdint>
 

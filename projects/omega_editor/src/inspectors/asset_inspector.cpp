@@ -8,10 +8,10 @@ namespace omega_editor
 
 void register_asset_inspector(InspectorRegistry& registry, const AssetSelectionRegistry& assets)
 {
-    registry.register_inspector<omega::AssetId>(
+    registry.register_inspector<omega::ErasedHandle>(
         "AssetInspector", {.matches = {},
                            .render =
-                               [&assets](const omega::AssetId& asset)
+                               [&assets](const omega::ErasedHandle& asset)
                            {
                                const ScopedInspectorId scope("AssetInspector");
                                const ScopedInspectorId type(asset.type.name());

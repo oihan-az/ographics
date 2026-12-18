@@ -88,7 +88,7 @@ void MaterialInspector::render(widgets::AssetBrowserKey selected)
 
     ImGui::Spacing();
 
-    widgets::inspect_asset(m_materials, omega::AssetId{selected.type, selected.index, selected.generation}, false);
+    widgets::inspect_asset(m_materials, omega::ErasedHandle{selected.type, selected.index, selected.generation}, false);
 
     ImGui::PopID();
     ImGui::PopID();

@@ -1,6 +1,6 @@
 #include <omega/component_serializer/serializers/spot_light_serializer.hpp>
 #include <omega/lighting/spot_light.hpp>
-#include <omega/serialization/json_math.hpp>
+#include <omega_serialization/json/json_math.hpp>
 
 namespace omega
 {

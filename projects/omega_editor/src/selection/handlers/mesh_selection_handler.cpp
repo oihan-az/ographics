@@ -15,7 +15,7 @@ void register_mesh_selection_handler(AssetSelectionRegistry& registry, const ome
     registry.register_handler<omega::MeshHandle>(
         {.is_valid = [&assets](omega::MeshHandle handle) { return assets.inspect(handle) != nullptr; },
          .display_name = [&assets](omega::MeshHandle handle)
-         { return graphics_asset_name(assets, omega::AssetId::from(handle), "Mesh"); },
+         { return graphics_asset_name(assets, omega::ErasedHandle::from(handle), "Mesh"); },
          .inspect = [&inspector](omega::MeshHandle handle) { inspector.render(handle); },
          .navigate =
              [&panel, navigation](omega::MeshHandle handle)

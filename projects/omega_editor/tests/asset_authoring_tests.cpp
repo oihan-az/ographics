@@ -52,7 +52,7 @@ template <typename T> struct Store
     std::map<uint32_t, Asset> assets;
     uint32_t next = 1;
     bool fail_retain = false;
-    std::vector<omega::AssetId>& destroyed;
+    std::vector<omega::ErasedHandle>& destroyed;
 
     T create(std::string name)
     {
@@ -91,19 +91,19 @@ template <typename T> struct Store
         {
             return std::vector<omega::PersistentAssetId>{};
         };
-        serializer.capture = [](T, const omega::ProjectAssetDesc*, bool, const omega::AssetSerializationContext&)
+        serializer.capture = [](T, const omega::PersistentAssetDesc*, bool, const omega::AssetSerializationContext&)
         {
             return nlohmann::json::object();
         };
-        serializer.restore = [this](const omega::ProjectAssetDesc& desc, const omega::ProjectAssetRegistry&)
+        serializer.restore = [this](const omega::PersistentAssetDesc& desc, const omega::PersistentAssetRegistry&)
         {
             return create(desc.name);
         };
-        serializer.finalize = [](T, const omega::ProjectAssetDesc&) {};
+        serializer.finalize = [](T, const omega::PersistentAssetDesc&) {};
         serializer.reset = [](T) {};
         serializer.destroy = [this](T handle)
         {
-            destroyed.push_back(omega::AssetId::from(handle));
+            destroyed.push_back(omega::ErasedHandle::from(handle));
             assets.erase(handle.index);
         };
         return serializer;
@@ -113,13 +113,13 @@ template <typename T> struct Store
 void test_authoring()
 {
     using namespace omega_editor;
-    using omega::AssetId;
+    using omega::ErasedHandle;
 
     omega::TemporaryDirectory temporary;
     const auto directory = temporary.path() / "Assets";
     std::filesystem::create_directories(directory);
 
-    std::vector<AssetId> destroyed;
+    std::vector<ErasedHandle> destroyed;
     destroyed.reserve(16);
     Store<Leaf> leaves{.destroyed = destroyed};
     Store<Root> roots{.destroyed = destroyed};
@@ -142,7 +142,7 @@ void test_authoring()
 
     bool fail_factory = false;
     bool return_existing = false;
-    AssetId first;
+    ErasedHandle first;
     registry.register_type<Root>("Root", {.create = [&](AssetAuthoringContext& context)
                                           {
                                               // Both assets deliberately request the same name
@@ -178,7 +178,7 @@ void test_authoring()
     require(leaves.assets.at(duplicate.index).name == "Renamed Copy" &&
                 leaves.assets.at(duplicate2.index).name == "Renamed Copy 2",
             "Duplicate names were not unique");
-    const auto internal = AssetId::from(leaves.create("Internal"));
+    const auto internal = ErasedHandle::from(leaves.create("Internal"));
     require(!registry.can_edit(internal) && !registry.can_duplicate(internal), "Internal asset was editable");
     require_failure([&] { registry.rename(internal, "Bad"); });
 
@@ -208,7 +208,7 @@ void test_authoring()
     project.save();
     require(!project.has_changes(), "Authored project did not save");
 
-    omega::ProjectAssetRegistry saved;
+    omega::PersistentAssetRegistry saved;
     saved.load(directory);
     require(saved.entries().size() == before, "Authored assets were not persisted");
 }

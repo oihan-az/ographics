@@ -1,6 +1,6 @@
 #include <omega/asset_serializer/serializers/pbr_opaque_material_serializer.hpp>
 #include <omega/material/materials/pbr_opaque_material.hpp>
-#include <omega/serialization/json_math.hpp>
+#include <omega_serialization/json/json_math.hpp>
 
 namespace omega
 {
@@ -21,21 +21,21 @@ nlohmann::json serialize_pbr_opaque_material(const PbrOpaqueMaterial& value, con
     };
 }
 
-PbrOpaqueMaterial deserialize_pbr_opaque_material(const nlohmann::json& data, const ProjectAssetRegistry& registry)
+PbrOpaqueMaterial deserialize_pbr_opaque_material(const nlohmann::json& data, const AssetReferenceReader& read)
 {
     return {
         .opaque_material =
-            deserialize_asset_reference<MaterialHandle<OpaqueMaterial>>(data.at("opaque_material"), registry),
+            deserialize_asset_reference<MaterialHandle<OpaqueMaterial>>(data.at("opaque_material"), read),
         .metallic_factor = json_float(data.at("metallic_factor")),
         .roughness_factor = json_float(data.at("roughness_factor")),
         .metallic_roughness_texture =
-            deserialize_asset_reference<TextureHandle>(data.at("metallic_roughness_texture"), registry),
-        .normal_texture = deserialize_asset_reference<TextureHandle>(data.at("normal_texture"), registry),
+            deserialize_asset_reference<TextureHandle>(data.at("metallic_roughness_texture"), read),
+        .normal_texture = deserialize_asset_reference<TextureHandle>(data.at("normal_texture"), read),
         .normal_scale = json_float(data.at("normal_scale")),
-        .occlusion_texture = deserialize_asset_reference<TextureHandle>(data.at("occlusion_texture"), registry),
+        .occlusion_texture = deserialize_asset_reference<TextureHandle>(data.at("occlusion_texture"), read),
         .occlusion_strength = json_float(data.at("occlusion_strength")),
         .emissive_factor = vector3_from_json(data.at("emissive_factor")),
-        .emissive_texture = deserialize_asset_reference<TextureHandle>(data.at("emissive_texture"), registry),
+        .emissive_texture = deserialize_asset_reference<TextureHandle>(data.at("emissive_texture"), read),
     };
 }
 

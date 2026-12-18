@@ -17,10 +17,10 @@ namespace
 struct RetainedAsset
 {
     const AssetSerializationEntry* serializer;
-    AssetId handle;
+    ErasedHandle handle;
 };
 
-bool metadata_changed(const AssetRuntimeState& state, const ProjectAssetDesc& desc)
+bool metadata_changed(const AssetRuntimeState& state, const PersistentAssetDesc& desc)
 {
     if (state.name != desc.name)
         return true;
@@ -31,7 +31,7 @@ bool metadata_changed(const AssetRuntimeState& state, const ProjectAssetDesc& de
 }
 
 // Validate the complete durable graph, including descriptors an adapter may have reused
-std::vector<PersistentAssetId> dependency_order(const ProjectAssetRegistry& registry,
+std::vector<PersistentAssetId> dependency_order(const PersistentAssetRegistry& registry,
                                                 const AssetSerializationRegistry& serializers)
 {
     std::unordered_set<PersistentAssetId> active, complete;
@@ -74,7 +74,7 @@ bool ProjectAssetSystem::is_open() const
 {
     return !m_registry.directory().empty();
 }
-const ProjectAssetRegistry& ProjectAssetSystem::registry() const
+const PersistentAssetRegistry& ProjectAssetSystem::registry() const
 {
     return m_registry;
 }
@@ -84,7 +84,7 @@ void ProjectAssetSystem::open(const std::filesystem::path& directory)
     if (is_open())
         throw std::logic_error("A project asset registry is already open");
 
-    ProjectAssetRegistry candidate;
+    PersistentAssetRegistry candidate;
     candidate.load(directory);
 
     const auto order = dependency_order(candidate, m_serializers);
@@ -92,7 +92,7 @@ void ProjectAssetSystem::open(const std::filesystem::path& directory)
     struct Created
     {
         const AssetSerializationEntry* serializer;
-        AssetId handle;
+        ErasedHandle handle;
         bool retained = false;
     };
     std::vector<Created> created;
@@ -135,24 +135,24 @@ void ProjectAssetSystem::open(const std::filesystem::path& directory)
     }
 }
 
-PersistentAssetId ProjectAssetSystem::persist(AssetId handle, std::string source_key)
+PersistentAssetId ProjectAssetSystem::persist(ErasedHandle handle, std::string source_key)
 {
     persist_assets(std::span{&handle, 1}, source_key);
     return *m_registry.find_id(handle);
 }
 
-void ProjectAssetSystem::persist(std::span<const AssetId> handles, std::string source_key)
+void ProjectAssetSystem::persist(std::span<const ErasedHandle> handles, std::string source_key)
 {
     persist_assets(handles, source_key);
 }
 
-bool ProjectAssetSystem::is_pending(AssetId handle) const
+bool ProjectAssetSystem::is_pending(ErasedHandle handle) const
 {
     const auto* id = m_registry.find_id(handle);
     return id && m_registry.find(*id)->pending;
 }
 
-void ProjectAssetSystem::register_assets(std::span<const AssetId> handles)
+void ProjectAssetSystem::register_assets(std::span<const ErasedHandle> handles)
 {
     if (!is_open())
         throw std::logic_error("No active project asset registry");
@@ -192,7 +192,7 @@ void ProjectAssetSystem::register_assets(std::span<const AssetId> handles)
     }
 }
 
-void ProjectAssetSystem::rename(AssetId handle, std::string name)
+void ProjectAssetSystem::rename(ErasedHandle handle, std::string name)
 {
     if (!m_registry.find_id(handle) || name.find_first_not_of(" \t\r\n") == std::string::npos)
         throw std::invalid_argument("A project asset requires a non-empty name");
@@ -202,7 +202,7 @@ void ProjectAssetSystem::rename(AssetId handle, std::string name)
 
 void ProjectAssetSystem::save()
 {
-    std::vector<AssetId> handles;
+    std::vector<ErasedHandle> handles;
     handles.reserve(m_registry.entries().size());
     for (const auto& [id, desc] : m_registry.entries())
     {
@@ -237,7 +237,7 @@ bool ProjectAssetSystem::has_changes() const
     return false;
 }
 
-void ProjectAssetSystem::persist_assets(std::span<const AssetId> handles, const std::string& source_key)
+void ProjectAssetSystem::persist_assets(std::span<const ErasedHandle> handles, const std::string& source_key)
 {
     if (!is_open())
         throw std::logic_error("No active project asset registry");
@@ -247,7 +247,7 @@ void ProjectAssetSystem::persist_assets(std::span<const AssetId> handles, const 
     auto candidate = m_registry;
     std::vector<RetainedAsset> retained;
     std::vector<std::filesystem::path> written;
-    std::unordered_set<AssetId, AssetIdHash> active, complete;
+    std::unordered_set<ErasedHandle, ErasedHandleHash> active, complete;
 
     const auto create_blob = [&]()
     {
@@ -259,7 +259,7 @@ void ProjectAssetSystem::persist_assets(std::span<const AssetId> handles, const 
         written.push_back(path);
         return std::pair{blob, path};
     };
-    const AssetReferenceWriter write = [&](AssetId handle) -> PersistentAssetId
+    const AssetReferenceWriter write = [&](ErasedHandle handle) -> PersistentAssetId
     {
         const auto* existing_id = candidate.find_id(handle);
         if (complete.contains(handle))
@@ -275,7 +275,7 @@ void ProjectAssetSystem::persist_assets(std::span<const AssetId> handles, const 
         if (!state)
             throw std::invalid_argument("Cannot persist an invalid runtime asset");
         const auto* old = candidate.find(id);
-        ProjectAssetDesc desc = old ? *old : ProjectAssetDesc{.id = id, .type = serializer.key};
+        PersistentAssetDesc desc = old ? *old : PersistentAssetDesc{.id = id, .type = serializer.key};
         if (desc.type != serializer.key)
             throw std::logic_error("Inconsistent asset serialization type");
         const bool changed = !old || old->pending || candidate.revision(id) != state->revision;

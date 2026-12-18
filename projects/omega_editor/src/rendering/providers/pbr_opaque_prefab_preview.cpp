@@ -12,7 +12,7 @@ void register_pbr_opaque_prefab_preview(PrefabPreviewRegistry& registry)
         [](const omega::PbrOpaqueRenderable& value, const omega::Matrix4& world, PreviewScene& scene)
         {
             if (value.mesh.is_valid() && value.material.is_valid())
-                scene.items.push_back({value.mesh, omega::AssetId::from(value.material), world});
+                scene.items.push_back({value.mesh, omega::ErasedHandle::from(value.material), world});
         });
 }
 

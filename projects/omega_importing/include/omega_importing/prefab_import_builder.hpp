@@ -1,7 +1,7 @@
 #ifndef OMEGA_IMPORTING_PREFAB_IMPORT_BUILDER_HPP
 #define OMEGA_IMPORTING_PREFAB_IMPORT_BUILDER_HPP
 
-#include <omega/component_serializer/component_serialization_registry.hpp>
+#include <omega_serialization/component/component_serialization_registry.hpp>
 #include <omega/prefab/prefab_asset.hpp>
 
 #include <unordered_map>
@@ -30,7 +30,7 @@ class PrefabImportBuilder
     const ComponentSerializationRegistry& m_serializers;
     PrefabAsset m_asset;
     ComponentSerializationContext m_context;
-    std::unordered_map<AssetId, std::string, AssetIdHash> m_references;
+    std::unordered_map<ErasedHandle, std::string, ErasedHandleHash> m_references;
 };
 
 } // namespace omega::importing

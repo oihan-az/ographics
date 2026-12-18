@@ -2,7 +2,7 @@
 #define OMEGA_EDITOR_PREVIEW_SCENE_HPP
 
 #include <omega/graphics/assets/assets/mesh/mesh_metadata.hpp>
-#include <omega/graphics/assets/core/asset_id.hpp>
+#include <omega/core/erased_handle.hpp>
 #include <omega/core/math/matrix4.hpp>
 #include <omega/mesh/mesh_handle.hpp>
 
@@ -16,7 +16,7 @@ struct PreviewItem
 {
     omega::MeshHandle mesh;
     // An absent material asks the pipeline to use its geometry preview material
-    std::optional<omega::AssetId> material;
+    std::optional<omega::ErasedHandle> material;
     omega::Matrix4 model{1.0f};
 };
 

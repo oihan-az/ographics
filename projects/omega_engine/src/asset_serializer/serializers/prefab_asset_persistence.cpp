@@ -1,7 +1,7 @@
 #include <omega/asset_serializer/register_asset_serializers.hpp>
 #include <omega/prefab/prefab_system.hpp>
-#include <omega/entity_hierarchy/entity_hierarchy_serializer.hpp>
-#include <omega/serialization/json_value.hpp>
+#include <omega_serialization/entity_hierarchy/entity_hierarchy_serializer.hpp>
+#include <omega_serialization/json/json_value.hpp>
 
 namespace omega
 {
@@ -41,7 +41,7 @@ void register_prefab_asset_serializer(AssetSerializationRegistry& registry, Pref
         return result;
     };
     entry.capture =
-        [&prefabs](PrefabHandle handle, const ProjectAssetDesc*, bool, const AssetSerializationContext& context)
+        [&prefabs](PrefabHandle handle, const PersistentAssetDesc*, bool, const AssetSerializationContext& context)
     {
         const auto* prefab = prefabs.get(handle);
         if (!prefab)
@@ -55,7 +55,7 @@ void register_prefab_asset_serializer(AssetSerializationRegistry& registry, Pref
                               {"entities", EntityHierarchySerializer::serialize(prefab->hierarchy)},
                               {"references", std::move(references)}};
     };
-    entry.restore = [&prefabs](const ProjectAssetDesc& desc, const ProjectAssetRegistry& registry)
+    entry.restore = [&prefabs](const PersistentAssetDesc& desc, const PersistentAssetRegistry& registry)
     {
         if (json_uint32(desc.data.at("format_version")) != 1 || !desc.data.at("references").is_object())
             throw std::invalid_argument("Invalid prefab format");
@@ -74,7 +74,7 @@ void register_prefab_asset_serializer(AssetSerializationRegistry& registry, Pref
 
         return prefabs.create(std::move(asset));
     };
-    entry.finalize = [](PrefabHandle, const ProjectAssetDesc&) {};
+    entry.finalize = [](PrefabHandle, const PersistentAssetDesc&) {};
     entry.reset = [](PrefabHandle) {};
     entry.destroy = [&prefabs](PrefabHandle handle)
     {

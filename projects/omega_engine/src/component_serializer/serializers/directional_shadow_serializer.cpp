@@ -1,7 +1,7 @@
 #include <omega/component_serializer/serializers/directional_shadow_serializer.hpp>
 #include <omega/shadows/directional_shadow.hpp>
 #include <omega/component_serializer/serializers/shadow_settings_serializer.hpp>
-#include <omega/serialization/json_value.hpp>
+#include <omega_serialization/json/json_value.hpp>
 
 #include <stdexcept>
 

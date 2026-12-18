@@ -22,12 +22,12 @@ namespace
 
 using namespace omega_editor::widgets;
 
-omega::AssetId asset_id(const AssetBrowserKey& key)
+omega::ErasedHandle asset_id(const AssetBrowserKey& key)
 {
     return {key.type, key.index, key.generation};
 }
 
-AssetBrowserKey browser_key(omega::AssetId id)
+AssetBrowserKey browser_key(omega::ErasedHandle id)
 {
     return {id.type, id.index, id.generation};
 }

@@ -3,8 +3,8 @@
 
 #include <omega/prefab/prefab_asset.hpp>
 #include <omega/prefab/prefab_handle.hpp>
-#include <omega/entity_hierarchy/entity_hierarchy_serializer.hpp>
-#include <omega/asset_serializer/asset_serialization_registry.hpp>
+#include <omega_serialization/entity_hierarchy/entity_hierarchy_serializer.hpp>
+#include <omega_serialization/asset/asset_serialization_registry.hpp>
 
 namespace omega
 {

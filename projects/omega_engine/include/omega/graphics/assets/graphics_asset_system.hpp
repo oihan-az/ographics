@@ -84,28 +84,28 @@ class GraphicsAssetSystem
         return create(T(*value), std::move(options));
     }
 
-    bool destroy(AssetId id);
-    bool retain(AssetId id, AssetReferenceKind kind = AssetReferenceKind::External);
-    bool release(AssetId id, AssetReferenceKind kind = AssetReferenceKind::External);
-    bool set_policy(AssetId, ResidencyPolicy);
-    bool rename(AssetId id, std::string name);
-    bool retry(AssetId);
-    template <typename THandle> bool destroy(THandle h) { return destroy(AssetId::from(h)); }
+    bool destroy(ErasedHandle id);
+    bool retain(ErasedHandle id, AssetReferenceKind kind = AssetReferenceKind::External);
+    bool release(ErasedHandle id, AssetReferenceKind kind = AssetReferenceKind::External);
+    bool set_policy(ErasedHandle, ResidencyPolicy);
+    bool rename(ErasedHandle id, std::string name);
+    bool retry(ErasedHandle);
+    template <typename THandle> bool destroy(THandle h) { return destroy(ErasedHandle::from(h)); }
     template <typename THandle> bool retain(THandle h, AssetReferenceKind kind = AssetReferenceKind::External)
     {
-        return retain(AssetId::from(h));
+        return retain(ErasedHandle::from(h));
     }
     template <typename THandle> bool release(THandle h, AssetReferenceKind kind = AssetReferenceKind::External)
     {
-        return release(AssetId::from(h));
+        return release(ErasedHandle::from(h));
     }
     template <typename THandle> bool set_policy(THandle h, ResidencyPolicy p)
     {
-        return set_policy(AssetId::from(h), p);
+        return set_policy(ErasedHandle::from(h), p);
     }
-    const AssetInfo* inspect(AssetId id) const;
-    uint64_t dependency_revision(AssetId id) const;
-    template <typename THandle> const AssetInfo* inspect(THandle h) const { return inspect(AssetId::from(h)); }
+    const AssetInfo* inspect(ErasedHandle id) const;
+    uint64_t dependency_revision(ErasedHandle id) const;
+    template <typename THandle> const AssetInfo* inspect(THandle h) const { return inspect(ErasedHandle::from(h)); }
     const MeshMetadata* metadata(MeshHandle) const;
     const TextureMetadata* metadata(TextureHandle) const;
 
@@ -132,17 +132,17 @@ class GraphicsAssetSystem
     template <typename T> void register_material_type();
     template <typename T> void set_default_material(MaterialHandle<T>);
 
-    AssetConsumerUsage consumer_usage(AssetId id, AssetConsumer consumer) const;
+    AssetConsumerUsage consumer_usage(ErasedHandle id, AssetConsumer consumer) const;
     template <typename THandle> AssetConsumerUsage consumer_usage(THandle handle, AssetConsumer consumer) const
     {
-        return consumer_usage(AssetId::from(handle), consumer);
+        return consumer_usage(ErasedHandle::from(handle), consumer);
     }
 
-    std::optional<AssetStreamingInfo> streaming_info(AssetId id) const;
+    std::optional<AssetStreamingInfo> streaming_info(ErasedHandle id) const;
 
     template <typename THandle> std::optional<AssetStreamingInfo> streaming_info(THandle handle) const
     {
-        return streaming_info(AssetId::from(handle));
+        return streaming_info(ErasedHandle::from(handle));
     }
 
     void begin_frame();
@@ -177,11 +177,12 @@ class GraphicsAssetSystem
     bool replace_stream(THandle, asset_detail::Pool<THandle, TRecord>&, TPayload, AssetSource<TPayload>);
     template <typename T> MaterialPool<T>& material_pool();
     template <typename T> const MaterialPool<T>* find_material_pool() const;
-    template <typename T> std::vector<AssetId> dependencies(const T&) const;
-    bool change_dependencies(Record&, std::vector<AssetId>);
-    bool depends_on(AssetId from, AssetId target, std::unordered_set<AssetId, AssetIdHash>& visited) const;
-    Record* find(AssetId);
-    const Record* find(AssetId) const;
+    template <typename T> std::vector<ErasedHandle> dependencies(const T&) const;
+    bool change_dependencies(Record&, std::vector<ErasedHandle>);
+    bool depends_on(ErasedHandle from, ErasedHandle target,
+                    std::unordered_set<ErasedHandle, ErasedHandleHash>& visited) const;
+    Record* find(ErasedHandle);
+    const Record* find(ErasedHandle) const;
     asset_detail::IPool* find_pool(std::type_index);
     const asset_detail::IPool* find_pool(std::type_index) const;
     TextureHandle fallback_texture(MaterialTextureFallback);
@@ -197,7 +198,7 @@ class GraphicsAssetSystem
     uint64_t reserved_cpu_bytes() const;
     template <typename TRecord> static AssetAvailability availability(const TRecord&);
 
-    template <typename T> T track_acquisition(AssetId id, AssetConsumer consumer, T result, bool cpu = false);
+    template <typename T> T track_acquisition(ErasedHandle id, AssetConsumer consumer, T result, bool cpu = false);
 
     template <typename TRecord> static AssetStreamingInfo describe_streaming(const TRecord& record);
 
@@ -209,7 +210,7 @@ class GraphicsAssetSystem
     asset_detail::Pool<MeshHandle, MeshRecord> m_meshes;
     asset_detail::Pool<TextureHandle, TextureRecord> m_textures;
     std::unordered_map<std::type_index, std::unique_ptr<asset_detail::IPool>> m_materials;
-    std::unordered_map<std::type_index, AssetId> m_default_materials;
+    std::unordered_map<std::type_index, ErasedHandle> m_default_materials;
     std::unordered_map<uint32_t, TextureHandle> m_fallbacks;
     std::vector<CpuJob> m_cpu_jobs;
     asset_detail::CpuLoadWorkers m_cpu_workers;
@@ -222,7 +223,7 @@ class GraphicsAssetSystem
     bool m_pressure_gpu = false;
 
     using ConsumerUsageMap = std::unordered_map<AssetConsumer, AssetConsumerUsage>;
-    using AssetUsageMap = std::unordered_map<AssetId, ConsumerUsageMap, AssetIdHash>;
+    using AssetUsageMap = std::unordered_map<ErasedHandle, ConsumerUsageMap, ErasedHandleHash>;
     AssetUsageMap m_current_usage;
     AssetUsageMap m_previous_usage;
 

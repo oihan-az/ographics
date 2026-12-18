@@ -12,7 +12,7 @@ AssetSerializer<TextureHandle> make_texture_asset_persistence(GraphicsAssetSyste
     {
         return std::vector<PersistentAssetId>{};
     };
-    entry.capture = [&assets](TextureHandle handle, const ProjectAssetDesc* previous, bool changed,
+    entry.capture = [&assets](TextureHandle handle, const PersistentAssetDesc* previous, bool changed,
                               const AssetSerializationContext& context) -> nlohmann::json
     {
         if (!changed && previous)
@@ -21,7 +21,7 @@ AssetSerializer<TextureHandle> make_texture_asset_persistence(GraphicsAssetSyste
         ProcessedAssetStore::save(path, assets.snapshot(handle));
         return {{"blob", blob}};
     };
-    entry.restore = [&assets](const ProjectAssetDesc& desc, const ProjectAssetRegistry& registry)
+    entry.restore = [&assets](const PersistentAssetDesc& desc, const PersistentAssetRegistry& registry)
     {
         (void)deserialize_residency_policy(desc);
         auto value =

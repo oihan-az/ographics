@@ -17,7 +17,7 @@ THandle AssetAuthoringContext::create(std::string base_name, TFactory&& factory)
     m_created.reserve(m_created.size() + 1);
 
     const THandle handle = std::invoke(std::forward<TFactory>(factory), std::move(name));
-    const auto id = omega::AssetId::from(handle);
+    const auto id = omega::ErasedHandle::from(handle);
 
     if (m_project.registry().find_id(id) || std::find(m_created.begin(), m_created.end(), id) != m_created.end())
         throw std::logic_error("An authoring factory must return a newly created asset");
@@ -37,7 +37,7 @@ THandle AssetAuthoringRegistry::author(std::string base_name, TFactory&& factory
 
     AssetAuthoringContext context(m_project, m_serializers);
     const auto handle = context.create<THandle>(std::move(base_name), std::forward<TFactory>(factory));
-    context.commit(omega::AssetId::from(handle));
+    context.commit(omega::ErasedHandle::from(handle));
     return handle;
 }
 
@@ -55,16 +55,17 @@ void AssetAuthoringRegistry::register_type(std::string name, AssetAuthoring<THan
     if (authoring.create)
         entry.create = [create = std::move(authoring.create)](AssetAuthoringContext& context)
         {
-            return omega::AssetId::from(create(context));
+            return omega::ErasedHandle::from(create(context));
         };
 
     if (authoring.duplicate)
         entry.duplicate = [duplicate = std::move(authoring.duplicate)](AssetAuthoringContext& context,
-                                                                       omega::AssetId source, std::string name)
+                                                                       omega::ErasedHandle source, std::string name)
         {
             if (source.type != typeid(THandle))
                 throw std::invalid_argument("Incompatible asset authoring handle");
-            return omega::AssetId::from(duplicate(context, THandle{source.index, source.generation}, std::move(name)));
+            return omega::ErasedHandle::from(
+                duplicate(context, THandle{source.index, source.generation}, std::move(name)));
         };
 
     if (!m_entries.emplace(typeid(THandle), std::move(entry)).second)

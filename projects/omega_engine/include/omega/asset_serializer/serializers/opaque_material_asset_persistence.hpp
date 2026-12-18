@@ -1,7 +1,7 @@
 #ifndef OMEGA_OPAQUE_MATERIAL_ASSET_PERSISTENCE_HPP
 #define OMEGA_OPAQUE_MATERIAL_ASSET_PERSISTENCE_HPP
 
-#include <omega/asset_serializer/asset_serialization_registry.hpp>
+#include <omega_serialization/asset/asset_serialization_registry.hpp>
 #include <omega/material/materials/opaque_material.hpp>
 #include <omega/material/material_handle.hpp>
 

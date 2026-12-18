@@ -78,10 +78,10 @@ void test_prefab_builder()
     const CustomHandle custom{6, 1};
     builder.add_component(child, Transform{});
     builder.add_component(other, Transform{});
-    primitives.write(builder, child, mesh, AssetId::from(pbr));
-    primitives.write(builder, other, mesh, AssetId::from(custom));
+    primitives.write(builder, child, mesh, ErasedHandle::from(pbr));
+    primitives.write(builder, other, mesh, ErasedHandle::from(custom));
     reject([&] { builder.add_component(root, Name{"Duplicate"}); });
-    reject([&] { primitives.write(builder, root, mesh, AssetId::from(mesh)); });
+    reject([&] { primitives.write(builder, root, mesh, ErasedHandle::from(mesh)); });
 
     const auto prefab = builder.finish();
     require(prefab.hierarchy.entities.size() == 3 && prefab.references.size() == 3,

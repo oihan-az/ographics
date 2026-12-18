@@ -14,7 +14,8 @@ bool ModelPrimitiveRegistry::contains(std::type_index type) const
     return m_handlers.contains(type);
 }
 
-void ModelPrimitiveRegistry::write(PrefabImportBuilder& builder, size_t entity, MeshHandle mesh, AssetId material) const
+void ModelPrimitiveRegistry::write(PrefabImportBuilder& builder, size_t entity, MeshHandle mesh,
+                                   ErasedHandle material) const
 {
     const auto it = m_handlers.find(material.type);
     if (it == m_handlers.end() || !mesh.is_valid())

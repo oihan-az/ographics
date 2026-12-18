@@ -1,4 +1,4 @@
-#include <omega/asset_serializer/asset_serialization_registry.hpp>
+#include <omega_serialization/asset/asset_serialization_registry.hpp>
 
 #include <stdexcept>
 

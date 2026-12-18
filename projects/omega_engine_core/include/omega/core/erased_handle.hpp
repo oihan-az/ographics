@@ -1,5 +1,5 @@
-#ifndef OMEGA_GRAPHICS_ASSET_ID_HPP
-#define OMEGA_GRAPHICS_ASSET_ID_HPP
+#ifndef OMEGA_ERASED_HANDLE_HPP
+#define OMEGA_ERASED_HANDLE_HPP
 
 #include <cstdint>
 #include <cstddef>
@@ -9,22 +9,22 @@
 namespace omega
 {
 
-struct AssetId
+struct ErasedHandle
 {
     std::type_index type = typeid(void);
     uint32_t index = 0;
     uint32_t generation = 0;
-    bool operator==(const AssetId&) const = default;
+    bool operator==(const ErasedHandle&) const = default;
 
-    template <typename THandle> static AssetId from(THandle handle)
+    template <typename THandle> static ErasedHandle from(THandle handle)
     {
         return {typeid(THandle), handle.index, handle.generation};
     }
 };
 
-struct AssetIdHash
+struct ErasedHandleHash
 {
-    size_t operator()(const AssetId& id) const noexcept
+    size_t operator()(const ErasedHandle& id) const noexcept
     {
         return id.type.hash_code() ^ std::hash<uint64_t>{}((uint64_t(id.generation) << 32) | id.index);
     }
@@ -32,4 +32,4 @@ struct AssetIdHash
 
 } // namespace omega
 
-#endif // OMEGA_GRAPHICS_ASSET_ID_HPP
+#endif // OMEGA_ERASED_HANDLE_HPP

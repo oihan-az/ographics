@@ -22,7 +22,8 @@ class ModelPrimitiveRegistry
             throw std::invalid_argument("Invalid primitive handler");
 
         add(typeid(THandle),
-            [write = std::move(write)](PrefabImportBuilder& builder, size_t entity, MeshHandle mesh, AssetId material)
+            [write = std::move(write)](PrefabImportBuilder& builder, size_t entity, MeshHandle mesh,
+                                       ErasedHandle material)
             {
                 const THandle handle{material.index, material.generation};
                 if (!handle.is_valid())
@@ -32,10 +33,10 @@ class ModelPrimitiveRegistry
     }
 
     bool contains(std::type_index type) const;
-    void write(PrefabImportBuilder& builder, size_t entity, MeshHandle mesh, AssetId material) const;
+    void write(PrefabImportBuilder& builder, size_t entity, MeshHandle mesh, ErasedHandle material) const;
 
   private:
-    using Handler = std::function<void(PrefabImportBuilder&, size_t, MeshHandle, AssetId)>;
+    using Handler = std::function<void(PrefabImportBuilder&, size_t, MeshHandle, ErasedHandle)>;
     void add(std::type_index type, Handler handler);
 
     std::unordered_map<std::type_index, Handler> m_handlers;

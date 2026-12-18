@@ -296,7 +296,7 @@ void inspect_streaming(const omega::GraphicsAssetSystem& assets, const omega::As
 
 } // namespace
 
-void inspect_asset(omega::GraphicsAssetSystem& assets, omega::AssetId id, bool supports_gpu_residency)
+void inspect_asset(omega::GraphicsAssetSystem& assets, omega::ErasedHandle id, bool supports_gpu_residency)
 {
     const auto* info = assets.inspect(id);
 

@@ -22,14 +22,14 @@ class ModelMaterialImportRegistry
             throw std::invalid_argument("Invalid model material importer");
 
         add(typeid(TSource), [importer = std::move(importer)](const std::any& source, ModelImportContext& context)
-            { return AssetId::from(importer(std::any_cast<const TSource&>(source), context)); });
+            { return ErasedHandle::from(importer(std::any_cast<const TSource&>(source), context)); });
     }
 
     bool contains(std::type_index type) const;
-    AssetId import(const std::any& source, ModelImportContext& context) const;
+    ErasedHandle import(const std::any& source, ModelImportContext& context) const;
 
   private:
-    using Importer = std::function<AssetId(const std::any&, ModelImportContext&)>;
+    using Importer = std::function<ErasedHandle(const std::any&, ModelImportContext&)>;
     void add(std::type_index type, Importer importer);
 
     std::unordered_map<std::type_index, Importer> m_importers;

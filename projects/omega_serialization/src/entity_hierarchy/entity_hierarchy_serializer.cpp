@@ -1,6 +1,6 @@
-#include <omega/entity_hierarchy/entity_hierarchy_serializer.hpp>
-#include <omega/component_serializer/component_serialization_registry.hpp>
-#include <omega/serialization/json_value.hpp>
+#include <omega_serialization/entity_hierarchy/entity_hierarchy_serializer.hpp>
+#include <omega_serialization/component/component_serialization_registry.hpp>
+#include <omega_serialization/json/json_value.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
 #include <omega/core/uuid.hpp>
 

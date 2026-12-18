@@ -1,7 +1,7 @@
 #ifndef OMEGA_IMPORTING_ASSET_FILE_IMPORTER_HPP
 #define OMEGA_IMPORTING_ASSET_FILE_IMPORTER_HPP
 
-#include <omega/graphics/assets/core/asset_id.hpp>
+#include <omega/core/erased_handle.hpp>
 
 #include <filesystem>
 #include <functional>
@@ -31,7 +31,7 @@ class AssetImportContext
     template <typename THandle, typename TFactory, typename TCleanup>
     THandle create(TFactory&& factory, TCleanup&& cleanup);
 
-    bool owns(AssetId id) const;
+    bool owns(ErasedHandle id) const;
 
   private:
     friend class AssetFileImporter;
@@ -43,12 +43,12 @@ class AssetImportContext
 
     struct Created
     {
-        AssetId id;
-        std::function<void(AssetId)> cleanup;
+        ErasedHandle id;
+        std::function<void(ErasedHandle)> cleanup;
     };
 
-    bool is_registered(AssetId id) const;
-    void commit(std::span<const AssetId> roots, std::string source_key);
+    bool is_registered(ErasedHandle id) const;
+    void commit(std::span<const ErasedHandle> roots, std::string source_key);
 
     ProjectAssetSystem* m_project_assets;
     std::vector<Created> m_created;
@@ -67,7 +67,7 @@ class PreparedAssetImport
 
   private:
     friend class AssetFileImporter;
-    using Finalize = std::function<std::vector<AssetId>(AssetImportContext&)>;
+    using Finalize = std::function<std::vector<ErasedHandle>(AssetImportContext&)>;
     explicit PreparedAssetImport(Finalize finalize) : m_finalize(std::move(finalize)) {}
 
     Finalize m_finalize;
@@ -91,7 +91,7 @@ class AssetFileImporter
     void register_prepared_importer(std::vector<std::string> extensions, TPrepare prepare, TFinalize finalize);
 
     PreparedAssetImport prepare(std::type_index type, const std::filesystem::path& path) const;
-    std::vector<AssetId> commit(PreparedAssetImport prepared, std::string source_key = {});
+    std::vector<ErasedHandle> commit(PreparedAssetImport prepared, std::string source_key = {});
 
     [[nodiscard]]
     std::vector<std::string> supported_extensions(std::type_index type) const;
@@ -99,7 +99,7 @@ class AssetFileImporter
     [[nodiscard]]
     bool supports(std::type_index type, const std::filesystem::path& path) const;
 
-    std::vector<AssetId> import(std::type_index type, const std::filesystem::path& path);
+    std::vector<ErasedHandle> import(std::type_index type, const std::filesystem::path& path);
 
   private:
     struct Entry

@@ -1,0 +1,13 @@
+{
+  "name": "omega_serialization",
+  "version": "0.1.0",
+  "internal": {
+    "omega_engine_core": "0.1.0",
+    "omega_ecs": "0.1.0"
+  },
+  "external": [
+    "nlohmann-json"
+  ],
+  "example_internal": {},
+  "example_external": []
+}

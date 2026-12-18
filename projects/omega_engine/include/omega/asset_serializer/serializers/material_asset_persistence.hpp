@@ -12,7 +12,7 @@ AssetSerializer<MaterialHandle<T>> make_material_asset_persistence(GraphicsAsset
 {
     auto entry = make_graphics_asset_serializer<MaterialHandle<T>>(assets);
     entry.dependencies = std::move(dependencies);
-    entry.capture = [&assets, write](MaterialHandle<T> handle, const ProjectAssetDesc*, bool,
+    entry.capture = [&assets, write](MaterialHandle<T> handle, const PersistentAssetDesc*, bool,
                                      const AssetSerializationContext& context)
     {
         const auto* value = assets.get(handle);
@@ -20,10 +20,11 @@ AssetSerializer<MaterialHandle<T>> make_material_asset_persistence(GraphicsAsset
             throw std::invalid_argument("Invalid material asset");
         return write(*value, context.write_asset);
     };
-    entry.restore = [&assets, read](const ProjectAssetDesc& desc, const ProjectAssetRegistry& registry)
+    entry.restore = [&assets, read](const PersistentAssetDesc& desc, const PersistentAssetRegistry& registry)
     {
         (void)deserialize_residency_policy(desc);
-        return assets.create(read(desc.data, registry), AssetOptions{desc.name, ResidencyPolicy::OnDemand});
+        return assets.create(read(desc.data, registry.reference_reader()),
+                             AssetOptions{desc.name, ResidencyPolicy::OnDemand});
     };
     return entry;
 }

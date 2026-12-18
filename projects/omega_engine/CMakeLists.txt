@@ -49,12 +49,11 @@ target_sources(
 
         src/scene/scene.cpp
         src/scene/scene_serializer.cpp
-        src/entity_hierarchy/entity_hierarchy_serializer.cpp
+
         src/prefab/prefab_system.cpp
 
-        src/project/assets/project_asset_registry.cpp
         src/project/assets/project_asset_system.cpp
-        src/asset_serializer/asset_serialization_registry.cpp
+
         src/asset_serializer/serializers/graphics_asset_serializer.cpp
         src/asset_serializer/serializers/mesh_asset_persistence.cpp
         src/asset_serializer/serializers/texture_asset_persistence.cpp
@@ -163,6 +162,7 @@ target_link_libraries(
         orenderer::orenderer
         omega_engine_core::omega_engine_core
         omega_ecs::omega_ecs
+        omega_serialization::omega_serialization
         nlohmann_json::nlohmann_json
 
     PRIVATE

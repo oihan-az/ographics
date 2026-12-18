@@ -17,7 +17,7 @@ const char* residency_policy_key(ResidencyPolicy policy)
     throw std::invalid_argument("Unknown asset residency policy");
 }
 
-ResidencyPolicy deserialize_residency_policy(const ProjectAssetDesc& desc)
+ResidencyPolicy deserialize_residency_policy(const PersistentAssetDesc& desc)
 {
     const auto value = desc.data.at("policy").get<std::string>();
     if (value == "on_demand")

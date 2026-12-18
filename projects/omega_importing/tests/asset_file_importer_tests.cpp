@@ -55,7 +55,7 @@ template <typename T> struct Store
     std::map<uint32_t, Asset> assets;
     uint32_t next = 1;
     bool fail_retain = false;
-    std::vector<AssetId>& destroyed;
+    std::vector<ErasedHandle>& destroyed;
 
     T create(std::string name)
     {
@@ -66,7 +66,7 @@ template <typename T> struct Store
 
     void destroy(T handle)
     {
-        destroyed.push_back(AssetId::from(handle));
+        destroyed.push_back(ErasedHandle::from(handle));
         assets.erase(handle.index);
     }
 
@@ -100,15 +100,15 @@ template <typename T> struct Store
         {
             return std::vector<PersistentAssetId>{};
         };
-        serializer.capture = [](T, const ProjectAssetDesc*, bool, const AssetSerializationContext&)
+        serializer.capture = [](T, const PersistentAssetDesc*, bool, const AssetSerializationContext&)
         {
             return nlohmann::json::object();
         };
-        serializer.restore = [this](const ProjectAssetDesc& desc, const ProjectAssetRegistry&)
+        serializer.restore = [this](const PersistentAssetDesc& desc, const PersistentAssetRegistry&)
         {
             return create(desc.name);
         };
-        serializer.finalize = [](T, const ProjectAssetDesc&) {};
+        serializer.finalize = [](T, const PersistentAssetDesc&) {};
         serializer.reset = [](T) {};
         serializer.destroy = [this](T handle)
         {
@@ -139,7 +139,7 @@ void test_file_importer()
     const auto directory = temporary.path() / "Assets";
     std::filesystem::create_directories(directory);
 
-    std::vector<AssetId> destroyed;
+    std::vector<ErasedHandle> destroyed;
     destroyed.reserve(32);
     Store<First> first{.assets = {}, .destroyed = destroyed};
     Store<Second> second{.assets = {}, .destroyed = destroyed};
@@ -292,7 +292,7 @@ void test_file_importer()
     for (const auto& [index, asset] : first.assets)
         require(asset.references == 1, "Project retain was not rolled back");
 
-    ProjectAssetRegistry durable;
+    PersistentAssetRegistry durable;
     durable.load(directory);
     require(durable.entries().size() == before_project, "A failed import changed the durable registry");
 

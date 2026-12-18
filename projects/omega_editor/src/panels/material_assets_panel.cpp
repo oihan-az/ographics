@@ -44,7 +44,7 @@ void MaterialAssetsPanel::render()
             m_materials,
             [&](const MaterialAssetInfo& info)
             {
-                const omega::AssetId id{info.key.type, info.key.index, info.key.generation};
+                const omega::ErasedHandle id{info.key.type, info.key.index, info.key.generation};
 
                 const auto* asset_info = m_materials.inspect(id);
                 if (!asset_info)

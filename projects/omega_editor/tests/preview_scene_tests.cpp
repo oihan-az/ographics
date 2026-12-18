@@ -29,8 +29,8 @@ void test_normalization()
 {
     using namespace omega_editor;
     const omega::MeshBounds bounds{{2.0f, 4.0f, 6.0f}, {6.0f, 8.0f, 10.0f}};
-    const auto first = omega::AssetId::from(omega::MaterialHandle<MaterialA>{7, 1});
-    const auto second = omega::AssetId::from(omega::MaterialHandle<MaterialB>{7, 1});
+    const auto first = omega::ErasedHandle::from(omega::MaterialHandle<MaterialA>{7, 1});
+    const auto second = omega::ErasedHandle::from(omega::MaterialHandle<MaterialB>{7, 1});
 
     omega::Matrix4 translated{1.0f};
     translated[3][0] = 2.0f;

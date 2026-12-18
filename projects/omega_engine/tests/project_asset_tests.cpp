@@ -1,8 +1,9 @@
 #include <omega/project/assets/project_asset_system.hpp>
+#include <omega_serialization/asset/component_asset_references.hpp>
 #include <map>
 #include <omega/asset_serializer/serializers/opaque_material_serializer.hpp>
 #include <omega/asset_serializer/serializers/pbr_opaque_material_serializer.hpp>
-#include <omega/component_serializer/component_serialization_registry.hpp>
+#include <omega_serialization/component/component_serialization_registry.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
@@ -66,7 +67,7 @@ void test_project_asset_round_trip()
     const auto assets = root.path() / "Assets";
     std::filesystem::create_directories(assets / "Processed");
 
-    ProjectAssetRegistry registry;
+    PersistentAssetRegistry registry;
     registry.load(assets);
     const auto mesh_id = generate_uuid();
     const auto texture_id = generate_uuid();
@@ -105,10 +106,10 @@ void test_project_asset_round_trip()
     }
     registry.put({mesh_id, "mesh", "Triangle", {}, {{"blob", mesh_blob}, {"policy", "on_demand"}}});
     registry.put({texture_id, "texture", "Albedo", {}, {{"blob", texture_blob}, {"policy", "on_demand"}}});
-    registry.bind(mesh_id, AssetId::from(mesh), {"mesh", typeid(decltype(mesh))});
-    registry.bind(texture_id, AssetId::from(texture), {"texture", typeid(decltype(texture))});
+    registry.bind(mesh_id, ErasedHandle::from(mesh), {"mesh", typeid(decltype(mesh))});
+    registry.bind(texture_id, ErasedHandle::from(texture), {"texture", typeid(decltype(texture))});
 
-    const AssetReferenceWriter write = [&](AssetId id) -> PersistentAssetId
+    const AssetReferenceWriter write = [&](ErasedHandle id) -> PersistentAssetId
     {
         const auto* value = registry.find_id(id);
         require(value != nullptr, "Unbound asset referenced");
@@ -119,14 +120,14 @@ void test_project_asset_round_trip()
     opaque_value.base_color_texture = texture;
     opaque_value.alpha_mask = true;
     registry.put({opaque_id, "opaque_material", "Opaque", {}, serialize_opaque_material(opaque_value, write)});
-    registry.bind(opaque_id, AssetId::from(opaque), {"opaque_material", typeid(decltype(opaque))});
+    registry.bind(opaque_id, ErasedHandle::from(opaque), {"opaque_material", typeid(decltype(opaque))});
 
     PbrOpaqueMaterial pbr;
     pbr.opaque_material = opaque;
     pbr.roughness_factor = 0.25f;
     pbr.normal_texture = texture;
     registry.put({material_id, "pbr_opaque_material", "PBR", {}, serialize_pbr_opaque_material(pbr, write)});
-    registry.bind(material_id, AssetId::from(material), {"pbr_opaque_material", typeid(decltype(material))});
+    registry.bind(material_id, ErasedHandle::from(material), {"pbr_opaque_material", typeid(decltype(material))});
 
     registry.save();
 
@@ -144,13 +145,13 @@ void test_project_asset_round_trip()
     source.update();
 
     const auto captured = SceneSerializer::capture(scene, source.entities, source.components, source.hierarchy,
-                                                   serializers, {.assets = &registry});
+                                                   serializers, make_component_serialization_context(registry));
     const auto& data = captured.entities.front().components.at("omega.pbr_opaque_renderable").data;
     require(data.at("mesh") == mesh_id && data.at("material") == material_id, "Scene stored runtime handles");
 
     const auto relocated = root.path() / "RelocatedAssets";
     std::filesystem::rename(assets, relocated);
-    ProjectAssetRegistry reopened;
+    PersistentAssetRegistry reopened;
     reopened.load(relocated);
     require(!reopened.find_handle(mesh_id), "Runtime handles leaked across sessions");
 
@@ -158,12 +159,13 @@ void test_project_asset_round_trip()
     const TextureHandle new_texture{102, 8};
     const MaterialHandle<OpaqueMaterial> new_opaque{103, 7};
     const MaterialHandle<PbrOpaqueMaterial> new_material{104, 6};
-    reopened.bind(mesh_id, AssetId::from(new_mesh), {"mesh", typeid(decltype(new_mesh))});
-    reopened.bind(texture_id, AssetId::from(new_texture), {"texture", typeid(decltype(new_texture))});
-    reopened.bind(opaque_id, AssetId::from(new_opaque), {"opaque_material", typeid(decltype(new_opaque))});
-    reopened.bind(material_id, AssetId::from(new_material), {"pbr_opaque_material", typeid(decltype(new_material))});
+    reopened.bind(mesh_id, ErasedHandle::from(new_mesh), {"mesh", typeid(decltype(new_mesh))});
+    reopened.bind(texture_id, ErasedHandle::from(new_texture), {"texture", typeid(decltype(new_texture))});
+    reopened.bind(opaque_id, ErasedHandle::from(new_opaque), {"opaque_material", typeid(decltype(new_opaque))});
+    reopened.bind(material_id, ErasedHandle::from(new_material),
+                  {"pbr_opaque_material", typeid(decltype(new_material))});
     require_rejected([&] { reopened.resolve<TextureHandle>(mesh_id); });
-    require_rejected([&] { reopened.bind(mesh_id, AssetId::from(new_texture), {"mesh", typeid(MeshHandle)}); });
+    require_rejected([&] { reopened.bind(mesh_id, ErasedHandle::from(new_texture), {"mesh", typeid(MeshHandle)}); });
     require_rejected([&] { reopened.blob_path("../escape"); });
 
     {
@@ -188,16 +190,19 @@ void test_project_asset_round_trip()
     require(std::filesystem::exists(reopened.blob_path(mesh_blob)), "Persistent file was deleted by range source");
     require(std::filesystem::exists(reopened.blob_path(texture_blob)), "Persistent texture was deleted");
 
-    const auto restored_opaque = deserialize_opaque_material(reopened.find(opaque_id)->data, reopened);
-    const auto restored_pbr = deserialize_pbr_opaque_material(reopened.find(material_id)->data, reopened);
+    const auto restored_opaque =
+        deserialize_opaque_material(reopened.find(opaque_id)->data, reopened.reference_reader());
+    const auto restored_pbr =
+        deserialize_pbr_opaque_material(reopened.find(material_id)->data, reopened.reference_reader());
     require(restored_opaque.base_color_texture == new_texture && restored_opaque.alpha_mask,
             "Opaque material mismatch");
     require(restored_pbr.opaque_material == new_opaque && restored_pbr.normal_texture == new_texture &&
                 restored_pbr.roughness_factor == 0.25f,
             "PBR material mismatch");
     TestWorld target;
-    const auto restored_scene = SceneSerializer::instantiate(captured, target.entities, target.components,
-                                                             target.hierarchy, serializers, {.assets = &reopened});
+    const auto restored_scene =
+        SceneSerializer::instantiate(captured, target.entities, target.components, target.hierarchy, serializers,
+                                     make_component_serialization_context(reopened));
     target.update();
     const Entity restored_entity = restored_scene.entities().begin()->first;
     const auto* restored_renderable = target.components.get<PbrOpaqueRenderable>(restored_entity);
@@ -225,7 +230,7 @@ struct TestAsset
 {
     std::string name;
     uint64_t revision = 0;
-    std::optional<AssetId> dependency;
+    std::optional<ErasedHandle> dependency;
     int retained = 0;
 };
 
@@ -236,7 +241,7 @@ void test_generic_asset_persistence()
     std::filesystem::create_directories(directory);
     std::map<uint32_t, TestAsset> values;
     uint32_t next = 1;
-    const auto create = [&](std::string name, std::optional<AssetId> dependency = {})
+    const auto create = [&](std::string name, std::optional<ErasedHandle> dependency = {})
     {
         const auto index = next++;
         values.emplace(index, TestAsset{std::move(name), 0, dependency, 0});
@@ -271,7 +276,7 @@ void test_generic_asset_persistence()
             result.push_back(data.at("dependency").get<PersistentAssetId>());
         return result;
     };
-    entry.capture = [&](TestAssetHandle id, const ProjectAssetDesc*, bool, const AssetSerializationContext& context)
+    entry.capture = [&](TestAssetHandle id, const PersistentAssetDesc*, bool, const AssetSerializationContext& context)
     {
         const auto dependency = values.at(id.index).dependency;
         nlohmann::json data = nullptr;
@@ -279,9 +284,9 @@ void test_generic_asset_persistence()
             data = context.write_asset(*dependency);
         return nlohmann::json{{"dependency", data}};
     };
-    entry.restore = [&](const ProjectAssetDesc& desc, const ProjectAssetRegistry& registry)
+    entry.restore = [&](const PersistentAssetDesc& desc, const PersistentAssetRegistry& registry)
     {
-        std::optional<AssetId> dependency;
+        std::optional<ErasedHandle> dependency;
         if (!desc.data.at("dependency").is_null())
         {
             dependency = registry.find_handle(desc.data.at("dependency").get<PersistentAssetId>());
@@ -290,7 +295,7 @@ void test_generic_asset_persistence()
         return create(desc.name, dependency);
     };
     bool fail_finalize = false;
-    entry.finalize = [&](TestAssetHandle, const ProjectAssetDesc&)
+    entry.finalize = [&](TestAssetHandle, const PersistentAssetDesc&)
     {
         if (fail_finalize)
             throw std::runtime_error("Injected restoration failure");
@@ -303,9 +308,9 @@ void test_generic_asset_persistence()
     AssetSerializationRegistry serializers;
     serializers.register_serializer<TestAssetHandle>("test.custom", entry);
     require_rejected([&] { serializers.register_serializer<TestAssetHandle>("duplicate", entry); });
-    const auto leaf = AssetId::from(create("Leaf"));
-    const auto parent = AssetId::from(create("Parent", leaf));
-    const auto unrelated = AssetId::from(create("Unrelated pending"));
+    const auto leaf = ErasedHandle::from(create("Leaf"));
+    const auto parent = ErasedHandle::from(create("Parent", leaf));
+    const auto unrelated = ErasedHandle::from(create("Unrelated pending"));
     PersistentAssetId parent_id, leaf_id;
     {
         ProjectAssetSystem project(serializers);
@@ -317,7 +322,7 @@ void test_generic_asset_persistence()
         parent_id = project.persist(parent);
         require(staged_id == parent_id, "Pending UUID changed");
         leaf_id = *project.registry().find_id(leaf);
-        ProjectAssetRegistry durable;
+        PersistentAssetRegistry durable;
         durable.load(directory);
         require(durable.entries().size() == 2, "Unrelated pending asset was saved");
         require(project.has_changes(), "Unrelated pending asset lost dirty state");
@@ -353,7 +358,7 @@ void test_generic_asset_persistence()
         require(!project.has_changes(), "Restored custom assets are dirty");
     }
     values.clear();
-    ProjectAssetRegistry invalid;
+    PersistentAssetRegistry invalid;
     invalid.load(directory);
     auto desc = *invalid.find(leaf_id);
     desc.data["dependency"] = parent_id;

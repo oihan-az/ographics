@@ -1,6 +1,6 @@
 #include <omega/component_serializer/serializers/shadow_settings_serializer.hpp>
 
-#include <omega/serialization/json_value.hpp>
+#include <omega_serialization/json/json_value.hpp>
 #include <omega/shadows/shadow_map.hpp>
 #include <omega/shadows/shadow_compare.hpp>
 #include <omega/shadows/shadow_filter.hpp>

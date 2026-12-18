@@ -1,7 +1,7 @@
 #include <omega/asset_serializer/serializers/opaque_material_asset_persistence.hpp>
 #include <omega/asset_serializer/serializers/material_asset_persistence.hpp>
 #include <omega/asset_serializer/serializers/opaque_material_serializer.hpp>
-#include <omega/asset_serializer/asset_dependencies.hpp>
+#include <omega_serialization/asset/asset_dependencies.hpp>
 #include <omega/material/materials/opaque_material.hpp>
 
 namespace omega

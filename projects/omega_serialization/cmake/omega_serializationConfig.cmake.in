@@ -1,0 +1,10 @@
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+@OG_FIND_DEPENDENCIES@
+find_dependency(nlohmann_json CONFIG)
+include("${CMAKE_CURRENT_LIST_DIR}/omega_serializationTargets.cmake")
+set_target_properties(omega_serialization::omega_serialization PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")
+if(NOT TARGET ographics::omega_serialization)
+    add_library(ographics::omega_serialization ALIAS omega_serialization::omega_serialization)
+endif()
+check_required_components(omega_serialization)

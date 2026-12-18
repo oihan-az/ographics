@@ -12,7 +12,7 @@ AssetSerializer<MeshHandle> make_mesh_asset_persistence(GraphicsAssetSystem& ass
     {
         return std::vector<PersistentAssetId>{};
     };
-    entry.capture = [&assets](MeshHandle handle, const ProjectAssetDesc* previous, bool changed,
+    entry.capture = [&assets](MeshHandle handle, const PersistentAssetDesc* previous, bool changed,
                               const AssetSerializationContext& context) -> nlohmann::json
     {
         if (!changed && previous)
@@ -21,7 +21,7 @@ AssetSerializer<MeshHandle> make_mesh_asset_persistence(GraphicsAssetSystem& ass
         ProcessedAssetStore::save(path, assets.snapshot(handle));
         return {{"blob", blob}};
     };
-    entry.restore = [&assets](const ProjectAssetDesc& desc, const ProjectAssetRegistry& registry)
+    entry.restore = [&assets](const PersistentAssetDesc& desc, const PersistentAssetRegistry& registry)
     {
         (void)deserialize_residency_policy(desc);
         auto value = ProcessedAssetStore::open_mesh(registry.blob_path(desc.data.at("blob").get<PersistentAssetId>()));

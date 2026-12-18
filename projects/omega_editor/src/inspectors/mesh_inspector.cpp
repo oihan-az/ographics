@@ -132,7 +132,7 @@ void MeshInspector::render(omega::MeshHandle handle)
 
     ImGui::Spacing();
 
-    widgets::inspect_asset(m_assets, omega::AssetId::from(handle));
+    widgets::inspect_asset(m_assets, omega::ErasedHandle::from(handle));
 
     ImGui::PopID();
     ImGui::PopID();

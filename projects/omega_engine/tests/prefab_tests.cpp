@@ -1,6 +1,6 @@
 #include <omega/prefab/prefab_system.hpp>
 #include <omega/asset_serializer/register_asset_serializers.hpp>
-#include <omega/component_serializer/component_serialization_registry.hpp>
+#include <omega_serialization/component/component_serialization_registry.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
 #include <omega/core/uuid.hpp>
@@ -80,17 +80,17 @@ struct TestAssets
         {
             return std::vector<PersistentAssetId>{};
         };
-        entry.capture = [](TestHandle, const ProjectAssetDesc*, bool, const AssetSerializationContext&)
+        entry.capture = [](TestHandle, const PersistentAssetDesc*, bool, const AssetSerializationContext&)
         {
             return nlohmann::json::object();
         };
-        entry.restore = [this](const ProjectAssetDesc&, const ProjectAssetRegistry&)
+        entry.restore = [this](const PersistentAssetDesc&, const PersistentAssetRegistry&)
         {
             handle = {19, 3};
             available = true;
             return handle;
         };
-        entry.finalize = [](TestHandle, const ProjectAssetDesc&) {};
+        entry.finalize = [](TestHandle, const PersistentAssetDesc&) {};
         entry.reset = [](TestHandle) {};
         entry.destroy = [this](TestHandle)
         {
@@ -183,7 +183,7 @@ void test_prefab_roundtrip()
 
         ProjectAssetSystem project(world.serializers);
         project.open(directory.path());
-        prefab_id = project.persist(AssetId::from(prefab));
+        prefab_id = project.persist(ErasedHandle::from(prefab));
         require(project.registry().entries().size() == 2, "Prefab dependencies were not persisted");
         require(!project.has_changes(), "Saved prefab was dirty");
         require(world.prefabs.rename(prefab, "Renamed") && project.has_changes(), "Rename was not tracked");
@@ -211,7 +211,7 @@ void test_rejection_and_lifetime()
     const auto ref_id = generate_uuid();
     PrefabAsset asset{.name = "Test"};
     asset.hierarchy.entities.push_back({root_id, std::nullopt, {}});
-    asset.references.emplace(ref_id, AssetId::from(world.assets.handle));
+    asset.references.emplace(ref_id, ErasedHandle::from(world.assets.handle));
 
     auto invalid = asset;
     invalid.hierarchy.entities.push_back({generate_uuid(), std::nullopt, {}});
@@ -219,7 +219,7 @@ void test_rejection_and_lifetime()
     require(world.assets.owners == 0, "Invalid hierarchy retained dependencies");
 
     invalid = asset;
-    invalid.references.emplace(generate_uuid(), AssetId::from(TestHandle{99, 1}));
+    invalid.references.emplace(generate_uuid(), ErasedHandle::from(TestHandle{99, 1}));
     reject([&] { world.prefabs.create(invalid); });
     require(world.assets.owners == 0, "Failed dependency acquisition leaked ownership");
 

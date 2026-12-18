@@ -1,7 +1,7 @@
 #ifndef OMEGA_SCENE_DESC_HPP
 #define OMEGA_SCENE_DESC_HPP
 
-#include <omega/entity_hierarchy/entity_hierarchy_desc.hpp>
+#include <omega_serialization/entity_hierarchy/entity_hierarchy_desc.hpp>
 
 namespace omega
 {

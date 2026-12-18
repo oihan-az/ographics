@@ -2,10 +2,10 @@
 #define OMEGA_COMPONENT_SERIALIZATION_REGISTRY_HPP
 
 #include <omega_ecs/component/component_system.hpp>
-#include <omega/component_serializer/component_serialization_context.hpp>
+#include <omega_serialization/component/component_serialization_context.hpp>
 
 #include <nlohmann/json.hpp>
-#include <omega/component_serializer/serialized_component.hpp>
+#include <omega_serialization/component/serialized_component.hpp>
 
 #include <any>
 #include <optional>

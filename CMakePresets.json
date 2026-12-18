@@ -95,6 +95,15 @@
       "cacheVariables": {
         "OGRAPHICS_MODULE": "omega_ecs"
       }
+    },
+    {
+      "name": "windows-serialization",
+      "displayName": "windows-serialization",
+      "inherits": "windows-x64",
+      "binaryDir": "${sourceDir}/build/windows-serialization",
+      "cacheVariables": {
+        "OGRAPHICS_MODULE": "omega_serialization"
+      }
     }
   ],
   "buildPresets": [
@@ -179,6 +188,16 @@
     {
       "name": "windows-ecs-release",
       "configurePreset": "windows-ecs",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-serialization-debug",
+      "configurePreset": "windows-serialization",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-serialization-release",
+      "configurePreset": "windows-serialization",
       "configuration": "Release"
     }
   ]

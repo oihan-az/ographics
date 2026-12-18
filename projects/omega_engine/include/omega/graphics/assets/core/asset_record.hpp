@@ -16,7 +16,7 @@ namespace omega::asset_detail
 struct Record
 {
     AssetInfo info;
-    std::vector<AssetId> dependencies;
+    std::vector<ErasedHandle> dependencies;
 
     uint64_t cpu_epoch = 0;
     uint64_t gpu_epoch = 0;

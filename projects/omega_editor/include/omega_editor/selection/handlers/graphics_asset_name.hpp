@@ -9,7 +9,7 @@
 namespace omega_editor
 {
 
-inline std::string graphics_asset_name(const omega::GraphicsAssetSystem& assets, omega::AssetId id,
+inline std::string graphics_asset_name(const omega::GraphicsAssetSystem& assets, omega::ErasedHandle id,
                                        std::string_view kind)
 {
     const auto* info = assets.inspect(id);

@@ -60,7 +60,7 @@ PrefabHandle PrefabSystem::create(PrefabAsset asset)
     if (roots != 1 || asset.name.find_first_not_of(" \t\r\n") == std::string::npos)
         throw std::invalid_argument("A prefab requires a name and exactly one root");
 
-    std::vector<AssetId> retained;
+    std::vector<ErasedHandle> retained;
     retained.reserve(asset.references.size());
     try
     {
@@ -119,9 +119,9 @@ PrefabHandle PrefabSystem::capture(Entity root, std::string name)
     }
 
     PrefabAsset asset{.name = std::move(name)};
-    std::unordered_map<AssetId, PersistentAssetId, AssetIdHash> ids;
+    std::unordered_map<ErasedHandle, PersistentAssetId, ErasedHandleHash> ids;
     ComponentSerializationContext context;
-    context.write_asset = [&](AssetId handle) -> PersistentAssetId
+    context.write_asset = [&](ErasedHandle handle) -> PersistentAssetId
     {
         if (const auto it = ids.find(handle); it != ids.end())
             return it->second;

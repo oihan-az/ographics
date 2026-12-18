@@ -15,20 +15,21 @@ void register_material_selection_handler(AssetSelectionRegistry& registry, const
 {
     // Register the handle types exposed by the material editor registry
     for (const auto& editor : editors.editors())
-        registry.register_handler(editor.type, {.is_valid =
-                                                    [&editors, &assets](omega::AssetId id)
-                                                {
-                                                    const auto* material_editor = editors.find(id);
-                                                    return material_editor && material_editor->has(id, assets);
-                                                },
-                                                .display_name = [&assets](omega::AssetId id)
-                                                { return graphics_asset_name(assets, id, "Material"); },
-                                                .inspect = [&inspector](omega::AssetId id) { inspector.render(id); },
-                                                .navigate =
-                                                    [&panel, navigation](omega::AssetId id)
-                                                {
-                                                    return navigation.select(panel, id);
-                                                }});
+        registry.register_handler(
+            editor.type,
+            {.is_valid =
+                 [&editors, &assets](omega::ErasedHandle id)
+             {
+                 const auto* material_editor = editors.find(id);
+                 return material_editor && material_editor->has(id, assets);
+             },
+             .display_name = [&assets](omega::ErasedHandle id) { return graphics_asset_name(assets, id, "Material"); },
+             .inspect = [&inspector](omega::ErasedHandle id) { inspector.render(id); },
+             .navigate =
+                 [&panel, navigation](omega::ErasedHandle id)
+             {
+                 return navigation.select(panel, id);
+             }});
 }
 
 } // namespace omega_editor

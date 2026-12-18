@@ -807,7 +807,7 @@ void HierarchyPanel::apply_pending_actions()
 
                 const auto handle = capture_prefab(m_authoring, m_engine.prefabs(), *root,
                                                    omega::entity_display_name(*root, m_engine.components()));
-                m_asset_selection.navigate(omega::AssetId::from(handle));
+                m_asset_selection.navigate(omega::ErasedHandle::from(handle));
             }
         }
 

@@ -114,12 +114,12 @@ void Editor::initialize()
     // Typed widget callbacks forward navigation through the registry
     const auto select_mesh = [this](omega::MeshHandle handle)
     {
-        m_asset_selection.navigate(omega::AssetId::from(handle));
+        m_asset_selection.navigate(omega::ErasedHandle::from(handle));
     };
 
     const auto select_texture = [this](omega::TextureHandle handle)
     {
-        m_asset_selection.navigate(omega::AssetId::from(handle));
+        m_asset_selection.navigate(omega::ErasedHandle::from(handle));
     };
 
     const auto select_material = [this](const widgets::AssetBrowserKey& key)
@@ -190,7 +190,7 @@ void Editor::validate_selection()
         return;
     }
 
-    if (const auto* asset = std::get_if<omega::AssetId>(&selection))
+    if (const auto* asset = std::get_if<omega::ErasedHandle>(&selection))
     {
         if (!m_asset_selection.is_valid(*asset))
             m_selection.clear();
@@ -834,7 +834,7 @@ void Editor::render_status_bar(const PanelBounds& bounds)
             data.selected_object = omega::entity_display_name(*entity, m_engine.components());
         }
     }
-    else if (const auto* asset = std::get_if<omega::AssetId>(&selection))
+    else if (const auto* asset = std::get_if<omega::ErasedHandle>(&selection))
     {
         data.selected_object = m_asset_selection.display_name(*asset);
     }

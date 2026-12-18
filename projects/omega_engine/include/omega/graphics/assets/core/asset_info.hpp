@@ -1,7 +1,7 @@
 #ifndef OMEGA_GRAPHICS_ASSET_INFO_HPP
 #define OMEGA_GRAPHICS_ASSET_INFO_HPP
 
-#include <omega/graphics/assets/core/asset_id.hpp>
+#include <omega/core/erased_handle.hpp>
 #include <omega/graphics/assets/residency/asset_request.hpp>
 
 #include <string>
@@ -37,7 +37,7 @@ enum class AssetReferenceKind : uint8_t
 
 struct AssetInfo
 {
-    AssetId id;
+    ErasedHandle id;
     AssetOptions options;
 
     uint64_t revision = 1;

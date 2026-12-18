@@ -1,7 +1,7 @@
 #include <omega_importing/prefab_import_builder.hpp>
 
 #include <omega/core/uuid.hpp>
-#include <omega/entity_hierarchy/entity_hierarchy_serializer.hpp>
+#include <omega_serialization/entity_hierarchy/entity_hierarchy_serializer.hpp>
 
 namespace omega::importing
 {
@@ -10,7 +10,7 @@ PrefabImportBuilder::PrefabImportBuilder(const ComponentSerializationRegistry& s
     : m_serializers(serializers)
 {
     m_asset.name = std::move(name);
-    m_context.write_asset = [this](AssetId asset)
+    m_context.write_asset = [this](ErasedHandle asset)
     {
         if (const auto it = m_references.find(asset); it != m_references.end())
             return it->second;

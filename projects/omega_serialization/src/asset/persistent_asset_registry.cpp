@@ -1,5 +1,5 @@
-#include <omega/project/assets/project_asset_registry.hpp>
-#include <omega/serialization/json_value.hpp>
+#include <omega_serialization/asset/persistent_asset_registry.hpp>
+#include <omega_serialization/json/json_value.hpp>
 
 #include <omega/core/filesystem/atomic_file_writer.hpp>
 #include <omega/core/filesystem/file_io.hpp>
@@ -29,28 +29,28 @@ void require_id(const PersistentAssetId& id)
 
 } // namespace
 
-void ProjectAssetRegistry::load(const std::filesystem::path& directory)
+void PersistentAssetRegistry::load(const std::filesystem::path& directory)
 {
-    ProjectAssetRegistry candidate;
+    PersistentAssetRegistry candidate;
     candidate.m_directory = require_absolute_path(directory);
 
     if (!std::filesystem::is_directory(candidate.m_directory))
-        throw std::runtime_error("Project asset directory does not exist");
+        throw std::runtime_error("Persistent asset directory does not exist");
 
     const auto path = candidate.m_directory / "registry.json";
     if (std::filesystem::exists(path))
     {
         const auto document = parse_json_document(read_text_file(path, max_registry_size));
         if (!document.at("format_version").is_number_integer() || document.at("format_version") != version)
-            throw std::runtime_error("Unsupported project asset registry version");
+            throw std::runtime_error("Unsupported persistent asset registry version");
 
         const auto& assets = document.at("assets");
         if (!assets.is_array())
-            throw std::runtime_error("Invalid project asset registry");
+            throw std::runtime_error("Invalid persistent asset registry");
 
         for (const auto& value : assets)
         {
-            ProjectAssetDesc desc{
+            PersistentAssetDesc desc{
                 .id = value.at("id").get<PersistentAssetId>(),
                 .type = value.at("type").get<std::string>(),
                 .name = value.at("name").get<std::string>(),
@@ -66,10 +66,10 @@ void ProjectAssetRegistry::load(const std::filesystem::path& directory)
     *this = std::move(candidate);
 }
 
-void ProjectAssetRegistry::save() const
+void PersistentAssetRegistry::save() const
 {
     if (m_directory.empty())
-        throw std::logic_error("Project asset registry is not open");
+        throw std::logic_error("Persistent asset registry is not open");
 
     Json assets = Json::array();
     for (const auto& [id, desc] : m_entries)
@@ -87,30 +87,30 @@ void ProjectAssetRegistry::save() const
 
     const auto contents = Json{{"format_version", version}, {"assets", std::move(assets)}}.dump(4) + '\n';
     if (contents.size() > max_registry_size)
-        throw std::runtime_error("Project asset registry exceeds the supported size");
+        throw std::runtime_error("Persistent asset registry exceeds the supported size");
 
     AtomicFileWriter writer(m_directory / "registry.json");
     writer.stream() << contents;
     writer.commit();
 }
 
-const std::filesystem::path& ProjectAssetRegistry::directory() const
+const std::filesystem::path& PersistentAssetRegistry::directory() const
 {
     return m_directory;
 }
 
-const std::map<PersistentAssetId, ProjectAssetDesc>& ProjectAssetRegistry::entries() const
+const std::map<PersistentAssetId, PersistentAssetDesc>& PersistentAssetRegistry::entries() const
 {
     return m_entries;
 }
 
-const ProjectAssetDesc* ProjectAssetRegistry::find(const PersistentAssetId& id) const
+const PersistentAssetDesc* PersistentAssetRegistry::find(const PersistentAssetId& id) const
 {
     const auto it = m_entries.find(id);
     return it == m_entries.end() ? nullptr : &it->second;
 }
 
-const ProjectAssetDesc* ProjectAssetRegistry::find_source(std::string_view key) const
+const PersistentAssetDesc* PersistentAssetRegistry::find_source(std::string_view key) const
 {
     if (!key.empty())
     {
@@ -121,11 +121,11 @@ const ProjectAssetDesc* ProjectAssetRegistry::find_source(std::string_view key) 
     return nullptr;
 }
 
-void ProjectAssetRegistry::put(ProjectAssetDesc desc)
+void PersistentAssetRegistry::put(PersistentAssetDesc desc)
 {
     require_id(desc.id);
     if (!desc.data.is_object())
-        throw std::invalid_argument("Project asset data must be an object");
+        throw std::invalid_argument("Persistent asset data must be an object");
 
     validate_json_payload(desc.data);
 
@@ -133,22 +133,22 @@ void ProjectAssetRegistry::put(ProjectAssetDesc desc)
         throw std::invalid_argument("Cannot change a persistent asset type");
 
     if (const auto* old = find_source(desc.source_key); old && old->id != desc.id)
-        throw std::invalid_argument("Duplicate project asset source key");
+        throw std::invalid_argument("Duplicate persistent asset source key");
 
     if (desc.type.empty())
-        throw std::invalid_argument("Project asset type cannot be empty");
+        throw std::invalid_argument("Persistent asset type cannot be empty");
 
     const auto id = desc.id;
     m_entries.insert_or_assign(id, std::move(desc));
 }
 
-void ProjectAssetRegistry::bind(const PersistentAssetId& id, AssetId handle, const PersistentAssetType& type,
-                                uint64_t revision)
+void PersistentAssetRegistry::bind(const PersistentAssetId& id, ErasedHandle handle, const PersistentAssetType& type,
+                                   uint64_t revision)
 {
     const auto* desc = find(id);
     if (!desc || desc->type != type.key || handle.type != type.handle_type || handle.type == typeid(void) ||
         handle.index == std::numeric_limits<uint32_t>::max())
-        throw std::invalid_argument("Invalid project asset binding: " + id);
+        throw std::invalid_argument("Invalid persistent asset binding: " + id);
 
     if (const auto* existing = find_id(handle); existing && *existing != id)
         throw std::invalid_argument("Runtime asset already has a persistent identity");
@@ -160,24 +160,48 @@ void ProjectAssetRegistry::bind(const PersistentAssetId& id, AssetId handle, con
     m_ids.insert_or_assign(handle, id);
 }
 
-const PersistentAssetId* ProjectAssetRegistry::find_id(AssetId handle) const
+const PersistentAssetId* PersistentAssetRegistry::find_id(ErasedHandle handle) const
 {
     const auto it = m_ids.find(handle);
     return it == m_ids.end() ? nullptr : &it->second;
 }
 
-std::optional<AssetId> ProjectAssetRegistry::find_handle(const PersistentAssetId& id) const
+std::optional<ErasedHandle> PersistentAssetRegistry::find_handle(const PersistentAssetId& id) const
 {
     const auto it = m_bindings.find(id);
-    return it == m_bindings.end() ? std::nullopt : std::optional<AssetId>{it->second.handle};
+    return it == m_bindings.end() ? std::nullopt : std::optional<ErasedHandle>{it->second.handle};
 }
 
-uint64_t ProjectAssetRegistry::revision(const PersistentAssetId& id) const
+uint64_t PersistentAssetRegistry::revision(const PersistentAssetId& id) const
 {
     return m_bindings.at(id).revision;
 }
 
-std::filesystem::path ProjectAssetRegistry::blob_path(const PersistentAssetId& blob_id) const
+AssetReferenceWriter PersistentAssetRegistry::reference_writer() const
+{
+    return [this](ErasedHandle handle) -> PersistentAssetId
+    {
+        const auto* id = find_id(handle);
+        if (!id)
+            throw std::invalid_argument("Asset has no persistent identity");
+
+        return *id;
+    };
+}
+
+AssetReferenceReader PersistentAssetRegistry::reference_reader() const
+{
+    return [this](const PersistentAssetId& id)
+    {
+        const auto handle = find_handle(id);
+        if (!handle)
+            throw std::invalid_argument("Unresolved persistent asset: " + id);
+
+        return *handle;
+    };
+}
+
+std::filesystem::path PersistentAssetRegistry::blob_path(const PersistentAssetId& blob_id) const
 {
     require_id(blob_id);
     return m_directory / "Processed" / (blob_id + ".bin");

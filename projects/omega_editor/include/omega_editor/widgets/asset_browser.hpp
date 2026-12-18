@@ -2,7 +2,7 @@
 #define OMEGA_EDITOR_ASSET_BROWSER_HPP
 
 #include <imgui.h>
-#include <omega/graphics/assets/core/asset_id.hpp>
+#include <omega/core/erased_handle.hpp>
 
 #include <cstdint>
 #include <functional>
@@ -21,17 +21,17 @@ class AssetAuthoringRegistry;
 namespace omega_editor::widgets
 {
 
-using AssetBrowserKey = omega::AssetId;
-using AssetBrowserKeyHash = omega::AssetIdHash;
+using AssetBrowserKey = omega::ErasedHandle;
+using AssetBrowserKeyHash = omega::ErasedHandleHash;
 
-inline AssetBrowserKey asset_browser_key(omega::AssetId id)
+inline AssetBrowserKey asset_browser_key(omega::ErasedHandle id)
 {
     return id;
 }
 
 template <typename THandle> AssetBrowserKey asset_browser_key(THandle handle)
 {
-    return omega::AssetId::from(handle);
+    return omega::ErasedHandle::from(handle);
 }
 
 struct AssetBrowserCell

@@ -21,7 +21,7 @@ class GraphicsAssetUsageSystem
     template <typename T, typename TVisitor> void register_component(TVisitor visitor);
     void update();
     void clear();
-    void hold_until_update(AssetId);
+    void hold_until_update(ErasedHandle);
 
   private:
     struct Tracker
@@ -33,7 +33,7 @@ class GraphicsAssetUsageSystem
     EventSystem& m_events;
     GraphicsAssetSystem& m_assets;
     std::unordered_map<std::type_index, Tracker> m_trackers;
-    std::unordered_set<AssetId, AssetIdHash> m_pending;
+    std::unordered_set<ErasedHandle, ErasedHandleHash> m_pending;
 };
 
 } // namespace omega

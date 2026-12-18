@@ -2,7 +2,7 @@
 #define OMEGA_EDITOR_SELECTION_HPP
 
 #include <omega_ecs/entity/entity.hpp>
-#include <omega/graphics/assets/core/asset_id.hpp>
+#include <omega/core/erased_handle.hpp>
 
 #include <optional>
 #include <utility>
@@ -11,7 +11,7 @@
 namespace omega_editor
 {
 
-using Selection = std::variant<std::monostate, omega::Entity, omega::AssetId>;
+using Selection = std::variant<std::monostate, omega::Entity, omega::ErasedHandle>;
 
 class EditorSelection
 {
@@ -20,11 +20,11 @@ class EditorSelection
 
     void set(Selection selection) { m_selection = std::move(selection); }
 
-    void select_asset(omega::AssetId id) { set(id); }
+    void select_asset(omega::ErasedHandle id) { set(id); }
 
-    template <typename THandle> void select_asset(THandle handle) { select_asset(omega::AssetId::from(handle)); }
+    template <typename THandle> void select_asset(THandle handle) { select_asset(omega::ErasedHandle::from(handle)); }
 
-    const omega::AssetId* asset() const { return std::get_if<omega::AssetId>(&m_selection); }
+    const omega::ErasedHandle* asset() const { return std::get_if<omega::ErasedHandle>(&m_selection); }
 
     template <typename THandle> std::optional<THandle> asset() const
     {

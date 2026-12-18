@@ -16,7 +16,7 @@ bool ModelMaterialImportRegistry::contains(std::type_index type) const
     return m_importers.contains(type);
 }
 
-AssetId ModelMaterialImportRegistry::import(const std::any& source, ModelImportContext& context) const
+ErasedHandle ModelMaterialImportRegistry::import(const std::any& source, ModelImportContext& context) const
 {
     const auto it = m_importers.find(source.type());
     if (it == m_importers.end())

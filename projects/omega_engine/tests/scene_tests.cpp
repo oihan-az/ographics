@@ -1,7 +1,7 @@
-#include <omega/component_serializer/component_serialization_registry.hpp>
+#include <omega_serialization/component/component_serialization_registry.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
 #include <omega/scene/scene_serializer.hpp>
-#include <omega/serialization/json_value.hpp>
+#include <omega_serialization/json/json_value.hpp>
 
 #include <omega/core/filesystem/file_io.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>

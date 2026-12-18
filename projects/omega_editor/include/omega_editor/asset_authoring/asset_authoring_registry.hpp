@@ -31,11 +31,11 @@ class AssetAuthoringContext
     AssetAuthoringContext(const AssetAuthoringContext&) = delete;
     AssetAuthoringContext& operator=(const AssetAuthoringContext&) = delete;
 
-    void commit(omega::AssetId root);
+    void commit(omega::ErasedHandle root);
 
     omega::ProjectAssetSystem& m_project;
     const omega::AssetSerializationRegistry& m_serializers;
-    std::vector<omega::AssetId> m_created;
+    std::vector<omega::ErasedHandle> m_created;
 };
 
 template <typename THandle> struct AssetAuthoring
@@ -44,7 +44,7 @@ template <typename THandle> struct AssetAuthoring
     std::function<THandle(AssetAuthoringContext&, THandle, std::string)> duplicate;
 };
 
-struct AssetAuthoringEntry : AssetAuthoring<omega::AssetId>
+struct AssetAuthoringEntry : AssetAuthoring<omega::ErasedHandle>
 {
     std::string name;
 };
@@ -60,12 +60,12 @@ class AssetAuthoringRegistry
 
     const std::map<std::type_index, AssetAuthoringEntry>& entries() const;
     bool is_open() const;
-    bool can_edit(omega::AssetId source) const;
-    bool can_duplicate(omega::AssetId source) const;
+    bool can_edit(omega::ErasedHandle source) const;
+    bool can_duplicate(omega::ErasedHandle source) const;
 
-    void rename(omega::AssetId source, std::string name);
-    omega::AssetId create(std::type_index type);
-    omega::AssetId duplicate(omega::AssetId source);
+    void rename(omega::ErasedHandle source, std::string name);
+    omega::ErasedHandle create(std::type_index type);
+    omega::ErasedHandle duplicate(omega::ErasedHandle source);
 
   private:
     omega::ProjectAssetSystem& m_project;

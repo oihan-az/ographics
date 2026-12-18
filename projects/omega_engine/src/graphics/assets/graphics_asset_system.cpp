@@ -117,25 +117,25 @@ const asset_detail::IPool* GraphicsAssetSystem::find_pool(std::type_index type) 
     return it == m_materials.end() ? nullptr : it->second.get();
 }
 
-auto GraphicsAssetSystem::find(AssetId id) -> Record*
+auto GraphicsAssetSystem::find(ErasedHandle id) -> Record*
 {
     auto* pool = find_pool(id.type);
     return pool ? pool->find(id) : nullptr;
 }
 
-auto GraphicsAssetSystem::find(AssetId id) const -> const Record*
+auto GraphicsAssetSystem::find(ErasedHandle id) const -> const Record*
 {
     auto* pool = find_pool(id.type);
     return pool ? pool->find(id) : nullptr;
 }
 
-const AssetInfo* GraphicsAssetSystem::inspect(AssetId id) const
+const AssetInfo* GraphicsAssetSystem::inspect(ErasedHandle id) const
 {
     auto* r = find(id);
     return r ? &r->info : nullptr;
 }
 
-uint64_t GraphicsAssetSystem::dependency_revision(AssetId id) const
+uint64_t GraphicsAssetSystem::dependency_revision(ErasedHandle id) const
 {
     const auto* record = find(id);
     if (!record)
@@ -145,7 +145,7 @@ uint64_t GraphicsAssetSystem::dependency_revision(AssetId id) const
     for (auto dep : record->dependencies)
     {
         const uint64_t value = dependency_revision(dep);
-        hash ^= value + AssetIdHash{}(dep) + 0x9e3779b97f4a7c15ull + (hash << 6) + (hash >> 2);
+        hash ^= value + ErasedHandleHash{}(dep) + 0x9e3779b97f4a7c15ull + (hash << 6) + (hash >> 2);
     }
 
     return hash;
@@ -191,7 +191,7 @@ TextureAsset GraphicsAssetSystem::snapshot(TextureHandle handle) const
     throw std::runtime_error("Texture has no CPU payload or reloadable source");
 }
 
-bool GraphicsAssetSystem::retain(AssetId id, AssetReferenceKind kind)
+bool GraphicsAssetSystem::retain(ErasedHandle id, AssetReferenceKind kind)
 {
     auto* r = find(id);
 
@@ -213,7 +213,7 @@ bool GraphicsAssetSystem::retain(AssetId id, AssetReferenceKind kind)
     return true;
 }
 
-bool GraphicsAssetSystem::release(AssetId id, AssetReferenceKind kind)
+bool GraphicsAssetSystem::release(ErasedHandle id, AssetReferenceKind kind)
 {
     auto* r = find(id);
 
@@ -234,7 +234,7 @@ bool GraphicsAssetSystem::release(AssetId id, AssetReferenceKind kind)
     return true;
 }
 
-bool GraphicsAssetSystem::destroy(AssetId id)
+bool GraphicsAssetSystem::destroy(ErasedHandle id)
 {
     auto* r = find(id);
     if (!r || r->info.references || r->info.options.policy == ResidencyPolicy::Pinned)
@@ -260,7 +260,7 @@ bool GraphicsAssetSystem::destroy(AssetId id)
     return true;
 }
 
-bool GraphicsAssetSystem::set_policy(AssetId id, ResidencyPolicy policy)
+bool GraphicsAssetSystem::set_policy(ErasedHandle id, ResidencyPolicy policy)
 {
     auto* r = find(id);
     if (!r)
@@ -268,7 +268,7 @@ bool GraphicsAssetSystem::set_policy(AssetId id, ResidencyPolicy policy)
 
     for (const auto& [_, h] : m_fallbacks)
     {
-        if (AssetId::from(h) == id && policy != ResidencyPolicy::Pinned)
+        if (ErasedHandle::from(h) == id && policy != ResidencyPolicy::Pinned)
             return false;
     }
 
@@ -276,7 +276,7 @@ bool GraphicsAssetSystem::set_policy(AssetId id, ResidencyPolicy policy)
     return true;
 }
 
-bool GraphicsAssetSystem::rename(AssetId id, std::string name)
+bool GraphicsAssetSystem::rename(ErasedHandle id, std::string name)
 {
     auto* record = find(id);
     if (!record || name.empty())
@@ -285,7 +285,7 @@ bool GraphicsAssetSystem::rename(AssetId id, std::string name)
     return true;
 }
 
-bool GraphicsAssetSystem::retry(AssetId id)
+bool GraphicsAssetSystem::retry(ErasedHandle id)
 {
     auto* r = find(id);
     if (!r)
@@ -300,8 +300,8 @@ bool GraphicsAssetSystem::retry(AssetId id)
     return true;
 }
 
-bool GraphicsAssetSystem::depends_on(AssetId from, AssetId target,
-                                     std::unordered_set<AssetId, AssetIdHash>& visited) const
+bool GraphicsAssetSystem::depends_on(ErasedHandle from, ErasedHandle target,
+                                     std::unordered_set<ErasedHandle, ErasedHandleHash>& visited) const
 {
     if (from == target)
         return true;
@@ -322,14 +322,14 @@ bool GraphicsAssetSystem::depends_on(AssetId from, AssetId target,
     return false;
 }
 
-bool GraphicsAssetSystem::change_dependencies(Record& r, std::vector<AssetId> deps)
+bool GraphicsAssetSystem::change_dependencies(Record& r, std::vector<ErasedHandle> deps)
 {
     // One edge per distinct resource per owner, regardless of slot count
-    std::unordered_set<AssetId, AssetIdHash> unique;
-    std::erase_if(deps, [&](AssetId id) { return !unique.insert(id).second; });
+    std::unordered_set<ErasedHandle, ErasedHandleHash> unique;
+    std::erase_if(deps, [&](ErasedHandle id) { return !unique.insert(id).second; });
     for (auto id : deps)
     {
-        std::unordered_set<AssetId, AssetIdHash> visited;
+        std::unordered_set<ErasedHandle, ErasedHandleHash> visited;
         auto* child = find(id);
         if (!child || depends_on(id, r.info.id, visited))
             return false;
@@ -455,7 +455,7 @@ void GraphicsAssetSystem::request(TextureHandle h, AssetRequest req)
         demand_gpu(*r, req);
 }
 
-AssetConsumerUsage GraphicsAssetSystem::consumer_usage(AssetId id, AssetConsumer consumer) const
+AssetConsumerUsage GraphicsAssetSystem::consumer_usage(ErasedHandle id, AssetConsumer consumer) const
 {
     if (!find(id))
         return {};
@@ -471,7 +471,7 @@ AssetConsumerUsage GraphicsAssetSystem::consumer_usage(AssetId id, AssetConsumer
     return consumer_it->second;
 }
 
-std::optional<AssetStreamingInfo> GraphicsAssetSystem::streaming_info(AssetId id) const
+std::optional<AssetStreamingInfo> GraphicsAssetSystem::streaming_info(ErasedHandle id) const
 {
     const auto* r = find(id);
     if (!r)

@@ -117,7 +117,7 @@ void TextureInspector::render(omega::TextureHandle handle)
         ImGui::EndTable();
     }
 
-    widgets::inspect_asset(m_assets, omega::AssetId::from(handle));
+    widgets::inspect_asset(m_assets, omega::ErasedHandle::from(handle));
 
     ImGui::PopID();
 }

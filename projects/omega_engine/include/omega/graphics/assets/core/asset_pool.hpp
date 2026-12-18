@@ -15,9 +15,9 @@ class IPool
 {
   public:
     virtual ~IPool() = default;
-    virtual Record* find(AssetId) = 0;
-    virtual const Record* find(AssetId) const = 0;
-    virtual bool erase(AssetId) = 0;
+    virtual Record* find(ErasedHandle) = 0;
+    virtual const Record* find(ErasedHandle) const = 0;
+    virtual bool erase(ErasedHandle) = 0;
 };
 
 template <typename THandle, typename TRecord> class Pool final : public IPool
@@ -48,7 +48,7 @@ template <typename THandle, typename TRecord> class Pool final : public IPool
 
         auto& slot = m_slots[index];
         THandle handle{index, slot.generation};
-        record->info.id = AssetId::from(handle);
+        record->info.id = ErasedHandle::from(handle);
         slot.record = std::move(record);
         return handle;
     }
@@ -64,17 +64,17 @@ template <typename THandle, typename TRecord> class Pool final : public IPool
         return slot.generation == handle.generation ? slot.record.get() : nullptr;
     }
 
-    Record* find(AssetId id) override
+    Record* find(ErasedHandle id) override
     {
         return id.type == typeid(THandle) ? get(THandle{id.index, id.generation}) : nullptr;
     }
 
-    const Record* find(AssetId id) const override
+    const Record* find(ErasedHandle id) const override
     {
         return id.type == typeid(THandle) ? get(THandle{id.index, id.generation}) : nullptr;
     }
 
-    bool erase(AssetId id) override
+    bool erase(ErasedHandle id) override
     {
         if (!find(id))
             return false;

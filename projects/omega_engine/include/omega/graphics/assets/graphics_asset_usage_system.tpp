@@ -14,7 +14,7 @@ template <typename T, typename TVisitor> void GraphicsAssetUsageSystem::register
     struct State
     {
         bool initialized = false;
-        std::unordered_map<Entity, std::vector<AssetId>, EntityHash> tracked;
+        std::unordered_map<Entity, std::vector<ErasedHandle>, EntityHash> tracked;
     };
 
     auto state = std::make_shared<State>();
@@ -23,14 +23,14 @@ template <typename T, typename TVisitor> void GraphicsAssetUsageSystem::register
     {
         const auto synchronize = [&](Entity entity)
         {
-            std::vector<AssetId> next;
+            std::vector<ErasedHandle> next;
             if (const auto* component = m_components.get<T>(entity))
                 visitor(*component,
                         [&](auto handle)
                         {
                             if (!handle.is_valid())
                                 return;
-                            auto id = AssetId::from(handle);
+                            auto id = ErasedHandle::from(handle);
                             if (m_assets.inspect(id) && std::find(next.begin(), next.end(), id) == next.end())
                                 next.push_back(id);
                         });
@@ -44,7 +44,7 @@ template <typename T, typename TVisitor> void GraphicsAssetUsageSystem::register
 
             auto& previous = it->second;
             std::erase_if(next,
-                          [&](AssetId id)
+                          [&](ErasedHandle id)
                           {
                               return std::find(previous.begin(), previous.end(), id) == previous.end() &&
                                      !m_assets.retain(id, AssetReferenceKind::Component);

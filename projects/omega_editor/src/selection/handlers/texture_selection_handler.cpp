@@ -15,7 +15,7 @@ void register_texture_selection_handler(AssetSelectionRegistry& registry, const 
     registry.register_handler<omega::TextureHandle>(
         {.is_valid = [&assets](omega::TextureHandle handle) { return assets.inspect(handle) != nullptr; },
          .display_name = [&assets](omega::TextureHandle handle)
-         { return graphics_asset_name(assets, omega::AssetId::from(handle), "Texture"); },
+         { return graphics_asset_name(assets, omega::ErasedHandle::from(handle), "Texture"); },
          .inspect = [&inspector](omega::TextureHandle handle) { inspector.render(handle); },
          .navigate =
              [&panel, navigation](omega::TextureHandle handle)

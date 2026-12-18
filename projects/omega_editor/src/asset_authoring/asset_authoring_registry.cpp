@@ -55,7 +55,7 @@ std::string AssetAuthoringContext::unique_name(std::string base) const
     return name;
 }
 
-void AssetAuthoringContext::commit(omega::AssetId root)
+void AssetAuthoringContext::commit(omega::ErasedHandle root)
 {
     if (std::find(m_created.begin(), m_created.end(), root) == m_created.end())
         throw std::logic_error("The authored asset was not created through the authoring context");
@@ -81,18 +81,18 @@ bool AssetAuthoringRegistry::is_open() const
     return m_project.is_open();
 }
 
-bool AssetAuthoringRegistry::can_edit(omega::AssetId source) const
+bool AssetAuthoringRegistry::can_edit(omega::ErasedHandle source) const
 {
     return is_open() && m_project.registry().find_id(source) && m_serializers.require(source.type).inspect(source);
 }
 
-bool AssetAuthoringRegistry::can_duplicate(omega::AssetId source) const
+bool AssetAuthoringRegistry::can_duplicate(omega::ErasedHandle source) const
 {
     const auto entry = m_entries.find(source.type);
     return entry != m_entries.end() && entry->second.duplicate && can_edit(source);
 }
 
-void AssetAuthoringRegistry::rename(omega::AssetId source, std::string name)
+void AssetAuthoringRegistry::rename(omega::ErasedHandle source, std::string name)
 {
     if (!can_edit(source))
         throw std::invalid_argument("Only project assets can be renamed");
@@ -100,7 +100,7 @@ void AssetAuthoringRegistry::rename(omega::AssetId source, std::string name)
     m_project.rename(source, std::move(name));
 }
 
-omega::AssetId AssetAuthoringRegistry::create(std::type_index type)
+omega::ErasedHandle AssetAuthoringRegistry::create(std::type_index type)
 {
     const auto entry = m_entries.find(type);
     if (entry == m_entries.end() || !entry->second.create)
@@ -112,7 +112,7 @@ omega::AssetId AssetAuthoringRegistry::create(std::type_index type)
     return root;
 }
 
-omega::AssetId AssetAuthoringRegistry::duplicate(omega::AssetId source)
+omega::ErasedHandle AssetAuthoringRegistry::duplicate(omega::ErasedHandle source)
 {
     if (!can_duplicate(source))
         throw std::invalid_argument("This asset cannot be duplicated");

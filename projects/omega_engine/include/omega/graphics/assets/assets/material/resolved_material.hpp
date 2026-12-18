@@ -1,7 +1,7 @@
 #ifndef OMEGA_GRAPHICS_ASSET_RESOLVED_MATERIAL_HPP
 #define OMEGA_GRAPHICS_ASSET_RESOLVED_MATERIAL_HPP
 
-#include <omega/graphics/assets/core/asset_id.hpp>
+#include <omega/core/erased_handle.hpp>
 #include <omega/graphics/assets/acquisition/asset_acquisition.hpp>
 #include <omega/graphics/assets/assets/texture/gpu_texture_representation.hpp>
 #include <omega/texture/texture_handle.hpp>
@@ -21,7 +21,7 @@ struct ResolvedTexture
 
 struct ResolvedMaterial
 {
-    AssetId id;
+    ErasedHandle id;
     uint64_t revision = 0;
     AssetAvailability availability = AssetAvailability::Ready;
     std::any parameters;

@@ -38,7 +38,12 @@ target_sources(omega_importing PRIVATE
 find_package(assimp CONFIG REQUIRED)
 find_package(Stb REQUIRED)
 target_include_directories(omega_importing PRIVATE ${Stb_INCLUDE_DIR} ${Stb_INCLUDE_DIRS})
-target_link_libraries(omega_importing PUBLIC omega_engine::omega_engine omega_ecs::omega_ecs assimp::assimp)
+target_link_libraries(omega_importing PUBLIC
+    omega_engine::omega_engine
+    omega_ecs::omega_ecs
+    omega_serialization::omega_serialization
+    assimp::assimp
+)
 
 og_install_library(omega_importing)
 og_add_optional_targets()

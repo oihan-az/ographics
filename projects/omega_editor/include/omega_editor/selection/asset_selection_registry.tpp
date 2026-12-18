@@ -12,17 +12,17 @@ template <typename THandle> void AssetSelectionRegistry::register_handler(AssetS
     if (!handler.is_valid || !handler.display_name || !handler.inspect)
         throw std::invalid_argument("Incomplete asset selection handler");
 
-    AssetSelectionHandler<omega::AssetId> erased{
-        .is_valid = [valid = std::move(handler.is_valid)](omega::AssetId id)
+    AssetSelectionHandler<omega::ErasedHandle> erased{
+        .is_valid = [valid = std::move(handler.is_valid)](omega::ErasedHandle id)
         { return valid(THandle{id.index, id.generation}); },
-        .display_name = [name = std::move(handler.display_name)](omega::AssetId id)
+        .display_name = [name = std::move(handler.display_name)](omega::ErasedHandle id)
         { return name(THandle{id.index, id.generation}); },
-        .inspect = [inspect = std::move(handler.inspect)](omega::AssetId id)
+        .inspect = [inspect = std::move(handler.inspect)](omega::ErasedHandle id)
         { inspect(THandle{id.index, id.generation}); },
         .navigate = {}};
 
     if (handler.navigate)
-        erased.navigate = [navigate = std::move(handler.navigate)](omega::AssetId id)
+        erased.navigate = [navigate = std::move(handler.navigate)](omega::ErasedHandle id)
         {
             return navigate(THandle{id.index, id.generation});
         };

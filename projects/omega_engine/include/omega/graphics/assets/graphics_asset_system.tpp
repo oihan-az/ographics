@@ -68,13 +68,13 @@ template <typename T> const T* GraphicsAssetSystem::get(MaterialHandle<T> h) con
     return record ? &record->value : nullptr;
 }
 
-template <typename T> std::vector<AssetId> GraphicsAssetSystem::dependencies(const T& value) const
+template <typename T> std::vector<ErasedHandle> GraphicsAssetSystem::dependencies(const T& value) const
 {
-    std::vector<AssetId> result;
+    std::vector<ErasedHandle> result;
     auto append = [&](auto handle)
     {
         if (handle.is_valid())
-            result.push_back(AssetId::from(handle));
+            result.push_back(ErasedHandle::from(handle));
     };
 
     for (const auto& slot : MaterialTraits<T>::texture_slots(value))
@@ -103,7 +103,8 @@ template <typename TRecord> AssetAvailability GraphicsAssetSystem::availability(
     return AssetAvailability::Pending;
 }
 
-template <typename T> T GraphicsAssetSystem::track_acquisition(AssetId id, AssetConsumer consumer, T result, bool cpu)
+template <typename T>
+T GraphicsAssetSystem::track_acquisition(ErasedHandle id, AssetConsumer consumer, T result, bool cpu)
 {
     if (consumer != typeid(void))
     {
@@ -187,7 +188,7 @@ template <typename T> MaterialHandle<T> GraphicsAssetSystem::create(T value, Ass
     }
     catch (...)
     {
-        pool.erase(AssetId::from(handle));
+        pool.erase(ErasedHandle::from(handle));
         throw;
     }
 
@@ -212,7 +213,7 @@ template <typename T> bool GraphicsAssetSystem::replace(MaterialHandle<T> h, T v
 template <typename T> void GraphicsAssetSystem::set_default_material(MaterialHandle<T> handle)
 {
     const auto type = std::type_index(typeid(MaterialHandle<T>));
-    const auto id = AssetId::from(handle);
+    const auto id = ErasedHandle::from(handle);
     auto old = m_default_materials.find(type);
     if (old != m_default_materials.end() && old->second == id)
         return;
@@ -252,7 +253,7 @@ template <typename T>
 ResolvedMaterial GraphicsAssetSystem::resolve_material(MaterialHandle<T> handle, AssetUsageContext& ctx,
                                                        AssetRequest request, bool allow_default)
 {
-    const auto id = AssetId::from(handle);
+    const auto id = ErasedHandle::from(handle);
     auto result = resolve_material_impl(handle, ctx, request, allow_default);
     if (!inspect(id))
         return result;
@@ -265,7 +266,7 @@ ResolvedMaterial GraphicsAssetSystem::resolve_material_impl(MaterialHandle<T> ha
                                                             AssetRequest request, bool allow_default)
 {
     ResolvedMaterial result;
-    result.id = AssetId::from(handle);
+    result.id = ErasedHandle::from(handle);
     auto* record = material_pool<T>().get(handle);
     if (!record)
     {

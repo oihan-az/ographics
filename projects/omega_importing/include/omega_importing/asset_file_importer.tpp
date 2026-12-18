@@ -19,7 +19,7 @@ THandle AssetImportContext::create(TFactory&& factory, TCleanup&& cleanup)
 
     // Allocate rollback bookkeeping before invoking the factory
     m_created.push_back({{},
-                         [cleanup = std::forward<TCleanup>(cleanup)](AssetId id) mutable
+                         [cleanup = std::forward<TCleanup>(cleanup)](ErasedHandle id) mutable
                          {
                              std::invoke(cleanup, THandle{id.index, id.generation});
                          }});
@@ -27,7 +27,7 @@ THandle AssetImportContext::create(TFactory&& factory, TCleanup&& cleanup)
     try
     {
         const auto handle = std::invoke(std::forward<TFactory>(factory));
-        const auto id = AssetId::from<THandle>(handle);
+        const auto id = ErasedHandle::from<THandle>(handle);
 
         if (owns(id) || is_registered(id))
             throw std::logic_error("An import factory must return a newly created asset");
@@ -69,10 +69,10 @@ void AssetFileImporter::register_prepared_importer(std::vector<std::string> exte
                             [prepared = std::move(prepared), finalize](AssetImportContext& context) mutable
                             {
                                 const auto handles = std::invoke(finalize, context, std::move(*prepared));
-                                std::vector<AssetId> ids;
+                                std::vector<ErasedHandle> ids;
                                 ids.reserve(handles.size());
                                 for (const auto handle : handles)
-                                    ids.push_back(AssetId::from(handle));
+                                    ids.push_back(ErasedHandle::from(handle));
                                 return ids;
                             });
                     }});

@@ -1,7 +1,7 @@
 #ifndef OMEGA_ASSET_DEPENDENCIES_HPP
 #define OMEGA_ASSET_DEPENDENCIES_HPP
 
-#include <omega/asset_serializer/asset_reference.hpp>
+#include <omega_serialization/asset/asset_reference.hpp>
 #include <vector>
 
 namespace omega

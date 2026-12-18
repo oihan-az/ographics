@@ -4,7 +4,7 @@
 #include <omega/core/math/quaternion.hpp>
 #include <omega/core/math/vector3.hpp>
 #include <omega/core/math/vector4.hpp>
-#include <omega/serialization/json_value.hpp>
+#include <omega_serialization/json/json_value.hpp>
 
 namespace omega
 {

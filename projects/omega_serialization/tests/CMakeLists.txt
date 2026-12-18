@@ -1,0 +1,6 @@
+add_executable(omega_serialization_tests serialization_tests.cpp)
+
+target_compile_features(omega_serialization_tests PRIVATE cxx_std_20)
+target_link_libraries(omega_serialization_tests PRIVATE omega_serialization::omega_serialization)
+
+add_test(NAME omega_serialization_tests COMMAND omega_serialization_tests)

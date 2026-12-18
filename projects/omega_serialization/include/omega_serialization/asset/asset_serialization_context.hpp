@@ -1,8 +1,9 @@
 #ifndef OMEGA_ASSET_SERIALIZATION_CONTEXT_HPP
 #define OMEGA_ASSET_SERIALIZATION_CONTEXT_HPP
 
-#include <omega/asset_serializer/asset_reference.hpp>
+#include <omega_serialization/asset/asset_reference.hpp>
 
+#include <filesystem>
 #include <utility>
 
 namespace omega

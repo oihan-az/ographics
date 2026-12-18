@@ -44,7 +44,7 @@ void test_dispatch()
     const omega::Entity second{2, 1};
     omega::Entity camera{3, 1};
     EditorSelection selection;
-    const auto asset = omega::AssetId::from(CustomAssetHandle{7, 2});
+    const auto asset = omega::ErasedHandle::from(CustomAssetHandle{7, 2});
 
     const InspectorHandler<omega::Entity> scene{.matches = {},
                                                 .render =
@@ -73,17 +73,17 @@ void test_dispatch()
                                                 },
                                                 .reset = {}});
 
-    registry.register_inspector<omega::AssetId>("asset", {.matches = {},
-                                                          .render =
-                                                              [&](omega::AssetId id)
-                                                          {
-                                                              if (id != asset)
-                                                                  return false;
-                                                              events.push_back("asset");
-                                                              selection.set(first);
-                                                              return true;
-                                                          },
-                                                          .reset = {}});
+    registry.register_inspector<omega::ErasedHandle>("asset", {.matches = {},
+                                                               .render =
+                                                                   [&](omega::ErasedHandle id)
+                                                               {
+                                                                   if (id != asset)
+                                                                       return false;
+                                                                   events.push_back("asset");
+                                                                   selection.set(first);
+                                                                   return true;
+                                                               },
+                                                               .reset = {}});
 
     require_rejected([&] { registry.register_inspector<omega::Entity>("entity", scene); });
     require_rejected([&] { registry.register_inspector<omega::Entity>("", scene); });

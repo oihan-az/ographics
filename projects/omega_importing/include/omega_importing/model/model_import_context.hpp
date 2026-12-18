@@ -28,7 +28,7 @@ class ModelImportContext
     }
 
     TextureHandle resolve_texture(uint32_t index) const;
-    bool owns(AssetId id) const { return m_transaction.owns(id); }
+    bool owns(ErasedHandle id) const { return m_transaction.owns(id); }
 
   private:
     AssetImportContext& m_transaction;

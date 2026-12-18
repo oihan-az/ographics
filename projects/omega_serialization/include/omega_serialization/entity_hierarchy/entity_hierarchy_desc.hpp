@@ -1,7 +1,7 @@
 #ifndef OMEGA_ENTITY_HIERARCHY_DESC_HPP
 #define OMEGA_ENTITY_HIERARCHY_DESC_HPP
 
-#include <omega/component_serializer/serialized_component.hpp>
+#include <omega_serialization/component/serialized_component.hpp>
 
 #include <cstdint>
 #include <map>

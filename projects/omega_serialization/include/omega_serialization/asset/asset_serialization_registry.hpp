@@ -1,7 +1,8 @@
 #ifndef OMEGA_ASSET_SERIALIZATION_REGISTRY_HPP
 #define OMEGA_ASSET_SERIALIZATION_REGISTRY_HPP
 
-#include <omega/asset_serializer/asset_serialization_context.hpp>
+#include <omega_serialization/asset/asset_serialization_context.hpp>
+#include <omega_serialization/asset/persistent_asset_registry.hpp>
 
 #include <functional>
 #include <map>
@@ -32,18 +33,18 @@ template <typename THandle> struct AssetSerializer
 
     // Return only references expressed by this format, not arbitrary JSON strings
     std::function<std::vector<PersistentAssetId>(const nlohmann::json&)> dependencies;
-    std::function<nlohmann::json(THandle, const ProjectAssetDesc*, bool, const AssetSerializationContext&)> capture;
-    std::function<THandle(const ProjectAssetDesc&, const ProjectAssetRegistry&)> restore;
+    std::function<nlohmann::json(THandle, const PersistentAssetDesc*, bool, const AssetSerializationContext&)> capture;
+    std::function<THandle(const PersistentAssetDesc&, const PersistentAssetRegistry&)> restore;
 
     // Defer runtime settings until the complete graph is restored
-    std::function<void(THandle, const ProjectAssetDesc&)> finalize;
+    std::function<void(THandle, const PersistentAssetDesc&)> finalize;
     // Cleanup callbacks must not throw, including when retain or finalize failed
     std::function<void(THandle)> reset;
     std::function<void(THandle)> destroy;
 };
 
-// Erasure exists only at the boundary with the project infrastructure
-struct AssetSerializationEntry : AssetSerializer<AssetId>, PersistentAssetType
+// Erasure exists only at the boundary with persistence orchestration
+struct AssetSerializationEntry : AssetSerializer<ErasedHandle>, PersistentAssetType
 {
 };
 
@@ -56,7 +57,7 @@ class AssetSerializationRegistry
     const AssetSerializationEntry& require(std::string_view key) const;
 
   private:
-    template <typename THandle> static THandle as_handle(AssetId id);
+    template <typename THandle> static THandle as_handle(ErasedHandle id);
     void add(AssetSerializationEntry entry);
     std::map<std::string, AssetSerializationEntry, std::less<>> m_entries;
     std::unordered_map<std::type_index, std::string> m_types;
@@ -64,6 +65,6 @@ class AssetSerializationRegistry
 
 } // namespace omega
 
-#include <omega/asset_serializer/asset_serialization_registry.tpp>
+#include <omega_serialization/asset/asset_serialization_registry.tpp>
 
 #endif // OMEGA_ASSET_SERIALIZATION_REGISTRY_HPP

@@ -28,7 +28,7 @@ void GraphicsAssetUsageSystem::clear()
     m_pending.clear();
 }
 
-void GraphicsAssetUsageSystem::hold_until_update(AssetId id)
+void GraphicsAssetUsageSystem::hold_until_update(ErasedHandle id)
 {
     if (!m_pending.insert(id).second)
         return;

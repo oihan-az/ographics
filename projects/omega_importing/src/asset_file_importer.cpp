@@ -32,17 +32,17 @@ AssetImportContext::~AssetImportContext()
         it->cleanup(it->id);
 }
 
-bool AssetImportContext::owns(AssetId id) const
+bool AssetImportContext::owns(ErasedHandle id) const
 {
     return std::any_of(m_created.begin(), m_created.end(), [id](const Created& asset) { return asset.id == id; });
 }
 
-bool AssetImportContext::is_registered(AssetId id) const
+bool AssetImportContext::is_registered(ErasedHandle id) const
 {
     return m_project_assets && m_project_assets->registry().find_id(id);
 }
 
-void AssetImportContext::commit(std::span<const AssetId> roots, std::string source_key)
+void AssetImportContext::commit(std::span<const ErasedHandle> roots, std::string source_key)
 {
     if (!source_key.empty() && roots.size() != 1)
         throw std::invalid_argument("A source key requires exactly one root asset");
@@ -50,14 +50,14 @@ void AssetImportContext::commit(std::span<const AssetId> roots, std::string sour
     if (roots.empty() && !m_created.empty())
         throw std::logic_error("The importer created assets but returned no import result");
 
-    std::unordered_set<AssetId, AssetIdHash> returned;
+    std::unordered_set<ErasedHandle, ErasedHandleHash> returned;
     for (const auto id : roots)
         if (!owns(id) || !returned.insert(id).second)
             throw std::logic_error("An import result must contain distinct assets created by the import context");
 
     if (m_project_assets && m_project_assets->is_open() && !m_created.empty())
     {
-        std::vector<AssetId> assets;
+        std::vector<ErasedHandle> assets;
         assets.reserve(m_created.size());
         if (!source_key.empty())
             assets.push_back(roots.front());
@@ -142,7 +142,7 @@ PreparedAssetImport AssetFileImporter::prepare(std::type_index type, const std::
     return prepared;
 }
 
-std::vector<AssetId> AssetFileImporter::commit(PreparedAssetImport prepared, std::string source_key)
+std::vector<ErasedHandle> AssetFileImporter::commit(PreparedAssetImport prepared, std::string source_key)
 {
     if (!prepared.m_finalize || prepared.m_owner != this)
         throw std::invalid_argument("Invalid prepared import for this importer");
@@ -153,7 +153,7 @@ std::vector<AssetId> AssetFileImporter::commit(PreparedAssetImport prepared, std
     return result;
 }
 
-std::vector<AssetId> AssetFileImporter::import(std::type_index type, const std::filesystem::path& path)
+std::vector<ErasedHandle> AssetFileImporter::import(std::type_index type, const std::filesystem::path& path)
 {
     return commit(prepare(type, path));
 }

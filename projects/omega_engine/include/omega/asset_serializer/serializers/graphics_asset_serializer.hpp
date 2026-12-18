@@ -1,14 +1,14 @@
 #ifndef OMEGA_GRAPHICS_ASSET_SERIALIZER_HPP
 #define OMEGA_GRAPHICS_ASSET_SERIALIZER_HPP
 
-#include <omega/asset_serializer/asset_serialization_registry.hpp>
+#include <omega_serialization/asset/asset_serialization_registry.hpp>
 #include <omega/graphics/assets/graphics_asset_system.hpp>
 
 namespace omega
 {
 
 const char* residency_policy_key(ResidencyPolicy policy);
-ResidencyPolicy deserialize_residency_policy(const ProjectAssetDesc& desc);
+ResidencyPolicy deserialize_residency_policy(const PersistentAssetDesc& desc);
 
 // Common runtime operations, independent of concrete graphics asset type
 template <typename THandle> AssetSerializer<THandle> make_graphics_asset_serializer(GraphicsAssetSystem& assets)
@@ -24,7 +24,7 @@ template <typename THandle> AssetSerializer<THandle> make_graphics_asset_seriali
     };
     entry.rename = [&assets](THandle handle, std::string name)
     {
-        return assets.rename(AssetId::from(handle), std::move(name));
+        return assets.rename(ErasedHandle::from(handle), std::move(name));
     };
     entry.retain = [&assets](THandle handle)
     {
@@ -34,7 +34,7 @@ template <typename THandle> AssetSerializer<THandle> make_graphics_asset_seriali
     {
         assets.release(handle);
     };
-    entry.finalize = [&assets](THandle handle, const ProjectAssetDesc& desc)
+    entry.finalize = [&assets](THandle handle, const PersistentAssetDesc& desc)
     {
         if (!assets.set_policy(handle, deserialize_residency_policy(desc)))
             throw std::runtime_error("Could not restore project asset residency policy");

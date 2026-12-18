@@ -1,6 +1,6 @@
 #include <omega/component_serializer/serializers/transform_serializer.hpp>
 #include <omega/transform/transform.hpp>
-#include <omega/serialization/json_math.hpp>
+#include <omega_serialization/json/json_math.hpp>
 
 namespace omega
 {

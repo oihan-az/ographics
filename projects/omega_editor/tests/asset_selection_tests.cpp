@@ -51,14 +51,14 @@ void test_selection()
     require(!selection.asset() && std::get<omega::Entity>(selection.get()) == entity, "Entity selection lost");
 
     const CustomHandle handle{8, 3};
-    const auto id = omega::AssetId::from(handle);
+    const auto id = omega::ErasedHandle::from(handle);
     selection.select_asset(handle);
     require(selection.asset() && *selection.asset() == id, "Asset identity was not preserved");
     const auto selected = selection.asset<CustomHandle>();
     require(selected && selected->index == 8 && selected->generation == 3, "Typed access lost handle fields");
     require(!selection.asset<OtherHandle>(), "Typed access accepted a different handle type");
 
-    selection.select_asset(omega::AssetId::from(OtherHandle{8, 3}));
+    selection.select_asset(omega::ErasedHandle::from(OtherHandle{8, 3}));
     require(selection.asset<OtherHandle>() && !selection.asset<CustomHandle>(), "Erased selection failed");
     selection.clear();
     require(!selection.asset() && std::holds_alternative<std::monostate>(selection.get()), "Selection did not clear");
@@ -69,9 +69,9 @@ void test_dispatch()
     EditorSelection selection;
     AssetSelectionRegistry registry;
     const CustomHandle handle{8, 3};
-    const auto id = omega::AssetId::from(handle);
-    const auto stale = omega::AssetId::from(CustomHandle{8, 2});
-    const auto other = omega::AssetId::from(OtherHandle{8, 3});
+    const auto id = omega::ErasedHandle::from(handle);
+    const auto stale = omega::ErasedHandle::from(CustomHandle{8, 2});
+    const auto other = omega::ErasedHandle::from(OtherHandle{8, 3});
     int inspections = 0;
     int navigations = 0;
     bool alive = true;
@@ -114,9 +114,9 @@ void test_dispatch()
     require(inspections == 1 && navigations == 1, "Invalid asset invoked callbacks");
 
     registry.register_handler(typeid(OtherHandle),
-                              {.is_valid = [other](omega::AssetId value) { return value == other; },
-                               .display_name = [](omega::AssetId) { return std::string("Other asset"); },
-                               .inspect = [&](omega::AssetId) { ++inspections; },
+                              {.is_valid = [other](omega::ErasedHandle value) { return value == other; },
+                               .display_name = [](omega::ErasedHandle) { return std::string("Other asset"); },
+                               .inspect = [&](omega::ErasedHandle) { ++inspections; },
                                .navigate = {}});
     require(registry.inspect(other) && registry.display_name(other) == "Other asset" && !registry.navigate(other),
             "Runtime handler or optional navigation failed");

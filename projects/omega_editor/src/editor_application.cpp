@@ -1,4 +1,5 @@
 #include <omega_editor/editor_application.hpp>
+#include <omega_serialization/asset/component_asset_references.hpp>
 #include <omega_importing/register_asset_file_importers.hpp>
 
 #include <omega_editor/editor.hpp>
@@ -624,7 +625,7 @@ void EditorApplication::open_scene(const std::filesystem::path& relative)
     const auto path = project->resolve_scene_path(relative);
 
     const auto desc = omega::SceneSerializer::load(path);
-    const omega::ComponentSerializationContext context{.assets = &m_engine.project_assets().registry()};
+    const auto context = omega::make_component_serialization_context(m_engine.project_assets().registry());
 
     m_scene.replace(desc, context);
     m_pending_scene_open = relative;
@@ -636,7 +637,8 @@ void EditorApplication::finish_scene_open()
 {
     if (auto relative = std::exchange(m_pending_scene_open, std::nullopt))
     {
-        m_scene.mark_saved(*relative, m_scene.capture({.assets = &m_engine.project_assets().registry()}));
+        const auto context = omega::make_component_serialization_context(m_engine.project_assets().registry());
+        m_scene.mark_saved(*relative, m_scene.capture(context));
         set_startup_scene(*relative);
     }
 }
@@ -649,15 +651,14 @@ void EditorApplication::save_scene(std::filesystem::path relative)
 
     // The caller has committed the world with the normal engine update
     auto& assets = m_engine.project_assets();
-    const omega::ComponentSerializationContext context{
-        .assets = &assets.registry(),
-        .write_asset = [&](omega::AssetId handle) -> omega::PersistentAssetId
-        {
-            if (const auto* id = assets.registry().find_id(handle); id && !assets.is_pending(handle))
-                return *id;
+    auto context = omega::make_component_serialization_context(assets.registry());
+    context.write_asset = [&](omega::ErasedHandle handle) -> omega::PersistentAssetId
+    {
+        if (const auto* id = assets.registry().find_id(handle); id && !assets.is_pending(handle))
+            return *id;
 
-            return assets.persist(handle);
-        }};
+        return assets.persist(handle);
+    };
 
     auto desc = m_scene.capture(context);
     omega::SceneSerializer::save(path, desc);
@@ -667,7 +668,7 @@ void EditorApplication::save_scene(std::filesystem::path relative)
 
 void EditorApplication::new_scene()
 {
-    m_scene.replace({}, {.assets = &m_engine.project_assets().registry()});
+    m_scene.replace({}, omega::make_component_serialization_context(m_engine.project_assets().registry()));
     m_editor->reset_scene_selection();
 }
 
@@ -901,7 +902,8 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
         pending_assets_dirty = leaving_project;
         try
         {
-            pending_scene_dirty = m_scene.has_changes({.assets = &m_engine.project_assets().registry()});
+            pending_scene_dirty =
+                m_scene.has_changes(omega::make_component_serialization_context(m_engine.project_assets().registry()));
         }
         catch (const std::exception&)
         {
@@ -1098,7 +1100,8 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
             const bool input_blocked =
                 switcher.has_value() || scene_dialog.active() || transition.has_value() || exiting;
             if (!input_blocked)
-                m_scene.refresh_dirty_state({.assets = &m_engine.project_assets().registry()});
+                m_scene.refresh_dirty_state(
+                    omega::make_component_serialization_context(m_engine.project_assets().registry()));
 
             if (!input_blocked && Clock::now() >= next_assets_check)
             {

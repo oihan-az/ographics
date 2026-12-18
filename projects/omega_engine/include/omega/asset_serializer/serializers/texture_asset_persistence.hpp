@@ -1,7 +1,7 @@
 #ifndef OMEGA_TEXTURE_ASSET_PERSISTENCE_HPP
 #define OMEGA_TEXTURE_ASSET_PERSISTENCE_HPP
 
-#include <omega/asset_serializer/asset_serialization_registry.hpp>
+#include <omega_serialization/asset/asset_serialization_registry.hpp>
 #include <omega/texture/texture_handle.hpp>
 
 namespace omega

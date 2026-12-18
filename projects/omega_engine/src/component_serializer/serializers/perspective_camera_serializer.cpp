@@ -1,6 +1,6 @@
 #include <omega/component_serializer/serializers/perspective_camera_serializer.hpp>
 #include <omega/camera/camera.hpp>
-#include <omega/serialization/json_value.hpp>
+#include <omega_serialization/json/json_value.hpp>
 
 #include <stdexcept>
 

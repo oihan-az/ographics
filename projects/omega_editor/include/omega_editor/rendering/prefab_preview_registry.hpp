@@ -1,7 +1,7 @@
 #ifndef OMEGA_EDITOR_PREFAB_PREVIEW_REGISTRY_HPP
 #define OMEGA_EDITOR_PREFAB_PREVIEW_REGISTRY_HPP
 
-#include <omega/component_serializer/component_serialization_registry.hpp>
+#include <omega_serialization/component/component_serialization_registry.hpp>
 #include <omega_editor/rendering/preview_scene.hpp>
 
 #include <functional>

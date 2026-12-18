@@ -1,6 +1,6 @@
 #include <omega/component_serializer/serializers/atmosphere_serializer.hpp>
 #include <omega/atmosphere/atmosphere.hpp>
-#include <omega/serialization/json_math.hpp>
+#include <omega_serialization/json/json_math.hpp>
 
 namespace omega
 {

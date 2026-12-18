@@ -1,6 +1,6 @@
 #include <omega/scene/scene_serializer.hpp>
-#include <omega/entity_hierarchy/entity_hierarchy_serializer.hpp>
-#include <omega/serialization/json_value.hpp>
+#include <omega_serialization/entity_hierarchy/entity_hierarchy_serializer.hpp>
+#include <omega_serialization/json/json_value.hpp>
 
 #include <omega/core/filesystem/atomic_file_writer.hpp>
 #include <omega/core/filesystem/file_io.hpp>

@@ -2,7 +2,7 @@
 #define OMEGA_PBR_OPAQUE_RENDERABLE_SERIALIZER_HPP
 
 #include <omega/renderable/pbr_opaque_renderable.hpp>
-#include <omega/component_serializer/component_serialization_context.hpp>
+#include <omega_serialization/component/component_serialization_context.hpp>
 
 #include <nlohmann/json.hpp>
 
