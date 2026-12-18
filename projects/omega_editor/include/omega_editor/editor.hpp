@@ -141,7 +141,6 @@ class Editor
     {
         std::unique_ptr<ogfx::CommandPool> command_pool;
         std::unique_ptr<ogfx::CommandBuffer> command_buffer;
-        omega::GpuSubmissionTracker::Token in_flight;
     };
 
     orenderer::Renderer m_preview_renderer;

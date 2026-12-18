@@ -175,10 +175,6 @@ void Editor::initialize_preview_renderer()
 void Editor::begin_preview_frame()
 {
     const uint32_t frame_index = m_engine.graphics().current_frame();
-    PreviewFrame& frame = m_preview_frames.at(frame_index);
-
-    m_engine.graphics().submissions().wait(frame.in_flight);
-
     if (m_texture_thumbnails)
         m_texture_thumbnails->begin_frame(frame_index);
     if (m_rendered_thumbnails)
@@ -459,17 +455,21 @@ void Editor::render_previews()
 
     // Request CPU payloads before the shared asset scheduler runs
     m_texture_thumbnails->request_payloads();
-    omega::AssetUsageContext usage{typeid(AssetConsumer)};
-    if (!m_rendered_thumbnails->prepare_render(*m_preview_pipeline, usage))
-        return;
+    m_rendered_thumbnails->render_pending(
+        *m_preview_pipeline, typeid(AssetConsumer),
+        [&](omega::AssetUsageContext&& usage)
+        {
+            m_preview_renderer.execute(*frame.command_buffer, frame_slot, m_preview_frame_index);
 
-    m_preview_renderer.execute(*frame.command_buffer, frame_slot, m_preview_frame_index);
-    ogfx::SubmitDesc submit{};
-    submit.command_buffers.push_back(frame.command_buffer.get());
-    frame.in_flight = graphics.submissions().submit(graphics.device().queue(ogfx::QueueType::Graphics),
-                                                    std::move(submit), std::move(usage));
-    m_rendered_thumbnails->finish_render(*m_preview_pipeline, frame_slot);
-    ++m_preview_frame_index;
+            ogfx::SubmitDesc submit{};
+            submit.command_buffers.push_back(frame.command_buffer.get());
+            const auto token = graphics.submissions().submit(graphics.device().queue(ogfx::QueueType::Graphics),
+                                                             std::move(submit), std::move(usage));
+
+            // The preview pipeline and command buffer are reused for the next request
+            graphics.submissions().wait(token);
+            ++m_preview_frame_index;
+        });
 }
 
 void Editor::update_texture_thumbnails()

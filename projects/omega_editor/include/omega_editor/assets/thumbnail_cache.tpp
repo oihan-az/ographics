@@ -41,11 +41,7 @@ std::optional<ImTextureID> ThumbnailCache<TKey, THash>::get_thumbnail(const TKey
 
     entry.last_requested = m_frame;
 
-    if (entry.requested_revision != revision)
-    {
-        entry.requested_revision = revision;
-        entry.unsupported = false;
-    }
+    entry.request_revision(revision);
 
     if (!entry.image)
         return std::nullopt;
@@ -53,6 +49,20 @@ std::optional<ImTextureID> ThumbnailCache<TKey, THash>::get_thumbnail(const TKey
     entry.image->in_flight[m_frame_index] = 1;
 
     return entry.image->texture_id;
+}
+
+template <typename TKey, typename THash>
+template <typename TRevision>
+void ThumbnailCache<TKey, THash>::refresh_requested_revisions(TRevision&& revision)
+{
+    for (auto& [key, entry] : m_entries)
+    {
+        if (entry.last_requested != m_frame)
+            continue;
+
+        if (const auto current = revision(key))
+            entry.request_revision(*current);
+    }
 }
 
 template <typename TKey, typename THash> std::vector<TKey> ThumbnailCache<TKey, THash>::pending_requests() const

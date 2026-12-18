@@ -2,7 +2,6 @@
 #include <omega_editor/rendering/preview_pipeline.hpp>
 #include <omega/graphics/graphics_system.hpp>
 #include <algorithm>
-#include <cassert>
 #include <tuple>
 #include <utility>
 
@@ -17,10 +16,7 @@ bool key_less(const RenderedThumbnailCache::Key& a, const RenderedThumbnailCache
 } // namespace
 
 RenderedThumbnailCache::RenderedThumbnailCache(omega::GraphicsSystem& graphics, ImGuiLayer& imgui)
-    : m_graphics(graphics),
-      m_imgui(imgui),
-      m_cache(graphics.max_frames_in_flight(), 256, 120),
-      m_pending(graphics.max_frames_in_flight())
+    : m_graphics(graphics), m_imgui(imgui), m_cache(graphics.max_frames_in_flight(), 256, 120)
 {
 }
 
@@ -63,18 +59,13 @@ uint64_t RenderedThumbnailCache::revision(const Key& key) const
     return it->second.revision(key);
 }
 
-bool RenderedThumbnailCache::pending(const Key& key) const
-{
-    return std::any_of(m_pending.begin(), m_pending.end(), [&](const auto& job) { return job && job->key == key; });
-}
-
 std::optional<ImTextureID> RenderedThumbnailCache::get_thumbnail(const Key& key, bool priority)
 {
     if (!valid(key))
         return std::nullopt;
 
     if (priority)
-        m_priority = key;
+        m_priority.insert(key);
 
     return m_cache.get_thumbnail(key, revision(key));
 }
@@ -82,98 +73,90 @@ std::optional<ImTextureID> RenderedThumbnailCache::get_thumbnail(const Key& key,
 void RenderedThumbnailCache::begin_frame(uint32_t frame_slot)
 {
     m_cache.begin_frame(frame_slot);
-    auto& job = m_pending.at(frame_slot);
-    if (job && valid(job->key) && revision(job->key) == job->revision)
-        m_cache.publish(job->key, job->image, false, job->revision);
-
-    job.reset();
-    m_priority.reset();
+    m_priority.clear();
 
     m_cache.collect_unused([this](const Key& key) { return valid(key); });
 }
 
-bool RenderedThumbnailCache::prepare_render(PreviewPipeline& pipeline, omega::AssetUsageContext& usage)
+void RenderedThumbnailCache::render_pending(PreviewPipeline& pipeline, omega::AssetConsumer consumer,
+                                            const SubmitAndWait& submit_and_wait)
 {
-    assert(!m_prepared);
     pipeline.set_copy_target(nullptr);
 
-    auto requests = m_cache.pending_requests();
-    std::erase_if(requests, [&](const Key& key) { return !valid(key) || pending(key); });
-    std::sort(requests.begin(), requests.end(), key_less);
-    if (m_cursor)
-        std::rotate(requests.begin(), std::upper_bound(requests.begin(), requests.end(), *m_cursor, key_less),
-                    requests.end());
+    // UI editing may change an asset after its thumbnail was requested
+    m_cache.refresh_requested_revisions(
+        [this](const Key& key) -> std::optional<uint64_t>
+        {
+            if (!valid(key))
+                return std::nullopt;
 
-    // Interactive work gets first attempt, but cannot block the queue if it
-    // is waiting for geometry or textures
-    // Bound preparation work per frame
-    const auto attempt = [&](const Key& key, bool priority)
+            return revision(key);
+        });
+
+    auto requests = m_cache.pending_requests();
+    std::erase_if(requests, [&](const Key& key) { return !valid(key); });
+
+    // Process every requested interactive preview before background thumbnails
+    std::sort(requests.begin(), requests.end(),
+              [this](const Key& a, const Key& b)
+              {
+                  const bool a_priority = m_priority.contains(a);
+                  const bool b_priority = m_priority.contains(b);
+
+                  if (a_priority != b_priority)
+                      return a_priority;
+
+                  return key_less(a, b);
+              });
+
+    // Attempt each request once; unavailable assets remain pending for later frames
+    for (const Key& key : requests)
     {
         const uint64_t content = revision(key);
         const auto scene = m_handlers.at(key.type).build(key);
         if (!scene || !pipeline.set_scene(*scene))
         {
             m_cache.mark_unsupported(key);
-            return false;
+            continue;
         }
 
-        omega::AssetUsageContext candidate{usage.consumer()};
-        if (!pipeline.prepare_preview(candidate,
-                                      priority ? omega::AssetPriority::Interactive : omega::AssetPriority::Background))
-            return false;
+        omega::AssetUsageContext usage{consumer};
+        const auto priority =
+            m_priority.contains(key) ? omega::AssetPriority::Interactive : omega::AssetPriority::Background;
+
+        if (!pipeline.prepare_preview(usage, priority))
+            continue;
 
         const auto extent = pipeline.extent();
         auto image =
             create_thumbnail_image(m_graphics, m_imgui, {extent.width, extent.height, pipeline.output_format()});
         if (!image)
-            return false;
+            continue;
 
-        m_prepared.emplace(Pending{key, content, std::move(image)});
-        pipeline.set_copy_target(m_prepared->image->image.get());
-        usage = std::move(candidate);
-        return true;
-    };
+        pipeline.set_copy_target(image->image.get());
+        try
+        {
+            submit_and_wait(std::move(usage));
+        }
+        catch (...)
+        {
+            pipeline.set_copy_target(nullptr);
+            throw;
+        }
 
-    if (m_priority && std::find(requests.begin(), requests.end(), *m_priority) != requests.end())
-    {
-        if (attempt(*m_priority, true))
-            return true;
-        std::erase(requests, *m_priority);
+        const bool copied = pipeline.copy_recorded();
+        pipeline.set_copy_target(nullptr);
+
+        if (copied && valid(key) && revision(key) == content)
+            m_cache.publish(key, image, false, content);
     }
-
-    uint32_t attempts = 0;
-    for (const Key& key : requests)
-    {
-        if (attempts++ >= 16)
-            break;
-        m_cursor = key;
-
-        if (attempt(key, false))
-            return true;
-    }
-    return false;
-}
-
-void RenderedThumbnailCache::finish_render(PreviewPipeline& pipeline, uint32_t frame_slot)
-{
-    assert(m_prepared && !m_pending.at(frame_slot));
-    const bool copied = pipeline.copy_recorded();
-    pipeline.set_copy_target(nullptr);
-    if (copied)
-        m_pending.at(frame_slot) = std::move(m_prepared);
-
-    m_prepared.reset();
 }
 
 void RenderedThumbnailCache::clear(PreviewPipeline& pipeline)
 {
     pipeline.set_copy_target(nullptr);
-    m_prepared.reset();
-    for (auto& job : m_pending)
-        job.reset();
-
     m_cache.clear();
-    m_priority.reset();
-    m_cursor.reset();
+    m_priority.clear();
 }
+
 } // namespace omega_editor

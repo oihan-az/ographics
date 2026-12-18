@@ -22,6 +22,9 @@ template <typename TKey, typename THash = std::hash<TKey>> class ThumbnailCache
 
     std::optional<ImTextureID> get_thumbnail(const TKey& key, uint64_t revision = 0);
 
+    // Refresh only entries requested during the current frame
+    template <typename TRevision> void refresh_requested_revisions(TRevision&& revision);
+
     std::vector<TKey> pending_requests() const;
 
     void mark_unsupported(const TKey& key);
@@ -46,6 +49,15 @@ template <typename TKey, typename THash = std::hash<TKey>> class ThumbnailCache
         bool unsupported = false;
 
         std::unique_ptr<ThumbnailImage> image;
+
+        void request_revision(uint64_t revision)
+        {
+            if (requested_revision != revision)
+            {
+                requested_revision = revision;
+                unsupported = false;
+            }
+        }
     };
 
     uint32_t m_frame_count;
