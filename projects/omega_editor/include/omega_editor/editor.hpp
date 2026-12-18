@@ -1,6 +1,8 @@
 #ifndef OMEGA_EDITOR_HPP
 #define OMEGA_EDITOR_HPP
 
+#include <omega_editor/editor_module.hpp>
+
 #include <omega_ecs/entity/entity.hpp>
 
 #include <omega_editor/selection/selection.hpp>
@@ -86,7 +88,7 @@ class TextureThumbnailCache;
 class Editor
 {
   public:
-    Editor(omega::Engine& engine, omega::importing::AssetFileImporter& importer);
+    Editor(omega::Engine& engine, omega::importing::AssetFileImporter& importer, const EditorModule& module);
     ~Editor();
 
     void initialize();
@@ -117,6 +119,7 @@ class Editor
 
   private:
     omega::Engine& m_engine;
+    EditorModule m_module;
     AssetAuthoringRegistry m_asset_authoring{m_engine.project_assets(), m_engine.asset_serializers()};
 
     EditorPipeline* m_pipeline = nullptr;

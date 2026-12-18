@@ -19,8 +19,6 @@ target_sources(omega_importing PRIVATE
     src/register_asset_file_importers.cpp
     src/assimp/assimp_scene_reader.cpp
     src/assimp/assimp_texture_reader.cpp
-    src/assimp/materials/opaque_material_reader.cpp
-    src/assimp/materials/pbr_opaque_material_reader.cpp
     src/stb/stb_texture_reader.cpp
     src/texture/texture_builder.cpp
     src/importers/mesh_file_importer.cpp
@@ -31,8 +29,6 @@ target_sources(omega_importing PRIVATE
     src/model/model_import_context.cpp
     src/model/model_material_import_registry.cpp
     src/model/model_primitive_registry.cpp
-    src/model/materials/opaque_model_material.cpp
-    src/model/materials/pbr_opaque_model_material.cpp
 )
 
 find_package(assimp CONFIG REQUIRED)
@@ -44,7 +40,6 @@ target_link_libraries(omega_importing PUBLIC
     omega_serialization::omega_serialization
     omega_scene::omega_scene
     omega_graphics::omega_graphics
-    omega_pbr::omega_pbr
     assimp::assimp
 )
 

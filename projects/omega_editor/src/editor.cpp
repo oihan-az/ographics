@@ -3,8 +3,6 @@
 #include <omega_editor/panels/asset_import_panel.hpp>
 
 #include <omega_editor/component_editor/register_component_editors.hpp>
-#include <omega_editor/render_feature_editor/register_render_feature_editors.hpp>
-#include <omega_editor/material_editor/register_material_editors.hpp>
 #include <omega_editor/ui/imgui_layer.hpp>
 #include <omega_editor/ui/fonts.hpp>
 
@@ -18,8 +16,6 @@
 #include <omega_graphics/camera/camera.hpp>
 
 #include <omega_editor/rendering/preview_pipeline.hpp>
-#include <omega_editor/rendering/create_preview_pipeline.hpp>
-#include <omega_editor/rendering/register_preview_providers.hpp>
 #include <omega_editor/rendering/editor_pipeline.hpp>
 #include <omega_editor/assets/texture_thumbnail_cache.hpp>
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
@@ -43,8 +39,9 @@
 namespace omega_editor
 {
 
-Editor::Editor(omega::Engine& engine, omega::importing::AssetFileImporter& importer)
+Editor::Editor(omega::Engine& engine, omega::importing::AssetFileImporter& importer, const EditorModule& module)
     : m_engine(engine),
+      m_module(module),
       m_asset_importer(importer),
       m_preview_renderer(engine.graphics().physical_device(), engine.graphics().device(),
                          engine.graphics().resource_allocator()),
@@ -68,8 +65,6 @@ void Editor::initialize()
     create_editor_camera();
 
     register_component_editors(m_component_editors);
-    register_render_feature_editors(m_render_feature_editors, m_engine.components());
-    register_material_editors(m_material_editors);
     register_asset_selection_handlers();
     register_inspectors();
     register_component_highlights(m_component_highlights);
@@ -89,7 +84,12 @@ void Editor::initialize()
     m_assets_panel.add_content(m_material_assets_content);
     m_assets_panel.add_content(m_prefab_assets_content);
 
-    register_asset_authoring(m_asset_authoring, m_engine.graphics().assets(), m_engine.prefabs());
+    register_asset_authoring(m_asset_authoring, m_engine.prefabs());
+    if (m_module.register_tools)
+    {
+        m_module.register_tools(m_engine, {m_component_editors, m_component_highlights, m_material_editors,
+                                           m_render_feature_editors, m_asset_authoring});
+    }
     m_mesh_assets_content.set_authoring(m_asset_authoring);
     m_texture_assets_content.set_authoring(m_asset_authoring);
     m_material_assets_content.set_authoring(m_asset_authoring);
@@ -145,7 +145,8 @@ void Editor::initialize()
                                                .mesh_thumbnail = mesh_thumbnail,
                                                .select_mesh = select_mesh}});
 
-    initialize_preview_renderer();
+    if (m_module.create_preview_pipeline)
+        initialize_preview_renderer();
 }
 
 void Editor::initialize_preview_renderer()
@@ -166,7 +167,7 @@ void Editor::initialize_preview_renderer()
         frame.command_buffer = std::make_unique<ogfx::CommandBuffer>(*frame.command_pool);
     }
 
-    m_preview_pipeline = &create_preview_pipeline(m_preview_renderer, graphics);
+    m_preview_pipeline = &m_module.create_preview_pipeline(m_preview_renderer, graphics);
 }
 
 void Editor::begin_preview_frame()
@@ -439,10 +440,14 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
 
 void Editor::render_previews()
 {
-    if (!m_preview_pipeline || !m_rendered_thumbnails || !m_texture_thumbnails)
+    if (!m_asset_settings_content.generate_thumbnails())
         return;
 
-    if (!m_asset_settings_content.generate_thumbnails())
+    // Texture thumbnails use CPU payloads even when there is no offscreen pipeline
+    if (m_texture_thumbnails)
+        m_texture_thumbnails->request_payloads();
+
+    if (!m_preview_pipeline || !m_rendered_thumbnails)
         return;
 
     omega::ScopedCpuTimer timer(m_engine.performance(), "Editor Previews");
@@ -450,8 +455,6 @@ void Editor::render_previews()
     const uint32_t frame_slot = graphics.current_frame();
     auto& frame = m_preview_frames.at(frame_slot);
 
-    // Request CPU payloads before the shared asset scheduler runs
-    m_texture_thumbnails->request_payloads();
     m_rendered_thumbnails->render_pending(
         *m_preview_pipeline, typeid(AssetConsumer),
         [&](omega::AssetUsageContext&& usage)
@@ -531,7 +534,8 @@ void Editor::set_imgui_layer(ImGuiLayer& imgui)
     m_texture_thumbnails = std::make_unique<TextureThumbnailCache>(graphics, imgui);
     m_rendered_thumbnails = std::make_unique<RenderedThumbnailCache>(graphics, imgui);
 
-    register_preview_providers(*m_rendered_thumbnails, graphics, m_engine.prefabs(), m_engine.component_serializers());
+    if (m_preview_pipeline && m_module.register_previews)
+        m_module.register_previews(*m_rendered_thumbnails, m_engine);
 
     m_texture_assets_content.set_thumbnail_cache(*m_texture_thumbnails);
     m_material_assets_content.set_texture_thumbnail_cache(*m_texture_thumbnails);

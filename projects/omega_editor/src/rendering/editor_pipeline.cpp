@@ -1,5 +1,4 @@
 #include <omega_editor/rendering/editor_pipeline.hpp>
-#include <omega_editor/rendering/register_debug_visualizations.hpp>
 #include <omega_editor/rendering/selection_highlight_feature.hpp>
 #include <omega_editor/rendering/ui_feature.hpp>
 
@@ -29,10 +28,15 @@ void EditorPipeline::setup(EditorPipelineDesc& desc)
     if (!output.color.image.is_valid() || !output.color.view.is_valid())
         throw std::logic_error("Scene pipeline did not produce a valid color output");
 
-    register_debug_visualizations(
-        *this, m_debug_visualizations, m_scene_pipeline->debug_resources(), output, desc.scene,
-        [this, &cameras = desc.scene.cameras]() { return omega::make_render_view(m_camera, m_camera_type, cameras); },
-        [this, &transforms = desc.scene.transforms]() { return omega::make_render_view_pose(m_camera, transforms); });
+    if (desc.register_debug_visualizations)
+    {
+        desc.register_debug_visualizations(
+            *this, m_debug_visualizations, m_scene_pipeline->debug_resources(), output, desc.scene,
+            [this, &cameras = desc.scene.cameras]()
+            { return omega::make_render_view(m_camera, m_camera_type, cameras); },
+            [this, &transforms = desc.scene.transforms]()
+            { return omega::make_render_view_pose(m_camera, transforms); });
+    }
 
     // Scene pipelines without depth can still be displayed
     // Depth-dependent selection overlays are currently omitted for those pipelines

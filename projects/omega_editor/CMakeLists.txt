@@ -42,10 +42,6 @@ set(OMEGA_EDITOR_PROJECT_STATE_SOURCES
 
 set(OMEGA_EDITOR_SCENE_TEMPLATE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/scene_template/scene_template_registry.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/scene_template/register_scene_templates.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/scene_template/default_scene_environment.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/scene_template/templates/basic_scene_template.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/scene_template/templates/sponza_scene_template.cpp"
 )
 
 target_sources(
@@ -67,24 +63,14 @@ target_sources(
         "src/scene/scene_document.cpp"
         "src/scene/scene_dialog.cpp"
         "src/rendering/editor_pipeline.cpp"
-        "src/rendering/register_debug_visualizations.cpp"
-        "src/rendering/shadow_cascade_visualization.cpp"
         "src/rendering/wireframe_pipeline.cpp"
         "src/rendering/wireframe_feature.cpp"
         "src/rendering/ui_feature.cpp"
 
         "src/rendering/preview_pipeline.cpp"
         "src/rendering/preview_scene.cpp"
-        "src/rendering/create_preview_pipeline.cpp"
-        "src/rendering/pipelines/pbr_preview_pipeline.cpp"
-        "src/rendering/register_preview_providers.cpp"
         "src/rendering/providers/mesh_preview_provider.cpp"
         "src/rendering/providers/prefab_preview_provider.cpp"
-        "src/rendering/providers/pbr_opaque_preview_provider.cpp"
-        "src/rendering/providers/pbr_opaque_prefab_preview.cpp"
-        "src/rendering/static_light_data_feature.cpp"
-        "src/rendering/empty_shadow_data_feature.cpp"
-        "src/rendering/constant_cubemap_feature.cpp"
 
         "src/layout/panel_slot.cpp"
         "src/layout/panel.cpp"
@@ -111,34 +97,17 @@ target_sources(
 
         "src/component_editor/component_editor_registry.cpp"
         "src/component_editor/register_component_editors.cpp"
-        "src/component_editor/editors/atmosphere_editor.cpp"
-        "src/component_editor/editors/directional_light_editor.cpp"
-        "src/component_editor/editors/directional_shadow_editor.cpp"
         "src/component_editor/editors/orthogonal_camera_editor.cpp"
         "src/component_editor/editors/perspective_camera_editor.cpp"
-        "src/component_editor/editors/point_light_editor.cpp"
-        "src/component_editor/editors/point_shadow_editor.cpp"
-        "src/component_editor/editors/shadow_caster_editor.cpp"
-        "src/component_editor/editors/spot_light_editor.cpp"
-        "src/component_editor/editors/spot_shadow_editor.cpp"
         "src/component_editor/editors/transform_editor.cpp"
-        "src/component_editor/editors/pbr_opaque_renderable_editor.cpp"
 
         "src/render_feature_editor/render_feature_editor_registry.cpp"
-        "src/render_feature_editor/register_render_feature_editors.cpp"
-        "src/render_feature_editor/editors/shadow_map_gen_editor.cpp"
-        "src/render_feature_editor/editors/volumetric_fog_editor.cpp"
 
         "src/asset_authoring/asset_authoring_registry.cpp"
         "src/asset_authoring/register_asset_authoring.cpp"
-        "src/asset_authoring/authorers/opaque_material_authoring.cpp"
-        "src/asset_authoring/authorers/pbr_opaque_material_authoring.cpp"
         "src/asset_authoring/authorers/prefab_authoring.cpp"
 
         "src/material_editor/material_editor_registry.cpp"
-        "src/material_editor/register_material_editors.cpp"
-        "src/material_editor/editors/opaque_material_editor.cpp"
-        "src/material_editor/editors/pbr_opaque_material_editor.cpp"
 
         "src/ui/style.cpp"
         "src/ui/fonts.cpp"
@@ -161,12 +130,9 @@ target_sources(
         "src/layout/main_menu_bar.cpp"
         "src/rendering/highlight_draw_list.cpp"
         "src/component_highlight/component_highlight_registry.cpp"
-        "src/component_highlight/highlights/point_light_highlight.cpp"
         "src/component_highlight/highlights/renderable_highlight.cpp"
         "src/component_highlight/register_component_highlights.cpp"
         "src/rendering/selection_highlight_feature.cpp"
-        "src/component_highlight/highlights/spot_light_highlight.cpp"
-        "src/component_highlight/highlights/directional_light_highlight.cpp"
         "src/component_highlight/highlights/camera_highlight.cpp"
         "src/layout/viewport_overlay_settings.cpp"
         "src/layout/viewport_snap_settings.cpp"
@@ -192,7 +158,6 @@ target_link_libraries(
         omega_serialization::omega_serialization
         omega_scene::omega_scene
         omega_graphics::omega_graphics
-        omega_pbr::omega_pbr
         omega_project::omega_project
         omega_engine::omega_engine
         omega_importing::omega_importing
@@ -236,8 +201,12 @@ find_package(Threads REQUIRED)
 target_link_libraries(omega_editor PRIVATE glm::glm glfw Threads::Threads)
 
 include(cmake/Shaders.cmake)
+add_subdirectory(pbr)
+target_link_libraries(omega_editor PRIVATE omega_pbr_editor::omega_pbr_editor)
+
 get_target_property(_pbr_shader_sources omega_pbr::omega_pbr OG_SHADER_SOURCE_DIR)
 og_compile_shaders(omega_editor BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}" INCLUDE_DIRS "${_pbr_shader_sources}")
 og_stage_module_shaders(omega_editor omega_pbr)
+og_stage_module_shaders(omega_editor omega_pbr_editor)
 
 og_add_optional_targets()

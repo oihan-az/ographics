@@ -4,7 +4,7 @@
 
 #include <omega_editor/startup/project_launcher.hpp>
 #include <omega_editor/startup/project_startup.hpp>
-#include <omega_editor/scene_template/register_scene_templates.hpp>
+#include <omega_pbr_editor/scene_template/register_scene_templates.hpp>
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/ui/style.hpp>
 #include <omega_editor/widgets/icon_menu.hpp>

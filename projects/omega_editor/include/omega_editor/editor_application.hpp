@@ -2,6 +2,7 @@
 #define OMEGA_EDITOR_APPLICATION_HPP
 
 #include <omega/engine/engine.hpp>
+#include <omega_editor/editor_module.hpp>
 
 #include <omega_importing/asset_file_importer.hpp>
 
@@ -32,7 +33,7 @@ struct ProjectLauncherRequest;
 class EditorApplication
 {
   public:
-    EditorApplication();
+    explicit EditorApplication(EditorModule module = {});
     ~EditorApplication();
 
     EditorApplication(const EditorApplication&) = delete;
@@ -43,6 +44,7 @@ class EditorApplication
 
   private:
     // Application resources
+    EditorModule m_module;
     omega::Engine m_engine;
 
     omega::importing::AssetFileImporter m_importer{&m_engine.project_assets()};
@@ -72,7 +74,7 @@ class EditorApplication
     bool m_recent_projects_writable = false;
 
     // Startup configuration
-    static omega::EngineDesc make_engine_desc();
+    static omega::EngineDesc make_engine_desc(const EditorModule& module);
 
     void load_editor_configuration();
     void save_editor_settings();

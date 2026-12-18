@@ -4,14 +4,11 @@
 namespace omega
 {
 class GraphicsAssetSystem;
-class PrefabSystem;
-class ComponentSerializationRegistry;
 
 namespace importing
 {
 class AssetFileImporter;
-void register_asset_file_importers(AssetFileImporter& importer, GraphicsAssetSystem& assets, PrefabSystem& prefabs,
-                                   const ComponentSerializationRegistry& serializers);
+void register_asset_file_importers(AssetFileImporter& importer, GraphicsAssetSystem& assets);
 } // namespace importing
 } // namespace omega
 

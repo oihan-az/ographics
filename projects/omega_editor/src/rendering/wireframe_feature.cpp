@@ -84,9 +84,6 @@ void WireframeRenderFeature::create_output_resources(orendergraph::RenderGraph& 
 
 void WireframeRenderFeature::build(orenderer::RenderFeatureContext& ctx)
 {
-    if (!ogfx::has_flag(m_desc.graphics.device().enabled_features(), ogfx::DeviceFeature::NonSolidFill))
-        throw std::runtime_error("Wireframe requires non-solid polygon fill");
-
     auto& rg = ctx.render_graph();
     m_extent = resolve_extent();
     create_output_resources(rg);
@@ -293,6 +290,9 @@ ogfx::GraphicsPipeline* WireframeRenderFeature::get_pipeline(orendergraph::Rende
 
 void WireframeRenderFeature::execute(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd)
 {
+    if (!ogfx::has_flag(m_desc.graphics.device().enabled_features(), ogfx::DeviceFeature::NonSolidFill))
+        return;
+
     // Fill scene depth first so hidden edges and selection overlays respect occlusion
     draw_pass(rg, cmd, false);
     draw_pass(rg, cmd, true);

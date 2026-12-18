@@ -6,7 +6,7 @@ add_executable(omega_editor_project_tests
 
 target_compile_features(omega_editor_project_tests PRIVATE cxx_std_20)
 target_include_directories(omega_editor_project_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../include")
-target_link_libraries(omega_editor_project_tests PRIVATE omega_engine::omega_engine omega_importing::omega_importing nlohmann_json::nlohmann_json)
+target_link_libraries(omega_editor_project_tests PRIVATE omega_engine::omega_engine omega_importing::omega_importing omega_pbr_editor::omega_pbr_editor nlohmann_json::nlohmann_json)
 
 add_test(NAME omega_editor_project_tests COMMAND omega_editor_project_tests)
 
@@ -21,7 +21,7 @@ add_executable(omega_project_launcher_tests
 
 target_compile_features(omega_project_launcher_tests PRIVATE cxx_std_20)
 target_include_directories(omega_project_launcher_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../include")
-target_link_libraries(omega_project_launcher_tests PRIVATE omega_engine::omega_engine omega_importing::omega_importing imgui::imgui
+target_link_libraries(omega_project_launcher_tests PRIVATE omega_engine::omega_engine omega_importing::omega_importing omega_pbr_editor::omega_pbr_editor imgui::imgui
     nlohmann_json::nlohmann_json
 )
 target_sources(omega_project_launcher_tests PRIVATE ${OMEGA_EDITOR_PROJECT_STATE_SOURCES} ${OMEGA_EDITOR_SCENE_TEMPLATE_SOURCES})
@@ -94,3 +94,11 @@ target_include_directories(omega_editor_prefab_authoring_tests PRIVATE "${CMAKE_
 target_link_libraries(omega_editor_prefab_authoring_tests PRIVATE omega_engine::omega_engine nlohmann_json::nlohmann_json)
 
 add_test(NAME omega_editor_prefab_authoring_tests COMMAND omega_editor_prefab_authoring_tests)
+
+add_executable(omega_prefab_import_tests ../pbr/tests/prefab_import_tests.cpp)
+target_link_libraries(omega_prefab_import_tests PRIVATE omega_pbr_editor::omega_pbr_editor omega_importing::omega_importing omega_pbr::omega_pbr)
+add_test(NAME omega_prefab_import_tests COMMAND omega_prefab_import_tests)
+
+add_executable(omega_assimp_import_tests ../pbr/tests/assimp_import_tests.cpp)
+target_link_libraries(omega_assimp_import_tests PRIVATE omega_pbr_editor::omega_pbr_editor omega_importing::omega_importing omega_pbr::omega_pbr)
+add_test(NAME omega_assimp_import_tests COMMAND omega_assimp_import_tests)

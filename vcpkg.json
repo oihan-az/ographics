@@ -129,10 +129,6 @@
       "description": "omega_importing dependency closure",
       "dependencies": [
         "assimp",
-        {
-          "name": "directx-dxc",
-          "host": true
-        },
         "glfw3",
         "glm",
         "magic-enum",

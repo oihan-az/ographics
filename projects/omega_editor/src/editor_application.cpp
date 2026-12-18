@@ -1,7 +1,6 @@
 #include <omega_editor/editor_application.hpp>
 #include <omega_serialization/asset/component_asset_references.hpp>
 #include <omega_importing/register_asset_file_importers.hpp>
-#include <omega_pbr/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
 
 #include <omega_editor/editor.hpp>
 #include <omega_editor/scene/scene_dialog.hpp>
@@ -11,7 +10,6 @@
 
 #include <omega_editor/rendering/ui_only_pipeline.hpp>
 #include <omega_editor/startup/project_launcher.hpp>
-#include <omega_editor/scene_template/register_scene_templates.hpp>
 #include <omega_editor/startup/project_startup.hpp>
 #include <omega_editor/settings/editor_settings_serializer.hpp>
 
@@ -42,24 +40,35 @@ namespace omega_editor
 // ============================================================
 // Application lifetime
 // ============================================================
-EditorApplication::EditorApplication()
-    : m_engine(make_engine_desc()),
+EditorApplication::EditorApplication(EditorModule module)
+    : m_module(module),
+      m_engine(make_engine_desc(m_module)),
       m_scene(m_engine.entities(), m_engine.components(), m_engine.hierarchy(), m_engine.component_serializers()),
       m_splash(m_engine.graphics(), m_imgui_layer),
       m_asset_directory(OMEGA_ASSET_DIR)
 {
-    register_scene_templates(m_scene_templates);
-    omega::importing::register_asset_file_importers(m_importer, m_engine.graphics().assets(), m_engine.prefabs(),
-                                                    m_engine.component_serializers());
+    omega::importing::register_asset_file_importers(m_importer, m_engine.graphics().assets());
+    if (m_module.register_project_tools)
+        m_module.register_project_tools(m_engine, m_scene_templates, m_importer);
+
+    class EmptySceneTemplate final : public SceneTemplate
+    {
+      public:
+        void instantiate(SceneTemplateContext) override {}
+    };
+    m_scene_templates.register_template<EmptySceneTemplate>(
+        {.key = "empty", .name = "Empty Scene", .description = "Start with an empty scene"});
 
     auto& graphics = m_engine.graphics();
-    if (ogfx::has_flag(graphics.device().enabled_features(), ogfx::DeviceFeature::NonSolidFill))
-        graphics.scene_pipelines().register_pipeline<WireframePipeline>("wireframe", "Wireframe");
+    const bool wireframe = ogfx::has_flag(graphics.device().enabled_features(), ogfx::DeviceFeature::NonSolidFill);
+    if (wireframe || graphics.scene_pipelines().entries().empty())
+        graphics.scene_pipelines().register_pipeline<WireframePipeline>("wireframe",
+                                                                        wireframe ? "Wireframe" : "Empty Viewport");
 }
 
 EditorApplication::~EditorApplication() = default;
 
-omega::EngineDesc EditorApplication::make_engine_desc()
+omega::EngineDesc EditorApplication::make_engine_desc(const EditorModule& module)
 {
     omega::EngineDesc desc;
 
@@ -80,7 +89,8 @@ omega::EngineDesc EditorApplication::make_engine_desc()
                    .centered = true};
 
     desc.max_frames_in_flight = 2;
-    desc.runtime_modules = {{omega::PBR_RUNTIME_MODULE_ID, omega::register_pbr_runtime}};
+    if (module.runtime.register_types)
+        desc.runtime_modules = {module.runtime};
 
     return desc;
 }
@@ -698,7 +708,7 @@ void EditorApplication::set_startup_scene(const std::filesystem::path& relative)
 // ============================================================
 void EditorApplication::initialize_editor()
 {
-    m_editor = std::make_unique<Editor>(m_engine, m_importer);
+    m_editor = std::make_unique<Editor>(m_engine, m_importer, m_module);
 
     m_editor->initialize();
     m_scene.exclude(m_editor->editor_camera());
@@ -732,7 +742,8 @@ void EditorApplication::install_editor_pipeline(std::string id)
                             .imgui_layer = m_imgui_layer,
                             .platform = m_engine.platform(),
                             .highlight_draw_list = m_editor->highlight_draw_list(),
-                            .highlight_settings = m_editor->highlight_settings()};
+                            .highlight_settings = m_editor->highlight_settings(),
+                            .register_debug_visualizations = m_module.register_debug_visualizations};
 
     if (renderer.has_active_pipeline())
     {

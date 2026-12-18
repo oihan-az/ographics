@@ -5,6 +5,7 @@
 #include <omega_graphics/pipelines/scene_pipeline.hpp>
 
 #include <omega_editor/rendering/debug_visualization_registry.hpp>
+#include <omega_editor/editor_module.hpp>
 
 #include <memory>
 
@@ -33,6 +34,7 @@ struct EditorPipelineDesc
 
     const HighlightDrawList& highlight_draw_list;
     const SelectionHighlightSettings& highlight_settings;
+    DebugVisualizationRegistration register_debug_visualizations = nullptr;
 };
 
 class EditorPipeline : public omega::AssetPreparedPipeline

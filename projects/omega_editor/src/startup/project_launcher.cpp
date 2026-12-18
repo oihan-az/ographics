@@ -358,9 +358,8 @@ std::optional<std::string> ProjectLauncher::render_scene_templates(bool selectin
                                   1.0f);
                 }
 
-                const auto icon = scene_template.icon == SceneTemplateIcon::Atmosphere
-                                      ? icons::draw_atmosphere
-                                      : icons::draw_pbr_opaque_renderable;
+                const auto icon =
+                    scene_template.icon == SceneTemplateIcon::Atmosphere ? icons::draw_atmosphere : icons::draw_model;
                 icon(draw, ImVec2(min.x + 12.0f, min.y + (card_size.y - icon_size) * 0.5f), icon_size,
                      ImGui::GetColorU32(ImGuiCol_Text));
 

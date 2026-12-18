@@ -1222,7 +1222,7 @@ void draw_orthographic_camera(ImDrawList* draw_list, ImVec2 position, float size
     path.stroke();
 }
 
-void draw_pbr_opaque_renderable(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+void draw_model(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     IconPath path(draw_list, position, size, color);
 

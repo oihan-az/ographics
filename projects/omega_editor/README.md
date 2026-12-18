@@ -28,3 +28,10 @@ cmake --build --preset windows-release
 ```
 
 Use `windows-debug` for a Debug build or `windows-relwithdebinfo` for Release with debug information.
+
+
+## PBR editor companion
+
+The Editor application activates `omega_pbr_editor` by default. The companion provides the PBR runtime registration, material and component tools, model-to-prefab mapping, rendered previews, scene templates, and shadow debug visualization.
+
+Run `omega_editor --no-pbr` to skip that activation for a session. Start with a new Empty Scene to exercise the generic editor path. Projects authored with PBR components or materials require the corresponding registrations to open. The companion and shader bundles are built and packaged with the Editor.

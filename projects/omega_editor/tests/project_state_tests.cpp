@@ -13,10 +13,10 @@
 #include <omega_editor/settings/editor_settings_serializer.hpp>
 #include <omega_editor/settings/editor_storage_paths.hpp>
 #include <omega_editor/startup/project_startup.hpp>
-#include <omega_editor/scene_template/register_scene_templates.hpp>
-#include <omega_editor/scene_template/default_scene_environment.hpp>
-#include <omega_editor/scene_template/templates/basic_scene_template.hpp>
-#include <omega_editor/scene_template/templates/sponza_scene_template.hpp>
+#include <omega_pbr_editor/scene_template/register_scene_templates.hpp>
+#include <omega_pbr_editor/scene_template/default_scene_environment.hpp>
+#include <omega_pbr_editor/scene_template/templates/basic_scene_template.hpp>
+#include <omega_pbr_editor/scene_template/templates/sponza_scene_template.hpp>
 
 #include <nlohmann/json.hpp>
 
