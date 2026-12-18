@@ -15,7 +15,7 @@ namespace omega_editor
 {
 
 // Plugins use the same SDK, compiler and build configuration as the host
-inline constexpr uint32_t editor_plugin_abi = 1;
+inline constexpr uint32_t editor_plugin_abi = 2;
 inline constexpr char editor_plugin_query_symbol[] = "omega_query_editor_plugin";
 using EditorPluginQuery = bool (*)(uint32_t, EditorModule*);
 

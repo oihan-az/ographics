@@ -128,7 +128,7 @@ MainMenuBarResult MainMenuBar::render(oplatform::Window& window, const MainMenuB
 
             ImGui::Separator();
 
-            if (ImGui::MenuItem("Settings..."))
+            if (widgets::icon_menu_item("Settings...", icons::draw_settings))
                 result.project_request = ProjectMenuRequest{ProjectMenuAction::Settings, {}};
 
             if (widgets::icon_menu_item("Return to Launcher...", icons::draw_grid))

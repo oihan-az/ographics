@@ -2,6 +2,8 @@
 #include <omega_editor/project/project_modules.hpp>
 #include <omega_editor/project/module_selection.hpp>
 #include <omega_editor/ui/fonts.hpp>
+#include <omega_editor/widgets/centered_modal.hpp>
+#include <omega_editor/widgets/primary_button.hpp>
 #include <omega_serialization/asset/component_asset_references.hpp>
 #include <omega_importing/register_asset_file_importers.hpp>
 
@@ -70,24 +72,28 @@ SceneTemplateRegistry make_scene_templates(std::span<const EditorModule> modules
 bool draw_project_settings(std::optional<omega::ProjectRuntimeConfig>& draft, std::span<const EditorModule> catalog,
                            const ModuleLocks& locks)
 {
-    bool save = false;
-    if (!ImGui::BeginPopupModal("Project Settings", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    if (!widgets::begin_centered_modal("Project Settings", ImVec2(540.0f, 400.0f)))
         return false;
 
-    draw_module_selection(*draft, catalog, locks);
+    const float body_height = std::max(1.0f, ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing());
+    if (ImGui::BeginChild("##ProjectSettingsFields", ImVec2(0.0f, body_height)))
+        draw_module_selection(*draft, catalog, locks);
+    ImGui::EndChild();
 
-    ImGui::TextWrapped("Scenes and assets still require the modules that define their types.");
-    if (ImGui::Button("Save and Reopen"))
-    {
-        save = true;
-        ImGui::CloseCurrentPopup();
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Cancel"))
+    constexpr float cancel_width = 88.0f;
+    constexpr float save_width = 140.0f;
+    const float footer_width = cancel_width + save_width + ImGui::GetStyle().ItemSpacing.x;
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - footer_width));
+    if (ImGui::Button("Cancel", ImVec2(cancel_width, 0.0f)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
     {
         draft.reset();
         ImGui::CloseCurrentPopup();
     }
+    ImGui::SameLine();
+    const bool save = draft && widgets::primary_button("Save and Reopen", ImVec2(save_width, 0.0f));
+    if (save)
+        ImGui::CloseCurrentPopup();
+
     ImGui::EndPopup();
     return save;
 }

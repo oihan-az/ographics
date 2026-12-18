@@ -66,6 +66,18 @@ void Editor::initialize()
     create_editor_camera();
 
     register_component_editors(m_component_editors);
+
+    register_asset_authoring(m_asset_authoring, m_engine.prefabs());
+    for (const auto& module : m_modules)
+    {
+        if (module.register_tools)
+            module.register_tools(m_engine, {m_component_editors, m_component_highlights, m_material_editors,
+                                             m_render_feature_editors, m_asset_authoring});
+        if (!m_preview_module && module.create_preview_pipeline)
+            m_preview_module = &module;
+    }
+
+    // Material selection handlers depend on the material editors contributed by modules
     register_asset_selection_handlers();
     register_inspectors();
     register_component_highlights(m_component_highlights);
@@ -85,15 +97,6 @@ void Editor::initialize()
     m_assets_panel.add_content(m_material_assets_content);
     m_assets_panel.add_content(m_prefab_assets_content);
 
-    register_asset_authoring(m_asset_authoring, m_engine.prefabs());
-    for (const auto& module : m_modules)
-    {
-        if (module.register_tools)
-            module.register_tools(m_engine, {m_component_editors, m_component_highlights, m_material_editors,
-                                             m_render_feature_editors, m_asset_authoring});
-        if (!m_preview_module && module.create_preview_pipeline)
-            m_preview_module = &module;
-    }
     m_mesh_assets_content.set_authoring(m_asset_authoring);
     m_texture_assets_content.set_authoring(m_asset_authoring);
     m_material_assets_content.set_authoring(m_asset_authoring);

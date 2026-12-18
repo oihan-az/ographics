@@ -65,7 +65,8 @@ EditorModule pbr_editor_module()
             .register_tools = register_tools,
             .create_preview_pipeline = create_preview_pipeline,
             .register_previews = register_previews,
-            .register_debug_visualizations = register_debug_visualizations};
+            .register_debug_visualizations = register_debug_visualizations,
+            .display_name = "Physically Based Rendering"};
 }
 
 } // namespace omega_editor

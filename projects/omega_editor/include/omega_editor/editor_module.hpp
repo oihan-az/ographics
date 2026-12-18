@@ -80,6 +80,7 @@ struct EditorModule
     void (*register_previews)(RenderedThumbnailCache&, omega::Engine&) = nullptr;
     DebugVisualizationRegistration register_debug_visualizations = nullptr;
     void (*bind_ui)(const PluginUiContext&) = nullptr;
+    std::string_view display_name;
 };
 
 } // namespace omega_editor

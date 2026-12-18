@@ -641,6 +641,51 @@ void draw_overlays(ImDrawList* draw_list, ImVec2 position, float size, ImU32 col
     draw_list->AddCircle(second, radius, color, 32, path.thickness);
 }
 
+void draw_settings(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+    constexpr float step = 6.2831853f / 8.0f;
+    draw_list->PathClear();
+
+    for (int tooth = 0; tooth < 8; ++tooth)
+    {
+        const float angle = static_cast<float>(tooth) * step;
+        for (int corner = 0; corner < 4; ++corner)
+        {
+            constexpr float offsets[] = {-0.33f, -0.21f, 0.21f, 0.33f};
+            const float direction = angle + offsets[corner];
+            const float radius = corner == 0 || corner == 3 ? 8.0f : 10.5f;
+            draw_list->PathLineTo(
+                path.point(12.0f + radius * std::cos(direction), 12.0f + radius * std::sin(direction)));
+        }
+    }
+
+    draw_list->PathStroke(color, ImDrawFlags_Closed, path.thickness);
+    draw_list->AddCircle(path.point(12.0f, 12.0f), 3.2f * path.scale, color, 0, path.thickness);
+}
+
+void draw_module(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+    const ImVec2 vertices[] = {path.point(12, 2),  path.point(21, 7), path.point(21, 17),
+                               path.point(12, 22), path.point(3, 17), path.point(3, 7)};
+    draw_list->AddPolyline(vertices, 6, color, ImDrawFlags_Closed, path.thickness);
+    draw_list->AddLine(vertices[5], path.point(12, 12), color, path.thickness);
+    draw_list->AddLine(vertices[1], path.point(12, 12), color, path.thickness);
+    draw_list->AddLine(vertices[3], path.point(12, 12), color, path.thickness);
+}
+
+void draw_lock(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+    draw_list->AddRect(path.point(5, 10), path.point(19, 21), color, 2.0f * path.scale, 0, path.thickness);
+    path.move(8, 10);
+    path.line(8, 7);
+    path.bezier(8, 2, 16, 2, 16, 7);
+    path.line(16, 10);
+    draw_list->PathStroke(color, 0, path.thickness);
+}
+
 void draw_reset(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     IconPath path(draw_list, position, size, color);

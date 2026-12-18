@@ -313,24 +313,26 @@ void ProjectLauncher::render_contents(EditorSettings& settings, RecentProjects& 
 
 std::optional<std::string> ProjectLauncher::render_scene_templates(bool selecting)
 {
-    const float count = static_cast<float>(m_templates.entries().size());
+    const auto count = static_cast<int>(m_templates.entries().size());
+    const float available = ImGui::GetContentRegionAvail().x;
     const float gap = ImGui::GetStyle().ItemSpacing.x;
-    const float card_width = std::max(200.0f, (ImGui::GetContentRegionAvail().x - gap * (count - 1.0f)) / count);
-    const ImVec2 card_size(card_width, 64.0f);
+    const int columns = selecting ? std::max(1, static_cast<int>((available + gap) / (200.0f + gap))) : count;
+    const float column_width = (available - gap * static_cast<float>(columns - 1)) / static_cast<float>(columns);
+    const ImVec2 card_size(selecting ? std::max(1.0f, column_width) : std::max(200.0f, column_width), 64.0f);
+    const int rows = (count + columns - 1) / columns;
+    const float height = selecting ? static_cast<float>(rows) * (card_size.y + gap) : 82.0f;
+    const auto flags = selecting ? ImGuiWindowFlags_None : ImGuiWindowFlags_HorizontalScrollbar;
     std::optional<std::string> selected;
     constexpr float icon_size = 30.0f;
 
-    if (ImGui::BeginChild("##SceneTemplates", ImVec2(0.0f, 82.0f), ImGuiChildFlags_None,
-                          ImGuiWindowFlags_HorizontalScrollbar))
+    if (ImGui::BeginChild("##SceneTemplates", ImVec2(0.0f, height), ImGuiChildFlags_None, flags))
     {
-        bool first = true;
-
+        int index = 0;
         for (const auto& registration : m_templates.entries())
         {
             const auto& scene_template = registration.desc;
-            if (!first)
+            if (index++ % columns != 0)
                 ImGui::SameLine();
-            first = false;
 
             ImGui::PushID(scene_template.key.c_str());
 
@@ -536,7 +538,7 @@ void ProjectLauncher::render_recent_projects(RecentProjects& projects)
 
 void ProjectLauncher::render_create_dialog(bool native_dialogs, bool switching)
 {
-    if (!widgets::begin_centered_modal("New Project", ImVec2(540.0f, switching ? 410.0f : 370.0f)))
+    if (!widgets::begin_centered_modal("New Project", ImVec2(580.0f, switching ? 540.0f : 500.0f)))
         return;
 
     constexpr float browse_width = 88.0f;
@@ -567,11 +569,8 @@ void ProjectLauncher::render_create_dialog(bool native_dialogs, bool switching)
         if (const auto selected = render_scene_templates(true))
             select_template(*selected);
 
-        if (!m_catalog.empty())
-        {
-            ImGui::TextUnformatted("Modules");
-            draw_module_selection(m_runtime, m_catalog, m_template_locks);
-        }
+        ImGui::Spacing();
+        draw_module_selection(m_runtime, m_catalog, m_template_locks);
         error_text(m_error);
     }
 
