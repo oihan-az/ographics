@@ -1,6 +1,8 @@
 #ifndef OMEGA_HASH_HLSLI
 #define OMEGA_HASH_HLSLI
 
+// lowbias32 source: https://github.com/skeeto/hash-prospector
+// Upstream notice: ../../../licenses/Hash-Prospector-UNLICENSE.txt
 uint hash_uint(uint value)
 {
     value ^= value >> 16;

@@ -1,6 +1,8 @@
 #ifndef OMEGA_COLOR_ACES_HLSLI
 #define OMEGA_COLOR_ACES_HLSLI
 
+// Source: https://github.com/TheRealMJP/BakingLab/blob/master/BakingLab/ACES.hlsl
+// Upstream notice: ../../../../licenses/BakingLab-MIT.txt
 // Stephen Hill's fitted approximation of ACES RRT + ODT.
 // Input: linear HDR RGB with sRGB/Rec.709 primaries.
 // Output: linear SDR RGB with sRGB/Rec.709 primaries.
