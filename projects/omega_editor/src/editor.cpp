@@ -15,7 +15,7 @@
 #include <omega_scene/transform/transform.hpp>
 #include <omega_graphics/camera/camera.hpp>
 
-#include <omega_editor/rendering/preview_pipeline.hpp>
+#include <omega_editor/rendering/preview_renderer.hpp>
 #include <omega_editor/rendering/editor_pipeline.hpp>
 #include <omega_editor/assets/texture_thumbnail_cache.hpp>
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
@@ -24,12 +24,6 @@
 #include <omega_editor/component_highlight/register_component_highlights.hpp>
 #include <omega_editor/component_highlight/component_highlight_context.hpp>
 #include <omega_editor/ui/visualization_colors.hpp>
-
-#include <omega_editor/rendering/asset_consumer.hpp>
-
-#include <ogfx/command_pool.hpp>
-#include <ogfx/command_buffer.hpp>
-#include <ogfx/fence.hpp>
 
 #include <imgui.h>
 
@@ -44,8 +38,6 @@ Editor::Editor(omega::Engine& engine, omega::importing::AssetFileImporter& impor
     : m_engine(engine),
       m_modules(modules),
       m_asset_importer(importer),
-      m_preview_renderer(engine.graphics().physical_device(), engine.graphics().device(),
-                         engine.graphics().resource_allocator()),
       m_camera_viewport(engine.components()),
       m_viewport_toolbar(engine.components(), m_camera_entity)
 {
@@ -55,8 +47,8 @@ Editor::~Editor()
 {
     m_engine.graphics().wait();
 
-    if (m_rendered_thumbnails && m_preview_pipeline)
-        m_rendered_thumbnails->clear(*m_preview_pipeline);
+    if (m_rendered_thumbnails && m_preview_renderer)
+        m_preview_renderer->clear(*m_rendered_thumbnails);
     m_rendered_thumbnails.reset();
     m_texture_thumbnails.reset();
 }
@@ -153,28 +145,8 @@ void Editor::initialize()
                                                .select_mesh = select_mesh}});
 
     if (m_preview_module)
-        initialize_preview_renderer();
-}
-
-void Editor::initialize_preview_renderer()
-{
-    auto& graphics = m_engine.graphics();
-    auto& device = graphics.device();
-
-    // Frame resources
-    m_preview_frames.resize(graphics.max_frames_in_flight());
-    for (PreviewFrame& frame : m_preview_frames)
-    {
-        ogfx::CommandPoolDesc pool_desc{};
-        pool_desc.transient = false;
-        pool_desc.resettable = true;
-
-        frame.command_pool =
-            std::make_unique<ogfx::CommandPool>(device, device.queue(ogfx::QueueType::Graphics), pool_desc);
-        frame.command_buffer = std::make_unique<ogfx::CommandBuffer>(*frame.command_pool);
-    }
-
-    m_preview_pipeline = &m_preview_module->create_preview_pipeline(m_preview_renderer, graphics);
+        m_preview_renderer =
+            std::make_unique<PreviewRenderer>(m_engine.graphics(), m_preview_module->create_preview_pipeline);
 }
 
 void Editor::begin_preview_frame()
@@ -454,29 +426,11 @@ void Editor::render_previews()
     if (m_texture_thumbnails)
         m_texture_thumbnails->request_payloads();
 
-    if (!m_preview_pipeline || !m_rendered_thumbnails)
+    if (!m_preview_renderer || !m_rendered_thumbnails)
         return;
 
     omega::ScopedCpuTimer timer(m_engine.performance(), "Editor Previews");
-    auto& graphics = m_engine.graphics();
-    const uint32_t frame_slot = graphics.current_frame();
-    auto& frame = m_preview_frames.at(frame_slot);
-
-    m_rendered_thumbnails->render_pending(
-        *m_preview_pipeline, typeid(AssetConsumer),
-        [&](omega::AssetUsageContext&& usage)
-        {
-            m_preview_renderer.execute(*frame.command_buffer, frame_slot, m_preview_frame_index);
-
-            ogfx::SubmitDesc submit{};
-            submit.command_buffers.push_back(frame.command_buffer.get());
-            const auto token = graphics.submissions().submit(graphics.device().queue(ogfx::QueueType::Graphics),
-                                                             std::move(submit), std::move(usage));
-
-            // The preview pipeline and command buffer are reused for the next request
-            graphics.submissions().wait(token);
-            ++m_preview_frame_index;
-        });
+    m_preview_renderer->render_pending(*m_rendered_thumbnails);
 }
 
 void Editor::update_texture_thumbnails()
@@ -541,7 +495,7 @@ void Editor::set_imgui_layer(ImGuiLayer& imgui)
     m_texture_thumbnails = std::make_unique<TextureThumbnailCache>(graphics, imgui);
     m_rendered_thumbnails = std::make_unique<RenderedThumbnailCache>(graphics, imgui);
 
-    if (m_preview_pipeline && m_preview_module->register_previews)
+    if (m_preview_renderer && m_preview_module->register_previews)
         m_preview_module->register_previews(*m_rendered_thumbnails, m_engine);
 
     m_texture_assets_content.set_thumbnail_cache(*m_texture_thumbnails);

@@ -42,7 +42,8 @@ The workspace builds and stages [Omega PBR](../omega_graphics_modules/omega_pbr/
 | `omega_editor` | Application, project lifecycle, panels, and viewport and asset authoring tools |
 | `omega_editor_ui` | ImGui controls, icons, fonts, styling, and reusable panel layout |
 | `omega_editor_imgui` | ImGui context, GLFW input callbacks, Vulkan frame rendering, and texture registration |
-| `omega_editor_sdk` | Plugin-facing registration and preview helpers. Links `omega_editor_ui` for shared controls |
+| `omega_editor_preview` | Offscreen preview rendering, thumbnail scheduling and caches, and preview provider registration |
+| `omega_editor_sdk` | Plugin-facing registration and preview helpers. Exposes shared controls and preview provider interfaces |
 | [Omega Importing](importing/README.md) | Source-asset tooling |
 
 ## Project runtime settings

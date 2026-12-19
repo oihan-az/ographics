@@ -49,8 +49,6 @@
 
 #include <omega/engine/engine.hpp>
 
-#include <orenderer/renderer.hpp>
-
 #include <oplatform/file_drop_source.hpp>
 
 #include <omega_importing/asset_file_importer.hpp>
@@ -60,27 +58,11 @@
 #include <vector>
 #include <optional>
 
-namespace ogfx
-{
-class CommandPool;
-class CommandBuffer;
-class Fence;
-} // namespace ogfx
-
-namespace orenderer
-{
-class RenderPipeline;
-} // namespace orenderer
-
-namespace omega
-{
-} // namespace omega
-
 namespace omega_editor
 {
 
 class ImGuiLayer;
-class PreviewPipeline;
+class PreviewRenderer;
 class EditorPipeline;
 class RenderedThumbnailCache;
 class TextureThumbnailCache;
@@ -138,20 +120,7 @@ class Editor
     void process_file_drops();
     void render_import_errors();
 
-    // Preview rendering
-    struct PreviewFrame
-    {
-        std::unique_ptr<ogfx::CommandPool> command_pool;
-        std::unique_ptr<ogfx::CommandBuffer> command_buffer;
-    };
-
-    orenderer::Renderer m_preview_renderer;
-    PreviewPipeline* m_preview_pipeline = nullptr;
-    std::vector<PreviewFrame> m_preview_frames;
-    uint64_t m_preview_frame_index = 0;
-
-    void initialize_preview_renderer();
-
+    std::unique_ptr<PreviewRenderer> m_preview_renderer;
     std::unique_ptr<TextureThumbnailCache> m_texture_thumbnails;
     std::unique_ptr<RenderedThumbnailCache> m_rendered_thumbnails;
 

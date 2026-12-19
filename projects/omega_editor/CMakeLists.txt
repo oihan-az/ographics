@@ -53,14 +53,9 @@ set(OMEGA_EDITOR_SCENE_TEMPLATE_SOURCES
 
 target_sources(omega_editor_sdk PRIVATE
     ${OMEGA_EDITOR_SCENE_TEMPLATE_SOURCES}
-    "src/rendering/preview_pipeline.cpp"
-    "src/rendering/preview_scene.cpp"
-    "src/rendering/providers/mesh_preview_provider.cpp"
-    "src/rendering/providers/prefab_preview_provider.cpp"
     "src/rendering/highlight_draw_list.cpp"
     "src/asset_authoring/asset_authoring_registry.cpp"
     "src/material_editor/material_editor_registry.cpp"
-    "src/assets/register_thumbnail_type.cpp"
 )
 
 target_sources(
@@ -117,11 +112,7 @@ target_sources(
         "src/layout/status_bar.cpp"
         "src/panels/mesh_assets_panel.cpp"
         "src/inspectors/mesh_inspector.cpp"
-        "src/assets/rendered_thumbnail_cache.cpp"
 
-        "src/assets/thumbnail_image.cpp"
-        "src/assets/texture_thumbnail_cache.cpp"
-        "src/assets/texture_preview_format.cpp"
 
         "src/widgets/asset_browser.cpp"
  
@@ -148,6 +139,7 @@ target_sources(
 find_package(imgui CONFIG REQUIRED)
 add_subdirectory(ui)
 add_subdirectory(imgui)
+add_subdirectory(preview)
 find_package(imguizmo CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 
@@ -192,7 +184,7 @@ target_precompile_headers(
 
 find_package(glm CONFIG REQUIRED)
 find_package(Threads REQUIRED)
-target_link_libraries(omega_editor_sdk PUBLIC omega_engine::omega_engine omega_editor_ui glm::glm)
+target_link_libraries(omega_editor_sdk PUBLIC omega_engine::omega_engine omega_editor_ui omega_editor_preview glm::glm)
 target_link_libraries(omega_editor PRIVATE glm::glm Threads::Threads ${CMAKE_DL_LIBS})
 
 include(cmake/Shaders.cmake)
