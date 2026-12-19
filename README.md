@@ -136,6 +136,15 @@ cmake --build --preset windows-release
 
 The `windows-debug` and `windows-relwithdebinfo` build presets provide the other build configurations. Individual projects can also be configured from their own directories. Run `cmake --list-presets` to list the available workspace configurations.
 
+## Licensing
+
+Omega's original code is available under the
+[PolyForm Noncommercial License 1.0.0](LICENSE).
+See [Third-party notices](THIRD_PARTY_NOTICES.md) for material
+distributed under separate terms.
+
+For commercial licensing, contact oihan.abruna.zatarain@gmail.com.
+
 ## Development
 
 All projects follow the [C++ coding style](CODE_STYLE.md). Automated formatting, coding convention checks and static analysis are integrated into the development workflow.
