@@ -147,6 +147,7 @@ target_sources(
 
 find_package(imgui CONFIG REQUIRED)
 add_subdirectory(ui)
+add_subdirectory(imgui)
 find_package(imguizmo CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 
@@ -165,19 +166,10 @@ target_link_libraries(
         omega_project::omega_project
         omega_engine::omega_engine
         omega_importing::omega_importing
+        omega_editor_imgui
         imguizmo::imguizmo
         nlohmann_json::nlohmann_json
 )
-
-if(OMEGA_EDITOR_GRAPHICS_BACKEND STREQUAL "VULKAN")
-
-    add_subdirectory(src/backends/vulkan)
-
-else()
-
-    message(FATAL_ERROR "Unsupported OMEGA_EDITOR_GRAPHICS_BACKEND : ${OMEGA_EDITOR_GRAPHICS_BACKEND }")
-
-endif()
 
 target_precompile_headers(
     omega_editor
@@ -199,10 +191,9 @@ target_precompile_headers(
 )
 
 find_package(glm CONFIG REQUIRED)
-find_package(glfw3 CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 target_link_libraries(omega_editor_sdk PUBLIC omega_engine::omega_engine omega_editor_ui glm::glm)
-target_link_libraries(omega_editor PRIVATE glm::glm glfw Threads::Threads ${CMAKE_DL_LIBS})
+target_link_libraries(omega_editor PRIVATE glm::glm Threads::Threads ${CMAKE_DL_LIBS})
 
 include(cmake/Shaders.cmake)
 og_compile_shaders(omega_editor BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}")

@@ -5,17 +5,16 @@
 
 #include <oplatform/backends/glfw/glfw_access.hpp>
 
-#include <omega/platform/platform_system.hpp>
 #include <omega_graphics/graphics_system.hpp>
 
-#include <omega_editor/rendering/ui_feature.hpp>
-#include <omega_editor/ui/style.hpp>
 #include <omega_editor/ui/fonts.hpp>
+#include <omega_editor/ui/style.hpp>
 
 #include <imgui.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_vulkan.h>
 
+#include <filesystem>
 #include <stdexcept>
 
 namespace omega_editor
@@ -28,10 +27,9 @@ ImGuiLayer::~ImGuiLayer()
     shutdown();
 }
 
-void ImGuiLayer::initialize(omega::PlatformSystem& platform, omega::GraphicsSystem& graphics,
-                            UIFeature& ui_render_feature)
+void ImGuiLayer::initialize(const oplatform::Window& window, omega::GraphicsSystem& graphics,
+                            const ogfx::RenderPassDesc& render_pass_desc)
 {
-    // Every UIFeature uses a single color attachment with one sample
     // Keep the existing backend and registered textures when replacing a graph
     if (m_initialized)
     {
@@ -51,7 +49,7 @@ void ImGuiLayer::initialize(omega::PlatformSystem& platform, omega::GraphicsSyst
     fonts::initialize(fonts_path);
 
     // Initialize GLFW backend
-    ImGui_ImplGlfw_InitForVulkan(oplatform::glfw::GLFWAccess::window_handle(platform.window()), true);
+    ImGui_ImplGlfw_InitForVulkan(oplatform::glfw::GLFWAccess::window_handle(window), true);
 
     // Initialize Vulkan backend
     ImGui_ImplVulkan_InitInfo init_info{};
@@ -72,11 +70,8 @@ void ImGuiLayer::initialize(omega::PlatformSystem& platform, omega::GraphicsSyst
     init_info.MinImageCount = 2;
     init_info.ImageCount = graphics.swapchain().image_count();
 
-    auto node = ui_render_feature.get_node();
-
-    // The backend can outlive the graph used to initialize it. Give it a
-    // compatible render pass with a stable lifetime, including on rebuilds
-    m_impl->render_pass = std::make_unique<ogfx::RenderPass>(device, node->descriptor().render_pass_desc);
+    // Own a compatible render pass so the backend survives graph rebuilds
+    m_impl->render_pass = std::make_unique<ogfx::RenderPass>(device, render_pass_desc);
     m_impl->render_pass_format = graphics.swapchain().format();
     init_info.PipelineInfoMain.RenderPass = ogfx::vulkan::VulkanAccess::render_pass(*m_impl->render_pass);
     init_info.PipelineInfoMain.Subpass = 0;

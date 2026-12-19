@@ -1,6 +1,7 @@
 #include <omega_editor/rendering/ui_feature.hpp>
 #include <omega_editor/ui/imgui_layer.hpp>
 
+#include <omega/platform/platform_system.hpp>
 #include <omega_graphics/graphics_system.hpp>
 
 #include <ogfx/swapchain.hpp>
@@ -184,7 +185,7 @@ void UIFeature::add_node(orendergraph::RenderGraph& rg)
             desc.height = swapchain.height();
         });
 
-    m_desc.imgui_layer.initialize(m_desc.platform, m_desc.graphics, *this);
+    m_desc.imgui_layer.initialize(m_desc.platform.window(), m_desc.graphics, m_node->descriptor().render_pass_desc);
 
     m_node->set_prepare(
         [this](orendergraph::RenderGraph&)

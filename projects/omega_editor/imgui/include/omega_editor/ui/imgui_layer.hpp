@@ -11,21 +11,26 @@ namespace ogfx
 
 class CommandBuffer;
 class ImageView;
+struct RenderPassDesc;
 
 } // namespace ogfx
+
+namespace oplatform
+{
+
+class Window;
+
+} // namespace oplatform
 
 namespace omega
 {
 
-class PlatformSystem;
 class GraphicsSystem;
 
 } // namespace omega
 
 namespace omega_editor
 {
-
-class UIFeature;
 
 class ImGuiLayer
 {
@@ -36,7 +41,8 @@ class ImGuiLayer
     ImGuiLayer(const ImGuiLayer&) = delete;
     ImGuiLayer& operator=(const ImGuiLayer&) = delete;
 
-    void initialize(omega::PlatformSystem& platform, omega::GraphicsSystem& graphics, UIFeature& ui_render_feature);
+    void initialize(const oplatform::Window& window, omega::GraphicsSystem& graphics,
+                    const ogfx::RenderPassDesc& render_pass_desc);
     void begin_frame();
     void end_frame();
     void render(ogfx::CommandBuffer& command_buffer);

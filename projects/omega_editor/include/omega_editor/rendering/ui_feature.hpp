@@ -64,8 +64,6 @@ class UIFeature : public orenderer::IRenderFeature
     void build(orenderer::RenderFeatureContext& ctx) override;
     void on_swapchain_recreated(orenderer::RenderFeatureContext& ctx) override;
 
-    orendergraph::RenderGraphNode<orendergraph::RasterContext>* get_node() { return m_node; }
-
   private:
     UIFeatureDesc m_desc;
 
