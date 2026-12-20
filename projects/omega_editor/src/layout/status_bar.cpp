@@ -195,11 +195,14 @@ bool history_button(const char* id, icons::DrawIcon icon, const char* tooltip, f
     const bool clicked = ImGui::InvisibleButton(id, ImVec2(size, size), ImGuiButtonFlags_EnableNav);
     const auto min = ImGui::GetItemRectMin();
     const auto max = ImGui::GetItemRectMax();
-    const bool hovered = ImGui::IsItemHovered() || ImGui::IsItemFocused();
+    const bool hovered = ImGui::IsItemHovered();
     const bool held = ImGui::IsItemActive();
     auto* draw = ImGui::GetWindowDrawList();
-    const auto background = held ? ImGuiCol_ButtonActive : hovered ? ImGuiCol_ButtonHovered : ImGuiCol_FrameBg;
-    draw->AddRectFilled(min, max, ImGui::GetColorU32(background), 4.0f);
+    if (hovered)
+    {
+        const auto background = held ? ImGuiCol_ButtonActive : ImGuiCol_ButtonHovered;
+        draw->AddRectFilled(min, max, ImGui::GetColorU32(background), 4.0f);
+    }
     const float icon_size = std::min(size, 16.0f);
     const float padding = (size - icon_size) * 0.5f;
     icon(draw, ImVec2(min.x + padding, min.y + padding), icon_size,

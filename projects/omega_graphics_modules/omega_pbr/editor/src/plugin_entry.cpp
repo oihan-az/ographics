@@ -16,9 +16,9 @@ void bind_ui(const omega_editor::PluginUiContext& ui)
 
 } // namespace
 
-extern "C" OMEGA_EDITOR_PLUGIN_EXPORT bool omega_query_editor_plugin(uint32_t abi, omega_editor::EditorModule* module)
+extern "C" OMEGA_EDITOR_PLUGIN_EXPORT bool omega_get_editor_module(omega_editor::EditorModule* module)
 {
-    if (abi != omega_editor::editor_plugin_abi || !module)
+    if (!module)
         return false;
 
     *module = omega_editor::pbr_editor_module();

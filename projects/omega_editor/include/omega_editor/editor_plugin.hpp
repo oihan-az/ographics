@@ -3,8 +3,6 @@
 
 #include <omega_editor/editor_module.hpp>
 
-#include <cstdint>
-
 #ifdef _WIN32
 #define OMEGA_EDITOR_PLUGIN_EXPORT __declspec(dllexport)
 #else
@@ -15,9 +13,8 @@ namespace omega_editor
 {
 
 // Plugins use the same SDK, compiler and build configuration as the host
-inline constexpr uint32_t editor_plugin_abi = 4;
-inline constexpr char editor_plugin_query_symbol[] = "omega_query_editor_plugin";
-using EditorPluginQuery = bool (*)(uint32_t, EditorModule*);
+inline constexpr char editor_plugin_query_symbol[] = "omega_get_editor_module";
+using EditorPluginQuery = bool (*)(EditorModule*);
 
 } // namespace omega_editor
 

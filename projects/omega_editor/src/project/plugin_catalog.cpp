@@ -112,8 +112,8 @@ PluginCatalog::PluginCatalog(const std::filesystem::path& directory)
             auto binary = std::make_unique<Binary>(path.parent_path() / name);
             const auto query = binary->query<EditorPluginQuery>(editor_plugin_query_symbol);
             EditorModule module{};
-            if (!query(editor_plugin_abi, &module))
-                throw std::runtime_error("Incompatible Editor plugin ABI");
+            if (!query(&module))
+                throw std::runtime_error("Editor plugin did not provide a module");
             if (module.runtime.id.empty() || !module.runtime.register_types)
                 throw std::runtime_error("Invalid Editor plugin descriptor");
             if (std::ranges::any_of(m_modules,

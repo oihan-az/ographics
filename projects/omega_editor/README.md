@@ -31,7 +31,7 @@ Use `windows-debug` for a Debug build or `windows-relwithdebinfo` for Release wi
 
 ## Runtime plugins
 
-The Editor discovers plugin packages under the executable's `modules/` directory. Each package lives in its own directory and has a `module.omega-plugin.json` manifest with a `binary` filename. The binary exposes the SDK's versioned Editor plugin entry point. Build the Editor and its plugins with the same compiler, configuration, and SDK.
+The Editor discovers plugin packages under the executable's `modules/` directory. Each package lives in its own directory and has a `module.omega-plugin.json` manifest with a `binary` filename. The binary exports `omega_get_editor_module`. During development, build the Editor and its plugins from the same source revision with the same compiler and configuration.
 
 The workspace builds and stages [Omega PBR](../omega_graphics_modules/omega_pbr/README.md) through the `OMEGA_EDITOR_PLUGIN_SOURCES` CMake list. The PBR package supplies runtime registrations, authoring tools, importers, previews, scene templates, and debug views. Its shaders are staged in the Editor's `shaders/` directory. The Empty Scene template starts with an empty module list and uses Unlit in the viewport.
 

@@ -16,9 +16,14 @@ namespace omega
 {
 namespace
 {
-constexpr uint32_t version = 2;
-constexpr uint32_t mesh_magic = 0x4f4d4d53;    // OMMS
-constexpr uint32_t texture_magic = 0x4f4d5458; // OMTX
+constexpr uint32_t version = 1;
+constexpr uint32_t mesh_magic = 0x4f4d474d;    // OMGM
+constexpr uint32_t texture_magic = 0x4f4d4754; // OMGT
+
+// The previous layout uses the same payload with different header identifiers
+constexpr uint32_t previous_mesh_magic = 0x4f4d4d53;
+constexpr uint32_t previous_texture_magic = 0x4f4d5458;
+constexpr uint32_t previous_version = 2;
 
 struct FileRange
 {
@@ -123,10 +128,15 @@ class Reader
         return {static_cast<uint64_t>(offset), size};
     }
 
-    void header(uint32_t magic)
+    void header(uint32_t magic, uint32_t previous_magic)
     {
-        if (scalar<uint32_t>() != magic || scalar<uint32_t>() != version)
-            throw std::runtime_error("Incompatible processed asset");
+        const auto stored_magic = scalar<uint32_t>();
+        const auto stored_version = scalar<uint32_t>();
+        if ((stored_magic == magic && stored_version == version) ||
+            (stored_magic == previous_magic && stored_version == previous_version))
+            return;
+
+        throw std::runtime_error("Incompatible processed asset");
     }
 
     uint32_t count(uint64_t minimum_bytes)
@@ -147,7 +157,7 @@ class Reader
 
 MeshMetadata read_mesh_header(Reader& r)
 {
-    r.header(mesh_magic);
+    r.header(mesh_magic, previous_mesh_magic);
     MeshMetadata m;
     m.vertex_count = r.scalar<uint32_t>();
 
@@ -185,7 +195,7 @@ MeshMetadata read_mesh_header(Reader& r)
 
 TextureMetadata read_texture_header(Reader& r)
 {
-    r.header(texture_magic);
+    r.header(texture_magic, previous_texture_magic);
     TextureMetadata t{};
     t.type = static_cast<ogfx::ImageType>(r.scalar<uint32_t>());
     t.format = static_cast<ogfx::Format>(r.scalar<uint32_t>());

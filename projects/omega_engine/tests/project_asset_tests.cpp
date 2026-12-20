@@ -17,6 +17,7 @@
 #include <array>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -104,6 +105,46 @@ void test_project_asset_round_trip()
         require(temporary().indices == geometry.indices, "Temporary store regression");
         ProcessedAssetStore::save(registry.blob_path(mesh_blob), geometry);
         ProcessedAssetStore::save(registry.blob_path(texture_blob), image);
+
+        const auto verify_headers =
+            [&](const std::filesystem::path& path, uint32_t magic, uint32_t previous_magic, const auto& read)
+        {
+            std::array<uint32_t, 2> header{};
+            {
+                std::ifstream input(path, std::ios::binary);
+                require(static_cast<bool>(input.read(reinterpret_cast<char*>(header.data()), sizeof(header))),
+                        "Could not read the processed asset header");
+            }
+            require(header == std::array<uint32_t, 2>{magic, 1}, "New processed assets should use version 1");
+
+            const auto older = assets / path.filename();
+            std::filesystem::copy_file(path, older);
+            const auto set_header = [&](std::array<uint32_t, 2> replacement)
+            {
+                std::fstream output(older, std::ios::in | std::ios::out | std::ios::binary);
+                require(static_cast<bool>(
+                            output.write(reinterpret_cast<const char*>(replacement.data()), sizeof(replacement))),
+                        "Could not update the test header");
+            };
+
+            set_header({previous_magic, 2});
+            read(older);
+            set_header({previous_magic, 1});
+            require_rejected([&] { read(older); });
+        };
+
+        verify_headers(registry.blob_path(mesh_blob), 0x4f4d474d, 0x4f4d4d53,
+                       [&](const auto& path)
+                       {
+                           require(ProcessedAssetStore::open_mesh(path).source().indices == geometry.indices,
+                                   "Previous processed mesh should still load");
+                       });
+        verify_headers(registry.blob_path(texture_blob), 0x4f4d4754, 0x4f4d5458,
+                       [&](const auto& path)
+                       {
+                           require(ProcessedAssetStore::open_texture(path).source().width == image.width,
+                                   "Previous processed texture should still load");
+                       });
     }
     registry.put({mesh_id, "mesh", "Triangle", {}, {{"blob", mesh_blob}, {"policy", "on_demand"}}});
     registry.put({texture_id, "texture", "Albedo", {}, {{"blob", texture_blob}, {"policy", "on_demand"}}});
