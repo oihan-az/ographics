@@ -64,13 +64,15 @@ namespace omega_editor
 class ImGuiLayer;
 class PreviewRenderer;
 class EditorPipeline;
+class SceneDocument;
 class RenderedThumbnailCache;
 class TextureThumbnailCache;
 
 class Editor
 {
   public:
-    Editor(omega::Engine& engine, omega::importing::AssetFileImporter& importer, std::span<const EditorModule> modules);
+    Editor(omega::Engine& engine, SceneDocument& document, omega::importing::AssetFileImporter& importer,
+           std::span<const EditorModule> modules);
     ~Editor();
 
     void initialize();
@@ -101,6 +103,7 @@ class Editor
 
   private:
     omega::Engine& m_engine;
+    SceneDocument& m_document;
     std::span<const EditorModule> m_modules;
     const EditorModule* m_preview_module = nullptr;
     AssetAuthoringRegistry m_asset_authoring{m_engine.project_assets(), m_engine.asset_serializers()};
@@ -167,9 +170,9 @@ class Editor
     EditorCameraController m_editor_camera_controller;
     void update_editor_camera();
 
-    HierarchyPanel m_hierarchy_content{m_engine,          m_selection,      m_camera_entity, m_component_editors,
-                                       m_asset_authoring, m_asset_selection};
-    EntityInspector m_entity_inspector{m_engine, m_component_editors};
+    HierarchyPanel m_hierarchy_content{
+        m_engine, m_document, m_selection, m_camera_entity, m_component_editors, m_asset_authoring, m_asset_selection};
+    EntityInspector m_entity_inspector{m_engine, m_document, m_component_editors};
     MeshInspector m_mesh_inspector{m_engine.graphics().assets()};
     TextureInspector m_texture_inspector{m_engine.graphics().assets()};
     MaterialInspector m_material_inspector{m_engine.graphics().assets()};

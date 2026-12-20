@@ -1,4 +1,5 @@
 #include <omega_editor/editor.hpp>
+#include <omega_editor/scene/scene_document.hpp>
 #include <omega_editor/asset_authoring/register_asset_authoring.hpp>
 #include <omega_editor/panels/asset_import_panel.hpp>
 
@@ -33,9 +34,10 @@
 namespace omega_editor
 {
 
-Editor::Editor(omega::Engine& engine, omega::importing::AssetFileImporter& importer,
+Editor::Editor(omega::Engine& engine, SceneDocument& document, omega::importing::AssetFileImporter& importer,
                std::span<const EditorModule> modules)
     : m_engine(engine),
+      m_document(document),
       m_modules(modules),
       m_asset_importer(importer),
       m_camera_viewport(engine.components()),
@@ -212,6 +214,15 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         ImGui::IsKeyPressed(ImGuiKey_S, false))
     {
         m_scene_request = ImGui::GetIO().KeyShift ? SceneMenuAction::SaveSceneAs : SceneMenuAction::SaveAll;
+    }
+
+    if (!input_blocked && !ImGui::GetIO().WantTextInput && ImGui::GetIO().KeyCtrl && !ImGui::IsAnyItemActive())
+    {
+        if (ImGui::IsKeyPressed(ImGuiKey_Y, false) ||
+            (ImGui::GetIO().KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z, false)))
+            m_document.redo();
+        else if (ImGui::IsKeyPressed(ImGuiKey_Z, false))
+            m_document.undo();
     }
 
     // Display mode shortcuts

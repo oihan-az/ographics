@@ -30,12 +30,11 @@ endif()
 
 add_executable(omega_editor_scene_tests
     scene_document_tests.cpp
-    "${CMAKE_CURRENT_SOURCE_DIR}/../src/scene/scene_document.cpp"
 )
 
 target_compile_features(omega_editor_scene_tests PRIVATE cxx_std_20)
 target_include_directories(omega_editor_scene_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../include")
-target_link_libraries(omega_editor_scene_tests PRIVATE omega_engine::omega_engine nlohmann_json::nlohmann_json)
+target_link_libraries(omega_editor_scene_tests PRIVATE omega_editor_document omega_engine::omega_engine nlohmann_json::nlohmann_json)
 
 add_test(NAME omega_editor_scene_tests COMMAND omega_editor_scene_tests)
 
@@ -116,11 +115,10 @@ add_test(NAME omega_editor_project_modules_tests COMMAND omega_editor_project_mo
 add_executable(omega_editor_module_usage_tests
     module_usage_tests.cpp
     ../src/project/module_usage.cpp
-    ../src/scene/scene_document.cpp
 )
 target_include_directories(omega_editor_module_usage_tests PRIVATE ../include)
 target_link_libraries(omega_editor_module_usage_tests PRIVATE
-    omega_scene::omega_scene omega_project::omega_project omega_engine_core::omega_engine_core
+    omega_editor_document omega_scene::omega_scene omega_project::omega_project omega_engine_core::omega_engine_core
 )
 add_test(NAME omega_editor_module_usage_tests COMMAND omega_editor_module_usage_tests)
 

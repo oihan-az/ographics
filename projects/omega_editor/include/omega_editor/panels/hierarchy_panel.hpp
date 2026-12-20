@@ -24,14 +24,15 @@ namespace omega_editor
 {
 
 class ComponentEditorRegistry;
+class SceneDocument;
 class AssetAuthoringRegistry;
 class AssetSelectionRegistry;
 
 class HierarchyPanel : public PanelContent
 {
   public:
-    HierarchyPanel(omega::Engine& engine, EditorSelection& selection, omega::Entity& excluded_entity,
-                   ComponentEditorRegistry& registry, AssetAuthoringRegistry& authoring,
+    HierarchyPanel(omega::Engine& engine, SceneDocument& document, EditorSelection& selection,
+                   omega::Entity& excluded_entity, ComponentEditorRegistry& registry, AssetAuthoringRegistry& authoring,
                    AssetSelectionRegistry& asset_selection);
 
     const char* title() const override;
@@ -70,6 +71,7 @@ class HierarchyPanel : public PanelContent
     AssetAuthoringRegistry& m_authoring;
     AssetSelectionRegistry& m_asset_selection;
     omega::Engine& m_engine;
+    SceneDocument& m_document;
     EditorSelection& m_selection;
     omega::Entity& m_excluded_entity;
 

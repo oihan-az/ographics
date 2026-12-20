@@ -7,6 +7,7 @@
 #include <omega_scene/name/name.hpp>
 #include <omega_project/project_system.hpp>
 #include <omega_scene/transform/transform.hpp>
+#include <omega_scene/transform/transform_system.hpp>
 
 #include <filesystem>
 #include <iostream>
@@ -25,13 +26,16 @@ struct World
     EntitySystem entities{events};
     HierarchySystem hierarchy{events, entities};
     ComponentSystem components{events, entities};
+    TransformSystem transforms{events, components, hierarchy, entities};
 
     void update()
     {
         events.swap_all_buffers();
         entities.update();
+        transforms.prepare_hierarchy_changes();
         hierarchy.update();
         components.update();
+        transforms.update();
     }
 };
 
@@ -95,6 +99,32 @@ void test_scene_document()
     require(document.has_changes({}), "Component edit not detected");
     world.components.get<Transform>(child)->position.x = 2.0f;
     require(!document.has_changes({}), "Reverted edit should be clean");
+
+    require(document.rename(child, "Child"), "Could not name unnamed child");
+    world.update();
+    document.undo();
+    world.update();
+    require(!world.components.has_requested<Name>(child), "Undo should remove the added name");
+    document.redo();
+    world.update();
+    require(world.components.get<Name>(child)->value == "Child", "Redo should restore the name");
+    document.undo();
+    world.update();
+    require(!document.has_changes({}), "Undo to the saved state should clear dirty state");
+
+    require(!document.reparent(world.transforms, parent, child), "Cycle should be rejected");
+    require(document.reparent(world.transforms, child, std::nullopt), "Could not detach child");
+    world.update();
+    require(!world.hierarchy.has_parent(child), "Detach was not applied");
+    document.undo();
+    world.update();
+    require(world.hierarchy.get_parent(child) == parent, "Undo should restore the parent");
+    document.redo();
+    world.update();
+    require(!world.hierarchy.has_parent(child), "Redo should detach the child again");
+    document.undo();
+    world.update();
+    require(!document.has_changes({}), "Restored hierarchy and name should match the saved state");
 
     const auto new_entity = world.entities.create_entity();
     world.update();

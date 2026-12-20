@@ -38,7 +38,7 @@ class EntityRename
 
     bool active(omega::Entity entity) const { return m_entity && *m_entity == entity; }
 
-    bool render(omega::ComponentSystem& components, float width)
+    template <typename ApplyName> bool render(float width, ApplyName apply_name)
     {
         if (!m_entity)
             return false;
@@ -68,7 +68,7 @@ class EntityRename
 
             if (m_value != m_original)
             {
-                changed = set_entity_name(*m_entity, components, std::move(m_value));
+                changed = apply_name(*m_entity, m_value);
             }
 
             cancel();

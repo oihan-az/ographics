@@ -21,12 +21,13 @@ namespace omega_editor
 {
 
 class ComponentEditorRegistry;
+class SceneDocument;
 class InspectorRegistry;
 
 class EntityInspector
 {
   public:
-    EntityInspector(omega::Engine& engine, ComponentEditorRegistry& registry);
+    EntityInspector(omega::Engine& engine, SceneDocument& document, ComponentEditorRegistry& registry);
 
     void render(omega::Entity entity);
 
@@ -36,6 +37,7 @@ class EntityInspector
 
   private:
     omega::Engine& m_engine;
+    SceneDocument& m_document;
     ComponentEditorRegistry& m_registry;
 
     enum class ComponentAction

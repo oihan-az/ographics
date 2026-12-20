@@ -1,4 +1,5 @@
 #include <omega_editor/inspectors/entity_inspector.hpp>
+#include <omega_editor/scene/scene_document.hpp>
 #include <omega_editor/inspectors/inspector_registry.hpp>
 #include <omega_editor/inspectors/scoped_inspector_id.hpp>
 #include <omega_editor/component_editor/component_editor_registry.hpp>
@@ -538,8 +539,8 @@ ConfirmationResult draw_component_confirmation(const omega_editor::ComponentEdit
 namespace omega_editor
 {
 
-EntityInspector::EntityInspector(omega::Engine& engine, ComponentEditorRegistry& registry)
-    : m_engine(engine), m_registry(registry)
+EntityInspector::EntityInspector(omega::Engine& engine, SceneDocument& document, ComponentEditorRegistry& registry)
+    : m_engine(engine), m_document(document), m_registry(registry)
 {
 }
 
@@ -567,7 +568,8 @@ void EntityInspector::render(omega::Entity entity)
 
             if (m_rename.active(entity))
             {
-                m_rename.render(components, -1.0f);
+                m_rename.render(-1.0f, [this](omega::Entity target, const std::string& name)
+                                { return m_document.rename(target, name); });
             }
             else
             {

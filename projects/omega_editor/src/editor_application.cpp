@@ -829,7 +829,7 @@ void EditorApplication::set_startup_scene(const std::filesystem::path& relative)
 // ============================================================
 void EditorApplication::initialize_editor()
 {
-    m_editor = std::make_unique<Editor>(m_engine, m_importer, m_modules);
+    m_editor = std::make_unique<Editor>(m_engine, m_scene, m_importer, m_modules);
 
     m_editor->initialize();
     m_scene.exclude(m_editor->editor_camera());

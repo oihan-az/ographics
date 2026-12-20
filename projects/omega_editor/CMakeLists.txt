@@ -72,7 +72,6 @@ target_sources(
         "src/selection/handlers/texture_selection_handler.cpp"
         "src/selection/handlers/prefab_selection_handler.cpp"
         "src/selection/handlers/material_selection_handler.cpp"
-        "src/scene/scene_document.cpp"
         "src/scene/scene_dialog.cpp"
         "src/rendering/editor_pipeline.cpp"
         "src/rendering/register_viewport_pipelines.cpp"
@@ -140,6 +139,7 @@ find_package(imgui CONFIG REQUIRED)
 add_subdirectory(ui)
 add_subdirectory(imgui)
 add_subdirectory(preview)
+add_subdirectory(document)
 find_package(imguizmo CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 
@@ -159,6 +159,7 @@ target_link_libraries(
         omega_engine::omega_engine
         omega_importing::omega_importing
         omega_editor_imgui
+        omega_editor_document
         imguizmo::imguizmo
         nlohmann_json::nlohmann_json
 )

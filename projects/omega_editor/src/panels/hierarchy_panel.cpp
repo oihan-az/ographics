@@ -1,5 +1,6 @@
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/panels/hierarchy_panel.hpp>
+#include <omega_editor/scene/scene_document.hpp>
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega_editor/widgets/prefab_drag_drop.hpp>
@@ -154,12 +155,13 @@ bool entity_menu_item(const char* label, omega_editor::icons::DrawIcon icon, flo
 
 } // namespace
 
-HierarchyPanel::HierarchyPanel(omega::Engine& engine, EditorSelection& selection, omega::Entity& excluded_entity,
-                               ComponentEditorRegistry& registry, AssetAuthoringRegistry& authoring,
-                               AssetSelectionRegistry& asset_selection)
+HierarchyPanel::HierarchyPanel(omega::Engine& engine, SceneDocument& document, EditorSelection& selection,
+                               omega::Entity& excluded_entity, ComponentEditorRegistry& registry,
+                               AssetAuthoringRegistry& authoring, AssetSelectionRegistry& asset_selection)
     : m_authoring(authoring),
       m_asset_selection(asset_selection),
       m_engine(engine),
+      m_document(document),
       m_selection(selection),
       m_excluded_entity(excluded_entity),
       m_registry(registry)
@@ -531,7 +533,8 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
 
             m_rename_rendered = true;
 
-            m_rename.render(m_engine.components(), input_width);
+            m_rename.render(input_width, [this](omega::Entity target, const std::string& name)
+                            { return m_document.rename(target, name); });
 
             // Continue layout below the original row
             ImGui::SetCursorScreenPos(next_position);
@@ -765,25 +768,7 @@ void HierarchyPanel::apply_pending_actions()
 
         m_pending_reparent.reset();
 
-        if (entities.is_alive(action.entity))
-        {
-            if (action.parent)
-            {
-                const omega::Entity parent = *action.parent;
-
-                const bool valid_parent = entities.is_alive(parent) && !is_in_subtree(hierarchy, action.entity, parent);
-
-                if (valid_parent)
-                {
-                    m_engine.transforms().set_parent_keep_world(action.entity, parent);
-                }
-            }
-            else
-            {
-                if (hierarchy.has_parent(action.entity))
-                    m_engine.transforms().clear_parent_keep_world(action.entity);
-            }
-        }
+        m_document.reparent(m_engine.transforms(), action.entity, action.parent);
     }
 
     // Delete entities
