@@ -339,10 +339,10 @@ void render_shadow_lod_statistics(omega::ShadowMapGen& shadows, omega::Component
     ImGui::TreePop();
 }
 
-void edit_shadow_lod(omega::ShadowMapGen& shadows, omega::ComponentSystem& components)
+bool edit_shadow_lod(omega::ShadowMapGen& shadows, omega::ComponentSystem& components)
 {
     if (!ImGui::TreeNodeEx("Shadow LOD", section_flags))
-        return;
+        return false;
 
     auto settings = shadows.lod_settings();
     const auto& atlas = shadows.atlas_settings();
@@ -447,6 +447,7 @@ void edit_shadow_lod(omega::ShadowMapGen& shadows, omega::ComponentSystem& compo
     ImGui::Spacing();
     render_shadow_lod_statistics(shadows, components);
     ImGui::TreePop();
+    return changed;
 }
 
 // Shadow atlas snapshot
@@ -730,11 +731,12 @@ void render_atlas_page(omega::ShadowMapGen& shadows, const DebugAtlasPage& page)
     ImGui::PopID();
 }
 
-void edit_shadow_atlas(omega::ShadowMapGen& shadows, omega::ComponentSystem& components)
+bool edit_shadow_atlas(omega::ShadowMapGen& shadows, omega::ComponentSystem& components)
 {
     if (!ImGui::TreeNodeEx("Atlas", section_flags))
-        return;
+        return false;
 
+    bool changed = false;
     const uint32_t max_pages = shadows.atlas_settings().max_atlases;
     ImGui::SeparatorText("Page Allocation");
     if (begin_properties("AtlasProperties"))
@@ -746,7 +748,7 @@ void edit_shadow_atlas(omega::ShadowMapGen& shadows, omega::ComponentSystem& com
 
             if (edit_count("##PageBudget", budget, 1u, static_cast<uint32_t>(max_pages)))
             {
-                shadows.set_page_budget(budget);
+                changed = shadows.set_page_budget(budget);
             }
 
             ImGui::SetItemTooltip("Maximum number of physical atlas pages the allocator may create. "
@@ -790,6 +792,7 @@ void edit_shadow_atlas(omega::ShadowMapGen& shadows, omega::ComponentSystem& com
     }
 
     ImGui::TreePop();
+    return changed;
 }
 
 void render_shadow_overview(omega::ShadowMapGen& shadows)
@@ -819,7 +822,7 @@ void render_shadow_overview(omega::ShadowMapGen& shadows)
 namespace omega_editor
 {
 
-void edit_shadow_map_gen(omega::ShadowMapGen& shadows, omega::ComponentSystem& components)
+bool edit_shadow_map_gen(omega::ShadowMapGen& shadows, omega::ComponentSystem& components)
 {
     ImGui::PushID(&shadows);
     render_shadow_overview(shadows);
@@ -828,12 +831,13 @@ void edit_shadow_map_gen(omega::ShadowMapGen& shadows, omega::ComponentSystem& c
     ImGui::Separator();
     ImGui::Spacing();
 
-    edit_shadow_lod(shadows, components);
+    bool changed = edit_shadow_lod(shadows, components);
 
     ImGui::Spacing();
 
-    edit_shadow_atlas(shadows, components);
+    changed |= edit_shadow_atlas(shadows, components);
     ImGui::PopID();
+    return changed;
 }
 
 } // namespace omega_editor

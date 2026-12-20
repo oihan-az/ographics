@@ -2,7 +2,8 @@
 #include <omega_editor/layout/status_bar.hpp>
 #include <omega_editor/scene/scene_document.hpp>
 #include <omega_editor/ui/fonts.hpp>
-#include <omega_editor/widgets/icon_button.hpp>
+#include <omega_editor/component_editor/component_editor_registry.hpp>
+#include <omega_editor/render_feature_editor/render_feature_editor_registry.hpp>
 
 #include <algorithm>
 #include <cstdio>
@@ -131,6 +132,10 @@ icons::DrawIcon history_icon(SceneDocument::HistoryIcon action)
         return icons::draw_delete;
     case Icon::Component:
         return icons::draw_default_component;
+    case Icon::Material:
+        return icons::draw_settings;
+    case Icon::RenderFeature:
+        return icons::draw_pipeline;
     }
 
     return icons::draw_default_component;
@@ -185,7 +190,48 @@ void history_row(const char* label, icons::DrawIcon icon, bool current, bool sav
     }
 }
 
-void render_history(SceneDocument& document, bool input_blocked, float button_size)
+bool history_button(const char* id, icons::DrawIcon icon, const char* tooltip, float size)
+{
+    const bool clicked = ImGui::InvisibleButton(id, ImVec2(size, size), ImGuiButtonFlags_EnableNav);
+    const auto min = ImGui::GetItemRectMin();
+    const auto max = ImGui::GetItemRectMax();
+    const bool hovered = ImGui::IsItemHovered() || ImGui::IsItemFocused();
+    const bool held = ImGui::IsItemActive();
+    auto* draw = ImGui::GetWindowDrawList();
+    const auto background = held ? ImGuiCol_ButtonActive : hovered ? ImGuiCol_ButtonHovered : ImGuiCol_FrameBg;
+    draw->AddRectFilled(min, max, ImGui::GetColorU32(background), 4.0f);
+    const float icon_size = std::min(size, 16.0f);
+    const float padding = (size - icon_size) * 0.5f;
+    icon(draw, ImVec2(min.x + padding, min.y + padding), icon_size,
+         ImGui::GetColorU32(hovered || held ? ImGuiCol_Text : ImGuiCol_TextDisabled));
+
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", tooltip);
+
+    return clicked;
+}
+
+icons::DrawIcon entry_icon(const SceneDocument& document, std::size_t index, const ComponentEditorRegistry& components,
+                           const RenderFeatureEditorRegistry& features)
+{
+    const auto type = document.history_item_type(index);
+    if (type != typeid(void))
+    {
+        for (const auto& editor : components.editors())
+        {
+            if (editor.type == type && editor.icon)
+                return editor.icon;
+        }
+
+        if (const auto* feature = features.find(type); feature && feature->icon)
+            return feature->icon;
+    }
+
+    return history_icon(document.history_icon(index));
+}
+
+void render_history(SceneDocument& document, bool input_blocked, float button_size,
+                    const ComponentEditorRegistry& components, const RenderFeatureEditorRegistry& features)
 {
     const auto position = document.history_position();
     const auto count = document.history_size();
@@ -201,30 +247,32 @@ void render_history(SceneDocument& document, bool input_blocked, float button_si
     };
 
     ImGui::BeginDisabled(!can_replay || position == 0);
-    if (widgets::icon_button("##Undo", draw_undo, tooltip(false).c_str(), button_size))
+    if (history_button("##Undo", draw_undo, tooltip(false).c_str(), button_size))
         document.request_history(false);
     ImGui::EndDisabled();
 
     ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
     ImGui::BeginDisabled(!can_replay || position == count);
-    if (widgets::icon_button("##Redo", draw_redo, tooltip(true).c_str(), button_size))
+    if (history_button("##Redo", draw_redo, tooltip(true).c_str(), button_size))
         document.request_history(true);
     ImGui::EndDisabled();
 
     ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
     ImGui::BeginDisabled(input_blocked);
-    if (widgets::icon_button("##History", icons::draw_history, "Scene history", button_size))
+    if (history_button("##History", icons::draw_history, "Edit history", button_size))
         ImGui::OpenPopup("##SceneHistory");
     ImGui::EndDisabled();
 
     ImGui::SetNextWindowSizeConstraints(ImVec2(260.0f, 0.0f),
                                         ImVec2(420.0f, ImGui::GetTextLineHeightWithSpacing() * 15.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 10.0f));
     if (ImGui::BeginPopup("##SceneHistory"))
     {
         if (input_blocked)
             ImGui::CloseCurrentPopup();
 
-        ImGui::TextUnformatted("Scene History");
+        const bool opening = ImGui::IsWindowAppearing();
+        ImGui::TextUnformatted("Edit History");
         ImGui::Separator();
         if (!document.history_error().empty())
             ImGui::TextWrapped("%s", document.history_error().c_str());
@@ -236,13 +284,16 @@ void render_history(SceneDocument& document, bool input_blocked, float button_si
         for (std::size_t i = 0; i < count; ++i)
         {
             ImGui::PushID(static_cast<int>(i));
-            history_row(document.history_label(i).c_str(), history_icon(document.history_icon(i)), position == i + 1,
-                        saved == i + 1, i >= position);
+            history_row(document.history_label(i).c_str(), entry_icon(document, i, components, features),
+                        position == i + 1, saved == i + 1, i >= position);
             ImGui::PopID();
         }
 
+        if (opening)
+            ImGui::SetScrollHereY(1.0f);
         ImGui::EndPopup();
     }
+    ImGui::PopStyleVar();
 }
 
 } // namespace
@@ -256,7 +307,8 @@ float StatusBar::height() const
 }
 
 void StatusBar::render(const PanelBounds& bounds, const StatusBarData& data, SceneDocument& document,
-                       bool input_blocked) const
+                       bool input_blocked, const ComponentEditorRegistry& components,
+                       const RenderFeatureEditorRegistry& features) const
 {
     if (bounds.width <= 0.0f || bounds.height <= 0.0f)
         return;
@@ -357,7 +409,7 @@ void StatusBar::render(const PanelBounds& bounds, const StatusBarData& data, Sce
         if (left + history_width <= right)
         {
             ImGui::SetCursorScreenPos(ImVec2(left, center_y - button_size * 0.5f));
-            render_history(document, input_blocked, button_size);
+            render_history(document, input_blocked, button_size, components, features);
             left += history_width + group_spacing;
         }
 

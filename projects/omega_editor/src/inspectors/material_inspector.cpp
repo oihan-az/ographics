@@ -1,3 +1,5 @@
+#include <omega_editor/scene/scene_document.hpp>
+#include <imgui_internal.h>
 #include <omega_graphics/assets/graphics_asset_system.hpp>
 #include <omega_editor/inspectors/material_inspector.hpp>
 
@@ -17,7 +19,10 @@ void MaterialInspector::set_context(MaterialEditorContext context)
     m_context.emplace(std::move(context));
 }
 
-MaterialInspector::MaterialInspector(omega::GraphicsAssetSystem& materials) : m_materials(materials) {}
+MaterialInspector::MaterialInspector(omega::GraphicsAssetSystem& materials, SceneDocument& document)
+    : m_materials(materials), m_document(document)
+{
+}
 
 void MaterialInspector::render(widgets::AssetBrowserKey selected)
 {
@@ -84,7 +89,13 @@ void MaterialInspector::render(widgets::AssetBrowserKey selected)
         texture_navigation = handle;
     };
 
-    editor->edit(selected, m_materials, ctx);
+    std::function<bool(bool)> replay;
+    if (editor->edit(selected, m_materials, ctx, replay))
+    {
+        m_document.record_applied_edit("Edit " + editor->name + " Material", std::move(replay),
+                                       SceneDocument::HistoryIcon::Material, SceneDocument::HistoryScope::Asset,
+                                       ImGui::GetActiveID());
+    }
 
     ImGui::Spacing();
 

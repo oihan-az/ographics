@@ -12,7 +12,7 @@ class ComponentSystem;
 namespace omega_editor
 {
 
-void edit_shadow_map_gen(omega::ShadowMapGen& shadows, omega::ComponentSystem& components);
+bool edit_shadow_map_gen(omega::ShadowMapGen& shadows, omega::ComponentSystem& components);
 
 } // namespace omega_editor
 

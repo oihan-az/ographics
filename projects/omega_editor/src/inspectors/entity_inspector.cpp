@@ -17,6 +17,7 @@
 #include <omega/engine/engine.hpp>
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include <algorithm>
 #include <unordered_set>
@@ -47,7 +48,7 @@ void edit_camera_with_history(omega::Entity entity, omega::ComponentSystem& comp
                 components.mark_dirty<Camera>(target);
                 return true;
             },
-            omega_editor::SceneDocument::HistoryIcon::Camera);
+            omega_editor::SceneDocument::HistoryIcon::Camera, false, ImGui::GetActiveID());
     }
 }
 
@@ -734,12 +735,13 @@ void EntityInspector::render(omega::Entity entity)
                             ComponentPropertyReplay replay;
                             const bool changed = m_context ? editor.draw(entity, components, *m_context, &replay)
                                                            : editor.draw(entity, components, &replay);
-                            if (changed && (!replay || !m_document.record_entity_edit(
-                                                           "Edit " + editor.name, entity,
-                                                           [&components, replay = std::move(replay)](
-                                                               omega::Entity target, bool forward)
-                                                           { return replay(components, target, forward); },
-                                                           SceneDocument::HistoryIcon::Component, true)))
+                            if (changed &&
+                                (!replay ||
+                                 !m_document.record_entity_edit(
+                                     "Edit " + editor.name, entity,
+                                     [&components, replay = std::move(replay)](omega::Entity target, bool forward)
+                                     { return replay(components, target, forward); },
+                                     SceneDocument::HistoryIcon::Component, true, ImGui::GetActiveID(), editor.type)))
                             {
                                 m_document.note_untracked_edit();
                             }

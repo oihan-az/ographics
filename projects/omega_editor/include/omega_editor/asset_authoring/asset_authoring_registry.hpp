@@ -63,6 +63,7 @@ class AssetAuthoringRegistry
     bool can_edit(omega::ErasedHandle source) const;
     bool can_duplicate(omega::ErasedHandle source) const;
 
+    void set_rename_history(std::function<void(std::function<bool(bool)>)> record);
     void rename(omega::ErasedHandle source, std::string name);
     omega::ErasedHandle create(std::type_index type);
     omega::ErasedHandle duplicate(omega::ErasedHandle source);
@@ -70,6 +71,7 @@ class AssetAuthoringRegistry
   private:
     omega::ProjectAssetSystem& m_project;
     const omega::AssetSerializationRegistry& m_serializers;
+    std::function<void(std::function<bool(bool)>)> m_record_rename;
     std::map<std::type_index, AssetAuthoringEntry> m_entries;
 };
 

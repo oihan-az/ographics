@@ -177,13 +177,13 @@ class Editor
     EntityInspector m_entity_inspector{m_engine, m_document, m_component_editors};
     MeshInspector m_mesh_inspector{m_engine.graphics().assets()};
     TextureInspector m_texture_inspector{m_engine.graphics().assets()};
-    MaterialInspector m_material_inspector{m_engine.graphics().assets()};
+    MaterialInspector m_material_inspector{m_engine.graphics().assets(), m_document};
     PrefabInspector m_prefab_inspector{m_engine.prefabs(), m_engine.component_serializers()};
     EditorCameraInspector m_camera_inspector{m_engine, m_editor_camera_controls, m_component_editors};
     InspectorPanel m_inspector_content{m_selection, m_inspectors};
     PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(),
                                            m_engine.graphics().gpu_memory_monitor(), m_engine.graphics().assets()};
-    RenderFeaturesPanel m_render_features_content{m_render_feature_editors};
+    RenderFeaturesPanel m_render_features_content{m_render_feature_editors, m_document};
     MeshAssetsPanel m_mesh_assets_content{m_engine.graphics().assets(), m_selection, m_asset_importer};
     TextureAssetsPanel m_texture_assets_content{m_engine.graphics().assets(), m_selection, m_asset_importer};
     MaterialAssetsPanel m_material_assets_content{m_engine.graphics().assets(), m_material_editors, m_selection};

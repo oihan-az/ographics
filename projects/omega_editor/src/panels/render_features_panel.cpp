@@ -8,6 +8,8 @@
 #include <orenderer/render_pipeline.hpp>
 
 #include <imgui.h>
+#include <imgui_internal.h>
+#include <omega_editor/scene/scene_document.hpp>
 
 #include <cstddef>
 #include <typeindex>
@@ -15,10 +17,14 @@
 namespace omega_editor
 {
 
-RenderFeaturesPanel::RenderFeaturesPanel(RenderFeatureEditorRegistry& registry) : m_registry(registry) {}
+RenderFeaturesPanel::RenderFeaturesPanel(RenderFeatureEditorRegistry& registry, SceneDocument& document)
+    : m_registry(registry), m_document(document)
+{
+}
 
 void RenderFeaturesPanel::set_pipeline(orenderer::RenderPipeline& pipeline)
 {
+    m_document.forget_pipeline_history();
     m_pipeline = &pipeline;
 }
 
@@ -129,7 +135,19 @@ void RenderFeaturesPanel::render()
             {
                 ImGui::Spacing();
 
-                editor->draw(*feature);
+                if (editor->edit_configuration)
+                {
+                    if (auto replay = editor->edit_configuration(*feature))
+                    {
+                        m_document.record_applied_edit(
+                            "Edit " + editor->name, std::move(replay), SceneDocument::HistoryIcon::RenderFeature,
+                            SceneDocument::HistoryScope::Pipeline, ImGui::GetActiveID(), editor->type);
+                    }
+                }
+                else
+                {
+                    editor->draw(*feature);
+                }
             }
         }
 

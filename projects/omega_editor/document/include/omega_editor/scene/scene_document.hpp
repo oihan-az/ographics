@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <functional>
 #include <string>
+#include <typeindex>
 #include <vector>
 #include <optional>
 #include <unordered_map>
@@ -57,8 +58,21 @@ class SceneDocument
         DeleteHierarchy,
         Prefab,
         AddComponent,
-        RemoveComponent
+        RemoveComponent,
+        Material,
+        RenderFeature
     };
+
+    enum class HistoryScope
+    {
+        Scene,
+        Asset,
+        Pipeline
+    };
+    void end_history_frame(uint32_t active_control);
+    void forget_pipeline_history();
+    bool record_applied_edit(std::string label, std::function<bool(bool)> replay, HistoryIcon icon, HistoryScope scope,
+                             uint32_t gesture, std::type_index item_type = typeid(void));
 
     void request_history(bool forward);
     void replay_requested_history();
@@ -70,12 +84,14 @@ class SceneDocument
     std::size_t history_size() const;
     const std::string& history_label(std::size_t index) const;
     HistoryIcon history_icon(std::size_t index) const;
+    std::type_index history_item_type(std::size_t index) const;
     const std::string& history_error() const;
     std::optional<std::size_t> saved_history_position() const;
     void note_untracked_edit();
 
     bool record_entity_edit(std::string label, omega::Entity entity, std::function<bool(omega::Entity, bool)> replay,
-                            HistoryIcon icon = HistoryIcon::Component, bool already_applied = false);
+                            HistoryIcon icon = HistoryIcon::Component, bool already_applied = false,
+                            uint32_t gesture = 0, std::type_index item_type = typeid(void));
 
     bool record_scene_action(std::string label, const std::function<bool()>& action,
                              HistoryIcon icon = HistoryIcon::Component);
@@ -104,6 +120,10 @@ class SceneDocument
         Replay replay;
         HistoryIcon icon = HistoryIcon::Component;
         uint64_t revision = 0;
+        HistoryScope scope = HistoryScope::Scene;
+        uint32_t gesture = 0;
+        std::type_index item_type = typeid(void);
+        Replay initial_replay;
     };
 
     struct PendingSceneAction
@@ -139,6 +159,7 @@ class SceneDocument
 
     std::vector<Edit> m_edits;
     std::size_t m_edit_cursor = 0;
+    uint32_t m_merge_gesture = 0;
 
     omega::EntitySystem& m_entities;
     omega::ComponentSystem& m_components;

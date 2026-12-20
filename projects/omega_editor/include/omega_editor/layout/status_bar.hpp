@@ -12,6 +12,8 @@ namespace omega_editor
 {
 
 class SceneDocument;
+class ComponentEditorRegistry;
+class RenderFeatureEditorRegistry;
 
 struct StatusBarData
 {
@@ -29,8 +31,8 @@ class StatusBar
   public:
     float height() const;
 
-    void render(const PanelBounds& bounds, const StatusBarData& data, SceneDocument& document,
-                bool input_blocked) const;
+    void render(const PanelBounds& bounds, const StatusBarData& data, SceneDocument& document, bool input_blocked,
+                const ComponentEditorRegistry& components, const RenderFeatureEditorRegistry& features) const;
 };
 
 } // namespace omega_editor

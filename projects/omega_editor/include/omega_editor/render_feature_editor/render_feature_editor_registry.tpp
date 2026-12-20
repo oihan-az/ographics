@@ -36,6 +36,31 @@ void RenderFeatureEditorRegistry::register_feature(std::string name, std::functi
         m_editors.push_back(std::move(editor));
 }
 
+template <typename T, typename Draw, typename Read, typename Apply>
+void RenderFeatureEditorRegistry::register_configurable_feature(std::string name, Draw draw, Read read, Apply apply,
+                                                                icons::DrawIcon icon)
+{
+    register_feature<T>(std::move(name), draw, icon);
+    auto editor = std::find_if(m_editors.begin(), m_editors.end(),
+                               [](const RenderFeatureEditor& current) { return current.type == typeid(T); });
+    editor->edit_configuration = [draw = std::move(draw), read = std::move(read), apply = std::move(apply)](
+                                     orenderer::IRenderFeature& feature) -> std::function<bool(bool)>
+    {
+        auto* typed = dynamic_cast<T*>(&feature);
+        if (!typed)
+            return {};
+
+        auto before = read(*typed);
+        if (!draw(*typed))
+            return {};
+
+        return [typed, apply, before = std::move(before), after = read(*typed)](bool forward)
+        {
+            return apply(*typed, forward ? after : before);
+        };
+    };
+}
+
 } // namespace omega_editor
 
 #endif // OMEGA_EDITOR_RENDER_FEATURE_EDITOR_REGISTRY_TPP

@@ -65,6 +65,8 @@ static_assert(sizeof(GpuVolumetricHistoryData) == 112);
 
 struct FroxelGridSettings
 {
+    bool operator==(const FroxelGridSettings&) const = default;
+
     uint32_t tile_size = 8;
     uint32_t depth_slices = 128;
 
@@ -74,6 +76,8 @@ struct FroxelGridSettings
 
 struct VolumetricMediumSettings
 {
+    bool operator==(const VolumetricMediumSettings&) const = default;
+
     float extinction = 0.02f;
 
     Vector3 scattering_albedo{0.9f, 0.9f, 0.9f};
@@ -86,11 +90,15 @@ struct VolumetricMediumSettings
 
 struct VolumetricSamplingSettings
 {
+    bool operator==(const VolumetricSamplingSettings&) const = default;
+
     float jitter_strength = 1.0f;
 };
 
 struct VolumetricTemporalSettings
 {
+    bool operator==(const VolumetricTemporalSettings&) const = default;
+
     bool enabled = true;
 
     // Weight of the new sample, not the history
@@ -107,6 +115,8 @@ struct VolumetricTemporalSettings
 
 struct VolumetricLightingSettings
 {
+    bool operator==(const VolumetricLightingSettings&) const = default;
+
     float punctual_attenuation_scale = 1.0f;
     float spot_cone_filter_scale = 2.0f;
 
@@ -119,6 +129,8 @@ struct VolumetricLightingSettings
 
 struct VolumetricSpatialFilterSettings
 {
+    bool operator==(const VolumetricSpatialFilterSettings&) const = default;
+
     float strength = 0.5f;
     Vector3 axis_scale{1.0f, 1.0f, 1.0f};
 };

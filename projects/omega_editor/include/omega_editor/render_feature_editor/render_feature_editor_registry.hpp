@@ -15,6 +15,9 @@ class RenderFeatureEditorRegistry
     template <typename T>
     void register_feature(std::string name, std::function<void(T&)> draw, icons::DrawIcon icon = nullptr);
 
+    template <typename T, typename Draw, typename Read, typename Apply>
+    void register_configurable_feature(std::string name, Draw draw, Read read, Apply apply, icons::DrawIcon icon);
+
     const RenderFeatureEditor* find(std::type_index type) const;
 
     std::vector<RenderFeatureEditor>& editors();

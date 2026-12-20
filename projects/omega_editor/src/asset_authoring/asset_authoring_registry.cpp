@@ -92,12 +92,41 @@ bool AssetAuthoringRegistry::can_duplicate(omega::ErasedHandle source) const
     return entry != m_entries.end() && entry->second.duplicate && can_edit(source);
 }
 
+void AssetAuthoringRegistry::set_rename_history(std::function<void(std::function<bool(bool)>)> record)
+{
+    m_record_rename = std::move(record);
+}
+
 void AssetAuthoringRegistry::rename(omega::ErasedHandle source, std::string name)
 {
     if (!can_edit(source))
         throw std::invalid_argument("Only project assets can be renamed");
 
+    const auto id = *m_project.registry().find_id(source);
+    const auto previous = m_serializers.require(source.type).inspect(source)->name;
+    if (previous == name)
+        return;
+
     m_project.rename(source, std::move(name));
+
+    const auto actual_name = m_serializers.require(source.type).inspect(source)->name;
+    if (!m_record_rename || previous == actual_name)
+        return;
+
+    m_record_rename(
+        [&project = m_project, &serializers = m_serializers, id, previous, actual_name](bool forward)
+        {
+            const auto handle = project.registry().find_handle(id);
+            if (!handle)
+                return false;
+
+            const auto state = serializers.require(handle->type).inspect(*handle);
+            if (!state || state->name != (forward ? previous : actual_name))
+                return false;
+
+            project.rename(*handle, forward ? actual_name : previous);
+            return true;
+        });
 }
 
 omega::ErasedHandle AssetAuthoringRegistry::create(std::type_index type)

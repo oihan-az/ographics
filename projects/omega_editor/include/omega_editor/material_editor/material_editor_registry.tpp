@@ -72,7 +72,7 @@ void MaterialEditorRegistry::register_material(
 
     // Recover the typed material and invoke its editor
     editor.edit = [edit = std::move(edit)](const widgets::AssetBrowserKey& key, omega::GraphicsAssetSystem& materials,
-                                           MaterialEditorContext& ctx)
+                                           MaterialEditorContext& ctx, std::function<bool(bool)>& replay)
     {
         if (key.type != typeid(Handle) || !edit)
             return false;
@@ -83,11 +83,20 @@ void MaterialEditorRegistry::register_material(
         if (!material)
             return false;
 
-        T edited = *material;
-        if (!edit(edited, ctx))
+        T before = *material;
+        T after = before;
+        if (!edit(after, ctx))
             return false;
 
-        return materials.replace(handle, std::move(edited));
+        auto action = [&materials, handle, before = std::move(before), after = std::move(after)](bool forward)
+        {
+            return materials.replace(handle, forward ? after : before);
+        };
+        if (!action(true))
+            return false;
+
+        replay = std::move(action);
+        return true;
     };
 
     m_editors.push_back(std::move(editor));

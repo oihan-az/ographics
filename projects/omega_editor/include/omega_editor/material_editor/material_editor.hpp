@@ -46,7 +46,9 @@ struct MaterialEditor
 
     std::function<void(const omega::GraphicsAssetSystem&, const MaterialAssetVisitor&)> enumerate;
     std::function<bool(const widgets::AssetBrowserKey&, const omega::GraphicsAssetSystem&)> has;
-    std::function<bool(const widgets::AssetBrowserKey&, omega::GraphicsAssetSystem&, MaterialEditorContext&)> edit;
+    std::function<bool(const widgets::AssetBrowserKey&, omega::GraphicsAssetSystem&, MaterialEditorContext&,
+                       std::function<bool(bool)>&)>
+        edit;
     std::function<std::optional<MaterialPreview>(const widgets::AssetBrowserKey&, const omega::GraphicsAssetSystem&)>
         preview;
 };

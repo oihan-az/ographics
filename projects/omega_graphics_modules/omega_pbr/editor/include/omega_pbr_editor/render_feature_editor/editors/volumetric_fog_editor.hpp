@@ -11,7 +11,7 @@ class VolumetricFogFeature;
 namespace omega_editor
 {
 
-void edit_volumetric_fog(omega::VolumetricFogFeature& fog);
+bool edit_volumetric_fog(omega::VolumetricFogFeature& fog);
 
 } // namespace omega_editor
 

@@ -254,10 +254,10 @@ bool edit_depth_slices(uint32_t& depth_slices, uint32_t& preview_slices)
     return true;
 }
 
-void edit_froxel_grid(omega::VolumetricFogFeature& fog)
+bool edit_froxel_grid(omega::VolumetricFogFeature& fog)
 {
     if (!ImGui::TreeNodeEx("Froxel Grid", section_flags))
-        return;
+        return false;
 
     auto settings = fog.settings().grid;
     bool changed = false;
@@ -297,6 +297,7 @@ void edit_froxel_grid(omega::VolumetricFogFeature& fog)
     }
     render_depth_distribution(fog, preview);
     ImGui::TreePop();
+    return changed;
 }
 
 // Medium
@@ -458,10 +459,10 @@ void render_phase_function(float anisotropy)
     }
 }
 
-void edit_volumetric_medium(omega::VolumetricFogFeature& fog)
+bool edit_volumetric_medium(omega::VolumetricFogFeature& fog)
 {
     if (!ImGui::TreeNodeEx("Medium", section_flags))
-        return;
+        return false;
 
     auto settings = fog.settings().medium;
     bool changed = false;
@@ -518,6 +519,7 @@ void edit_volumetric_medium(omega::VolumetricFogFeature& fog)
     if (changed)
         fog.set_medium(settings);
     ImGui::TreePop();
+    return changed;
 }
 
 // Lighting
@@ -594,10 +596,10 @@ bool edit_quadrature_order(const char* id, uint32_t& order)
     return true;
 }
 
-void edit_volumetric_lighting(omega::VolumetricFogFeature& fog)
+bool edit_volumetric_lighting(omega::VolumetricFogFeature& fog)
 {
     if (!ImGui::TreeNodeEx("Lighting", section_flags))
-        return;
+        return false;
 
     auto settings = fog.settings().lighting;
     bool changed = false;
@@ -684,6 +686,7 @@ void edit_volumetric_lighting(omega::VolumetricFogFeature& fog)
     if (changed)
         fog.set_lighting(settings);
     ImGui::TreePop();
+    return changed;
 }
 
 // Sampling and temporal accumulation
@@ -1036,10 +1039,10 @@ void render_jitter_distribution(float strength, const omega::VolumetricTemporalS
     render_jitter_sample_weights(temporal);
 }
 
-void edit_volumetric_sampling(omega::VolumetricFogFeature& fog)
+bool edit_volumetric_sampling(omega::VolumetricFogFeature& fog)
 {
     if (!ImGui::TreeNodeEx("Sampling", section_flags))
-        return;
+        return false;
 
     auto settings = fog.settings().sampling;
     bool changed = false;
@@ -1073,6 +1076,7 @@ void edit_volumetric_sampling(omega::VolumetricFogFeature& fog)
     if (changed)
         fog.set_sampling(settings);
     ImGui::TreePop();
+    return changed;
 }
 
 // Temporal accumulation
@@ -1188,10 +1192,10 @@ bool edit_variance_clipping(omega::VolumetricTemporalSettings& settings)
     return changed;
 }
 
-void edit_volumetric_temporal(omega::VolumetricFogFeature& fog)
+bool edit_volumetric_temporal(omega::VolumetricFogFeature& fog)
 {
     if (!ImGui::TreeNodeEx("Temporal Accumulation", section_flags))
-        return;
+        return false;
 
     auto settings = fog.settings().temporal;
     bool changed = false;
@@ -1246,6 +1250,7 @@ void edit_volumetric_temporal(omega::VolumetricFogFeature& fog)
         ImGui::EndTable();
     }
     ImGui::TreePop();
+    return changed;
 }
 
 // Spatial filtering
@@ -1474,10 +1479,10 @@ void render_spatial_filter_statistics(const SpatialFilterKernel& kernel)
     }
 }
 
-void edit_volumetric_spatial_filter(omega::VolumetricFogFeature& fog)
+bool edit_volumetric_spatial_filter(omega::VolumetricFogFeature& fog)
 {
     if (!ImGui::TreeNodeEx("Spatial Filtering", section_flags))
-        return;
+        return false;
 
     auto settings = fog.settings().spatial_filter;
     bool changed = false;
@@ -1533,6 +1538,7 @@ void edit_volumetric_spatial_filter(omega::VolumetricFogFeature& fog)
     ImGui::Spacing();
     render_spatial_filter_statistics(kernel);
     ImGui::TreePop();
+    return changed;
 }
 
 // Statistics
@@ -1692,8 +1698,9 @@ void render_volumetric_overview(const omega::VolumetricFogFeature& fog)
 namespace omega_editor
 {
 
-void edit_volumetric_fog(omega::VolumetricFogFeature& fog)
+bool edit_volumetric_fog(omega::VolumetricFogFeature& fog)
 {
+    bool changed = false;
     ImGui::PushID(&fog);
 
     render_volumetric_overview(fog);
@@ -1702,33 +1709,34 @@ void edit_volumetric_fog(omega::VolumetricFogFeature& fog)
     ImGui::Separator();
     ImGui::Spacing();
 
-    edit_froxel_grid(fog);
+    changed |= edit_froxel_grid(fog);
 
     ImGui::Spacing();
 
-    edit_volumetric_medium(fog);
+    changed |= edit_volumetric_medium(fog);
 
     ImGui::Spacing();
 
-    edit_volumetric_lighting(fog);
+    changed |= edit_volumetric_lighting(fog);
 
     ImGui::Spacing();
 
-    edit_volumetric_sampling(fog);
+    changed |= edit_volumetric_sampling(fog);
 
     ImGui::Spacing();
 
-    edit_volumetric_temporal(fog);
+    changed |= edit_volumetric_temporal(fog);
 
     ImGui::Spacing();
 
-    edit_volumetric_spatial_filter(fog);
+    changed |= edit_volumetric_spatial_filter(fog);
 
     ImGui::Spacing();
 
     render_volumetric_statistics(fog);
 
     ImGui::PopID();
+    return changed;
 }
 
 } // namespace omega_editor

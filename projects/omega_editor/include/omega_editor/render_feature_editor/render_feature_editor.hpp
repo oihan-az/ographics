@@ -25,6 +25,7 @@ struct RenderFeatureEditor
     icons::DrawIcon icon = nullptr;
 
     std::function<void(orenderer::IRenderFeature&)> draw;
+    std::function<std::function<bool(bool)>(orenderer::IRenderFeature&)> edit_configuration;
 };
 
 } // namespace omega_editor

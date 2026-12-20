@@ -271,6 +271,53 @@ void test_structural_history()
     require(document.is_dirty(), "Untracked inspector edits must mark the scene dirty");
 }
 
+void test_property_gestures_and_scopes()
+{
+    World world;
+    ComponentSerializationRegistry serializers;
+    SceneDocument document(world.entities, world.components, world.hierarchy, serializers);
+    document.mark_saved("scene");
+    using Icon = SceneDocument::HistoryIcon;
+    using Scope = SceneDocument::HistoryScope;
+
+    int value = 0;
+    const auto change = [&](int next, Scope scope, uint32_t gesture)
+    {
+        const auto before = value;
+        value = next;
+        require(document.record_applied_edit(
+                    "Property",
+                    [&, before, next](bool forward)
+                    {
+                        value = forward ? next : before;
+                        return true;
+                    },
+                    Icon::Component, scope, gesture),
+                "Could not record property edit");
+    };
+
+    change(1, Scope::Scene, 42);
+    document.end_history_frame(42);
+    change(2, Scope::Scene, 42);
+    document.end_history_frame(0);
+    require(document.history_size() == 1, "One active control must produce one history entry");
+    require(document.undo() && value == 0, "Undo must restore the start of the drag");
+    require(document.redo() && value == 2, "Redo must restore the end of the drag");
+
+    document.mark_saved("scene");
+    change(3, Scope::Scene, 42);
+    document.end_history_frame(0);
+    require(document.history_size() == 2, "A new gesture on the same control needs a new entry");
+    require(document.undo() && !document.is_dirty(), "Undo should return to the saved scene revision");
+    change(4, Scope::Asset, 0);
+    require(!document.is_dirty(), "Asset edits must leave the scene revision alone");
+    change(5, Scope::Pipeline, 0);
+    require(!document.is_dirty(), "Pipeline edits must leave the scene revision alone");
+    document.forget_pipeline_history();
+    require(document.history_size() == 2 && document.undo() && value == 2,
+            "Dropping stale feature entries should leave asset history usable");
+}
+
 } // namespace
 
 int main()
@@ -279,6 +326,7 @@ int main()
     {
         test_scene_document();
         test_structural_history();
+        test_property_gestures_and_scopes();
         std::cout << "Editor scene document tests passed\n";
         return 0;
     }

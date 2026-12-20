@@ -27,6 +27,7 @@
 #include <omega_editor/ui/visualization_colors.hpp>
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include <algorithm>
 #include <utility>
@@ -62,6 +63,12 @@ void Editor::initialize()
     register_component_editors(m_component_editors);
 
     register_asset_authoring(m_asset_authoring, m_engine.prefabs());
+    m_asset_authoring.set_rename_history(
+        [this](std::function<bool(bool)> replay)
+        {
+            m_document.record_applied_edit("Rename Asset", std::move(replay), SceneDocument::HistoryIcon::Rename,
+                                           SceneDocument::HistoryScope::Asset, 0);
+        });
     for (const auto& module : m_modules)
     {
         if (module.register_tools)
@@ -408,6 +415,7 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
     }
 
     m_document.end_transform_frame();
+    m_document.end_history_frame(ImGui::GetActiveID());
 
     // Collect world-space selection highlights
     update_selection_highlights();
@@ -850,7 +858,7 @@ void Editor::render_status_bar(const PanelBounds& bounds, bool input_blocked)
     // Frame rate
     data.fps = ImGui::GetIO().Framerate;
 
-    m_status_bar.render(bounds, data, m_document, input_blocked);
+    m_status_bar.render(bounds, data, m_document, input_blocked, m_component_editors, m_render_feature_editors);
 }
 
 void Editor::update_editor_camera()

@@ -247,14 +247,58 @@ bool SceneDocument::apply(Edit edit, bool already_applied)
 
     m_edits.resize(m_edit_cursor);
     edit.revision = m_next_revision++;
+    if (edit.gesture != 0 && edit.gesture == m_merge_gesture && !m_edits.empty())
+    {
+        auto& previous = m_edits.back();
+        if (previous.gesture == edit.gesture && previous.label == edit.label && previous.scope == edit.scope &&
+            previous.item_type == edit.item_type)
+        {
+            if (!previous.initial_replay)
+                previous.initial_replay = std::move(previous.replay);
+            previous.replay = std::move(edit.replay);
+            previous.revision = edit.revision;
+            m_history_error.clear();
+            return true;
+        }
+    }
+
+    m_merge_gesture = edit.gesture;
     m_edits.push_back(std::move(edit));
     m_history_error.clear();
     ++m_edit_cursor;
     return true;
 }
 
+void SceneDocument::end_history_frame(uint32_t active_control)
+{
+    if (active_control != m_merge_gesture)
+        m_merge_gesture = 0;
+}
+
+void SceneDocument::forget_pipeline_history()
+{
+    const auto first_pending = m_edits.begin() + m_edit_cursor;
+    const auto applied_pipeline_entries = std::count_if(m_edits.begin(), first_pending, [](const Edit& edit)
+                                                        { return edit.scope == HistoryScope::Pipeline; });
+    m_edit_cursor -= static_cast<std::size_t>(applied_pipeline_entries);
+    std::erase_if(m_edits, [](const Edit& edit) { return edit.scope == HistoryScope::Pipeline; });
+    m_merge_gesture = 0;
+}
+
+bool SceneDocument::record_applied_edit(std::string label, std::function<bool(bool)> replay, HistoryIcon icon,
+                                        HistoryScope scope, uint32_t gesture, std::type_index item_type)
+{
+    finish_transform();
+    Edit edit{std::move(label), std::move(replay), icon};
+    edit.scope = scope;
+    edit.gesture = gesture;
+    edit.item_type = item_type;
+    return apply(std::move(edit), true);
+}
+
 void SceneDocument::request_history(bool forward)
 {
+    m_merge_gesture = 0;
     m_requested_history = forward;
 }
 
@@ -306,7 +350,9 @@ bool SceneDocument::replay_at(std::size_t index, bool forward)
     m_history_error.clear();
     try
     {
-        if (m_edits[index].replay(forward))
+        auto& edit = m_edits[index];
+        const auto& replay = !forward && edit.initial_replay ? edit.initial_replay : edit.replay;
+        if (replay(forward))
             return true;
         m_history_error = "The scene no longer matches this action";
     }
@@ -324,20 +370,27 @@ const std::string& SceneDocument::history_error() const
 
 bool SceneDocument::record_entity_edit(std::string label, omega::Entity entity,
                                        std::function<bool(omega::Entity, bool)> replay, HistoryIcon icon,
-                                       bool already_applied)
+                                       bool already_applied, uint32_t gesture, std::type_index item_type)
 {
     if (!m_entities.is_alive(entity) || m_excluded.contains(entity))
         return false;
 
     finish_transform();
-    return apply({std::move(label),
-                  [this, id = m_scene.track(entity), replay = std::move(replay)](bool forward)
-                  {
-                      const auto target = find_entity(id);
-                      return target.is_valid() && replay(target, forward);
-                  },
-                  icon},
-                 already_applied);
+    Edit edit{std::move(label),
+              [this, id = m_scene.track(entity), replay = std::move(replay)](bool forward)
+              {
+                  const auto target = find_entity(id);
+                  return target.is_valid() && replay(target, forward);
+              },
+              icon};
+    edit.gesture = gesture;
+    edit.item_type = item_type;
+    return apply(std::move(edit), already_applied);
+}
+
+std::type_index SceneDocument::history_item_type(std::size_t index) const
+{
+    return m_edits.at(index).item_type;
 }
 
 std::size_t SceneDocument::history_position() const
@@ -455,7 +508,12 @@ void SceneDocument::restore_history_scene(const omega::SceneDesc& desc,
 
 uint64_t SceneDocument::current_revision() const
 {
-    return m_edit_cursor > 0 ? m_edits[m_edit_cursor - 1].revision : 0;
+    for (auto index = m_edit_cursor; index > 0; --index)
+    {
+        if (m_edits[index - 1].scope == HistoryScope::Scene)
+            return m_edits[index - 1].revision;
+    }
+    return 0;
 }
 
 void SceneDocument::note_untracked_edit()
@@ -516,10 +574,16 @@ void SceneDocument::replace(const omega::SceneDesc& desc, const omega::Component
     m_pending_scene_action.reset();
     m_history_restore_pending = false;
     m_requested_history.reset();
+    m_merge_gesture = 0;
     m_history_remap.clear();
-    m_edits.clear();
+    const auto scene_edit = [](const Edit& edit)
+    {
+        return edit.scope == HistoryScope::Scene;
+    };
+    const auto applied_scene_entries = std::count_if(m_edits.begin(), m_edits.begin() + m_edit_cursor, scene_edit);
+    m_edit_cursor -= static_cast<std::size_t>(applied_scene_entries);
+    std::erase_if(m_edits, scene_edit);
     m_history_error.clear();
-    m_edit_cursor = 0;
     m_path.reset();
     m_saved_revision.reset();
     m_untracked_revision = 0;
@@ -531,6 +595,7 @@ void SceneDocument::mark_saved(std::filesystem::path path)
     finish_transform();
     m_path = std::move(path);
     m_saved_revision = current_revision();
+    m_merge_gesture = 0;
     m_saved_untracked_revision = m_untracked_revision;
 }
 

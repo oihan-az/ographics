@@ -14,10 +14,12 @@ class GraphicsAssetSystem;
 namespace omega_editor
 {
 
+class SceneDocument;
+
 class MaterialInspector
 {
   public:
-    MaterialInspector(omega::GraphicsAssetSystem& materials);
+    MaterialInspector(omega::GraphicsAssetSystem& materials, SceneDocument& document);
 
     void render(widgets::AssetBrowserKey selected);
 
@@ -25,6 +27,7 @@ class MaterialInspector
 
   private:
     omega::GraphicsAssetSystem& m_materials;
+    SceneDocument& m_document;
     std::optional<MaterialEditorContext> m_context;
 };
 

@@ -14,11 +14,12 @@ namespace omega_editor
 {
 
 class RenderFeatureEditorRegistry;
+class SceneDocument;
 
 class RenderFeaturesPanel : public PanelContent
 {
   public:
-    RenderFeaturesPanel(RenderFeatureEditorRegistry& registry);
+    RenderFeaturesPanel(RenderFeatureEditorRegistry& registry, SceneDocument& document);
 
     void set_pipeline(orenderer::RenderPipeline& pipeline);
 
@@ -27,6 +28,7 @@ class RenderFeaturesPanel : public PanelContent
 
   private:
     RenderFeatureEditorRegistry& m_registry;
+    SceneDocument& m_document;
     orenderer::RenderPipeline* m_pipeline = nullptr;
 };
 
