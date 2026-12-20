@@ -387,6 +387,25 @@ void test_generic_asset_persistence()
         require_rejected([&] { remove_leaf(false); });
         require(project.registry().find_handle(leaf_id) == leaf, "Failed deletion removed a shared asset");
 
+        const auto check_dependency_label = [&](const std::string& expected)
+        {
+            try
+            {
+                project.require_removable(std::span{&leaf_id, 1}, {});
+            }
+            catch (const std::runtime_error& error)
+            {
+                require(error.what() == "Asset is referenced by " + expected, "Unexpected dependency label");
+                return;
+            }
+            throw std::runtime_error("Expected the dependent asset to block removal");
+        };
+        project.rename(parent, "Unsaved name");
+        check_dependency_label("Unsaved name");
+        values.at(parent.index).name = "";
+        check_dependency_label("test.custom #" + std::to_string(parent.index));
+        project.rename(parent, "Parent");
+
         auto blocked =
             project.membership_edit({parent_id}, [](auto) { throw std::runtime_error("Asset is used by the scene"); });
         require_rejected([&] { blocked(false); });

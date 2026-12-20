@@ -335,7 +335,8 @@ ProjectAssetSystem::checked_detach_dependencies(std::span<const PersistentAssetI
         const auto& serializer = m_serializers.require(desc.type);
         auto& referenced = dependencies[id];
         const auto handle = m_registry.find_handle(id);
-        if (handle && serializer.inspect(*handle))
+        const auto state = handle ? serializer.inspect(*handle) : std::nullopt;
+        if (state)
         {
             // Capture live references, including unsaved edits, without replacing processed blobs
             AssetSerializationContext context{.write_asset = m_registry.reference_writer(),
@@ -351,7 +352,12 @@ ProjectAssetSystem::checked_detach_dependencies(std::span<const PersistentAssetI
 
         if (!affected.contains(id) && std::any_of(referenced.begin(), referenced.end(), [&](const auto& dependency)
                                                   { return affected.contains(dependency); }))
-            throw std::runtime_error("Asset is referenced by " + desc.name);
+        {
+            auto name = state ? state->name : desc.name;
+            if (name.find_first_not_of(" \t\r\n") == std::string::npos)
+                name = desc.type + (handle ? " #" + std::to_string(handle->index) : " (" + id + ")");
+            throw std::runtime_error("Asset is referenced by " + name);
+        }
     }
     return dependencies;
 }
