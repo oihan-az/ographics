@@ -14,10 +14,10 @@ class ComponentEditorRegistry
   public:
     template <typename T>
     void register_component(std::string name, std::function<bool(T&)> draw, icons::DrawIcon icon = nullptr,
-                            int icon_priority = 0);
+                            int icon_priority = 0, bool copy_for_undo = false);
     template <typename T>
     void register_component(std::string name, std::function<bool(T&, ComponentEditorContext&)> draw,
-                            icons::DrawIcon icon = nullptr, int icon_priority = 0);
+                            icons::DrawIcon icon = nullptr, int icon_priority = 0, bool copy_for_undo = false);
 
     std::vector<ComponentEditor>& editors();
     const std::vector<ComponentEditor>& editors() const;
@@ -27,7 +27,7 @@ class ComponentEditorRegistry
 
     template <typename T>
     void register_component_impl(std::string name, std::function<bool(T&, ComponentEditorContext*)> draw,
-                                 icons::DrawIcon icon, int icon_priority);
+                                 icons::DrawIcon icon, int icon_priority, bool copy_for_undo);
 };
 
 } // namespace omega_editor

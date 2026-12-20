@@ -34,18 +34,20 @@ void edit_camera_with_history(omega::Entity entity, omega::ComponentSystem& comp
         if (!draw(after))
             return;
 
-        document.record_entity_edit(label, entity,
-                                    [&components, before = *camera, after](omega::Entity target, bool forward)
-                                    {
-                                        auto* value = components.get<Camera>(target);
-                                        if (!value || !components.has_requested<Camera>(target))
-                                            return false;
+        document.record_entity_edit(
+            label, entity,
+            [&components, before = *camera, after](omega::Entity target, bool forward)
+            {
+                auto* value = components.get<Camera>(target);
+                if (!value || !components.has_requested<Camera>(target))
+                    return false;
 
-                                        // Projection changes are authoring data; preserve any derived camera state
-                                        value->proj = forward ? after.proj : before.proj;
-                                        components.mark_dirty<Camera>(target);
-                                        return true;
-                                    });
+                // Projection changes are authoring data; preserve any derived camera state
+                value->proj = forward ? after.proj : before.proj;
+                components.mark_dirty<Camera>(target);
+                return true;
+            },
+            omega_editor::SceneDocument::HistoryIcon::Camera);
     }
 }
 
@@ -729,10 +731,18 @@ void EntityInspector::render(omega::Entity entity)
                         }
                         else
                         {
-                            const bool changed = m_context ? editor.draw(entity, components, *m_context)
-                                                           : editor.draw(entity, components);
-                            if (changed)
+                            ComponentPropertyReplay replay;
+                            const bool changed = m_context ? editor.draw(entity, components, *m_context, &replay)
+                                                           : editor.draw(entity, components, &replay);
+                            if (changed && (!replay || !m_document.record_entity_edit(
+                                                           "Edit " + editor.name, entity,
+                                                           [&components, replay = std::move(replay)](
+                                                               omega::Entity target, bool forward)
+                                                           { return replay(components, target, forward); },
+                                                           SceneDocument::HistoryIcon::Component, true)))
+                            {
                                 m_document.note_untracked_edit();
+                            }
                         }
 
                         // Draw relationships
@@ -852,15 +862,15 @@ void EntityInspector::render(omega::Entity entity)
 
                 if (affected.empty())
                 {
-                    apply_scene_action(std::string(adding ? "Add " : "Remove ") + editor->name,
-                                       [&]
-                                       {
-                                           if (adding)
-                                               editor->create(entity, components);
-                                           else
-                                               editor->remove(entity, components);
-                                           return true;
-                                       });
+                    apply_component_action(adding, editor->name,
+                                           [&]
+                                           {
+                                               if (adding)
+                                                   editor->create(entity, components);
+                                               else
+                                                   editor->remove(entity, components);
+                                               return true;
+                                           });
 
                     clear_pending_action();
                 }
@@ -882,15 +892,15 @@ void EntityInspector::render(omega::Entity entity)
                 draw_component_confirmation(*editor, entity, components, m_registry, adding);
             if (result == ConfirmationResult::Confirmed)
             {
-                apply_scene_action(std::string(adding ? "Add " : "Remove ") + editor->name,
-                                   [&]
-                                   {
-                                       if (adding)
-                                           editor->create(entity, components);
-                                       else
-                                           editor->remove(entity, components);
-                                       return true;
-                                   });
+                apply_component_action(adding, editor->name,
+                                       [&]
+                                       {
+                                           if (adding)
+                                               editor->create(entity, components);
+                                           else
+                                               editor->remove(entity, components);
+                                           return true;
+                                       });
 
                 clear_pending_action();
             }
@@ -905,11 +915,14 @@ void EntityInspector::render(omega::Entity entity)
     }
 }
 
-void EntityInspector::apply_scene_action(std::string label, const std::function<bool()>& action)
+void EntityInspector::apply_component_action(bool adding, const std::string& component,
+                                             const std::function<bool()>& action)
 {
     try
     {
-        m_document.record_scene_action(std::move(label), action);
+        m_document.record_scene_action(std::string(adding ? "Add " : "Remove ") + component, action,
+                                       adding ? SceneDocument::HistoryIcon::AddComponent
+                                              : SceneDocument::HistoryIcon::RemoveComponent);
     }
     catch (const std::exception& error)
     {

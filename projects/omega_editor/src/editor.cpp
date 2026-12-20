@@ -200,7 +200,8 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
 
     validate_selection();
 
-    m_camera_changed = validate_camera_selection();
+    m_camera_changed = validate_camera_selection() || m_history_camera_changed;
+    m_history_camera_changed = false;
 
     // Apply pending display mode transitions
     if (m_pending_display_mode)
@@ -291,9 +292,9 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
     }
 
     if (redo_pressed)
-        m_document.redo();
+        m_document.request_history(true);
     else if (undo_pressed)
-        m_document.undo();
+        m_document.request_history(false);
 
     // Status bar
     PanelBounds status_bounds{};
@@ -498,6 +499,26 @@ std::optional<ProjectMenuRequest> Editor::take_project_request()
 std::optional<SceneMenuAction> Editor::take_scene_request()
 {
     return std::exchange(m_scene_request, std::nullopt);
+}
+
+void Editor::remap_scene_history_selection()
+{
+    if (const auto* selected = std::get_if<omega::Entity>(&m_selection.get()))
+    {
+        if (const auto remapped = m_document.remapped_entity(*selected))
+        {
+            m_selection.set(*remapped);
+            m_last_selection = m_selection.get();
+        }
+    }
+
+    auto camera = m_camera_viewport.camera();
+    if (const auto remapped = m_document.remapped_entity(camera.entity))
+    {
+        camera.entity = *remapped;
+        m_camera_viewport.set_camera(camera);
+        m_history_camera_changed = true;
+    }
 }
 
 void Editor::reset_scene_selection()

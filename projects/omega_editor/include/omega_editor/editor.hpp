@@ -95,6 +95,7 @@ class Editor
 
     omega::Entity editor_camera() const;
     void reset_scene_selection();
+    void remap_scene_history_selection();
     const CameraViewport& camera_viewport() const;
     bool camera_changed() const;
 
@@ -139,6 +140,7 @@ class Editor
 
     void create_editor_camera();
     omega::Entity m_camera_entity;
+    bool m_history_camera_changed = false;
     bool m_camera_changed = false;
     bool validate_camera_selection();
 

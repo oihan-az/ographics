@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include <optional>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace omega
@@ -44,18 +45,40 @@ class SceneDocument
     bool cancel_transform();
     void end_transform_frame();
 
+    enum class HistoryIcon
+    {
+        Component,
+        Transform,
+        Camera,
+        Rename,
+        Reparent,
+        Create,
+        Delete,
+        DeleteHierarchy,
+        Prefab,
+        AddComponent,
+        RemoveComponent
+    };
+
+    void request_history(bool forward);
+    void replay_requested_history();
+    std::optional<omega::Entity> remapped_entity(omega::Entity entity) const;
+
     bool undo();
     bool redo();
     std::size_t history_position() const;
     std::size_t history_size() const;
     const std::string& history_label(std::size_t index) const;
+    HistoryIcon history_icon(std::size_t index) const;
     const std::string& history_error() const;
     std::optional<std::size_t> saved_history_position() const;
     void note_untracked_edit();
 
-    bool record_entity_edit(std::string label, omega::Entity entity, std::function<bool(omega::Entity, bool)> replay);
+    bool record_entity_edit(std::string label, omega::Entity entity, std::function<bool(omega::Entity, bool)> replay,
+                            HistoryIcon icon = HistoryIcon::Component, bool already_applied = false);
 
-    bool record_scene_action(std::string label, const std::function<bool()>& action);
+    bool record_scene_action(std::string label, const std::function<bool()>& action,
+                             HistoryIcon icon = HistoryIcon::Component);
     void complete_scene_action();
 
     const std::optional<std::filesystem::path>& path() const;
@@ -70,6 +93,7 @@ class SceneDocument
     void mark_saved(std::filesystem::path path);
 
   private:
+    std::optional<bool> m_requested_history;
     std::string m_history_error;
     bool replay_at(std::size_t index, bool forward);
 
@@ -78,12 +102,14 @@ class SceneDocument
     {
         std::string label;
         Replay replay;
+        HistoryIcon icon = HistoryIcon::Component;
         uint64_t revision = 0;
     };
 
     struct PendingSceneAction
     {
         std::string label;
+        HistoryIcon icon;
         omega::SceneDesc before;
         omega::ComponentSerializationContext context;
     };
@@ -92,6 +118,7 @@ class SceneDocument
     void restore_history_scene(const omega::SceneDesc& desc, const omega::ComponentSerializationContext& context);
     std::optional<PendingSceneAction> m_pending_scene_action;
     bool m_history_restore_pending = false;
+    std::unordered_map<omega::Entity, omega::Entity, omega::EntityHash> m_history_remap;
 
     struct TransformEdit
     {

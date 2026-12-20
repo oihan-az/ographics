@@ -28,21 +28,23 @@ namespace omega_editor
 void register_pbr_component_editors(ComponentEditorRegistry& registry)
 {
     registry.register_component<omega::DirectionalLight>("Directional Light", edit_directional_light,
-                                                         icons::draw_directional_light, 2);
-    registry.register_component<omega::PointLight>("Point Light", edit_point_light, icons::draw_point_light, 2);
-    registry.register_component<omega::SpotLight>("Spot Light", edit_spot_light, icons::draw_spot_light, 2);
+                                                         icons::draw_directional_light, 2, true);
+    registry.register_component<omega::PointLight>("Point Light", edit_point_light, icons::draw_point_light, 2, true);
+    registry.register_component<omega::SpotLight>("Spot Light", edit_spot_light, icons::draw_spot_light, 2, true);
 
-    registry.register_component<omega::Atmosphere>("Atmosphere", edit_atmosphere, icons::draw_atmosphere, 1);
+    registry.register_component<omega::Atmosphere>("Atmosphere", edit_atmosphere, icons::draw_atmosphere, 1, true);
 
     registry.register_component<omega::DirectionalShadow>("Directional Shadow", edit_directional_shadow,
-                                                          icons::draw_directional_shadow);
-    registry.register_component<omega::PointShadow>("Point Shadow", edit_point_shadow, icons::draw_point_shadow);
-    registry.register_component<omega::SpotShadow>("Spot Shadow", edit_spot_shadow, icons::draw_spot_shadow);
+                                                          icons::draw_directional_shadow, 0, true);
+    registry.register_component<omega::PointShadow>("Point Shadow", edit_point_shadow, icons::draw_point_shadow, 0,
+                                                    true);
+    registry.register_component<omega::SpotShadow>("Spot Shadow", edit_spot_shadow, icons::draw_spot_shadow, 0, true);
 
     registry.register_component<omega::PbrOpaqueRenderable>("PBR Opaque Renderable", edit_pbr_opaque_renderable,
-                                                            icons::draw_model, 1);
+                                                            icons::draw_model, 1, true);
 
-    registry.register_component<omega::ShadowCaster>("Shadow Caster", edit_shadow_caster, icons::draw_shadow_caster);
+    registry.register_component<omega::ShadowCaster>("Shadow Caster", edit_shadow_caster, icons::draw_shadow_caster, 0,
+                                                     true);
 }
 
 } // namespace omega_editor

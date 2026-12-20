@@ -1152,6 +1152,8 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
 
         previous_frame_time = current_frame_time;
 
+        // Replay before ECS commits the frame so rendering never sees a queued scene replacement
+        m_scene.replay_requested_history();
         m_engine.update();
 
         if (m_engine.should_close())
@@ -1164,6 +1166,7 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
         // Requests from the previous UI frame see committed ECS changes
         try
         {
+            m_editor->remap_scene_history_selection();
             m_scene.complete_scene_action();
             finish_scene_open();
             if (close_requested && !scene_dialog.active() && !switcher && !settings_draft)

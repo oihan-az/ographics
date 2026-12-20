@@ -239,8 +239,9 @@ void HierarchyPanel::render_toolbar()
     {
         try
         {
-            m_document.record_scene_action("Create Entity",
-                                           [&] { return m_engine.entities().create_entity().is_valid(); });
+            m_document.record_scene_action(
+                "Create Entity", [&] { return m_engine.entities().create_entity().is_valid(); },
+                SceneDocument::HistoryIcon::Create);
         }
         catch (const std::exception& error)
         {
@@ -735,8 +736,9 @@ void HierarchyPanel::delete_entity(const PendingDelete& action)
     switch (action.mode)
     {
     case DeleteMode::Entity:
-        destroyed =
-            m_document.record_scene_action("Delete Entity", [&] { return entities.destroy_entity(action.entity); });
+        destroyed = m_document.record_scene_action(
+            "Delete Entity", [&] { return entities.destroy_entity(action.entity); },
+            SceneDocument::HistoryIcon::Delete);
         break;
 
     case DeleteMode::Hierarchy:
@@ -746,8 +748,9 @@ void HierarchyPanel::delete_entity(const PendingDelete& action)
             return;
         }
 
-        destroyed = m_document.record_scene_action("Delete Hierarchy", [&]
-                                                   { return entities.destroy_hierarchy(action.entity, hierarchy); });
+        destroyed = m_document.record_scene_action(
+            "Delete Hierarchy", [&] { return entities.destroy_hierarchy(action.entity, hierarchy); },
+            SceneDocument::HistoryIcon::DeleteHierarchy);
 
         break;
     }
@@ -902,20 +905,22 @@ void HierarchyPanel::instantiate_prefab(const PendingPrefabInstantiation& action
     if (action.parent && (parent == m_excluded_entity || !m_engine.entities().is_alive(parent)))
         return;
 
-    m_document.record_scene_action("Instantiate Prefab",
-                                   [&]
-                                   {
-                                       const auto instance = m_engine.prefabs().instantiate(action.prefab, parent);
-                                       if (instance.roots.empty())
-                                           return false;
+    m_document.record_scene_action(
+        "Instantiate Prefab",
+        [&]
+        {
+            const auto instance = m_engine.prefabs().instantiate(action.prefab, parent);
+            if (instance.roots.empty())
+                return false;
 
-                                       m_rename.cancel();
-                                       m_rename_request.reset();
-                                       m_search_query.clear();
-                                       m_selection.set(instance.roots.front());
-                                       m_open_after_drop = action.parent;
-                                       return true;
-                                   });
+            m_rename.cancel();
+            m_rename_request.reset();
+            m_search_query.clear();
+            m_selection.set(instance.roots.front());
+            m_open_after_drop = action.parent;
+            return true;
+        },
+        SceneDocument::HistoryIcon::Prefab);
 }
 
 } // namespace omega_editor

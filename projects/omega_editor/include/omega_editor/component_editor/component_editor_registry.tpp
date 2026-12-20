@@ -4,6 +4,8 @@
 #include <omega_ecs/component/component_system.hpp>
 
 #include <algorithm>
+#include <optional>
+#include <type_traits>
 #include <stdexcept>
 #include <utility>
 
@@ -12,27 +14,27 @@ namespace omega_editor
 
 template <typename T>
 void ComponentEditorRegistry::register_component(std::string name, std::function<bool(T&)> draw, icons::DrawIcon icon,
-                                                 int icon_priority)
+                                                 int icon_priority, bool copy_for_undo)
 {
     register_component_impl<T>(
         std::move(name), [draw = std::move(draw)](T& component, ComponentEditorContext*)
-        { return draw && draw(component); }, icon, icon_priority);
+        { return draw && draw(component); }, icon, icon_priority, copy_for_undo);
 }
 
 template <typename T>
 void ComponentEditorRegistry::register_component(std::string name,
                                                  std::function<bool(T&, ComponentEditorContext&)> draw,
-                                                 icons::DrawIcon icon, int icon_priority)
+                                                 icons::DrawIcon icon, int icon_priority, bool copy_for_undo)
 {
     register_component_impl<T>(
         std::move(name), [draw = std::move(draw)](T& component, ComponentEditorContext* ctx)
-        { return ctx && draw && draw(component, *ctx); }, icon, icon_priority);
+        { return ctx && draw && draw(component, *ctx); }, icon, icon_priority, copy_for_undo);
 }
 
 template <typename T>
 void ComponentEditorRegistry::register_component_impl(std::string name,
                                                       std::function<bool(T&, ComponentEditorContext*)> draw,
-                                                      icons::DrawIcon icon, int icon_priority)
+                                                      icons::DrawIcon icon, int icon_priority, bool copy_for_undo)
 {
     const std::type_index type = typeid(T);
 
@@ -55,14 +57,40 @@ void ComponentEditorRegistry::register_component_impl(std::string name,
     };
 
     editor.draw_callback =
-        [draw = std::move(draw)](omega::Entity entity, omega::ComponentSystem& components, ComponentEditorContext* ctx)
+        [draw = std::move(draw), copy_for_undo](omega::Entity entity, omega::ComponentSystem& components,
+                                                ComponentEditorContext* ctx, ComponentPropertyReplay* replay)
     {
         T* component = components.get<T>(entity);
+        if (!component || !draw)
+            return false;
 
-        if (!component || !draw || !draw(*component, ctx))
+        std::optional<T> before;
+        if constexpr (std::is_copy_constructible_v<T> && std::is_copy_assignable_v<T>)
+        {
+            if (copy_for_undo && replay)
+                before.emplace(*component);
+        }
+
+        if (!draw(*component, ctx))
             return false;
 
         components.mark_dirty<T>(entity);
+        if constexpr (std::is_copy_constructible_v<T> && std::is_copy_assignable_v<T>)
+        {
+            if (before)
+            {
+                *replay = [before = *before, after = *component](omega::ComponentSystem& system, omega::Entity target,
+                                                                 bool forward)
+                {
+                    auto* value = system.get<T>(target);
+                    if (!value || !system.has_requested<T>(target))
+                        return false;
+                    *value = forward ? after : before;
+                    return system.mark_dirty<T>(target);
+                };
+            }
+        }
+
         return true;
     };
 

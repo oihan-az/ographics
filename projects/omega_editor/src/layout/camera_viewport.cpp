@@ -226,7 +226,8 @@ bool CameraViewport::apply_aspect_ratio(float ratio, bool record_edit)
         };
 
         if (record_edit)
-            return m_document.record_entity_edit("Change Camera Aspect Ratio", m_camera.entity, replay);
+            return m_document.record_entity_edit("Change Camera Aspect Ratio", m_camera.entity, replay,
+                                                 SceneDocument::HistoryIcon::Camera);
 
         return replay(m_camera.entity, true);
     };

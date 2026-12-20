@@ -10,6 +10,7 @@
 #include <exception>
 #include <memory>
 #include <utility>
+#include <string_view>
 #include <vector>
 
 namespace omega_editor
@@ -93,8 +94,9 @@ bool SceneDocument::rename(omega::Entity entity, const std::string& name)
 
     finish_transform();
     const auto* previous = omega::get_entity_name(entity, m_components);
-    return apply({"Rename Entity", [this, id = m_scene.track(entity),
-                                    before = previous ? previous->value : std::string{}, after = name](bool forward)
+    return apply({"Rename Entity",
+                  [this, id = m_scene.track(entity), before = previous ? previous->value : std::string{},
+                   after = name](bool forward)
                   {
                       const auto entity = find_entity(id);
                       if (!m_entities.is_alive(entity))
@@ -106,7 +108,8 @@ bool SceneDocument::rename(omega::Entity entity, const std::string& name)
                           return false;
 
                       return omega::set_entity_name(entity, m_components, forward ? after : before);
-                  }});
+                  },
+                  HistoryIcon::Rename});
 }
 
 bool SceneDocument::reparent(omega::TransformSystem& transforms, omega::Entity entity,
@@ -119,12 +122,15 @@ bool SceneDocument::reparent(omega::TransformSystem& transforms, omega::Entity e
     {
         if (!m_entities.is_alive(*parent) || m_excluded.contains(*parent) || m_hierarchy.get_parent(entity) == *parent)
             return false;
-        return record_scene_action("Reparent Entity",
-                                   [&] { return transforms.set_parent_keep_world(entity, *parent); });
+        return record_scene_action(
+            "Reparent Entity", [&] { return transforms.set_parent_keep_world(entity, *parent); },
+            HistoryIcon::Reparent);
     }
 
     return m_hierarchy.has_parent(entity) &&
-           record_scene_action("Move Entity to Root", [&] { return transforms.clear_parent_keep_world(entity); });
+           record_scene_action(
+               "Move Entity to Root", [&] { return transforms.clear_parent_keep_world(entity); },
+               HistoryIcon::Reparent);
 }
 
 omega::Transform* SceneDocument::editable_transform(omega::Entity entity)
@@ -222,7 +228,8 @@ void SceneDocument::finish_transform()
 
                    write_transform(entity, *target, forward ? edit.after : edit.before);
                    return true;
-               }},
+               },
+               HistoryIcon::Transform},
               true);
     }
     m_transform_edit.reset();
@@ -244,6 +251,29 @@ bool SceneDocument::apply(Edit edit, bool already_applied)
     m_history_error.clear();
     ++m_edit_cursor;
     return true;
+}
+
+void SceneDocument::request_history(bool forward)
+{
+    m_requested_history = forward;
+}
+
+void SceneDocument::replay_requested_history()
+{
+    const auto request = std::exchange(m_requested_history, std::nullopt);
+    if (!request)
+        return;
+
+    if (*request)
+        redo();
+    else
+        undo();
+}
+
+std::optional<omega::Entity> SceneDocument::remapped_entity(omega::Entity entity) const
+{
+    const auto found = m_history_remap.find(entity);
+    return found == m_history_remap.end() ? std::nullopt : std::optional{found->second};
 }
 
 bool SceneDocument::undo()
@@ -293,17 +323,21 @@ const std::string& SceneDocument::history_error() const
 }
 
 bool SceneDocument::record_entity_edit(std::string label, omega::Entity entity,
-                                       std::function<bool(omega::Entity, bool)> replay)
+                                       std::function<bool(omega::Entity, bool)> replay, HistoryIcon icon,
+                                       bool already_applied)
 {
     if (!m_entities.is_alive(entity) || m_excluded.contains(entity))
         return false;
 
     finish_transform();
-    return apply({std::move(label), [this, id = m_scene.track(entity), replay = std::move(replay)](bool forward)
+    return apply({std::move(label),
+                  [this, id = m_scene.track(entity), replay = std::move(replay)](bool forward)
                   {
                       const auto target = find_entity(id);
                       return target.is_valid() && replay(target, forward);
-                  }});
+                  },
+                  icon},
+                 already_applied);
 }
 
 std::size_t SceneDocument::history_position() const
@@ -329,7 +363,12 @@ omega::Entity SceneDocument::find_entity(const std::string& id) const
     return omega::Entity::invalid();
 }
 
-bool SceneDocument::record_scene_action(std::string label, const std::function<bool()>& action)
+SceneDocument::HistoryIcon SceneDocument::history_icon(std::size_t index) const
+{
+    return m_edits.at(index).icon;
+}
+
+bool SceneDocument::record_scene_action(std::string label, const std::function<bool()>& action, HistoryIcon icon)
 {
     if (m_pending_scene_action || m_history_restore_pending)
         return false;
@@ -337,7 +376,7 @@ bool SceneDocument::record_scene_action(std::string label, const std::function<b
     finish_transform();
     auto context = history_asset_context();
     auto before = capture(context);
-    PendingSceneAction pending{std::move(label), std::move(before), std::move(context)};
+    PendingSceneAction pending{std::move(label), icon, std::move(before), std::move(context)};
     if (!action())
         return false;
 
@@ -348,6 +387,7 @@ bool SceneDocument::record_scene_action(std::string label, const std::function<b
 void SceneDocument::complete_scene_action()
 {
     m_history_restore_pending = false;
+    m_history_remap.clear();
     auto pending = std::exchange(m_pending_scene_action, std::nullopt);
     if (!pending)
         return;
@@ -375,7 +415,8 @@ void SceneDocument::complete_scene_action()
 
                restore_history_scene(forward ? after : before, context);
                return true;
-           }},
+           },
+           pending->icon},
           true);
 }
 
@@ -384,6 +425,26 @@ void SceneDocument::restore_history_scene(const omega::SceneDesc& desc,
 {
     auto replacement =
         omega::SceneSerializer::instantiate(desc, m_entities, m_components, m_hierarchy, m_serializers, context);
+
+    std::unordered_map<std::string_view, omega::Entity> restored;
+    try
+    {
+        for (const auto& [entity, id] : replacement.entities())
+            restored.emplace(id, entity);
+
+        for (const auto& [entity, id] : m_scene.entities())
+        {
+            if (const auto found = restored.find(id); found != restored.end())
+                m_history_remap.emplace(entity, found->second);
+        }
+    }
+    catch (...)
+    {
+        m_history_remap.clear();
+        for (const auto& [entity, _] : replacement.entities())
+            m_entities.destroy_entity(entity);
+        throw;
+    }
 
     for (const auto& [entity, _] : m_scene.entities())
         m_entities.destroy_entity(entity);
@@ -454,6 +515,8 @@ void SceneDocument::replace(const omega::SceneDesc& desc, const omega::Component
     m_cancelled_transform_source.reset();
     m_pending_scene_action.reset();
     m_history_restore_pending = false;
+    m_requested_history.reset();
+    m_history_remap.clear();
     m_edits.clear();
     m_history_error.clear();
     m_edit_cursor = 0;

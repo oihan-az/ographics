@@ -39,7 +39,7 @@ class EntityInspector
     void reset();
 
   private:
-    void apply_scene_action(std::string label, const std::function<bool()>& action);
+    void apply_component_action(bool adding, const std::string& component, const std::function<bool()>& action);
     std::string m_edit_error;
 
     omega::Engine& m_engine;

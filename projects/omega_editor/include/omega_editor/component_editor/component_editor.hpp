@@ -20,6 +20,9 @@ namespace omega_editor
 
 struct ComponentEditorContext;
 
+// Replay data stays in the editor module that registered the component
+using ComponentPropertyReplay = std::function<bool(omega::ComponentSystem&, omega::Entity, bool)>;
+
 struct ComponentEditor
 {
     std::type_index type{typeid(void)};
@@ -29,21 +32,23 @@ struct ComponentEditor
 
     std::function<bool(omega::Entity, omega::ComponentSystem&)> has;
 
-    std::function<bool(omega::Entity, omega::ComponentSystem&, ComponentEditorContext*)> draw_callback;
+    std::function<bool(omega::Entity, omega::ComponentSystem&, ComponentEditorContext*, ComponentPropertyReplay*)>
+        draw_callback;
 
     std::function<void(omega::Entity, omega::ComponentSystem&)> create;
     std::function<void(omega::Entity, omega::ComponentSystem&)> remove;
 
     std::function<void(omega::ComponentSystem&)> prepare;
 
-    bool draw(omega::Entity entity, omega::ComponentSystem& components) const
+    bool draw(omega::Entity entity, omega::ComponentSystem& components, ComponentPropertyReplay* replay = nullptr) const
     {
-        return draw_callback && draw_callback(entity, components, nullptr);
+        return draw_callback && draw_callback(entity, components, nullptr, replay);
     }
 
-    bool draw(omega::Entity entity, omega::ComponentSystem& components, ComponentEditorContext& ctx) const
+    bool draw(omega::Entity entity, omega::ComponentSystem& components, ComponentEditorContext& ctx,
+              ComponentPropertyReplay* replay = nullptr) const
     {
-        return draw_callback && draw_callback(entity, components, &ctx);
+        return draw_callback && draw_callback(entity, components, &ctx, replay);
     }
 };
 

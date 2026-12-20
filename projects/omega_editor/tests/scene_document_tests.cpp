@@ -232,7 +232,12 @@ void test_structural_history()
             "Could not record deletion");
     world.update();
     document.complete_scene_action();
-    require(document.undo(), "Could not undo deletion");
+    const auto position_before_request = document.history_position();
+    document.request_history(false);
+    require(document.history_position() == position_before_request, "Request should not replay during drawing");
+    document.replay_requested_history();
+    require(document.history_position() + 1 == position_before_request,
+            "Replay should advance undo at the frame boundary");
     world.update();
     document.complete_scene_action();
     const auto restored = document.scene().entities().begin()->first;
