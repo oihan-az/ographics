@@ -125,7 +125,7 @@ icons::DrawIcon history_icon(SceneDocument::HistoryIcon action)
     case Icon::DeleteHierarchy:
         return icons::draw_delete_hierarchy;
     case Icon::Prefab:
-        return icons::draw_model;
+        return icons::draw_prefab;
     case Icon::AddComponent:
         return icons::draw_plus;
     case Icon::RemoveComponent:

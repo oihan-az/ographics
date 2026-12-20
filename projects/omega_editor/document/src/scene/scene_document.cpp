@@ -4,6 +4,7 @@
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
 #include <omega_ecs/component/component_system.hpp>
 #include <omega_scene/name/entity_name.hpp>
+#include <omega_scene/prefab/prefab_connection.hpp>
 #include <omega_scene/transform/transform_system.hpp>
 #include <omega_serialization/component/component_serialization_registry.hpp>
 #include <omega_serialization/entity_hierarchy/entity_hierarchy_serializer.hpp>
@@ -833,8 +834,14 @@ void SceneDocument::require_assets_unused(const omega::PersistentAssetRegistry& 
                                                  }};
     for (const auto entity : m_entities)
     {
-        if (!m_excluded.contains(entity))
-            m_serializers.inspect_references(m_components, entity, context);
+        if (m_excluded.contains(entity))
+            continue;
+
+        const auto* connection = m_components.get<omega::PrefabConnection>(entity);
+        if (connection && handles.contains(omega::ErasedHandle::from(connection->prefab)))
+            throw std::runtime_error("Prefab is linked to " + omega::entity_display_name(entity, m_components));
+
+        m_serializers.inspect_references(m_components, entity, context);
     }
 }
 

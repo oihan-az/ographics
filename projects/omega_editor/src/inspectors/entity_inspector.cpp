@@ -14,7 +14,7 @@
 
 #include <omega_scene/name/entity_name.hpp>
 
-#include <omega/engine/engine.hpp>
+#include <omega_ecs/entity/entity_system.hpp>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -571,8 +571,9 @@ ConfirmationResult draw_component_confirmation(const omega_editor::ComponentEdit
 namespace omega_editor
 {
 
-EntityInspector::EntityInspector(omega::Engine& engine, SceneDocument& document, ComponentEditorRegistry& registry)
-    : m_engine(engine), m_document(document), m_registry(registry)
+EntityInspector::EntityInspector(omega::EntitySystem& entities, omega::ComponentSystem& components,
+                                 SceneDocument& document, ComponentEditorRegistry& registry)
+    : m_entities(entities), m_components(components), m_document(document), m_registry(registry)
 {
 }
 
@@ -586,9 +587,9 @@ void EntityInspector::render(omega::Entity entity)
     }
 
     {
-        omega::ComponentSystem& components = m_engine.components();
+        omega::ComponentSystem& components = m_components;
 
-        const bool valid_selection = entity.is_valid() && m_engine.entities().is_alive(entity);
+        const bool valid_selection = entity.is_valid() && m_entities.is_alive(entity);
 
         if (!valid_selection || !m_rename.active(entity))
             m_rename.cancel();

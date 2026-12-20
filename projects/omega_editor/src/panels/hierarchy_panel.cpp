@@ -14,6 +14,7 @@
 
 #include <omega_ecs/entity/entity_system.hpp>
 #include <omega_scene/name/entity_name.hpp>
+#include <omega_scene/prefab/prefab_connection.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
 #include <omega_ecs/component/component_system.hpp>
 #include <omega/engine/engine.hpp>
@@ -48,6 +49,9 @@ bool is_in_subtree(omega::HierarchySystem& hierarchy, omega::Entity root, omega:
 icons::DrawIcon resolve_entity_icon(omega::Entity entity, omega::ComponentSystem& components,
                                     ComponentEditorRegistry& component_editors)
 {
+    if (components.has<omega::PrefabConnection>(entity))
+        return icons::draw_prefab;
+
     icons::DrawIcon icon = icons::draw_entity;
 
     int highest_priority = 0;
@@ -597,7 +601,8 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
             // Calculate a common width for all menu items
             const float max_label_width =
                 std::max({ImGui::CalcTextSize("Rename").x, ImGui::CalcTextSize("Create Prefab").x,
-                          ImGui::CalcTextSize("Delete Entity").x, ImGui::CalcTextSize("Delete Hierarchy").x});
+                          ImGui::CalcTextSize("Disconnect Prefab").x, ImGui::CalcTextSize("Delete Entity").x,
+                          ImGui::CalcTextSize("Delete Hierarchy").x});
 
             const float shortcut_width = ImGui::CalcTextSize("F2").x;
 
@@ -612,8 +617,11 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
 
             ImGui::Separator();
 
-            if (entity_menu_item("Create Prefab", icons::draw_model, menu_width, nullptr, can_create_prefab(entity)))
+            if (entity_menu_item("Create Prefab", icons::draw_prefab, menu_width, nullptr, can_create_prefab(entity)))
                 m_pending_prefab_capture = entity;
+            if (m_engine.components().has<omega::PrefabConnection>(entity) &&
+                entity_menu_item("Disconnect Prefab", icons::draw_delete, menu_width))
+                m_pending_prefab_disconnect = entity;
 
             ImGui::Separator();
 
@@ -799,6 +807,13 @@ void HierarchyPanel::apply_pending_actions()
         if (const auto root = std::exchange(m_pending_prefab_capture, std::nullopt))
             create_prefab(*root);
 
+        if (const auto root = std::exchange(m_pending_prefab_disconnect, std::nullopt))
+        {
+            auto& components = m_engine.components();
+            m_document.record_component_structure("Disconnect Prefab", *root, typeid(omega::PrefabConnection), false,
+                                                  [&] { components.remove<omega::PrefabConnection>(*root); });
+        }
+
         if (const auto action = std::exchange(m_pending_prefab_instantiation, std::nullopt))
             instantiate_prefab(*action);
     }
@@ -900,7 +915,8 @@ void HierarchyPanel::instantiate_prefab(const PendingPrefabInstantiation& action
     m_document.record_created_entities("Instantiate Prefab", SceneDocument::HistoryIcon::Prefab,
                                        [&]
                                        {
-                                           const auto instance = m_engine.prefabs().instantiate(action.prefab, parent);
+                                           const auto instance =
+                                               m_engine.prefabs().instantiate(action.prefab, parent, true);
                                            std::vector<omega::Entity> created;
                                            created.reserve(instance.entities.size());
                                            for (const auto& [entity, _] : instance.entities)

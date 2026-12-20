@@ -21,7 +21,10 @@ class PrefabSystem
 
     PrefabHandle create(PrefabAsset asset);
     PrefabHandle capture(Entity root, std::string name);
-    EntityHierarchyInstance instantiate(PrefabHandle handle, Entity parent = {});
+    EntityHierarchyInstance instantiate(PrefabHandle handle, Entity parent = {}, bool linked = false);
+    bool set_properties(PrefabHandle handle, const EntityHierarchyDesc& expected, EntityHierarchyDesc edited);
+    bool set_content(PrefabHandle handle, const PrefabAsset& expected, PrefabAsset edited);
+    void synchronize_connections();
 
     const PrefabAsset* get(PrefabHandle handle) const;
     bool is_valid(PrefabHandle handle) const { return get(handle) != nullptr; }

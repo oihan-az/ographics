@@ -14,6 +14,9 @@ struct PrefabAsset
 
     // Component payloads use local reference IDs, independent of project identities and runtime handles
     std::map<std::string, ErasedHandle> references;
+
+    uint64_t revision = 0;
+    std::map<std::string, std::map<std::string, uint64_t>> component_revisions;
 };
 
 } // namespace omega

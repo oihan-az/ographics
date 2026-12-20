@@ -16,7 +16,8 @@
 namespace omega
 {
 
-class Engine;
+class EntitySystem;
+class ComponentSystem;
 
 } // namespace omega
 
@@ -30,7 +31,8 @@ class InspectorRegistry;
 class EntityInspector
 {
   public:
-    EntityInspector(omega::Engine& engine, SceneDocument& document, ComponentEditorRegistry& registry);
+    EntityInspector(omega::EntitySystem& entities, omega::ComponentSystem& components, SceneDocument& document,
+                    ComponentEditorRegistry& registry);
 
     void render(omega::Entity entity);
 
@@ -43,7 +45,8 @@ class EntityInspector
                                 const std::function<void()>& action);
     std::string m_edit_error;
 
-    omega::Engine& m_engine;
+    omega::EntitySystem& m_entities;
+    omega::ComponentSystem& m_components;
     SceneDocument& m_document;
     ComponentEditorRegistry& m_registry;
 

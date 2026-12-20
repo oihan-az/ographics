@@ -177,11 +177,12 @@ class Editor
 
     HierarchyPanel m_hierarchy_content{
         m_engine, m_document, m_selection, m_camera_entity, m_component_editors, m_asset_authoring, m_asset_selection};
-    EntityInspector m_entity_inspector{m_engine, m_document, m_component_editors};
+    EntityInspector m_entity_inspector{m_engine.entities(), m_engine.components(), m_document, m_component_editors};
     MeshInspector m_mesh_inspector{m_engine.graphics().assets()};
     TextureInspector m_texture_inspector{m_engine.graphics().assets()};
     MaterialInspector m_material_inspector{m_engine.graphics().assets(), m_document};
-    PrefabInspector m_prefab_inspector{m_engine.prefabs(), m_engine.component_serializers()};
+    PrefabInspector m_prefab_inspector{m_engine.prefabs(), m_engine.component_serializers(), m_document,
+                                       m_component_editors};
     EditorCameraInspector m_camera_inspector{m_engine, m_editor_camera_controls, m_component_editors};
     InspectorPanel m_inspector_content{m_selection, m_inspectors};
     PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(),

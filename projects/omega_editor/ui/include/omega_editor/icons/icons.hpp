@@ -69,6 +69,7 @@ void draw_shadow_caster(ImDrawList* draw_list, ImVec2 position, float size, ImU3
 void draw_perspective_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_orthographic_camera(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_model(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_prefab(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_atmosphere(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 
 // Render features icons

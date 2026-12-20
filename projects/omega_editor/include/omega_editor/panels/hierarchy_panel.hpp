@@ -69,6 +69,7 @@ class HierarchyPanel : public PanelContent
 
     std::optional<PendingPrefabInstantiation> m_pending_prefab_instantiation;
     std::optional<omega::Entity> m_pending_prefab_capture;
+    std::optional<omega::Entity> m_pending_prefab_disconnect;
     std::string m_prefab_error;
 
     AssetAuthoringRegistry& m_authoring;

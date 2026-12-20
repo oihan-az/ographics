@@ -197,12 +197,12 @@ void Editor::initialize()
     // Material inspector
     m_material_inspector.set_context(material_context);
 
-    // Entity inspector
-    m_entity_inspector.set_context({.materials = std::move(material_context),
-
-                                    .meshes = {.assets = m_engine.graphics().assets(),
-                                               .mesh_thumbnail = mesh_thumbnail,
-                                               .select_mesh = select_mesh}});
+    ComponentEditorContext component_context{.materials = std::move(material_context),
+                                             .meshes = {.assets = m_engine.graphics().assets(),
+                                                        .mesh_thumbnail = mesh_thumbnail,
+                                                        .select_mesh = select_mesh}};
+    m_entity_inspector.set_context(component_context);
+    m_prefab_inspector.set_context(std::move(component_context));
 
     if (m_preview_module)
         m_preview_renderer =
@@ -294,8 +294,9 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         m_scene_request = ImGui::GetIO().KeyShift ? SceneMenuAction::SaveSceneAs : SceneMenuAction::SaveAll;
     }
 
-    const bool history_shortcut = !input_blocked && !ImGui::GetIO().WantTextInput && ImGui::GetIO().KeyCtrl &&
-                                  !ImGui::IsAnyItemActive() && !m_document.is_transform_editing();
+    const bool history_shortcut = !m_prefab_inspector.is_editing() && !input_blocked && !ImGui::GetIO().WantTextInput &&
+                                  ImGui::GetIO().KeyCtrl && !ImGui::IsAnyItemActive() &&
+                                  !m_document.is_transform_editing();
     const bool undo_pressed = history_shortcut && !ImGui::GetIO().KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z, false);
     const bool redo_pressed = history_shortcut && (ImGui::IsKeyPressed(ImGuiKey_Y, false) ||
                                                    (ImGui::GetIO().KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z, false)));

@@ -83,7 +83,7 @@ void SponzaSceneTemplate::instantiate(SceneTemplateContext context)
         m_prefab = omega::PrefabHandle{imported.front().index, imported.front().generation};
     }
 
-    context.prefabs.instantiate(*m_prefab);
+    context.prefabs.instantiate(*m_prefab, {}, true);
 
     create_default_scene_environment(context.entities, context.components);
     create_lights(context);

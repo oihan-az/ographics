@@ -42,6 +42,20 @@ class ComponentSerializationRegistry
     std::optional<T> decode_component(const SerializedComponents& components,
                                       const ComponentSerializationContext& context = {}) const;
 
+    // Prepare authoring changes in advance so a batch can be decoded before writing its first component
+    std::function<bool(ComponentSystem&, Entity)> prepare_component(const std::string& name,
+                                                                    const SerializedComponent& component,
+                                                                    const ComponentSerializationContext& context = {},
+                                                                    ComponentSystem* components = nullptr) const
+    {
+        const auto found = m_entries.find(name);
+        if (found == m_entries.end() || found->second.version != component.version)
+            throw std::invalid_argument("Unknown or incompatible component: " + name);
+        if (components)
+            found->second.register_storage(*components);
+        return found->second.prepare(component.data, context);
+    }
+
     void inspect_references(const ComponentSystem& components, Entity entity,
                             const ComponentSerializationContext& context) const
     {

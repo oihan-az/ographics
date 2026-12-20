@@ -33,6 +33,8 @@ void Engine::update()
 {
     ScopedCpuTimer timer(m_performance, "Engine Update");
 
+    m_prefabs.synchronize_connections();
+
     {
         ScopedCpuTimer timer(m_performance, "Events");
         m_events.swap_all_buffers();

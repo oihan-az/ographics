@@ -18,6 +18,7 @@ target_sources(omega_scene PRIVATE
     src/name/entity_name.cpp
     src/name/name_serializer.cpp
     src/prefab/prefab_asset_persistence.cpp
+    src/prefab/prefab_connection.cpp
     src/prefab/prefab_system.cpp
     src/scene/scene.cpp
     src/scene/scene_serializer.cpp

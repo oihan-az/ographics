@@ -3,6 +3,8 @@
 #include <omega_serialization/entity_hierarchy/entity_hierarchy_serializer.hpp>
 #include <omega_serialization/json/json_value.hpp>
 
+#include <algorithm>
+
 namespace omega
 {
 
@@ -15,7 +17,7 @@ void register_prefab_asset_serializer(AssetSerializationRegistry& registry, Pref
         if (!prefab)
             return std::nullopt;
 
-        return AssetRuntimeState{prefab->name};
+        return AssetRuntimeState{prefab->name, prefab->revision};
     };
     entry.rename = [&prefabs](PrefabHandle handle, std::string name)
     {
@@ -57,7 +59,9 @@ void register_prefab_asset_serializer(AssetSerializationRegistry& registry, Pref
 
         return nlohmann::json{{"format_version", 1},
                               {"entities", EntityHierarchySerializer::serialize(prefab->hierarchy)},
-                              {"references", std::move(references)}};
+                              {"references", std::move(references)},
+                              {"revision", prefab->revision},
+                              {"component_revisions", prefab->component_revisions}};
     };
     entry.restore = [&prefabs](const PersistentAssetDesc& desc, const PersistentAssetRegistry& registry)
     {
@@ -67,6 +71,18 @@ void register_prefab_asset_serializer(AssetSerializationRegistry& registry, Pref
         PrefabAsset asset;
         asset.name = desc.name;
         asset.hierarchy = EntityHierarchySerializer::deserialize(desc.data.at("entities"));
+        asset.revision = desc.data.value("revision", uint64_t{0});
+        asset.component_revisions = desc.data.value("component_revisions", decltype(asset.component_revisions){});
+        for (const auto& [node, revisions] : asset.component_revisions)
+        {
+            const auto entry = std::ranges::find(asset.hierarchy.entities, node, &EntityHierarchyEntry::id);
+            if (entry == asset.hierarchy.entities.end())
+                throw std::invalid_argument("Prefab revision refers to an unknown node");
+            for (const auto& [key, revision] : revisions)
+                if (key == "omega.prefab_connection" || key == "omega.prefab_member" || revision == 0 ||
+                    revision > asset.revision)
+                    throw std::invalid_argument("Invalid prefab component revision");
+        }
         for (const auto& [id, reference] : desc.data.at("references").items())
         {
             const auto binding = registry.find_handle(reference.get<PersistentAssetId>());

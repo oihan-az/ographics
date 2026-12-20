@@ -112,7 +112,7 @@ void register_prefab_preview_provider(RenderedThumbnailCache& cache, const omega
             if (!prefab)
                 return 0;
 
-            uint64_t revision = 1;
+            uint64_t revision = prefab->revision + 1;
             for (const auto& [reference, asset] : prefab->references)
                 revision ^= assets.dependency_revision(asset) + omega::ErasedHandleHash{}(asset) +
                             0x9e3779b97f4a7c15ull + (revision << 6) + (revision >> 2);

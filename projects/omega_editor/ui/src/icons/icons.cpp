@@ -1276,6 +1276,21 @@ void draw_orthographic_camera(ImDrawList* draw_list, ImVec2 position, float size
     path.stroke();
 }
 
+void draw_prefab(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    const auto point = [=](float x, float y)
+    {
+        return ImVec2(position.x + x * size, position.y + y * size);
+    };
+    const float stroke = std::max(1.0f, size * 0.075f);
+    draw_list->AddLine(point(0.13f, 0.18f), point(0.64f, 0.18f), color, stroke);
+    draw_list->AddLine(point(0.13f, 0.18f), point(0.13f, 0.67f), color, stroke);
+    draw_list->AddLine(point(0.13f, 0.67f), point(0.36f, 0.67f), color, stroke);
+    draw_list->AddLine(point(0.64f, 0.18f), point(0.64f, 0.39f), color, stroke);
+    draw_list->AddRect(point(0.36f, 0.39f), point(0.88f, 0.89f), color, size * 0.10f, 0, stroke);
+    draw_list->AddLine(point(0.50f, 0.64f), point(0.74f, 0.64f), color, stroke);
+}
+
 void draw_model(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     IconPath path(draw_list, position, size, color);
