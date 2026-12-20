@@ -42,6 +42,27 @@ class ComponentSerializationRegistry
     std::optional<T> decode_component(const SerializedComponents& components,
                                       const ComponentSerializationContext& context = {}) const;
 
+    void inspect_references(const ComponentSystem& components, Entity entity,
+                            const ComponentSerializationContext& context) const
+    {
+        for (const auto& [type, storage] : components.storages())
+        {
+            if (!storage->contains(entity))
+                continue;
+            bool registered = false;
+            for (const auto& [_, entry] : m_entries)
+            {
+                if (entry.type != type)
+                    continue;
+                entry.serialize(components, entity, context);
+                registered = true;
+                break;
+            }
+            if (!registered)
+                throw std::runtime_error(std::string("Cannot check asset use in component: ") + type.name());
+        }
+    }
+
     std::map<std::string, std::type_index> registered_types() const
     {
         std::map<std::string, std::type_index> types;

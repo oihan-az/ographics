@@ -84,6 +84,7 @@ class GraphicsAssetSystem
         return create(T(*value), std::move(options));
     }
 
+    void set_listed(ErasedHandle id, bool listed);
     bool destroy(ErasedHandle id);
     bool retain(ErasedHandle id, AssetReferenceKind kind = AssetReferenceKind::External);
     bool release(ErasedHandle id, AssetReferenceKind kind = AssetReferenceKind::External);

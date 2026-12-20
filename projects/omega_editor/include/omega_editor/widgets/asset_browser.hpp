@@ -96,6 +96,8 @@ class AssetBrowser
     AssetAuthoringRegistry* m_authoring = nullptr;
     AcceptsType m_accepts_type;
     std::optional<AssetBrowserKey> m_authored_asset;
+    std::optional<AssetBrowserKey> m_delete_key;
+    std::string m_delete_block_reason;
     std::optional<AssetBrowserKey> m_rename_key;
     std::string m_rename_name;
     std::string m_action_error;

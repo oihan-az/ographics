@@ -139,6 +139,7 @@ class Editor
     void register_inspectors();
     void register_asset_selection_handlers();
     Selection m_last_selection;
+    void record_asset_lifecycle(std::string label, std::span<const omega::ErasedHandle> handles, bool created);
     void validate_selection();
 
     void create_editor_camera();

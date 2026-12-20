@@ -34,6 +34,10 @@ template <typename THandle> AssetSerializer<THandle> make_graphics_asset_seriali
     {
         assets.release(handle);
     };
+    entry.set_listed = [&assets](THandle handle, bool listed)
+    {
+        assets.set_listed(ErasedHandle::from(handle), listed);
+    };
     entry.finalize = [&assets](THandle handle, const PersistentAssetDesc& desc)
     {
         if (!assets.set_policy(handle, deserialize_residency_policy(desc)))

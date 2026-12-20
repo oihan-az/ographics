@@ -394,7 +394,7 @@ void SceneDocument::finish_transform()
 
 bool SceneDocument::apply(Edit edit, bool already_applied)
 {
-    if (m_pending_scene_action || m_history_restore_pending)
+    if (edit.scope != HistoryScope::Asset && (m_pending_scene_action || m_history_restore_pending))
         return false;
 
     if (m_edit_cursor == m_edits.capacity())
@@ -454,6 +454,15 @@ bool SceneDocument::record_applied_edit(std::string label, std::function<bool(bo
     edit.gesture = gesture;
     edit.item_type = item_type;
     return apply(std::move(edit), true);
+}
+
+bool SceneDocument::record_asset_lifecycle(std::string label, std::function<bool(bool)> replay, HistoryIcon icon,
+                                           bool already_applied)
+{
+    finish_transform();
+    Edit edit{std::move(label), std::move(replay), icon};
+    edit.scope = HistoryScope::Asset;
+    return apply(std::move(edit), already_applied);
 }
 
 void SceneDocument::request_history(bool forward)
@@ -801,6 +810,32 @@ void SceneDocument::complete_scene_action()
     m_history_restore_pending = false;
     if (auto complete = std::exchange(m_pending_scene_action, {}))
         complete();
+}
+
+void SceneDocument::require_assets_unused(const omega::PersistentAssetRegistry& registry,
+                                          std::span<const omega::PersistentAssetId> ids) const
+{
+    std::unordered_set<omega::ErasedHandle, omega::ErasedHandleHash> handles;
+    for (const auto& id : ids)
+        if (const auto handle = registry.find_handle(id))
+            handles.insert(*handle);
+
+    omega::ComponentSerializationContext context{.write_asset = [&](omega::ErasedHandle handle) -> std::string
+                                                 {
+                                                     if (handles.contains(handle))
+                                                         throw std::runtime_error("Asset is used by the scene");
+                                                     return {};
+                                                 },
+                                                 .write_entity =
+                                                     [](omega::Entity)
+                                                 {
+                                                     return std::string{};
+                                                 }};
+    for (const auto entity : m_entities)
+    {
+        if (!m_excluded.contains(entity))
+            m_serializers.inspect_references(m_components, entity, context);
+    }
 }
 
 uint64_t SceneDocument::current_revision() const

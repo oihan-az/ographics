@@ -29,14 +29,19 @@ class PrefabSystem
     bool retain(PrefabHandle handle);
     bool release(PrefabHandle handle);
     bool destroy(PrefabHandle handle);
+    void set_listed(PrefabHandle handle, bool listed);
 
     // Release instance holds only after deferred ECS and asset-usage updates have completed
     void update();
 
     template <typename F> void for_each(F&& callback) const
     {
-        m_prefabs.for_each_with_handle([&callback](PrefabHandle handle, const Record& record)
-                                       { callback(handle, record.asset); });
+        m_prefabs.for_each_with_handle(
+            [&callback](PrefabHandle handle, const Record& record)
+            {
+                if (record.listed)
+                    callback(handle, record.asset);
+            });
     }
 
   private:
@@ -44,6 +49,7 @@ class PrefabSystem
     {
         PrefabAsset asset;
         uint32_t owners = 0;
+        bool listed = true;
     };
 
     void release_dependencies(const PrefabAsset& asset);

@@ -2,6 +2,7 @@
 #include <omega/project/assets/project_asset_system.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -151,6 +152,10 @@ void test_file_importer()
     project.open(directory);
 
     AssetFileImporter importer(&project);
+    std::vector<ErasedHandle> recorded;
+    importer.set_import_history([&](std::span<const ErasedHandle> batch)
+                                { recorded.assign(batch.begin(), batch.end()); });
+
     Behavior behavior = Behavior::Success;
     int first_calls = 0;
     First existing{};
@@ -242,6 +247,9 @@ void test_file_importer()
     const auto model = importer.import(typeid(Second), source);
     require(model.size() == 1 && model.front().type == typeid(Second) && first_calls == 1,
             "Shared extension dispatched to the wrong importer");
+    require(recorded.size() == 2 && std::find(recorded.begin(), recorded.end(), model.front()) != recorded.end() &&
+                std::find(recorded.begin(), recorded.end(), imported.front()) == recorded.end(),
+            "Import history omitted an auxiliary asset or included an existing asset");
     require(project.registry().entries().size() == 3 && !project.has_changes(),
             "The complete batch, including auxiliary assets, was not persisted");
 
@@ -317,6 +325,7 @@ void test_file_importer()
     require(did_prepare && !did_finalize, "Preparation performed runtime registration");
     const auto result = importer.commit(std::move(prepared), "template:prepared");
     require(did_finalize && result.size() == 1, "Prepared import did not finalize");
+    require(recorded == result, "Prepared import did not report its committed asset batch");
     const auto* entry = project.registry().find_source("template:prepared");
     require(entry && entry->id == *project.registry().find_id(result.front()), "Source key was not persisted");
 

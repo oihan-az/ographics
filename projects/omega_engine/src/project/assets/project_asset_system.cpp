@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <memory>
 #include <stdexcept>
 #include <unordered_set>
 #include <utility>
@@ -19,6 +20,23 @@ struct RetainedAsset
     const AssetSerializationEntry* serializer;
     ErasedHandle handle;
 };
+
+struct DetachedAsset
+{
+    PersistentAssetDesc desc;
+    ErasedHandle handle;
+    const AssetSerializationEntry* serializer;
+    uint64_t revision;
+};
+
+std::unordered_set<PersistentAssetId> manifest_ids(const PersistentAssetRegistry& registry)
+{
+    std::unordered_set<PersistentAssetId> ids;
+    for (const auto& [id, desc] : registry.entries())
+        if (!desc.pending)
+            ids.insert(id);
+    return ids;
+}
 
 bool metadata_changed(const AssetRuntimeState& state, const PersistentAssetDesc& desc)
 {
@@ -120,6 +138,7 @@ void ProjectAssetSystem::open(const std::filesystem::path& directory)
             const auto& desc = *candidate.find(id);
             m_serializers.require(desc.type).finalize(*candidate.find_handle(id), desc);
         }
+        m_saved_ids = manifest_ids(candidate);
         m_registry = std::move(candidate);
     }
     catch (...)
@@ -163,6 +182,8 @@ void ProjectAssetSystem::register_assets(std::span<const ErasedHandle> handles)
     {
         for (const auto handle : handles)
         {
+            if (is_detached(handle))
+                throw std::invalid_argument("Cannot register a deleted asset");
             if (candidate.find_id(handle))
                 continue;
             const auto& serializer = m_serializers.require(handle.type);
@@ -200,6 +221,164 @@ void ProjectAssetSystem::rename(ErasedHandle handle, std::string name)
         throw std::invalid_argument("Invalid runtime asset");
 }
 
+ProjectAssetSystem::SetMembership ProjectAssetSystem::membership_edit(AssetIds ids, CheckSceneUse check_scene_use)
+{
+    if (ids.empty())
+        throw std::invalid_argument("Asset operation requires at least one asset");
+
+    const std::unordered_set<PersistentAssetId> affected(ids.begin(), ids.end());
+    if (affected.size() != ids.size())
+        throw std::invalid_argument("Asset operation contains duplicate IDs");
+    auto detached =
+        std::shared_ptr<std::vector<DetachedAsset>>(new std::vector<DetachedAsset>,
+                                                    [this](std::vector<DetachedAsset>* batch)
+                                                    {
+                                                        for (auto it = batch->rbegin(); it != batch->rend(); ++it)
+                                                        {
+                                                            it->serializer->reset(it->handle);
+                                                            it->serializer->release(it->handle);
+                                                            m_detached.at(it->handle) = true;
+                                                        }
+                                                        const bool collect = !batch->empty();
+                                                        delete batch;
+                                                        if (collect)
+                                                            collect_detached_assets();
+                                                    });
+    return [this, ids = std::move(ids), affected, detached, check_scene_use = std::move(check_scene_use)](bool listed)
+    {
+        auto candidate = m_registry;
+        if (listed)
+        {
+            if (detached->empty())
+                return false;
+            for (const auto& asset : *detached)
+            {
+                if (candidate.find(asset.desc.id))
+                    throw std::runtime_error("An asset from history is already registered");
+                candidate.put(asset.desc);
+                candidate.bind(asset.desc.id, asset.handle, *asset.serializer, asset.revision);
+            }
+            m_registry = std::move(candidate);
+            for (const auto& asset : *detached)
+            {
+                m_detached.erase(asset.handle);
+                if (asset.serializer->set_listed)
+                    asset.serializer->set_listed(asset.handle, true);
+            }
+            detached->clear();
+            return true;
+        }
+
+        if (!detached->empty())
+            return false;
+        const auto dependencies = checked_detach_dependencies(ids, check_scene_use);
+
+        std::vector<DetachedAsset> batch;
+        std::unordered_set<PersistentAssetId> visiting, visited;
+        const std::function<void(const PersistentAssetId&)> visit = [&](const auto& id)
+        {
+            if (visited.contains(id))
+                return;
+            if (!visiting.insert(id).second)
+                throw std::runtime_error("Asset dependency cycle");
+            const auto* desc = m_registry.find(id);
+            const auto handle = m_registry.find_handle(id);
+            if (!desc || !handle)
+                throw std::runtime_error("Asset from history is unavailable");
+            for (const auto& dependency : dependencies.at(id))
+                if (affected.contains(dependency))
+                    visit(dependency);
+            visiting.erase(id);
+            visited.insert(id);
+            batch.push_back({*desc, *handle, &m_serializers.require(desc->type), m_registry.revision(id)});
+            candidate.erase(id);
+        };
+        for (const auto& id : ids)
+            visit(id);
+
+        auto detached_handles = m_detached;
+        for (const auto& asset : batch)
+            detached_handles.emplace(asset.handle, false);
+
+        m_registry = std::move(candidate);
+        m_detached = std::move(detached_handles);
+        *detached = std::move(batch);
+        for (const auto& asset : *detached)
+            if (asset.serializer->set_listed)
+                asset.serializer->set_listed(asset.handle, false);
+        return true;
+    };
+}
+
+void ProjectAssetSystem::require_removable(std::span<const PersistentAssetId> ids,
+                                           const CheckSceneUse& check_scene_use) const
+{
+    (void)checked_detach_dependencies(ids, check_scene_use);
+}
+
+ProjectAssetSystem::AssetDependencies
+ProjectAssetSystem::checked_detach_dependencies(std::span<const PersistentAssetId> ids,
+                                                const CheckSceneUse& check_scene_use) const
+{
+    const std::unordered_set<PersistentAssetId> affected(ids.begin(), ids.end());
+    for (const auto& id : ids)
+    {
+        if (!m_registry.find_handle(id))
+            throw std::runtime_error("Asset is unavailable");
+    }
+    if (check_scene_use)
+        check_scene_use(ids);
+
+    AssetDependencies dependencies;
+    for (const auto& [id, desc] : m_registry.entries())
+    {
+        const auto& serializer = m_serializers.require(desc.type);
+        auto& referenced = dependencies[id];
+        const auto handle = m_registry.find_handle(id);
+        if (handle && serializer.inspect(*handle))
+        {
+            // Capture live references, including unsaved edits, without replacing processed blobs
+            AssetSerializationContext context{.write_asset = m_registry.reference_writer(),
+                                              .create_blob = []() -> std::pair<PersistentAssetId, std::filesystem::path>
+                                              {
+                                                  throw std::logic_error(
+                                                      "Reference inspection cannot write asset blobs");
+                                              }};
+            referenced = serializer.dependencies(serializer.capture(*handle, &desc, false, context));
+        }
+        else
+            referenced = serializer.dependencies(desc.data);
+
+        if (!affected.contains(id) && std::any_of(referenced.begin(), referenced.end(), [&](const auto& dependency)
+                                                  { return affected.contains(dependency); }))
+            throw std::runtime_error("Asset is referenced by " + desc.name);
+    }
+    return dependencies;
+}
+
+bool ProjectAssetSystem::is_detached(ErasedHandle handle) const
+{
+    return m_detached.contains(handle);
+}
+
+void ProjectAssetSystem::collect_detached_assets()
+{
+    bool progress;
+    do
+    {
+        progress = std::erase_if(m_detached,
+                                 [&](const auto& item)
+                                 {
+                                     const auto& [handle, retired] = item;
+                                     if (!retired)
+                                         return false;
+                                     const auto& serializer = m_serializers.require(handle.type);
+                                     serializer.destroy(handle);
+                                     return !serializer.inspect(handle);
+                                 }) != 0;
+    } while (progress);
+}
+
 void ProjectAssetSystem::save()
 {
     std::vector<ErasedHandle> handles;
@@ -213,14 +392,23 @@ void ProjectAssetSystem::save()
         else if (!serializer.allow_unloaded || desc.pending)
             throw std::runtime_error("Cannot save unavailable project asset: " + id);
     }
-    persist(handles);
+    if (handles.empty())
+    {
+        auto saved_ids = manifest_ids(m_registry);
+        m_registry.save();
+        m_saved_ids = std::move(saved_ids);
+    }
+    else
+        persist(handles);
 }
 
 bool ProjectAssetSystem::has_changes() const
 {
+    if (m_saved_ids.size() != m_registry.entries().size())
+        return true;
     for (const auto& [id, desc] : m_registry.entries())
     {
-        if (desc.pending)
+        if (desc.pending || !m_saved_ids.contains(id))
             return true;
         const auto& serializer = m_serializers.require(desc.type);
         const auto handle = m_registry.find_handle(id);
@@ -261,6 +449,8 @@ void ProjectAssetSystem::persist_assets(std::span<const ErasedHandle> handles, c
     };
     const AssetReferenceWriter write = [&](ErasedHandle handle) -> PersistentAssetId
     {
+        if (is_detached(handle))
+            throw std::invalid_argument("Cannot persist a deleted asset");
         const auto* existing_id = candidate.find_id(handle);
         if (complete.contains(handle))
             return *existing_id;
@@ -315,8 +505,10 @@ void ProjectAssetSystem::persist_assets(std::span<const ErasedHandle> handles, c
         for (const auto handle : handles)
             write(handle);
         (void)dependency_order(candidate, m_serializers);
+        auto saved_ids = manifest_ids(candidate);
         candidate.save();
         m_registry = std::move(candidate);
+        m_saved_ids = std::move(saved_ids);
     }
     catch (...)
     {

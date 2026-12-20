@@ -234,6 +234,12 @@ bool GraphicsAssetSystem::release(ErasedHandle id, AssetReferenceKind kind)
     return true;
 }
 
+void GraphicsAssetSystem::set_listed(ErasedHandle id, bool listed)
+{
+    if (auto* record = find(id))
+        record->info.listed = listed;
+}
+
 bool GraphicsAssetSystem::destroy(ErasedHandle id)
 {
     auto* r = find(id);

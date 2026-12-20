@@ -3,6 +3,7 @@
 #include <omega_serialization/component/component_serialization_registry.hpp>
 #include <omega/component_serializer/register_component_serializers.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>
+#include <omega/core/handle.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
 #include <omega_scene/name/name.hpp>
 #include <omega_project/project_system.hpp>
@@ -367,6 +368,38 @@ void test_structural_history_ignores_outside_components()
             "Redo did not restore the prefab component data and its external entity reference");
 }
 
+void test_scene_asset_use()
+{
+    using TestHandle = omega::Handle<struct TestAssetTag>;
+    struct AssetLink
+    {
+        TestHandle handle;
+    };
+
+    World world;
+    ComponentSerializationRegistry serializers;
+    serializers.register_component<AssetLink>(
+        "test.asset_link", 1, [](const AssetLink& link, const ComponentSerializationContext& context)
+        { return nlohmann::json{{"asset", context.serialize_asset(link.handle)}}; },
+        [](const nlohmann::json& data, const ComponentSerializationContext& context)
+        { return AssetLink{context.deserialize_asset<TestHandle>(data.at("asset"))}; });
+    SceneDocument document(world.entities, world.components, world.hierarchy, serializers);
+    PersistentAssetRegistry registry;
+    const PersistentAssetId id = "3a73248a-865a-4f66-91cd-9a9fc839133a";
+    const TestHandle handle{2, 1};
+    registry.put({.id = id, .type = "test.asset", .name = "Asset"});
+    registry.bind(id, ErasedHandle::from(handle), {"test.asset", typeid(TestHandle)});
+
+    const auto entity = world.entities.create_entity();
+    world.components.add(entity, AssetLink{handle});
+    world.update();
+    require_rejected([&] { document.require_assets_unused(registry, std::span{&id, 1}); });
+
+    world.components.remove<AssetLink>(entity);
+    world.update();
+    document.require_assets_unused(registry, std::span{&id, 1});
+}
+
 void test_property_gestures_and_scopes()
 {
     World world;
@@ -423,6 +456,7 @@ int main()
         test_scene_document();
         test_structural_history();
         test_structural_history_ignores_outside_components();
+        test_scene_asset_use();
         test_property_gestures_and_scopes();
         std::cout << "Editor scene document tests passed\n";
         return 0;

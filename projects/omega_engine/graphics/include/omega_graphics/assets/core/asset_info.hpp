@@ -57,6 +57,7 @@ struct AssetInfo
     AssetJobState gpu_job = AssetJobState::Idle;
 
     std::string error;
+    bool listed = true;
 };
 
 } // namespace omega

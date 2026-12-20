@@ -29,6 +29,10 @@ void register_prefab_asset_serializer(AssetSerializationRegistry& registry, Pref
     {
         prefabs.release(handle);
     };
+    entry.set_listed = [&prefabs](PrefabHandle handle, bool listed)
+    {
+        prefabs.set_listed(handle, listed);
+    };
     entry.dependencies = [](const nlohmann::json& data)
     {
         if (json_uint32(data.at("format_version")) != 1 || !data.at("references").is_object())

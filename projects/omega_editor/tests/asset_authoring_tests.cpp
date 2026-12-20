@@ -213,6 +213,67 @@ void test_authoring()
     require(saved.entries().size() == before, "Authored assets were not persisted");
 }
 
+void test_lifecycle_history()
+{
+    using namespace omega;
+    using namespace omega_editor;
+
+    TemporaryDirectory temporary;
+    std::vector<ErasedHandle> destroyed;
+    destroyed.reserve(2);
+    Store<Leaf> store{.destroyed = destroyed};
+    AssetSerializationRegistry serializers;
+    serializers.register_serializer<Leaf>("test.leaf", store.serializer());
+    ProjectAssetSystem project(serializers);
+    project.open(temporary.path());
+    AssetAuthoringRegistry registry(project, serializers);
+    registry.register_type<Leaf>(
+        "Leaf",
+        {.create = [&](AssetAuthoringContext& context)
+         { return context.create<Leaf>("Asset", [&](std::string name) { return store.create(std::move(name)); }); },
+         .duplicate =
+             [&](AssetAuthoringContext& context, Leaf, std::string name)
+         {
+             return context.create<Leaf>(std::move(name),
+                                         [&](std::string name) { return store.create(std::move(name)); });
+         }});
+
+    std::vector<std::pair<std::string, std::function<bool(bool)>>> history;
+    registry.set_lifecycle_history(
+        [&](std::string label, std::span<const ErasedHandle> handles, bool created)
+        {
+            ProjectAssetSystem::AssetIds ids;
+            for (const auto handle : handles)
+                ids.push_back(*project.registry().find_id(handle));
+            auto edit = project.membership_edit(std::move(ids), {});
+            if (!created)
+                edit(false);
+            history.emplace_back(std::move(label),
+                                 [edit = std::move(edit), created](bool forward) { return edit(forward == created); });
+        });
+
+    const auto original = registry.create(typeid(Leaf));
+    const auto copy = registry.duplicate(original);
+    const auto copy_id = *project.registry().find_id(copy);
+    require(history.size() == 2 && history[0].first == "Create Asset" && history[1].first == "Duplicate Asset",
+            "Asset authoring did not publish its operations");
+    require(history[1].second(false) && project.is_detached(copy) && project.registry().find_id(original),
+            "Undoing a duplicate removed or altered the original");
+    require(history[1].second(true) && project.registry().find_handle(copy_id) == copy,
+            "Redoing a duplicate did not restore its identity");
+
+    registry.erase(copy);
+    require(history.size() == 3 && history.back().first == "Delete Asset" && project.is_detached(copy),
+            "Explicit deletion was not recorded");
+    require(history.back().second(false) && project.registry().find_handle(copy_id) == copy,
+            "Undoing deletion did not restore the asset");
+    require(history.back().second(true) && project.is_detached(copy), "Redoing deletion did not remove the asset");
+    history.clear();
+    require(destroyed.size() == 1 && destroyed.front() == copy && !store.assets.contains(copy.index),
+            "Discarding deletion history did not retire the detached asset");
+    require(project.registry().find_id(original), "Discarding deletion history removed a surviving asset");
+}
+
 } // namespace
 
 int main()
@@ -220,6 +281,7 @@ int main()
     try
     {
         test_authoring();
+        test_lifecycle_history();
         std::cout << "Asset authoring tests passed\n";
         return 0;
     }

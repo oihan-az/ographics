@@ -30,6 +30,7 @@ template <typename THandle> struct AssetSerializer
     std::function<bool(THandle, std::string)> rename;
     std::function<bool(THandle)> retain;
     std::function<void(THandle)> release;
+    std::function<void(THandle, bool)> set_listed;
 
     // Return only references expressed by this format, not arbitrary JSON strings
     std::function<std::vector<PersistentAssetId>(const nlohmann::json&)> dependencies;

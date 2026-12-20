@@ -47,6 +47,7 @@ class PersistentAssetRegistry
     const PersistentAssetDesc* find_source(std::string_view key) const;
 
     void put(PersistentAssetDesc desc);
+    void erase(const PersistentAssetId& id);
     void bind(const PersistentAssetId& id, ErasedHandle handle, const PersistentAssetType& type, uint64_t revision = 0);
     const PersistentAssetId* find_id(ErasedHandle handle) const;
     std::optional<ErasedHandle> find_handle(const PersistentAssetId& id) const;

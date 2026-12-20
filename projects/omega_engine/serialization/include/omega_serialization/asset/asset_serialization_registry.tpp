@@ -39,6 +39,11 @@ void AssetSerializationRegistry::register_serializer(std::string key, AssetSeria
     {
         fn(as_handle<THandle>(id));
     };
+    if (serializer.set_listed)
+        entry.set_listed = [fn = std::move(serializer.set_listed)](ErasedHandle id, bool listed)
+        {
+            fn(as_handle<THandle>(id), listed);
+        };
     entry.dependencies = std::move(serializer.dependencies);
     entry.capture = [fn = std::move(serializer.capture)](ErasedHandle id, const PersistentAssetDesc* previous,
                                                          bool changed, const AssetSerializationContext& context)

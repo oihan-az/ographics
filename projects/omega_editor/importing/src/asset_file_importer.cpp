@@ -42,7 +42,7 @@ bool AssetImportContext::is_registered(ErasedHandle id) const
     return m_project_assets && m_project_assets->registry().find_id(id);
 }
 
-void AssetImportContext::commit(std::span<const ErasedHandle> roots, std::string source_key)
+std::vector<ErasedHandle> AssetImportContext::commit(std::span<const ErasedHandle> roots, std::string source_key)
 {
     if (!source_key.empty() && roots.size() != 1)
         throw std::invalid_argument("A source key requires exactly one root asset");
@@ -55,9 +55,9 @@ void AssetImportContext::commit(std::span<const ErasedHandle> roots, std::string
         if (!owns(id) || !returned.insert(id).second)
             throw std::logic_error("An import result must contain distinct assets created by the import context");
 
+    std::vector<ErasedHandle> assets;
     if (m_project_assets && m_project_assets->is_open() && !m_created.empty())
     {
-        std::vector<ErasedHandle> assets;
         assets.reserve(m_created.size());
         if (!source_key.empty())
             assets.push_back(roots.front());
@@ -69,9 +69,15 @@ void AssetImportContext::commit(std::span<const ErasedHandle> roots, std::string
     }
 
     m_created.clear();
+    return assets;
 }
 
 AssetFileImporter::AssetFileImporter(ProjectAssetSystem* project_assets) : m_project_assets(project_assets) {}
+
+void AssetFileImporter::set_import_history(std::function<void(std::span<const ErasedHandle>)> record)
+{
+    m_record_import = std::move(record);
+}
 
 void AssetFileImporter::register_entry(std::type_index type, Entry entry)
 {
@@ -149,7 +155,9 @@ std::vector<ErasedHandle> AssetFileImporter::commit(PreparedAssetImport prepared
 
     AssetImportContext context(m_project_assets);
     auto result = prepared.m_finalize(context);
-    context.commit(result, std::move(source_key));
+    auto created = context.commit(result, std::move(source_key));
+    if (m_record_import && !created.empty())
+        m_record_import(created);
     return result;
 }
 

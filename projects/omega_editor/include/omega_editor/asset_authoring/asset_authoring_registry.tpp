@@ -37,7 +37,9 @@ THandle AssetAuthoringRegistry::author(std::string base_name, TFactory&& factory
 
     AssetAuthoringContext context(m_project, m_serializers);
     const auto handle = context.create<THandle>(std::move(base_name), std::forward<TFactory>(factory));
-    context.commit(omega::ErasedHandle::from(handle));
+    auto created = context.commit(omega::ErasedHandle::from(handle));
+    if (m_record_lifecycle)
+        m_record_lifecycle("Create Asset", created, true);
     return handle;
 }
 

@@ -2,11 +2,13 @@
 #define OMEGA_EDITOR_SCENE_DOCUMENT_HPP
 
 #include <omega_scene/scene/scene_serializer.hpp>
+#include <omega_serialization/asset/persistent_asset_registry.hpp>
 #include <omega_scene/transform/transform.hpp>
 
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <span>
 #include <string>
 #include <typeindex>
 #include <vector>
@@ -75,6 +77,9 @@ class SceneDocument
     bool record_applied_edit(std::string label, std::function<bool(bool)> replay, HistoryIcon icon, HistoryScope scope,
                              uint32_t gesture, std::type_index item_type = typeid(void));
 
+    bool record_asset_lifecycle(std::string label, std::function<bool(bool)> replay, HistoryIcon icon,
+                                bool already_applied);
+
     void request_history(bool forward);
     void replay_requested_history();
 
@@ -100,6 +105,8 @@ class SceneDocument
     bool record_component_structure(std::string label, omega::Entity entity, std::type_index type, bool adding,
                                     const std::function<void()>& action);
     void complete_scene_action();
+    void require_assets_unused(const omega::PersistentAssetRegistry& registry,
+                               std::span<const omega::PersistentAssetId> ids) const;
 
     const std::optional<std::filesystem::path>& path() const;
     const omega::Scene& scene() const;

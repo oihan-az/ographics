@@ -639,6 +639,34 @@ void AssetBrowser::render_context(const AssetBrowserItem& item, std::optional<As
                 m_action_error = error.what();
             }
         }
+        if (ImGui::IsWindowAppearing() || m_delete_key != item.key)
+        {
+            m_delete_key = item.key;
+            m_delete_block_reason = m_authoring->delete_block_reason(asset_id(item.key));
+        }
+
+        // Keep the menu open if the asset became referenced before Delete was activated
+        ImGui::PushItemFlag(ImGuiItemFlags_AutoClosePopups, false);
+        const bool remove = icon_menu_item("Delete", icons::draw_delete, m_delete_block_reason.empty());
+        ImGui::PopItemFlag();
+        if (remove)
+        {
+            try
+            {
+                m_authoring->erase(asset_id(item.key));
+                if (selection == item.key)
+                    selection.reset();
+                ImGui::CloseCurrentPopup();
+            }
+            catch (const std::exception& error)
+            {
+                m_delete_block_reason = error.what();
+            }
+        }
+        if (!m_delete_block_reason.empty() &&
+            ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort))
+            ImGui::SetTooltip("%s", m_delete_block_reason.c_str());
+
         ImGui::EndPopup();
     }
 }

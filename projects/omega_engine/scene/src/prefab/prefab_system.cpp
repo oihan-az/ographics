@@ -180,6 +180,12 @@ void PrefabSystem::release_dependencies(const PrefabAsset& asset)
         m_assets.require(handle.type).release(handle);
 }
 
+void PrefabSystem::set_listed(PrefabHandle handle, bool listed)
+{
+    if (auto* record = m_prefabs.get(handle))
+        record->listed = listed;
+}
+
 bool PrefabSystem::destroy(PrefabHandle handle)
 {
     auto* record = m_prefabs.get(handle);

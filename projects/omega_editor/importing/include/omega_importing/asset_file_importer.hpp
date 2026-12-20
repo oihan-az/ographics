@@ -48,7 +48,7 @@ class AssetImportContext
     };
 
     bool is_registered(ErasedHandle id) const;
-    void commit(std::span<const ErasedHandle> roots, std::string source_key);
+    std::vector<ErasedHandle> commit(std::span<const ErasedHandle> roots, std::string source_key);
 
     ProjectAssetSystem* m_project_assets;
     std::vector<Created> m_created;
@@ -90,6 +90,7 @@ class AssetFileImporter
     template <typename THandle, typename TPrepare, typename TFinalize>
     void register_prepared_importer(std::vector<std::string> extensions, TPrepare prepare, TFinalize finalize);
 
+    void set_import_history(std::function<void(std::span<const ErasedHandle>)> record);
     PreparedAssetImport prepare(std::type_index type, const std::filesystem::path& path) const;
     std::vector<ErasedHandle> commit(PreparedAssetImport prepared, std::string source_key = {});
 
@@ -113,6 +114,7 @@ class AssetFileImporter
 
     ProjectAssetSystem* m_project_assets;
     std::map<std::type_index, std::vector<Entry>> m_entries;
+    std::function<void(std::span<const ErasedHandle>)> m_record_import;
 };
 
 } // namespace omega::importing

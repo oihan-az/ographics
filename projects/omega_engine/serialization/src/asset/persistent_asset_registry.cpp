@@ -142,6 +142,14 @@ void PersistentAssetRegistry::put(PersistentAssetDesc desc)
     m_entries.insert_or_assign(id, std::move(desc));
 }
 
+void PersistentAssetRegistry::erase(const PersistentAssetId& id)
+{
+    if (const auto handle = find_handle(id))
+        m_ids.erase(*handle);
+    m_bindings.erase(id);
+    m_entries.erase(id);
+}
+
 void PersistentAssetRegistry::bind(const PersistentAssetId& id, ErasedHandle handle, const PersistentAssetType& type,
                                    uint64_t revision)
 {

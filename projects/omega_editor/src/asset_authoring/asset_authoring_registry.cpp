@@ -55,14 +55,14 @@ std::string AssetAuthoringContext::unique_name(std::string base) const
     return name;
 }
 
-void AssetAuthoringContext::commit(omega::ErasedHandle root)
+std::vector<omega::ErasedHandle> AssetAuthoringContext::commit(omega::ErasedHandle root)
 {
     if (std::find(m_created.begin(), m_created.end(), root) == m_created.end())
         throw std::logic_error("The authored asset was not created through the authoring context");
 
     // Registration retains the complete batch transactionally and marks it pending
     m_project.register_assets(m_created);
-    m_created.clear();
+    return std::exchange(m_created, {});
 }
 
 AssetAuthoringRegistry::AssetAuthoringRegistry(omega::ProjectAssetSystem& project,
@@ -90,6 +90,45 @@ bool AssetAuthoringRegistry::can_duplicate(omega::ErasedHandle source) const
 {
     const auto entry = m_entries.find(source.type);
     return entry != m_entries.end() && entry->second.duplicate && can_edit(source);
+}
+
+void AssetAuthoringRegistry::set_lifecycle_history(RecordLifecycle record)
+{
+    m_record_lifecycle = std::move(record);
+}
+
+void AssetAuthoringRegistry::set_scene_asset_use_check(omega::ProjectAssetSystem::CheckSceneUse check)
+{
+    m_check_scene_use = std::move(check);
+}
+
+const omega::ProjectAssetSystem::CheckSceneUse& AssetAuthoringRegistry::scene_asset_use_check() const
+{
+    return m_check_scene_use;
+}
+
+std::string AssetAuthoringRegistry::delete_block_reason(omega::ErasedHandle source) const
+{
+    const auto* id = m_project.registry().find_id(source);
+    if (!id || !m_record_lifecycle)
+        return "Only project assets can be deleted";
+
+    try
+    {
+        m_project.require_removable(std::span{id, 1}, m_check_scene_use);
+        return {};
+    }
+    catch (const std::exception& error)
+    {
+        return error.what();
+    }
+}
+
+void AssetAuthoringRegistry::erase(omega::ErasedHandle source)
+{
+    if (!is_open() || !m_project.registry().find_id(source) || !m_record_lifecycle)
+        throw std::invalid_argument("Only project assets can be deleted");
+    m_record_lifecycle("Delete Asset", std::span{&source, 1}, false);
 }
 
 void AssetAuthoringRegistry::set_rename_history(std::function<void(std::function<bool(bool)>)> record)
@@ -137,7 +176,9 @@ omega::ErasedHandle AssetAuthoringRegistry::create(std::type_index type)
 
     AssetAuthoringContext context(m_project, m_serializers);
     const auto root = entry->second.create(context);
-    context.commit(root);
+    auto created = context.commit(root);
+    if (m_record_lifecycle)
+        m_record_lifecycle("Create Asset", created, true);
     return root;
 }
 
@@ -153,7 +194,9 @@ omega::ErasedHandle AssetAuthoringRegistry::duplicate(omega::ErasedHandle source
     AssetAuthoringContext context(m_project, m_serializers);
     const auto& entry = m_entries.at(source.type);
     const auto root = entry.duplicate(context, source, (state->name.empty() ? entry.name : state->name) + " Copy");
-    context.commit(root);
+    auto created = context.commit(root);
+    if (m_record_lifecycle)
+        m_record_lifecycle("Duplicate Asset", created, true);
     return root;
 }
 

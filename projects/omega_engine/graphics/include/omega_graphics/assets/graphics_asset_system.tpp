@@ -23,21 +23,33 @@ template <typename TCallback> void GraphicsAssetSystem::for_each_stream(TCallbac
 
 template <typename TCallback> void GraphicsAssetSystem::for_each_mesh(TCallback&& f) const
 {
-    m_meshes.for_each([&](const MeshRecord& r)
-                      { f(MeshHandle{r.info.id.index, r.info.id.generation}, r.info, r.metadata); });
+    m_meshes.for_each(
+        [&](const MeshRecord& r)
+        {
+            if (r.info.listed)
+                f(MeshHandle{r.info.id.index, r.info.id.generation}, r.info, r.metadata);
+        });
 }
 template <typename TCallback> void GraphicsAssetSystem::for_each_texture(TCallback&& f) const
 {
-    m_textures.for_each([&](const TextureRecord& r)
-                        { f(TextureHandle{r.info.id.index, r.info.id.generation}, r.info, r.metadata); });
+    m_textures.for_each(
+        [&](const TextureRecord& r)
+        {
+            if (r.info.listed)
+                f(TextureHandle{r.info.id.index, r.info.id.generation}, r.info, r.metadata);
+        });
 }
 
 template <typename T, typename TCallback> void GraphicsAssetSystem::for_each_material(TCallback&& f) const
 {
     if (const auto* pool = find_material_pool<T>())
     {
-        pool->for_each([&](const MaterialRecord<T>& r)
-                       { f(MaterialHandle<T>{r.info.id.index, r.info.id.generation}, r.info, r.value); });
+        pool->for_each(
+            [&](const MaterialRecord<T>& r)
+            {
+                if (r.info.listed)
+                    f(MaterialHandle<T>{r.info.id.index, r.info.id.generation}, r.info, r.value);
+            });
     }
 }
 

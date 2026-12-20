@@ -31,7 +31,7 @@ class AssetAuthoringContext
     AssetAuthoringContext(const AssetAuthoringContext&) = delete;
     AssetAuthoringContext& operator=(const AssetAuthoringContext&) = delete;
 
-    void commit(omega::ErasedHandle root);
+    std::vector<omega::ErasedHandle> commit(omega::ErasedHandle root);
 
     omega::ProjectAssetSystem& m_project;
     const omega::AssetSerializationRegistry& m_serializers;
@@ -63,6 +63,12 @@ class AssetAuthoringRegistry
     bool can_edit(omega::ErasedHandle source) const;
     bool can_duplicate(omega::ErasedHandle source) const;
 
+    using RecordLifecycle = std::function<void(std::string, std::span<const omega::ErasedHandle>, bool)>;
+    void set_lifecycle_history(RecordLifecycle record);
+    void set_scene_asset_use_check(omega::ProjectAssetSystem::CheckSceneUse check);
+    const omega::ProjectAssetSystem::CheckSceneUse& scene_asset_use_check() const;
+    std::string delete_block_reason(omega::ErasedHandle source) const;
+    void erase(omega::ErasedHandle source);
     void set_rename_history(std::function<void(std::function<bool(bool)>)> record);
     void rename(omega::ErasedHandle source, std::string name);
     omega::ErasedHandle create(std::type_index type);
@@ -72,6 +78,8 @@ class AssetAuthoringRegistry
     omega::ProjectAssetSystem& m_project;
     const omega::AssetSerializationRegistry& m_serializers;
     std::function<void(std::function<bool(bool)>)> m_record_rename;
+    RecordLifecycle m_record_lifecycle;
+    omega::ProjectAssetSystem::CheckSceneUse m_check_scene_use;
     std::map<std::type_index, AssetAuthoringEntry> m_entries;
 };
 

@@ -12,6 +12,7 @@
 #include <omega/core/math/quaternion.hpp>
 #include <omega_ecs/component/component_system.hpp>
 #include <omega_scene/name/entity_name.hpp>
+#include <omega_project/project.hpp>
 
 #include <omega/engine/engine.hpp>
 #include <omega_scene/transform/transform.hpp>
@@ -36,6 +37,41 @@
 namespace omega_editor
 {
 
+namespace
+{
+
+bool references_asset(const nlohmann::json& data, std::span<const omega::PersistentAssetId> ids)
+{
+    if (const auto* value = data.get_ptr<const std::string*>())
+        return std::ranges::find(ids, *value) != ids.end();
+
+    if (data.is_array() || data.is_object())
+        return std::ranges::any_of(data, [&](const auto& value) { return references_asset(value, ids); });
+
+    return false;
+}
+
+void require_no_saved_scene_references(const omega::Project& project, std::span<const omega::PersistentAssetId> ids)
+{
+    const auto directory = project.scenes_directory();
+    if (!std::filesystem::exists(directory))
+        return;
+
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(directory))
+    {
+        if (entry.is_symlink() || !entry.is_regular_file() || entry.path().extension() != ".scene")
+            continue;
+
+        const auto scene = omega::SceneSerializer::load(entry.path());
+        for (const auto& entity : scene.entities)
+            for (const auto& [_, component] : entity.components)
+                if (references_asset(component.data, ids))
+                    throw std::runtime_error("Asset is referenced by saved scene " + entry.path().filename().string());
+    }
+}
+
+} // namespace
+
 Editor::Editor(omega::Engine& engine, SceneDocument& document, omega::importing::AssetFileImporter& importer,
                std::span<const EditorModule> modules)
     : m_engine(engine),
@@ -49,6 +85,7 @@ Editor::Editor(omega::Engine& engine, SceneDocument& document, omega::importing:
 
 Editor::~Editor()
 {
+    m_asset_importer.set_import_history({});
     m_engine.graphics().wait();
 
     if (m_rendered_thumbnails && m_preview_renderer)
@@ -64,6 +101,19 @@ void Editor::initialize()
     register_component_editors(m_component_editors);
 
     register_asset_authoring(m_asset_authoring, m_engine.prefabs());
+    m_asset_authoring.set_scene_asset_use_check(
+        [&document = m_document, &assets = m_engine.project_assets(),
+         &projects = m_engine.projects()](std::span<const omega::PersistentAssetId> ids)
+        {
+            document.require_assets_unused(assets.registry(), ids);
+            if (const auto* project = projects.active_project())
+                require_no_saved_scene_references(*project, ids);
+        });
+    m_asset_authoring.set_lifecycle_history(
+        [this](std::string label, std::span<const omega::ErasedHandle> handles, bool created)
+        { record_asset_lifecycle(std::move(label), handles, created); });
+    m_asset_importer.set_import_history([this](std::span<const omega::ErasedHandle> handles)
+                                        { record_asset_lifecycle("Import Asset", handles, true); });
     m_asset_authoring.set_rename_history(
         [this](std::function<bool(bool)> replay)
         {
@@ -168,6 +218,26 @@ void Editor::begin_preview_frame()
         m_rendered_thumbnails->begin_frame(frame_index);
 }
 
+void Editor::record_asset_lifecycle(std::string label, std::span<const omega::ErasedHandle> handles, bool created)
+{
+    auto& assets = m_engine.project_assets();
+    omega::ProjectAssetSystem::AssetIds ids;
+    ids.reserve(handles.size());
+    for (const auto handle : handles)
+    {
+        const auto* id = assets.registry().find_id(handle);
+        if (!id)
+            throw std::logic_error("Asset operation did not register its asset");
+        ids.push_back(*id);
+    }
+
+    auto membership = assets.membership_edit(std::move(ids), m_asset_authoring.scene_asset_use_check());
+    m_document.record_asset_lifecycle(
+        std::move(label),
+        [membership = std::move(membership), created](bool forward) { return membership(forward == created); },
+        created ? SceneDocument::HistoryIcon::Create : SceneDocument::HistoryIcon::Delete, created);
+}
+
 void Editor::validate_selection()
 {
     const Selection& selection = m_selection.get();
@@ -182,7 +252,7 @@ void Editor::validate_selection()
 
     if (const auto* asset = std::get_if<omega::ErasedHandle>(&selection))
     {
-        if (!m_asset_selection.is_valid(*asset))
+        if (m_engine.project_assets().is_detached(*asset) || !m_asset_selection.is_valid(*asset))
             m_selection.clear();
     }
 }

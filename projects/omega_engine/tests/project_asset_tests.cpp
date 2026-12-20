@@ -382,6 +382,31 @@ void test_generic_asset_persistence()
         values.at(leaf.index).dependency = parent;
         require_rejected([&] { project.persist(parent); });
         values.at(leaf.index).dependency.reset();
+
+        auto remove_leaf = project.membership_edit({leaf_id}, {});
+        require_rejected([&] { remove_leaf(false); });
+        require(project.registry().find_handle(leaf_id) == leaf, "Failed deletion removed a shared asset");
+
+        auto blocked =
+            project.membership_edit({parent_id}, [](auto) { throw std::runtime_error("Asset is used by the scene"); });
+        require_rejected([&] { blocked(false); });
+        require(project.registry().find_handle(parent_id) == parent, "Scene rejection modified the registry");
+
+        auto batch = project.membership_edit({parent_id, leaf_id}, {});
+        require(batch(false), "Could not remove complete asset batch");
+        require(project.is_detached(parent) && project.is_detached(leaf) && project.has_changes(),
+                "Removal did not detach both assets and mark the project dirty");
+        require(values.at(parent.index).retained == 1 && values.at(leaf.index).retained == 1,
+                "History did not keep removed assets alive");
+        project.save();
+        durable.load(directory);
+        require(!durable.find(parent_id) && !durable.find(leaf_id) && !project.has_changes(),
+                "Save did not persist removals");
+        require(batch(true), "Could not restore a saved deletion");
+        require(project.registry().find_handle(parent_id) == parent &&
+                    project.registry().find_handle(leaf_id) == leaf && project.has_changes(),
+                "Restoration changed identities or failed to mark the project dirty");
+        project.save();
     }
     require(values.at(parent.index).retained == 0 && values.at(leaf.index).retained == 0, "Project references leaked");
     values.clear();
