@@ -77,7 +77,6 @@ class SceneDocument
 
     void request_history(bool forward);
     void replay_requested_history();
-    std::optional<omega::Entity> remapped_entity(omega::Entity entity) const;
 
     bool undo();
     bool redo();
@@ -94,8 +93,12 @@ class SceneDocument
                             HistoryIcon icon = HistoryIcon::Component, bool already_applied = false,
                             uint32_t gesture = 0, std::type_index item_type = typeid(void));
 
-    bool record_scene_action(std::string label, const std::function<bool()>& action,
-                             HistoryIcon icon = HistoryIcon::Component);
+    omega::Entity create_entity();
+    bool record_created_entities(std::string label, HistoryIcon icon,
+                                 const std::function<std::vector<omega::Entity>()>& create);
+    bool delete_entity(omega::Entity entity, bool include_descendants);
+    bool record_component_structure(std::string label, omega::Entity entity, std::type_index type, bool adding,
+                                    const std::function<void()>& action);
     void complete_scene_action();
 
     const std::optional<std::filesystem::path>& path() const;
@@ -127,19 +130,18 @@ class SceneDocument
         Replay initial_replay;
     };
 
-    struct PendingSceneAction
-    {
-        std::string label;
-        HistoryIcon icon;
-        omega::SceneDesc before;
-        omega::ComponentSerializationContext context;
-    };
+    using HistoryComponentFilter = std::function<bool(const std::string&, std::type_index)>;
+    using HistoryMembers = std::unordered_map<omega::Entity, std::string, omega::EntityHash>;
 
     omega::Entity find_entity(const std::string& id) const;
-    void restore_history_scene(const omega::SceneDesc& desc, const omega::ComponentSerializationContext& context);
-    std::optional<PendingSceneAction> m_pending_scene_action;
+    bool begin_scene_action();
+    omega::SceneDesc capture_history(const HistoryMembers& members, const omega::ComponentSerializationContext& context,
+                                     const HistoryComponentFilter& include_component);
+    void finish_scene_action(std::string label, HistoryIcon icon, omega::SceneDesc before,
+                             const HistoryMembers& members, omega::ComponentSerializationContext context,
+                             HistoryComponentFilter include_component = {});
+    std::function<void()> m_pending_scene_action;
     bool m_history_restore_pending = false;
-    std::unordered_map<omega::Entity, omega::Entity, omega::EntityHash> m_history_remap;
 
     struct TransformEdit
     {

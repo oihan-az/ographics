@@ -864,14 +864,13 @@ void EntityInspector::render(omega::Entity entity)
 
                 if (affected.empty())
                 {
-                    apply_component_action(adding, editor->name,
+                    apply_component_action(entity, adding, editor->type, editor->name,
                                            [&]
                                            {
                                                if (adding)
                                                    editor->create(entity, components);
                                                else
                                                    editor->remove(entity, components);
-                                               return true;
                                            });
 
                     clear_pending_action();
@@ -894,14 +893,13 @@ void EntityInspector::render(omega::Entity entity)
                 draw_component_confirmation(*editor, entity, components, m_registry, adding);
             if (result == ConfirmationResult::Confirmed)
             {
-                apply_component_action(adding, editor->name,
+                apply_component_action(entity, adding, editor->type, editor->name,
                                        [&]
                                        {
                                            if (adding)
                                                editor->create(entity, components);
                                            else
                                                editor->remove(entity, components);
-                                           return true;
                                        });
 
                 clear_pending_action();
@@ -917,14 +915,13 @@ void EntityInspector::render(omega::Entity entity)
     }
 }
 
-void EntityInspector::apply_component_action(bool adding, const std::string& component,
-                                             const std::function<bool()>& action)
+void EntityInspector::apply_component_action(omega::Entity entity, bool adding, std::type_index type,
+                                             const std::string& component, const std::function<void()>& action)
 {
     try
     {
-        m_document.record_scene_action(std::string(adding ? "Add " : "Remove ") + component, action,
-                                       adding ? SceneDocument::HistoryIcon::AddComponent
-                                              : SceneDocument::HistoryIcon::RemoveComponent);
+        m_document.record_component_structure(std::string(adding ? "Add " : "Remove ") + component, entity, type,
+                                              adding, action);
     }
     catch (const std::exception& error)
     {

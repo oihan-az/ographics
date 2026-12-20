@@ -5,6 +5,8 @@
 #include <omega_serialization/component/component_serialization_context.hpp>
 #include <omega_ecs/entity/entity.hpp>
 
+#include <functional>
+#include <typeindex>
 #include <unordered_map>
 
 namespace omega
@@ -30,11 +32,21 @@ class EntityHierarchySerializer
     static nlohmann::json serialize(const EntityHierarchyDesc& desc);
     static EntityHierarchyDesc deserialize(const nlohmann::json& data);
 
+    using ComponentFilter = std::function<bool(Entity, std::type_index)>;
+
     static EntityHierarchyDesc capture(const EntityHierarchyEntities& members, const EntitySystem& entities,
                                        const ComponentSystem& components, const HierarchySystem& hierarchy,
                                        const ComponentSerializationRegistry& registry,
                                        const ComponentSerializationContext& context = {},
-                                       bool allow_external_parent = false);
+                                       bool allow_external_parent = false,
+                                       const ComponentFilter& include_component = {});
+
+    // Apply a validated hierarchy description to committed entities matched by persistent ID
+    static EntityHierarchyEntities reconcile(const EntityHierarchyDesc& current, const EntityHierarchyDesc& desired,
+                                             const EntityHierarchyEntities& members, EntitySystem& entities,
+                                             ComponentSystem& components, HierarchySystem& hierarchy,
+                                             const ComponentSerializationRegistry& registry,
+                                             const ComponentSerializationContext& context = {});
 
     static EntityHierarchyInstance instantiate(const EntityHierarchyDesc& desc, EntitySystem& entities,
                                                ComponentSystem& components, HierarchySystem& hierarchy,

@@ -77,9 +77,10 @@ void test_scene_document()
     document.exclude(camera);
     world.components.add(camera, Name{"Editor Camera"});
 
-    auto parent = world.entities.create_entity();
-    auto child = world.entities.create_entity();
+    const auto parent = world.entities.create_entity();
+    const auto child = world.entities.create_entity();
     world.components.add(parent, Name{"Root"});
+    world.components.add(parent, Transform{.position = {10.0f, 20.0f, 30.0f}});
     world.components.add(child, Transform{.position = {2.0f, 4.0f, 6.0f}});
     require(static_cast<bool>(world.hierarchy.set_parent(child, parent)), "Could not parent child");
     world.update();
@@ -107,35 +108,30 @@ void test_scene_document()
     world.update();
     require(!document.is_dirty(), "Undo to the saved state should clear dirty state");
 
-    const auto resolve_entities = [&]
-    {
-        for (const auto& [entity, id] : document.scene().entities())
-        {
-            if (id == root_id)
-                parent = entity;
-            if (id == child_id)
-                child = entity;
-        }
-    };
+    const auto local_position = world.components.get<Transform>(child)->position;
+    const auto world_position = world.transforms.get_world_matrix(child);
     require(!document.reparent(world.transforms, parent, child), "Cycle should be rejected");
     require(document.reparent(world.transforms, child, std::nullopt), "Could not detach child");
     world.update();
     document.complete_scene_action();
-    require(!world.hierarchy.has_parent(child), "Detach was not applied");
+    const auto detached_position = world.components.get<Transform>(child)->position;
+    require(!world.hierarchy.has_parent(child) && world.transforms.get_world_matrix(child) == world_position,
+            "Detach should preserve the child's world transform");
     require(document.undo(), "Could not undo reparenting");
     world.update();
     document.complete_scene_action();
-    resolve_entities();
-    require(world.hierarchy.get_parent(child) == parent, "Undo should restore the parent");
+    require(world.entities.is_alive(parent) && world.entities.is_alive(child), "Reparent undo recreated an entity");
+    require(world.hierarchy.get_parent(child) == parent &&
+                world.components.get<Transform>(child)->position == local_position,
+            "Undo should restore the parent and exact local position");
     require(document.redo(), "Could not redo reparenting");
     world.update();
     document.complete_scene_action();
-    resolve_entities();
-    require(!world.hierarchy.has_parent(child), "Redo should detach the child again");
+    require(!world.hierarchy.has_parent(child) && world.components.get<Transform>(child)->position == detached_position,
+            "Redo should restore the recorded detached transform");
     require(document.undo(), "Could not restore the saved hierarchy");
     world.update();
     document.complete_scene_action();
-    resolve_entities();
     require(!document.is_dirty(), "Restored hierarchy and name should match the saved state");
 
     auto draft = *world.components.get<Transform>(child);
@@ -215,21 +211,14 @@ void test_structural_history()
     SceneDocument document(world.entities, world.components, world.hierarchy, serializers);
     document.mark_saved("scene");
 
-    Entity entity;
-    require(document.record_scene_action("Create Entity",
-                                         [&]
-                                         {
-                                             entity = world.entities.create_entity();
-                                             return entity.is_valid();
-                                         }),
-            "Could not record creation");
+    const auto entity = document.create_entity();
+    require(entity.is_valid(), "Could not record creation");
     world.update();
     document.complete_scene_action();
     require(document.is_dirty(), "Creation must change the revision");
     require(document.rename(entity, "Renamed"), "Could not rename the new entity");
     world.update();
-    require(document.record_scene_action("Delete Entity", [&] { return world.entities.destroy_entity(entity); }),
-            "Could not record deletion");
+    require(document.delete_entity(entity, false), "Could not record deletion");
     world.update();
     document.complete_scene_action();
     const auto position_before_request = document.history_position();
@@ -258,9 +247,7 @@ void test_structural_history()
     require(document.undo(), "Could not return to the start");
     world.update();
     document.complete_scene_action();
-    require(document.record_scene_action("Create Entity on New Branch",
-                                         [&] { return world.entities.create_entity().is_valid(); }),
-            "Could not apply a new edit after undo");
+    require(document.create_entity().is_valid(), "Could not apply a new edit after undo");
     world.update();
     document.complete_scene_action();
     require(document.is_dirty(), "An edit at the saved depth must have a distinct revision");
@@ -269,6 +256,115 @@ void test_structural_history()
     document.mark_saved("scene");
     document.note_untracked_edit();
     require(document.is_dirty(), "Untracked inspector edits must mark the scene dirty");
+}
+
+void test_structural_history_ignores_outside_components()
+{
+    struct RuntimeOnly
+    {
+        int value = 0;
+    };
+
+    struct Link
+    {
+        Entity target;
+    };
+
+    World world;
+    ComponentSerializationRegistry serializers;
+    register_component_serializers(serializers);
+    serializers.register_component<Link>(
+        "test.link", 1, [](const Link& value, const ComponentSerializationContext& context)
+        { return nlohmann::json{{"target", context.serialize_entity(value.target)}}; },
+        [](const nlohmann::json& data, const ComponentSerializationContext& context)
+        { return Link{context.deserialize_entity(data.at("target"))}; });
+    SceneDocument document(world.entities, world.components, world.hierarchy, serializers);
+    const auto unrelated = world.entities.create_entity();
+    const auto ancestor = world.entities.create_entity();
+    const auto deleted = world.entities.create_entity();
+    const auto child = world.entities.create_entity();
+    world.components.add(unrelated, RuntimeOnly{42});
+    world.components.add(child, RuntimeOnly{17});
+    world.components.add(child, Name{"Child"});
+    world.components.add(ancestor, Transform{.position = {2.0f, 0.0f, 0.0f}});
+    world.components.add(deleted, Transform{.position = {4.0f, 0.0f, 0.0f}});
+    world.components.add(child, Transform{.position = {8.0f, 0.0f, 0.0f}});
+    world.hierarchy.set_parent(deleted, ancestor);
+    world.hierarchy.set_parent(child, deleted);
+    world.update();
+    document.mark_saved("scene");
+
+    const auto commit_world = [&]
+    {
+        world.update();
+        document.complete_scene_action();
+    };
+
+    require(document.reparent(world.transforms, child, ancestor), "Reparent serialized an unrelated component");
+    commit_world();
+    require(document.undo(), "Could not undo a scoped reparent");
+    commit_world();
+    require(world.hierarchy.get_parent(child) == deleted, "Child parent was not restored");
+
+    require(document.record_component_structure("Remove Name", child, typeid(Name), false,
+                                                [&] { world.components.remove<Name>(child); }),
+            "Component edit serialized a different component");
+    commit_world();
+    require(world.components.get<Name>(child) == nullptr, "Name was not removed");
+    require(document.undo(), "Could not undo scoped component removal");
+    commit_world();
+    require(world.components.get<Name>(child)->value == "Child", "Name was not restored");
+
+    const auto before = *world.components.get<Transform>(child);
+    require(document.delete_entity(deleted, false), "Delete serialized a survivor's unrelated component");
+    commit_world();
+    require(world.hierarchy.get_parent(child) == ancestor, "Delete did not move the surviving child");
+    require(document.undo(), "Could not restore a deleted entity");
+    commit_world();
+    const auto restored = world.hierarchy.get_parent(child);
+    require(restored != deleted && world.hierarchy.get_parent(restored) == ancestor,
+            "Undo did not restore the deleted entity below its external parent");
+    require(world.components.get<Transform>(child)->position == before.position,
+            "Undo did not restore the surviving child's exact local transform");
+    require(world.components.get<RuntimeOnly>(child)->value == 17 &&
+                world.components.get<RuntimeOnly>(unrelated)->value == 42,
+            "Undo disturbed a component outside the edit");
+    require(document.redo(), "Could not redo a scoped deletion");
+    commit_world();
+    require(world.hierarchy.get_parent(child) == ancestor && !world.entities.is_alive(restored),
+            "Redo did not delete just the restored entity");
+
+    Entity prefab_root;
+    Entity prefab_child;
+    require(document.record_created_entities("Instantiate Prefab", SceneDocument::HistoryIcon::Prefab,
+                                             [&]
+                                             {
+                                                 prefab_root = world.entities.create_entity();
+                                                 prefab_child = world.entities.create_entity();
+                                                 world.components.add(prefab_child, Name{"Prefab child"});
+                                                 world.components.add(prefab_child, Link{child});
+                                                 world.hierarchy.set_parent(prefab_root, ancestor);
+                                                 world.hierarchy.set_parent(prefab_child, prefab_root);
+                                                 return std::vector{prefab_root, prefab_child};
+                                             }),
+            "Could not record a group of new entities");
+    commit_world();
+    require(document.undo(), "Could not undo creation of the group");
+    commit_world();
+    require(!world.entities.is_alive(prefab_root) && !world.entities.is_alive(prefab_child) &&
+                world.hierarchy.get_parent(child) == ancestor,
+            "Undo affected entities outside the created group");
+    require(document.redo(), "Could not redo creation of the group");
+    commit_world();
+    const auto& children = world.hierarchy.get_children(ancestor);
+    require(children.size() == 2, "Redo did not restore the group under its external parent");
+    const auto root = children.front() == child ? children.back() : children.front();
+    const auto& descendants = world.hierarchy.get_children(root);
+    require(descendants.size() == 1, "Redo did not restore the created hierarchy");
+    const auto* name = world.components.get<Name>(descendants.front());
+    const auto* link = world.components.get<Link>(descendants.front());
+    require(name && name->value == "Prefab child" && link && link->target == child,
+            "Redo did not restore the prefab component data and its external entity reference");
 }
 
 void test_property_gestures_and_scopes()
@@ -326,6 +422,7 @@ int main()
     {
         test_scene_document();
         test_structural_history();
+        test_structural_history_ignores_outside_components();
         test_property_gestures_and_scopes();
         std::cout << "Editor scene document tests passed\n";
         return 0;

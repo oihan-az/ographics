@@ -80,6 +80,7 @@ class Editor
     void render(const RecentProjects& recent_projects, std::string_view scene_name, bool scene_dirty, bool assets_dirty,
                 bool input_blocked = false);
 
+    void apply_pending_hierarchy_delete();
     void render_previews();
     void update_texture_thumbnails();
 
@@ -98,7 +99,6 @@ class Editor
 
     omega::Entity editor_camera() const;
     void reset_scene_selection();
-    void remap_scene_history_selection();
     const CameraViewport& camera_viewport() const;
     bool camera_changed() const;
 
@@ -143,7 +143,6 @@ class Editor
 
     void create_editor_camera();
     omega::Entity m_camera_entity;
-    bool m_history_camera_changed = false;
     bool m_camera_changed = false;
     bool validate_camera_selection();
 

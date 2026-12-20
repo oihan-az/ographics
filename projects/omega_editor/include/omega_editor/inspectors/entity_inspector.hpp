@@ -39,7 +39,8 @@ class EntityInspector
     void reset();
 
   private:
-    void apply_component_action(bool adding, const std::string& component, const std::function<bool()>& action);
+    void apply_component_action(omega::Entity entity, bool adding, std::type_index type, const std::string& component,
+                                const std::function<void()>& action);
     std::string m_edit_error;
 
     omega::Engine& m_engine;

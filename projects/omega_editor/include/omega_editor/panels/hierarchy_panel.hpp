@@ -37,6 +37,7 @@ class HierarchyPanel : public PanelContent
 
     const char* title() const override;
     void render() override;
+    void apply_pending_delete();
     void set_scene_state(std::string_view name, bool dirty);
 
   private:

@@ -55,6 +55,22 @@ SceneDesc SceneSerializer::capture(const Scene& scene, const EntitySystem& entit
     return EntityHierarchySerializer::capture(scene.entities(), entities, components, hierarchy, registry, context);
 }
 
+void SceneSerializer::reconcile(Scene& scene, const SceneDesc& current, const SceneDesc& desired,
+                                const EntityHierarchyEntities& members, EntitySystem& entities,
+                                ComponentSystem& components, HierarchySystem& hierarchy,
+                                const ComponentSerializationRegistry& registry,
+                                const ComponentSerializationContext& context)
+{
+    auto restored = EntityHierarchySerializer::reconcile(current, desired, members, entities, components, hierarchy,
+                                                         registry, context);
+    for (const auto& [entity, _] : members)
+    {
+        if (!restored.contains(entity))
+            scene.untrack(entity);
+    }
+    scene.m_entities.merge(restored);
+}
+
 Scene SceneSerializer::instantiate(const SceneDesc& scene, EntitySystem& entities, ComponentSystem& components,
                                    HierarchySystem& hierarchy, const ComponentSerializationRegistry& registry,
                                    const ComponentSerializationContext& context)

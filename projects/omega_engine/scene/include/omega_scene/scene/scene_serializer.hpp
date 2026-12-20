@@ -26,6 +26,12 @@ class SceneSerializer
                              const HierarchySystem& hierarchy, const ComponentSerializationRegistry& registry,
                              const ComponentSerializationContext& context = {});
 
+    static void reconcile(Scene& scene, const SceneDesc& current, const SceneDesc& desired,
+                          const std::unordered_map<Entity, std::string, EntityHash>& members, EntitySystem& entities,
+                          ComponentSystem& components, HierarchySystem& hierarchy,
+                          const ComponentSerializationRegistry& registry,
+                          const ComponentSerializationContext& context = {});
+
     // Queue creation through the normal ECS APIs; the caller advances the engine normally
     // Existing entities are not modified; all component payloads are decoded before component requests
     static Scene instantiate(const SceneDesc& scene, EntitySystem& entities, ComponentSystem& components,

@@ -5,6 +5,8 @@
 #include <omega_ecs/component/component_system.hpp>
 #include <omega_scene/name/entity_name.hpp>
 #include <omega_scene/transform/transform_system.hpp>
+#include <omega_serialization/component/component_serialization_registry.hpp>
+#include <omega_serialization/entity_hierarchy/entity_hierarchy_serializer.hpp>
 
 #include <algorithm>
 #include <exception>
@@ -24,9 +26,120 @@ bool same_transform(const omega::Transform& a, const omega::Transform& b)
     return a.position == b.position && a.rotation == b.rotation && a.scale == b.scale;
 }
 
-void sort_by_identity(omega::SceneDesc& desc)
+struct EntityChange
 {
-    std::sort(desc.entities.begin(), desc.entities.end(), [](const auto& a, const auto& b) { return a.id < b.id; });
+    std::optional<omega::SceneEntityDesc> before;
+    std::optional<omega::SceneEntityDesc> after;
+};
+
+std::vector<EntityChange> entity_changes(const omega::SceneDesc& before, const omega::SceneDesc& after)
+{
+    using Record = const omega::SceneEntityDesc*;
+    std::unordered_map<std::string_view, Record> previous;
+    std::unordered_map<std::string_view, Record> next;
+    for (const auto& entity : before.entities)
+        previous.emplace(entity.id, &entity);
+    for (const auto& entity : after.entities)
+        next.emplace(entity.id, &entity);
+
+    std::vector<EntityChange> result;
+    for (const auto& entity : before.entities)
+    {
+        const auto found = next.find(entity.id);
+        if (found == next.end())
+            result.push_back({entity, std::nullopt});
+        else if (entity != *found->second)
+            result.push_back({entity, *found->second});
+    }
+    for (const auto& entity : after.entities)
+    {
+        if (!previous.contains(entity.id))
+            result.push_back({std::nullopt, entity});
+    }
+
+    return result;
+}
+
+const omega::SerializedComponent* find_component(const omega::SerializedComponents& components, const std::string& name)
+{
+    const auto found = components.find(name);
+    return found == components.end() ? nullptr : &found->second;
+}
+
+bool same_component(const omega::SerializedComponent* left, const omega::SerializedComponent* right)
+{
+    return left && right ? *left == *right : left == right;
+}
+
+std::optional<omega::SceneDesc> apply_entity_changes(const omega::SceneDesc& current,
+                                                     const std::vector<EntityChange>& changes, bool forward)
+{
+    auto desired = current;
+    std::unordered_map<std::string, std::size_t> indices;
+    for (std::size_t i = 0; i < desired.entities.size(); ++i)
+        indices.emplace(desired.entities[i].id, i);
+
+    std::unordered_set<std::string> removed;
+    for (const auto& change : changes)
+    {
+        const auto& expected = forward ? change.before : change.after;
+        const auto& replacement = forward ? change.after : change.before;
+        const auto& id = expected ? expected->id : replacement->id;
+        const auto found = indices.find(id);
+
+        if (!expected)
+        {
+            if (found != indices.end())
+                return std::nullopt;
+
+            desired.entities.push_back(*replacement);
+            continue;
+        }
+
+        if (found == indices.end())
+            return std::nullopt;
+
+        auto& entity = desired.entities[found->second];
+        if (!replacement)
+        {
+            if (entity != *expected)
+                return std::nullopt;
+
+            removed.insert(id);
+            continue;
+        }
+
+        if (expected->parent != replacement->parent)
+        {
+            if (entity.parent != expected->parent)
+                return std::nullopt;
+            entity.parent = replacement->parent;
+        }
+
+        for (const auto& [name, before] : expected->components)
+        {
+            const auto* after = find_component(replacement->components, name);
+            if (after && *after == before)
+                continue;
+            if (!same_component(find_component(entity.components, name), &before))
+                return std::nullopt;
+
+            if (after)
+                entity.components.insert_or_assign(name, *after);
+            else
+                entity.components.erase(name);
+        }
+        for (const auto& [name, after] : replacement->components)
+        {
+            if (expected->components.contains(name))
+                continue;
+            if (!entity.components.emplace(name, after).second)
+                return std::nullopt;
+        }
+    }
+
+    std::erase_if(desired.entities, [&](const auto& entity) { return removed.contains(entity.id); });
+    return desired;
 }
 
 omega::ComponentSerializationContext history_asset_context()
@@ -44,13 +157,6 @@ omega::ComponentSerializationContext history_asset_context()
         },
         .read_asset = [handles](const std::string& id) { return handles->at(std::stoull(id)); },
     };
-}
-
-bool same_scene(omega::SceneDesc a, omega::SceneDesc b)
-{
-    sort_by_identity(a);
-    sort_by_identity(b);
-    return a == b;
 }
 
 } // namespace
@@ -115,22 +221,73 @@ bool SceneDocument::rename(omega::Entity entity, const std::string& name)
 bool SceneDocument::reparent(omega::TransformSystem& transforms, omega::Entity entity,
                              std::optional<omega::Entity> parent)
 {
-    if (!m_entities.is_alive(entity) || m_excluded.contains(entity))
+    if (!m_entities.is_alive(entity) || m_excluded.contains(entity) ||
+        (parent && (!m_entities.is_alive(*parent) || m_excluded.contains(*parent))))
         return false;
 
-    if (parent)
-    {
-        if (!m_entities.is_alive(*parent) || m_excluded.contains(*parent) || m_hierarchy.get_parent(entity) == *parent)
-            return false;
-        return record_scene_action(
-            "Reparent Entity", [&] { return transforms.set_parent_keep_world(entity, *parent); },
-            HistoryIcon::Reparent);
-    }
+    const auto previous_parent = m_hierarchy.get_parent(entity);
+    if (previous_parent == parent.value_or(omega::Entity{}) ||
+        (previous_parent.is_valid() && m_excluded.contains(previous_parent)) || !begin_scene_action())
+        return false;
 
-    return m_hierarchy.has_parent(entity) &&
-           record_scene_action(
-               "Move Entity to Root", [&] { return transforms.clear_parent_keep_world(entity); },
-               HistoryIcon::Reparent);
+    struct Placement
+    {
+        std::optional<std::string> parent;
+        std::optional<omega::Transform> local;
+    };
+    const auto placement = [this](omega::Entity child)
+    {
+        Placement result;
+        const auto parent = m_hierarchy.get_parent(child);
+        if (parent.is_valid())
+            result.parent = m_scene.track(parent);
+        if (const auto* transform = editable_transform(child))
+            result.local = *transform;
+        return result;
+    };
+    auto before = placement(entity);
+    const auto id = m_scene.track(entity);
+    if (!(parent ? transforms.set_parent_keep_world(entity, *parent) : transforms.clear_parent_keep_world(entity)))
+        return false;
+
+    m_pending_scene_action = [this, entity, id, label = parent ? "Reparent Entity" : "Move Entity to Root",
+                              before = std::move(before), placement]
+    {
+        const auto after = placement(entity);
+        if (before.parent == after.parent)
+            return;
+
+        apply({label,
+               [this, id, before, after](bool forward)
+               {
+                   const auto child = find_entity(id);
+                   const auto& expected = forward ? before : after;
+                   const auto& target = forward ? after : before;
+                   const auto previous = expected.parent ? find_entity(*expected.parent) : omega::Entity{};
+                   const auto parent = target.parent ? find_entity(*target.parent) : omega::Entity{};
+                   if (!child.is_valid() || (expected.parent && !previous.is_valid()) ||
+                       (target.parent && !parent.is_valid()) || m_hierarchy.get_parent(child) != previous)
+                       return false;
+
+                   auto* local = editable_transform(child);
+                   if (static_cast<bool>(local) != expected.local.has_value() ||
+                       (local && (!target.local || !same_transform(*local, *expected.local))))
+                       return false;
+
+                   const auto result =
+                       parent.is_valid() ? m_hierarchy.set_parent(child, parent) : m_hierarchy.clear_parent(child);
+                   if (!result)
+                       return false;
+
+                   if (local)
+                       write_transform(child, *local, *target.local);
+                   m_history_restore_pending = true;
+                   return true;
+               },
+               HistoryIcon::Reparent},
+              true);
+    };
+    return true;
 }
 
 omega::Transform* SceneDocument::editable_transform(omega::Entity entity)
@@ -317,12 +474,6 @@ void SceneDocument::replay_requested_history()
         undo();
 }
 
-std::optional<omega::Entity> SceneDocument::remapped_entity(omega::Entity entity) const
-{
-    const auto found = m_history_remap.find(entity);
-    return found == m_history_remap.end() ? std::nullopt : std::optional{found->second};
-}
-
 bool SceneDocument::undo()
 {
     if (is_transform_editing() || m_pending_scene_action || m_history_restore_pending || m_edit_cursor == 0)
@@ -428,89 +579,228 @@ SceneDocument::HistoryIcon SceneDocument::history_icon(std::size_t index) const
     return m_edits.at(index).icon;
 }
 
-bool SceneDocument::record_scene_action(std::string label, const std::function<bool()>& action, HistoryIcon icon)
+bool SceneDocument::begin_scene_action()
 {
     if (m_pending_scene_action || m_history_restore_pending)
         return false;
 
     finish_transform();
-    auto context = history_asset_context();
-    auto before = capture(context);
-    PendingSceneAction pending{std::move(label), icon, std::move(before), std::move(context)};
-    if (!action())
+    return true;
+}
+
+omega::Entity SceneDocument::create_entity()
+{
+    omega::Entity result;
+    record_created_entities("Create Entity", HistoryIcon::Create,
+                            [&]
+                            {
+                                result = m_entities.create_entity();
+                                return std::vector{result};
+                            });
+    return result;
+}
+
+bool SceneDocument::record_created_entities(std::string label, HistoryIcon icon,
+                                            const std::function<std::vector<omega::Entity>()>& create)
+{
+    if (!begin_scene_action())
         return false;
 
-    m_pending_scene_action.emplace(std::move(pending));
+    const auto created = create();
+    HistoryMembers members;
+    for (const auto entity : created)
+    {
+        if (m_entities.is_valid(entity) && !m_entities.is_alive(entity) && !m_excluded.contains(entity))
+            members.emplace(entity, m_scene.track(entity));
+    }
+    if (members.empty())
+        return false;
+
+    m_pending_scene_action = [this, label = std::move(label), icon, members = std::move(members)]() mutable
+    {
+        finish_scene_action(std::move(label), icon, {}, members, history_asset_context());
+    };
     return true;
+}
+
+bool SceneDocument::delete_entity(omega::Entity entity, bool include_descendants)
+{
+    if (!m_entities.is_alive(entity) || m_excluded.contains(entity) || !begin_scene_action())
+        return false;
+
+    // Single deletion changes the parent and local transform of its surviving children
+    std::vector<omega::Entity> affected{entity};
+    for (std::size_t i = 0; i < affected.size(); ++i)
+    {
+        const auto& children = m_hierarchy.get_children(affected[i]);
+        affected.insert(affected.end(), children.begin(), children.end());
+        if (!include_descendants)
+            break;
+    }
+
+    HistoryMembers members;
+    for (const auto affected_entity : affected)
+    {
+        if (!m_entities.is_alive(affected_entity) || m_excluded.contains(affected_entity))
+            return false;
+        members.emplace(affected_entity, m_scene.track(affected_entity));
+    }
+
+    HistoryComponentFilter include_component;
+    if (!include_descendants)
+    {
+        include_component = [deleted = members.at(entity)](const std::string& id, std::type_index type)
+        {
+            return id == deleted || type == typeid(omega::Transform);
+        };
+    }
+    auto context = history_asset_context();
+    auto before = capture_history(members, context, include_component);
+    const bool queued =
+        include_descendants ? m_entities.destroy_hierarchy(entity, m_hierarchy) : m_entities.destroy_entity(entity);
+    if (!queued)
+        return false;
+
+    m_pending_scene_action = [this, include_descendants, before = std::move(before), members = std::move(members),
+                              context = std::move(context), include_component = std::move(include_component)]() mutable
+    {
+        finish_scene_action(include_descendants ? "Delete Hierarchy" : "Delete Entity",
+                            include_descendants ? HistoryIcon::DeleteHierarchy : HistoryIcon::Delete, std::move(before),
+                            members, std::move(context), std::move(include_component));
+    };
+    return true;
+}
+
+bool SceneDocument::record_component_structure(std::string label, omega::Entity entity, std::type_index type,
+                                               bool adding, const std::function<void()>& action)
+{
+    if (!m_entities.is_alive(entity) || m_excluded.contains(entity) || !begin_scene_action())
+        return false;
+
+    const auto& graph = m_components.dependency_graph();
+    auto types = adding ? graph.dependency_order(type) : graph.removal_order(type, entity);
+    if (adding)
+    {
+        std::erase_if(types,
+                      [&](auto dependency)
+                      {
+                          const auto* node = graph.find(dependency);
+                          return node->alternative || node->operations.has(entity);
+                      });
+        const auto serializers = m_serializers.registered_types();
+        for (const auto added : types)
+        {
+            if (std::none_of(serializers.begin(), serializers.end(),
+                             [&](const auto& serializer) { return serializer.second == added; }))
+                throw std::invalid_argument(std::string("No serializer for component: ") + added.name());
+        }
+    }
+    if (types.empty())
+        return false;
+
+    HistoryComponentFilter include_component = [types = std::move(types)](const std::string&, std::type_index type)
+    {
+        return std::find(types.begin(), types.end(), type) != types.end();
+    };
+    HistoryMembers members{{entity, m_scene.track(entity)}};
+    auto context = history_asset_context();
+    auto before = capture_history(members, context, include_component);
+    action();
+
+    m_pending_scene_action = [this, label = std::move(label), adding, before = std::move(before),
+                              members = std::move(members), context = std::move(context),
+                              include_component = std::move(include_component)]() mutable
+    {
+        finish_scene_action(std::move(label), adding ? HistoryIcon::AddComponent : HistoryIcon::RemoveComponent,
+                            std::move(before), members, std::move(context), std::move(include_component));
+    };
+    return true;
+}
+
+omega::SceneDesc SceneDocument::capture_history(const HistoryMembers& members,
+                                                const omega::ComponentSerializationContext& context,
+                                                const HistoryComponentFilter& include_component)
+{
+    auto capture_context = context;
+    capture_context.write_entity = [this](omega::Entity entity)
+    {
+        if (!m_entities.is_alive(entity) || m_excluded.contains(entity))
+            throw std::invalid_argument("History references an entity outside the scene");
+        return m_scene.track(entity);
+    };
+    omega::EntityHierarchySerializer::ComponentFilter filter;
+    if (include_component)
+        filter = [&](omega::Entity entity, std::type_index type)
+        {
+            return include_component(members.at(entity), type);
+        };
+    return omega::EntityHierarchySerializer::capture(members, m_entities, m_components, m_hierarchy, m_serializers,
+                                                     capture_context, true, filter);
+}
+
+void SceneDocument::finish_scene_action(std::string label, HistoryIcon icon, omega::SceneDesc before,
+                                        const HistoryMembers& members, omega::ComponentSerializationContext context,
+                                        HistoryComponentFilter include_component)
+{
+    HistoryMembers surviving;
+    for (const auto& [entity, id] : members)
+    {
+        if (m_entities.is_alive(entity))
+            surviving.emplace(entity, id);
+        else
+            m_scene.untrack(entity);
+    }
+
+    omega::SceneDesc after;
+    try
+    {
+        after = capture_history(surviving, context, include_component);
+    }
+    catch (...)
+    {
+        note_untracked_edit();
+        throw;
+    }
+    auto changes = entity_changes(before, after);
+    if (changes.empty())
+        return;
+
+    context.read_entity = [this](const std::string& id)
+    {
+        return find_entity(id);
+    };
+    apply({std::move(label),
+           [this, changes = std::move(changes), context = std::move(context),
+            include_component = std::move(include_component)](bool forward)
+           {
+               HistoryMembers members;
+               for (const auto& change : changes)
+               {
+                   const auto& id = change.before ? change.before->id : change.after->id;
+                   const auto entity = find_entity(id);
+                   if (entity.is_valid())
+                       members.emplace(entity, id);
+               }
+
+               const auto current = capture_history(members, context, include_component);
+               const auto desired = apply_entity_changes(current, changes, forward);
+               if (!desired)
+                   return false;
+
+               omega::SceneSerializer::reconcile(m_scene, current, *desired, members, m_entities, m_components,
+                                                 m_hierarchy, m_serializers, context);
+               m_history_restore_pending = true;
+               return true;
+           },
+           icon},
+          true);
 }
 
 void SceneDocument::complete_scene_action()
 {
     m_history_restore_pending = false;
-    m_history_remap.clear();
-    auto pending = std::exchange(m_pending_scene_action, std::nullopt);
-    if (!pending)
-        return;
-
-    omega::SceneDesc after;
-    try
-    {
-        after = capture(pending->context);
-    }
-    catch (...)
-    {
-        restore_history_scene(pending->before, pending->context);
-        throw;
-    }
-    if (same_scene(pending->before, after))
-        return;
-
-    apply({std::move(pending->label),
-           [this, before = std::move(pending->before), after = std::move(after),
-            context = std::move(pending->context)](bool forward)
-           {
-               // Protect edits that were made outside this history entry
-               if (!same_scene(capture(context), forward ? before : after))
-                   return false;
-
-               restore_history_scene(forward ? after : before, context);
-               return true;
-           },
-           pending->icon},
-          true);
-}
-
-void SceneDocument::restore_history_scene(const omega::SceneDesc& desc,
-                                          const omega::ComponentSerializationContext& context)
-{
-    auto replacement =
-        omega::SceneSerializer::instantiate(desc, m_entities, m_components, m_hierarchy, m_serializers, context);
-
-    std::unordered_map<std::string_view, omega::Entity> restored;
-    try
-    {
-        for (const auto& [entity, id] : replacement.entities())
-            restored.emplace(id, entity);
-
-        for (const auto& [entity, id] : m_scene.entities())
-        {
-            if (const auto found = restored.find(id); found != restored.end())
-                m_history_remap.emplace(entity, found->second);
-        }
-    }
-    catch (...)
-    {
-        m_history_remap.clear();
-        for (const auto& [entity, _] : replacement.entities())
-            m_entities.destroy_entity(entity);
-        throw;
-    }
-
-    for (const auto& [entity, _] : m_scene.entities())
-        m_entities.destroy_entity(entity);
-
-    m_scene = std::move(replacement);
-    m_history_restore_pending = true;
+    if (auto complete = std::exchange(m_pending_scene_action, {}))
+        complete();
 }
 
 uint64_t SceneDocument::current_revision() const
@@ -578,11 +868,10 @@ void SceneDocument::replace(const omega::SceneDesc& desc, const omega::Component
     m_scene = std::move(replacement);
     m_transform_edit.reset();
     m_cancelled_transform_source.reset();
-    m_pending_scene_action.reset();
+    m_pending_scene_action = {};
     m_history_restore_pending = false;
     m_requested_history.reset();
     m_merge_gesture = 0;
-    m_history_remap.clear();
     const auto scene_edit = [](const Edit& edit)
     {
         return edit.scope == HistoryScope::Scene;

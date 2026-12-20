@@ -11,9 +11,27 @@
 #include <omega_serialization/entity_hierarchy/entity_hierarchy_serializer.hpp>
 #include <omega_serialization/json/json_value.hpp>
 
+#include <algorithm>
 #include <iostream>
 #include <stdexcept>
 #include <string_view>
+
+namespace structural_test
+{
+struct Base
+{
+    int value = 0;
+};
+struct Dependant
+{
+    int value = 0;
+};
+} // namespace structural_test
+
+template <> struct omega::ComponentTraits<structural_test::Dependant>
+{
+    using Dependencies = omega::TypeList<structural_test::Base>;
+};
 
 namespace
 {
@@ -153,6 +171,91 @@ void test_persistence_and_hierarchy()
     reject([&] { parse_json_document(R"({"same":1,"same":2})"); });
 }
 
+void test_hierarchy_reconcile()
+{
+    using namespace structural_test;
+    ComponentSerializationRegistry serializers;
+    serializers.register_component<Base>(
+        "test.base", 1, [](const Base& value) { return nlohmann::json{{"value", value.value}}; },
+        [](const nlohmann::json& data) { return Base{data.at("value").get<int>()}; });
+    serializers.register_component<Dependant>(
+        "test.dependant", 1, [](const Dependant& value) { return nlohmann::json{{"value", value.value}}; },
+        [](const nlohmann::json& data) { return Dependant{data.at("value").get<int>()}; });
+    serializers.register_component<Link>(
+        "test.link", 1, [](const Link& value, const ComponentSerializationContext& context)
+        { return nlohmann::json{{"entity", context.serialize_entity(value.entity)}}; },
+        [](const nlohmann::json& data, const ComponentSerializationContext& context)
+        { return Link{context.deserialize_entity(data.at("entity")), {}}; });
+
+    World world;
+    const auto parent = world.entities.create_entity();
+    const auto child = world.entities.create_entity();
+    const auto other = world.entities.create_entity();
+    require(world.hierarchy.set_parent(child, parent).accepted, "Could not set up hierarchy");
+    require(world.components.add(child, Base{7}) && world.components.add(child, Dependant{11}),
+            "Could not set up dependent components");
+    require(world.components.add(other, Link{child, {}}), "Could not set up reference");
+    world.update();
+
+    const auto parent_id = generate_uuid();
+    const auto child_id = generate_uuid();
+    const auto other_id = generate_uuid();
+    EntityHierarchyEntities members{{parent, parent_id}, {child, child_id}, {other, other_id}};
+    const auto capture = [&]
+    {
+        return EntityHierarchySerializer::capture(members, world.entities, world.components, world.hierarchy,
+                                                  serializers);
+    };
+    const auto apply = [&](const EntityHierarchyDesc& desired)
+    {
+        members = EntityHierarchySerializer::reconcile(capture(), desired, members, world.entities, world.components,
+                                                       world.hierarchy, serializers);
+        world.update();
+    };
+
+    const auto original = capture();
+    auto without_parent = original;
+    std::erase_if(without_parent.entities, [&](const auto& record) { return record.id == parent_id; });
+    for (auto& record : without_parent.entities)
+    {
+        if (record.id == child_id)
+        {
+            record.parent.reset();
+            record.components.clear();
+        }
+    }
+
+    apply(without_parent);
+    require(world.entities.is_alive(child) && world.entities.is_alive(other), "Survivor handle changed");
+    require(!world.entities.is_alive(parent) && !world.hierarchy.has_parent(child), "Parent removal failed");
+    require(!world.components.has<Base>(child) && !world.components.has<Dependant>(child), "Dependent removal failed");
+
+    apply(original);
+    const auto restored_parent = world.hierarchy.get_parent(child);
+    require(restored_parent != parent && members.at(restored_parent) == parent_id,
+            "Undo did not recreate just the missing parent");
+    require(world.components.get<Base>(child)->value == 7 && world.components.get<Dependant>(child)->value == 11,
+            "Undo did not restore the dependent component values");
+    require(world.components.get<Link>(other)->entity == child, "Restoration disturbed an existing reference");
+
+    auto replacement = original;
+    for (auto& record : replacement.entities)
+    {
+        if (record.id == other_id)
+            record.components.at("test.link").data["entity"] = parent_id;
+    }
+    apply(replacement);
+    require(world.components.get<Link>(other)->entity == restored_parent, "Reference was not rebound by identity");
+    auto invalid = replacement;
+    for (auto& record : invalid.entities)
+    {
+        if (record.id == other_id)
+            record.components.at("test.link").data["entity"] = generate_uuid();
+    }
+    reject([&] { apply(invalid); });
+    require(world.components.get<Link>(other)->entity == restored_parent, "Invalid replay altered a survivor");
+}
+
 void test_asset_serializer_registration()
 {
     AssetSerializationRegistry registry;
@@ -203,6 +306,7 @@ int main()
         test_reference_callbacks();
         test_persistence_and_hierarchy();
         test_asset_serializer_registration();
+        test_hierarchy_reconcile();
         return 0;
     }
     catch (const std::exception& error)

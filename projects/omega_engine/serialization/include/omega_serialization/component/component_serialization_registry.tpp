@@ -56,6 +56,19 @@ void ComponentSerializationRegistry::register_component(
 
                 return [value = std::move(value)](ComponentSystem& components, Entity entity) mutable
                 {
+                    if (components.has_requested<T>(entity))
+                    {
+                        if (auto* pending = components.get_pending<T>(entity))
+                        {
+                            *pending = std::move(value);
+                            return true;
+                        }
+                        if (auto* committed = components.get<T>(entity))
+                        {
+                            *committed = std::move(value);
+                            return components.mark_dirty<T>(entity);
+                        }
+                    }
                     return components.add<T>(entity, std::move(value));
                 };
             },
