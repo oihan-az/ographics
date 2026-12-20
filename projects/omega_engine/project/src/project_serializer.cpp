@@ -43,6 +43,12 @@ void validate_desc(const ProjectDesc& desc)
         (desc.initial_scene_template->empty() || desc.initial_scene_template->size() > 128))
         throw std::invalid_argument("Invalid initial scene template identifier");
 
+    for (const auto& [id, configuration] : desc.pipeline_configurations)
+    {
+        if (!is_runtime_id(id) || !configuration.is_object())
+            throw std::invalid_argument("Invalid project pipeline configuration: " + id);
+    }
+
     if (desc.runtime)
     {
         std::unordered_set<std::string_view> ids;
@@ -103,6 +109,13 @@ ProjectDesc ProjectSerializer::load(const std::filesystem::path& manifest_path)
             desc.runtime = std::move(config);
         }
 
+        if (const auto configs = document.find("pipeline_configurations"); configs != document.end())
+        {
+            if (!configs->is_object())
+                throw std::invalid_argument("Expected a project pipeline configuration object");
+            desc.pipeline_configurations = configs->get<PipelineConfigurations>();
+        }
+
         validate_desc(desc);
 
         return desc;
@@ -137,6 +150,9 @@ void ProjectSerializer::save(const std::filesystem::path& manifest_path, const P
 
         document["runtime"] = std::move(runtime);
     }
+
+    if (!desc.pipeline_configurations.empty())
+        document["pipeline_configurations"] = desc.pipeline_configurations;
 
     const std::string contents = document.dump(4) + '\n';
     if (contents.size() > max_manifest_size)

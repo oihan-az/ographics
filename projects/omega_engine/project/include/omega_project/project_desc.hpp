@@ -2,6 +2,8 @@
 #define OMEGA_PROJECT_DESC_HPP
 
 #include <filesystem>
+#include <map>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <vector>
@@ -25,6 +27,8 @@ struct ProjectCreateDesc
     std::optional<ProjectRuntimeConfig> runtime;
 };
 
+using PipelineConfigurations = std::map<std::string, nlohmann::json, std::less<>>;
+
 struct ProjectDesc
 {
     std::string id;
@@ -32,6 +36,7 @@ struct ProjectDesc
     std::optional<std::filesystem::path> startup_scene;
     std::optional<std::string> initial_scene_template = std::nullopt;
     std::optional<ProjectRuntimeConfig> runtime;
+    PipelineConfigurations pipeline_configurations;
 };
 
 } // namespace omega

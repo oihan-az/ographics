@@ -19,7 +19,8 @@ void ScenePipelineRegistry::register_pipeline(std::string_view id, std::string_v
     m_entries.push_back({std::string(id), std::string(name), factory});
 }
 
-std::unique_ptr<IScenePipeline> ScenePipelineRegistry::create(std::string_view id) const
+std::unique_ptr<IScenePipeline> ScenePipelineRegistry::create(std::string_view id,
+                                                              const nlohmann::json& configuration) const
 {
     const auto entry =
         std::find_if(m_entries.begin(), m_entries.end(), [id](const Entry& entry) { return entry.id == id; });
@@ -29,6 +30,9 @@ std::unique_ptr<IScenePipeline> ScenePipelineRegistry::create(std::string_view i
     auto pipeline = entry->factory();
     if (!pipeline)
         throw std::logic_error("Scene pipeline factory returned null: " + std::string(id));
+
+    if (!configuration.is_null())
+        pipeline->configure(configuration);
 
     return pipeline;
 }

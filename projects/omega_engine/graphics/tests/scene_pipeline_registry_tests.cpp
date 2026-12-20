@@ -9,10 +9,16 @@ namespace
 class TestPipeline final : public omega::IScenePipeline
 {
   public:
+    void configure(const nlohmann::json& authored) override { settings = authored; }
+    nlohmann::json configuration() const override { return settings; }
+
     void build(orenderer::RenderPipeline&, const omega::ScenePipelineDesc&) override {}
     void prepare(omega::AssetUsageContext&) override {}
     void update(const omega::SceneFrameContext&) override {}
     omega::ScenePipelineOutput output() const override { return {}; }
+
+  private:
+    nlohmann::json settings;
 };
 
 void test_explicit_pipeline_registration()
@@ -23,7 +29,10 @@ void test_explicit_pipeline_registration()
 
     registry.register_pipeline<TestPipeline>("test.pipeline", "Test pipeline");
     auto first = registry.create("test.pipeline");
-    auto second = registry.create("test.pipeline");
+    const nlohmann::json authored = {{"exposure", 2}};
+    auto second = registry.create("test.pipeline", authored);
+    if (!first->configuration().is_null() || second->configuration() != authored)
+        throw std::runtime_error("Pipeline did not receive its own authored configuration");
     if (registry.entries().size() != 1 || first.get() == second.get() || !dynamic_cast<TestPipeline*>(first.get()))
         throw std::runtime_error("Scene pipeline registration did not create independent instances");
 

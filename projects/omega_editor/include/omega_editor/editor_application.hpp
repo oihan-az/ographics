@@ -62,6 +62,10 @@ class EditorApplication
     std::unique_ptr<Editor> m_editor;
 
     EditorPipeline* m_pipeline = nullptr;
+    uint64_t m_saved_pipeline_revision = 0;
+    uint64_t m_attempted_pipeline_revision = 0;
+    bool save_pipeline_configuration();
+    void save_workspace_preferences();
 
     // Startup resources
     std::filesystem::path m_asset_directory;

@@ -23,6 +23,7 @@ class AssetSettingsPanel : public PanelContent
     void render() override;
 
     bool generate_thumbnails() const { return m_generate_thumbnails; }
+    void set_generate_thumbnails(bool enabled) { m_generate_thumbnails = enabled; }
 
   private:
     omega::GraphicsAssetSystem& m_assets;

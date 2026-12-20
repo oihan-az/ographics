@@ -46,6 +46,7 @@ class EditorPipeline : public omega::AssetPreparedPipeline
     void prepare(omega::AssetUsageContext& usage) override;
     void update(const omega::SceneFrameContext& frame);
     void set_viewport(const omega::RenderRegion& region);
+    nlohmann::json scene_configuration() const { return m_scene_pipeline->configuration(); }
     DebugVisualizationRegistry& debug_visualizations() { return m_debug_visualizations; }
 
   private:

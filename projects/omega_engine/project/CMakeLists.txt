@@ -22,8 +22,7 @@ target_sources(omega_project PRIVATE
 
 find_package(nlohmann_json CONFIG REQUIRED)
 target_link_libraries(omega_project
-    PUBLIC omega_engine_core::omega_engine_core
-    PRIVATE nlohmann_json::nlohmann_json
+    PUBLIC omega_engine_core::omega_engine_core nlohmann_json::nlohmann_json
 )
 
 og_install_library(omega_project)

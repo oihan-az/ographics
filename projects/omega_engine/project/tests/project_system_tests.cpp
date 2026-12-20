@@ -282,6 +282,27 @@ void test_invalid_manifests()
     require_failure([&] { projects.save(); }, "Save without a project did not fail");
 }
 
+void test_pipeline_configurations()
+{
+    omega::TemporaryDirectory directory;
+    omega::ProjectSystem projects;
+    const auto& project = projects.create({.name = "Render Profile", .location = directory.path()});
+    const auto path = project.manifest_path();
+    require(project.desc().pipeline_configurations.empty(), "Fresh projects should use pipeline defaults");
+
+    projects.save_pipeline_configuration("pbr", {{"volumetric_fog", {{"enabled", true}}}});
+    projects.save_pipeline_configuration("custom", {{"value", 7}});
+    require_failure([&] { projects.save_pipeline_configuration("pbr", nlohmann::json::array()); },
+                    "Invalid configuration should be rejected");
+    projects.close();
+
+    const auto& reopened = projects.open(path);
+    require(reopened.desc().pipeline_configurations.at("pbr").at("volumetric_fog").at("enabled") == true,
+            "Pipeline configuration changed on reopen");
+    require(reopened.desc().pipeline_configurations.at("custom").at("value") == 7,
+            "Saving one pipeline discarded another pipeline");
+}
+
 } // namespace
 
 int main()
@@ -294,6 +315,7 @@ int main()
         test_scene_paths_and_failed_save();
         test_invalid_manifests();
         test_runtime_configuration();
+        test_pipeline_configurations();
 
         std::cout << "All project system tests passed\n";
         return 0;

@@ -30,6 +30,27 @@
 namespace omega
 {
 
+void PbrPipeline::configure(const nlohmann::json& settings)
+{
+    if (m_pbr_opaque_feature)
+        throw std::logic_error("Configure PBR before building its render pipeline");
+
+    m_configuration = decode_pbr_pipeline_configuration(settings);
+}
+
+nlohmann::json PbrPipeline::configuration() const
+{
+    auto settings = m_configuration;
+    if (m_shadow_map_gen)
+    {
+        settings.shadow_lod = m_shadow_map_gen->lod_settings();
+        settings.shadow_page_budget = m_shadow_map_gen->page_budget();
+    }
+    if (m_volumetric_fog_feature)
+        settings.fog = m_volumetric_fog_feature->settings();
+    return encode_pbr_pipeline_configuration(settings);
+}
+
 void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipelineDesc& desc)
 {
     if (m_pbr_opaque_feature)
@@ -63,7 +84,11 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
     ShadowMapGenDesc shadow_map_gen_desc{desc.camera,     desc.camera_type, desc.components, desc.events,
                                          desc.transforms, desc.cameras,     desc.graphics};
 
+    shadow_map_gen_desc.lod_settings = m_configuration.shadow_lod;
     m_shadow_map_gen = &pipeline.add_feature<ShadowMapGen>(shadow_map_gen_desc, "Shadow Map Gen.");
+
+    if (m_configuration.shadow_page_budget)
+        m_shadow_map_gen->set_page_budget(*m_configuration.shadow_page_budget);
 
     ShadowDataFeatureDesc shadow_data_desc{*m_shadow_map_gen, desc.components, desc.events, desc.graphics};
 
@@ -152,6 +177,7 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
                                                  desc.transforms,
                                                  desc.graphics};
 
+    volumetric_fog_desc.settings = m_configuration.fog;
     m_volumetric_fog_feature = &pipeline.add_feature<VolumetricFogFeature>(volumetric_fog_desc, "Volumetric Fog");
 
     pipeline.render_graph().add_explicit_dependency(light_data_feature->node(),

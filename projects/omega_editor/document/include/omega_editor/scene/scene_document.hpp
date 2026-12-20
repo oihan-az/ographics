@@ -71,6 +71,7 @@ class SceneDocument
     };
     void end_history_frame(uint32_t active_control);
     void forget_pipeline_history();
+    uint64_t pipeline_configuration_revision() const { return m_pipeline_configuration_revision; }
     bool record_applied_edit(std::string label, std::function<bool(bool)> replay, HistoryIcon icon, HistoryScope scope,
                              uint32_t gesture, std::type_index item_type = typeid(void));
 
@@ -160,6 +161,7 @@ class SceneDocument
     std::vector<Edit> m_edits;
     std::size_t m_edit_cursor = 0;
     uint32_t m_merge_gesture = 0;
+    uint64_t m_pipeline_configuration_revision = 0;
 
     omega::EntitySystem& m_entities;
     omega::ComponentSystem& m_components;

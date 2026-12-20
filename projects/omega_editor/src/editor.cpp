@@ -1,4 +1,5 @@
 #include <omega_editor/editor.hpp>
+#include <omega_editor/settings/editor_settings.hpp>
 #include <omega_editor/scene/scene_document.hpp>
 #include <omega_editor/asset_authoring/register_asset_authoring.hpp>
 #include <omega_editor/panels/asset_import_panel.hpp>
@@ -468,6 +469,29 @@ void Editor::update_texture_thumbnails()
 
     if (m_texture_thumbnails)
         m_texture_thumbnails->update();
+}
+
+void Editor::apply_preferences(const EditorWorkspacePreferences& settings)
+{
+    static_cast<EditorCameraPreferences&>(m_editor_camera_controls) = settings.camera;
+    m_highlight_settings = settings.highlights;
+    m_asset_settings_content.set_generate_thumbnails(settings.generate_thumbnails);
+    m_transform_gizmo.set_snapping_enabled(settings.gizmo_snapping);
+    m_transform_gizmo.set_translation_snap(settings.translation_snap);
+    m_transform_gizmo.set_rotation_snap(settings.rotation_snap);
+    m_transform_gizmo.set_scale_snap(settings.scale_snap);
+}
+
+EditorWorkspacePreferences Editor::preferences() const
+{
+    return {.asset_budget = m_engine.graphics().assets().budget(),
+            .camera = m_editor_camera_controls,
+            .highlights = m_highlight_settings,
+            .generate_thumbnails = m_asset_settings_content.generate_thumbnails(),
+            .gizmo_snapping = m_transform_gizmo.snapping_enabled(),
+            .translation_snap = m_transform_gizmo.translation_snap(),
+            .rotation_snap = m_transform_gizmo.rotation_snap(),
+            .scale_snap = m_transform_gizmo.scale_snap()};
 }
 
 void Editor::set_pipeline(EditorPipeline& pipeline)

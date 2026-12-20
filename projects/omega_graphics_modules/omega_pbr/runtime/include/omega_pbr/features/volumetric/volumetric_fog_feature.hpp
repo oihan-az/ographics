@@ -145,6 +145,8 @@ struct VolumetricFogSettings
     VolumetricLightingSettings lighting;
 };
 
+void validate_volumetric_fog_settings(const VolumetricFogSettings& settings);
+
 struct FroxelGridSize
 {
     uint32_t width = 0;
@@ -256,8 +258,6 @@ class VolumetricFogFeature : public orenderer::IRenderFeature
     void update_history_data(orendergraph::RenderGraph& rg);
 
     void advance_history();
-
-    void validate_settings() const;
 
     FroxelGridSize calculate_grid_size() const;
 

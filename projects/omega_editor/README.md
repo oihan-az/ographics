@@ -52,3 +52,9 @@ The workspace builds and stages [Omega PBR](../omega_graphics_modules/omega_pbr/
 Select modules and a default game pipeline when creating a project. Basic Scene and Sponza select PBR by default and require it to create their initial scenes.
 
 Use **Project → Settings** to edit the selection. Modules in use by the open scene, saved scenes, or project assets and prefabs are locked. Hover over a locked module to see where it is used. **Save and Reopen** rechecks the selection before persisting it and applies the changes through the normal unsaved-change flow. Viewport modes such as Unlit and Wireframe are selected separately.
+
+## Settings persistence
+
+The project manifest stores render configuration by scene pipeline ID. PBR saves the volumetric fog and shadow settings exposed by the Rendering panel. The Editor writes these changes after a gesture and keeps each pipeline's settings when switching pipelines. Older projects use pipeline defaults.
+
+Editor settings store machine-local asset budgets and eviction timeouts, thumbnail generation, camera navigation controls, viewport snapping, and selection highlight preferences. These settings are saved when leaving the editor session. Per-asset metadata and material data continue to live in the project's asset store.

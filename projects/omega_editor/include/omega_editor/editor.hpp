@@ -64,6 +64,7 @@ namespace omega_editor
 class ImGuiLayer;
 class PreviewRenderer;
 class EditorPipeline;
+struct EditorWorkspacePreferences;
 class SceneDocument;
 class RenderedThumbnailCache;
 class TextureThumbnailCache;
@@ -83,6 +84,8 @@ class Editor
     void update_texture_thumbnails();
 
     void set_pipeline(EditorPipeline& pipeline);
+    void apply_preferences(const EditorWorkspacePreferences& settings);
+    EditorWorkspacePreferences preferences() const;
 
     std::string_view active_scene_pipeline() const;
     void set_active_scene_pipeline(std::string id);

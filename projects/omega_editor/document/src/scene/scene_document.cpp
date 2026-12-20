@@ -245,6 +245,9 @@ bool SceneDocument::apply(Edit edit, bool already_applied)
     if (!already_applied && !edit.replay(true))
         return false;
 
+    if (edit.scope == HistoryScope::Pipeline)
+        ++m_pipeline_configuration_revision;
+
     m_edits.resize(m_edit_cursor);
     edit.revision = m_next_revision++;
     if (edit.gesture != 0 && edit.gesture == m_merge_gesture && !m_edits.empty())
@@ -353,7 +356,11 @@ bool SceneDocument::replay_at(std::size_t index, bool forward)
         auto& edit = m_edits[index];
         const auto& replay = !forward && edit.initial_replay ? edit.initial_replay : edit.replay;
         if (replay(forward))
+        {
+            if (edit.scope == HistoryScope::Pipeline)
+                ++m_pipeline_configuration_revision;
             return true;
+        }
         m_history_error = "The scene no longer matches this action";
     }
     catch (const std::exception& error)

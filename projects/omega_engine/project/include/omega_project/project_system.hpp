@@ -21,6 +21,7 @@ class ProjectSystem
 
     void save() const;
     void save_runtime_configuration(ProjectRuntimeConfig config);
+    void save_pipeline_configuration(std::string id, nlohmann::json configuration);
     void close() noexcept; // Does not save pending changes
 
     // A project-relative path in Scenes; the referenced file need not exist yet

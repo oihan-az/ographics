@@ -285,6 +285,8 @@ std::optional<EditorSessionRequest> EditorApplication::run(const std::optional<E
     m_engine.platform().window().show();
 
     auto next_session = run_editor();
+    save_pipeline_configuration();
+    save_workspace_preferences();
 
     // Complete all submitted GPU work before releasing session-owned resources
     m_engine.wait();
@@ -319,6 +321,7 @@ void EditorApplication::load_editor_configuration()
     try
     {
         m_editor_settings = EditorSettingsSerializer::load(m_storage_paths->settings_file());
+        m_engine.graphics().assets().budget() = m_editor_settings.workspace.asset_budget;
         m_settings_writable = true;
     }
     catch (const std::exception& error)
@@ -346,6 +349,47 @@ void EditorApplication::save_editor_settings()
         throw std::runtime_error("Editor settings were not loaded safely; the existing file has been preserved");
 
     EditorSettingsSerializer::save(m_storage_paths->settings_file(), m_editor_settings);
+}
+
+void EditorApplication::save_workspace_preferences()
+{
+    if (!m_settings_writable || !m_editor)
+        return;
+
+    try
+    {
+        m_editor_settings.workspace = m_editor->preferences();
+        save_editor_settings();
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << "Could not save workspace preferences: " << error.what() << '\n';
+    }
+}
+
+bool EditorApplication::save_pipeline_configuration()
+{
+    const auto revision = m_scene.pipeline_configuration_revision();
+    if (!m_pipeline || !m_editor || revision == m_saved_pipeline_revision)
+        return true;
+
+    m_attempted_pipeline_revision = revision;
+    try
+    {
+        auto settings = m_pipeline->scene_configuration();
+        if (!settings.is_null())
+        {
+            m_engine.projects().save_pipeline_configuration(std::string(m_editor->active_scene_pipeline()),
+                                                            std::move(settings));
+        }
+        m_saved_pipeline_revision = revision;
+        return true;
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << "Could not save pipeline configuration: " << error.what() << '\n';
+        return false;
+    }
 }
 
 void EditorApplication::save_recent_projects()
@@ -830,6 +874,7 @@ void EditorApplication::initialize_editor()
 {
     m_editor = std::make_unique<Editor>(m_engine, m_scene, m_importer, m_modules);
 
+    m_editor->apply_preferences(m_editor_settings.workspace);
     m_editor->initialize();
     m_scene.exclude(m_editor->editor_camera());
 }
@@ -840,7 +885,12 @@ void EditorApplication::initialize_editor_pipeline()
     if (pipelines.empty())
         throw std::runtime_error("No scene pipeline registered");
 
-    install_editor_pipeline(pipelines.front().id);
+    const auto& runtime = m_engine.projects().active_project()->desc().runtime;
+    const auto preferred =
+        runtime && runtime->default_pipeline
+            ? std::ranges::find(pipelines, *runtime->default_pipeline, &omega::ScenePipelineRegistry::Entry::id)
+            : pipelines.end();
+    install_editor_pipeline(preferred != pipelines.end() ? preferred->id : pipelines.front().id);
     bind_module_ui(true);
     m_editor->set_imgui_layer(m_imgui_layer);
 }
@@ -871,6 +921,25 @@ void EditorApplication::install_editor_pipeline(std::string id)
     auto& graphics = m_engine.graphics();
 
     auto& renderer = graphics.renderer();
+    if (!save_pipeline_configuration())
+        throw std::runtime_error("Save the current pipeline configuration before switching");
+
+    const auto& configurations = m_engine.projects().active_project()->desc().pipeline_configurations;
+    const auto saved = configurations.find(id);
+    std::unique_ptr<omega::IScenePipeline> scene_pipeline;
+    if (saved != configurations.end())
+    {
+        try
+        {
+            scene_pipeline = graphics.scene_pipelines().create(id, saved->second);
+        }
+        catch (const std::exception& error)
+        {
+            std::cerr << "Could not load configuration for " << id << ": " << error.what() << '\n';
+        }
+    }
+    if (!scene_pipeline)
+        scene_pipeline = graphics.scene_pipelines().create(id);
 
     EditorPipelineDesc desc{.scene = {.camera = m_editor->camera_viewport().camera().entity,
                                       .camera_type = m_editor->camera_viewport().camera().type,
@@ -880,7 +949,7 @@ void EditorApplication::install_editor_pipeline(std::string id)
                                       .transforms = m_engine.transforms(),
                                       .cameras = m_engine.cameras(),
                                       .graphics = graphics},
-                            .scene_pipeline = graphics.scene_pipelines().create(id),
+                            .scene_pipeline = std::move(scene_pipeline),
                             .imgui_layer = m_imgui_layer,
                             .platform = m_engine.platform(),
                             .highlight_draw_list = m_editor->highlight_draw_list(),
@@ -908,6 +977,8 @@ void EditorApplication::install_editor_pipeline(std::string id)
     // ImGui layer, thumbnail caches, editor state, and preview renderer alive
     m_editor->set_pipeline(*m_pipeline);
     m_editor->set_active_scene_pipeline(std::move(id));
+    m_saved_pipeline_revision = m_scene.pipeline_configuration_revision();
+    m_attempted_pipeline_revision = m_saved_pipeline_revision;
 }
 
 void EditorApplication::apply_scene_pipeline_request()
@@ -1358,6 +1429,9 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
         m_engine.render();
 
         m_engine.end_frame();
+
+        if (!ImGui::IsAnyItemActive() && m_scene.pipeline_configuration_revision() != m_attempted_pipeline_revision)
+            save_pipeline_configuration();
 
         scene_request = m_editor->take_scene_request();
         project_request = m_editor->take_project_request();

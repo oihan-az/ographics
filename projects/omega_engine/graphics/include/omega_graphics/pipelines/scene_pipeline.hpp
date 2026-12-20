@@ -11,6 +11,7 @@
 #include <ogfx/image_view.hpp>
 
 #include <optional>
+#include <nlohmann/json.hpp>
 
 namespace orenderer
 {
@@ -76,6 +77,10 @@ class IScenePipeline
 
     IScenePipeline(const IScenePipeline&) = delete;
     IScenePipeline& operator=(const IScenePipeline&) = delete;
+
+    // Pipeline implementations own the schema of their project configuration
+    virtual void configure(const nlohmann::json&) {}
+    virtual nlohmann::json configuration() const { return nullptr; }
 
     virtual void build(orenderer::RenderPipeline& pipeline, const ScenePipelineDesc& desc) = 0;
     virtual void prepare(AssetUsageContext& usage) = 0;

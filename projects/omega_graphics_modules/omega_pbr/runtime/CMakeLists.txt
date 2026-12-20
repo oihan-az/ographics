@@ -42,6 +42,7 @@ target_sources(omega_pbr PRIVATE
     src/features/volumetric/volumetric_fog_feature.cpp
     src/pipelines/pbr_pipeline/pbr_component_serializers.cpp
     src/pipelines/pbr_pipeline/pbr_pipeline.cpp
+    src/pipelines/pbr_pipeline/pbr_pipeline_configuration.cpp
     src/pipelines/pbr_pipeline/pbr_runtime_module.cpp
     src/shadows/atlas/shadow_atlas_allocator.cpp
     src/shadows/atlas/shadow_atlas_manager.cpp

@@ -2,6 +2,7 @@
 #define OMEGA_PBR_PIPELINE_HPP
 
 #include <omega_graphics/pipelines/scene_pipeline.hpp>
+#include <omega_pbr/pipelines/pbr_pipeline/pbr_pipeline_configuration.hpp>
 
 #include <string_view>
 
@@ -21,12 +22,16 @@ class DitheringFeature;
 class PbrPipeline : public IScenePipeline
 {
   public:
+    void configure(const nlohmann::json& settings) override;
+    nlohmann::json configuration() const override;
+
     void build(orenderer::RenderPipeline& pipeline, const ScenePipelineDesc& desc) override;
     void prepare(AssetUsageContext& usage) override;
     void update(const SceneFrameContext& frame) override;
     ScenePipelineOutput output() const override;
 
   private:
+    PbrPipelineConfiguration m_configuration;
     Entity m_camera{};
     CameraType m_camera_type{};
 

@@ -2,24 +2,13 @@
 #define OMEGA_EDITOR_CAMERA_CONTROLS_HPP
 
 #include <imgui.h>
+#include <omega_editor/camera/editor_camera_preferences.hpp>
 
 namespace omega_editor
 {
 
-struct EditorCameraControls
+struct EditorCameraControls : EditorCameraPreferences
 {
-    // Movement
-    float movement_speed = 5.0f;
-    float boost_multiplier = 3.0f;
-
-    // Rotation
-    float look_sensitivity = 0.15f;
-    float orbit_sensitivity = 0.2f;
-
-    // Translation and zoom
-    float pan_sensitivity = 1.0f;
-    float dolly_sensitivity = 1.0f;
-
     // Mouse and keyboard bindings
     static constexpr ImGuiMouseButton look_button = ImGuiMouseButton_Right;
     static constexpr ImGuiMouseButton orbit_button = ImGuiMouseButton_Left;

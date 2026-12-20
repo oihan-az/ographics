@@ -33,7 +33,7 @@ class ScenePipelineRegistry
     }
 
     const std::vector<Entry>& entries() const { return m_entries; }
-    std::unique_ptr<IScenePipeline> create(std::string_view id) const;
+    std::unique_ptr<IScenePipeline> create(std::string_view id, const nlohmann::json& configuration = nullptr) const;
 
   private:
     std::vector<Entry> m_entries;

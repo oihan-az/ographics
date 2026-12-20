@@ -354,7 +354,7 @@ uint32_t temporal_set_index(uint32_t frame_index, uint32_t volume_index)
 
 VolumetricFogFeature::VolumetricFogFeature(const VolumetricFogFeatureDesc& desc) : m_desc(desc)
 {
-    validate_settings();
+    validate_volumetric_fog_settings(m_desc.settings);
 }
 
 void VolumetricFogFeature::build(orenderer::RenderFeatureContext& ctx)
@@ -530,13 +530,13 @@ void VolumetricFogFeature::advance_history()
     m_current_volume_index ^= 1u;
 }
 
-void VolumetricFogFeature::validate_settings() const
+void validate_volumetric_fog_settings(const VolumetricFogSettings& settings)
 {
-    validate_froxel_grid(m_desc.settings.grid);
-    validate_medium(m_desc.settings.medium);
-    validate_lighting(m_desc.settings.lighting);
-    validate_spatial_filter(m_desc.settings.spatial_filter);
-    validate_temporal(m_desc.settings.temporal);
+    validate_froxel_grid(settings.grid);
+    validate_medium(settings.medium);
+    validate_lighting(settings.lighting);
+    validate_spatial_filter(settings.spatial_filter);
+    validate_temporal(settings.temporal);
 }
 
 FroxelGridSize VolumetricFogFeature::calculate_grid_size() const

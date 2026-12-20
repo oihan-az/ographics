@@ -99,6 +99,15 @@ void ProjectSystem::save_runtime_configuration(ProjectRuntimeConfig config)
     project.m_desc = std::move(desc);
 }
 
+void ProjectSystem::save_pipeline_configuration(std::string id, nlohmann::json configuration)
+{
+    auto& project = require_active();
+    auto desc = project.desc();
+    desc.pipeline_configurations.insert_or_assign(std::move(id), std::move(configuration));
+    ProjectSerializer::save(project.manifest_path(), desc);
+    project.m_desc = std::move(desc);
+}
+
 void ProjectSystem::close() noexcept
 {
     m_active_project.reset();

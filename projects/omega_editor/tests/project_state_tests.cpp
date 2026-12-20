@@ -91,11 +91,31 @@ void test_editor_settings()
     settings.startup_mode = StartupMode::OpenLastProject;
     settings.default_project_directory = directory.path() / std::filesystem::path(u8"Proyectos \u00c1rea");
 
+    settings.workspace.asset_budget.upload_bytes_per_update = 128ull * 1024 * 1024;
+    settings.workspace.asset_budget.gpu_idle = std::chrono::seconds(45);
+    settings.workspace.generate_thumbnails = false;
+    settings.workspace.camera.movement_speed = 15.0f;
+    settings.workspace.highlights.depth_mode = HighlightDepthMode::Always;
+    settings.workspace.gizmo_snapping = true;
+    settings.workspace.rotation_snap = 45.0f;
     EditorSettingsSerializer::save(file, settings);
     const auto loaded = EditorSettingsSerializer::load(file);
 
     require(loaded.startup_mode == settings.startup_mode, "Startup mode did not persist");
     require(loaded.default_project_directory == settings.default_project_directory, "Project location did not persist");
+
+    require(loaded.workspace.asset_budget.upload_bytes_per_update == 128ull * 1024 * 1024 &&
+                loaded.workspace.asset_budget.gpu_idle == std::chrono::seconds(45) &&
+                !loaded.workspace.generate_thumbnails && loaded.workspace.camera.movement_speed == 15.0f &&
+                loaded.workspace.highlights.depth_mode == HighlightDepthMode::Always &&
+                loaded.workspace.gizmo_snapping && loaded.workspace.rotation_snap == 45.0f,
+            "Workspace preferences did not round-trip");
+
+    auto legacy = read_json(file);
+    legacy.erase("workspace");
+    write_json(file, legacy);
+    require(EditorSettingsSerializer::load(file).workspace.generate_thumbnails,
+            "Older settings should use workspace defaults");
 
     settings.default_project_directory = std::filesystem::path("relative/Projects");
     const auto original = read_json(file);
