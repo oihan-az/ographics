@@ -190,7 +190,7 @@ class Editor
     MeshAssetsPanel m_mesh_assets_content{m_engine.graphics().assets(), m_selection, m_asset_importer};
     TextureAssetsPanel m_texture_assets_content{m_engine.graphics().assets(), m_selection, m_asset_importer};
     MaterialAssetsPanel m_material_assets_content{m_engine.graphics().assets(), m_material_editors, m_selection};
-    PrefabAssetsPanel m_prefab_assets_content{m_engine.prefabs(), m_selection, m_asset_importer};
+    PrefabAssetsPanel m_prefab_assets_content{m_engine.prefabs(), m_selection, m_asset_importer, m_hierarchy_content};
     AssetSettingsPanel m_asset_settings_content{m_engine.graphics().assets()};
 
     void render_panels(const PanelBounds& work_area);

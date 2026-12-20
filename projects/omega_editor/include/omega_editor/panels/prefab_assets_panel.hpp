@@ -21,13 +21,14 @@ class PrefabSystem;
 namespace omega_editor
 {
 
+class HierarchyPanel;
 class RenderedThumbnailCache;
 
 class PrefabAssetsPanel : public AssetImportPanel<omega::PrefabHandle>
 {
   public:
     PrefabAssetsPanel(const omega::PrefabSystem& prefabs, EditorSelection& selection,
-                      omega::importing::AssetFileImporter& importer);
+                      omega::importing::AssetFileImporter& importer, HierarchyPanel& hierarchy);
 
     const char* title() const override;
 
@@ -51,6 +52,7 @@ class PrefabAssetsPanel : public AssetImportPanel<omega::PrefabHandle>
     const omega::PrefabSystem& m_prefabs;
 
     EditorSelection& m_selection;
+    HierarchyPanel& m_hierarchy;
 
     RenderedThumbnailCache* m_thumbnails = nullptr;
 

@@ -3,6 +3,7 @@
 #include <omega_editor/scene/scene_document.hpp>
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/component_editor/component_editor_registry.hpp>
+#include <omega_editor/widgets/entity_drag_drop.hpp>
 #include <omega_editor/widgets/prefab_drag_drop.hpp>
 #include <omega_editor/asset_authoring/authorers/prefab_authoring.hpp>
 #include <omega_editor/asset_authoring/asset_authoring_registry.hpp>
@@ -23,7 +24,6 @@
 #include <string_view>
 #include <utility>
 #include <variant>
-#include <cstring>
 
 namespace omega_editor
 {
@@ -559,7 +559,7 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
         // Drag source
         if (ImGui::BeginDragDropSource())
         {
-            ImGui::SetDragDropPayload("ENTITY", &entity, sizeof(omega::Entity));
+            ImGui::SetDragDropPayload(widgets::entity_payload_type, &entity, sizeof(entity));
 
             {
                 const fonts::ScopedFont font(fonts::medium());
@@ -596,8 +596,8 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
 
             // Calculate a common width for all menu items
             const float max_label_width =
-                std::max({ImGui::CalcTextSize("Rename").x, ImGui::CalcTextSize("Delete Entity").x,
-                          ImGui::CalcTextSize("Delete Hierarchy").x});
+                std::max({ImGui::CalcTextSize("Rename").x, ImGui::CalcTextSize("Create Prefab").x,
+                          ImGui::CalcTextSize("Delete Entity").x, ImGui::CalcTextSize("Delete Hierarchy").x});
 
             const float shortcut_width = ImGui::CalcTextSize("F2").x;
 
@@ -612,7 +612,7 @@ void HierarchyPanel::render_entity(omega::Entity entity, omega::HierarchySystem&
 
             ImGui::Separator();
 
-            if (ImGui::MenuItem("Create Prefab", nullptr, false, m_authoring.is_open()))
+            if (entity_menu_item("Create Prefab", icons::draw_model, menu_width, nullptr, can_create_prefab(entity)))
                 m_pending_prefab_capture = entity;
 
             ImGui::Separator();
@@ -758,28 +758,46 @@ void HierarchyPanel::apply_pending_delete()
     }
 }
 
+bool HierarchyPanel::can_create_prefab(omega::Entity root) const
+{
+    if (!m_authoring.is_open() || !m_engine.entities().is_alive(root))
+        return false;
+
+    const auto& hierarchy = m_engine.hierarchy();
+    for (auto ancestor = m_excluded_entity; ancestor.is_valid(); ancestor = hierarchy.get_parent(ancestor))
+    {
+        if (ancestor == root)
+            return false;
+    }
+    return true;
+}
+
+void HierarchyPanel::create_prefab(omega::Entity root)
+{
+    if (!can_create_prefab(root))
+        return;
+
+    try
+    {
+        const auto handle = capture_prefab(m_authoring, m_engine.prefabs(), root,
+                                           omega::entity_display_name(root, m_engine.components()));
+        m_asset_selection.navigate(omega::ErasedHandle::from(handle));
+    }
+    catch (const std::exception& error)
+    {
+        m_prefab_error = error.what();
+    }
+}
+
 void HierarchyPanel::apply_pending_actions()
 {
-    auto& entities = m_engine.entities();
-    auto& hierarchy = m_engine.hierarchy();
-
     try
     {
         if (const auto action = std::exchange(m_pending_reparent, std::nullopt))
             m_document.reparent(m_engine.transforms(), action->entity, action->parent);
 
         if (const auto root = std::exchange(m_pending_prefab_capture, std::nullopt))
-        {
-            if (*root != m_excluded_entity && entities.is_alive(*root))
-            {
-                if (is_in_subtree(hierarchy, *root, m_excluded_entity))
-                    throw std::invalid_argument("Cannot capture the editor camera");
-
-                const auto handle = capture_prefab(m_authoring, m_engine.prefabs(), *root,
-                                                   omega::entity_display_name(*root, m_engine.components()));
-                m_asset_selection.navigate(omega::ErasedHandle::from(handle));
-            }
-        }
+            create_prefab(*root);
 
         if (const auto action = std::exchange(m_pending_prefab_instantiation, std::nullopt))
             instantiate_prefab(*action);
@@ -842,30 +860,18 @@ void HierarchyPanel::accept_drop(std::optional<omega::Entity> parent)
 
     const auto* active = ImGui::GetDragDropPayload();
 
-    if (active && active->IsDataType("ENTITY"))
+    if (const auto dragged = widgets::dragged_entity(active))
     {
-        if (active->DataSize == sizeof(omega::Entity))
+        const auto& entities = m_engine.entities();
+        auto& hierarchy = m_engine.hierarchy();
+        const bool valid = entities.is_alive(*dragged) && *dragged != m_excluded_entity &&
+                           (!parent || (entities.is_alive(*parent) && !is_in_subtree(hierarchy, *dragged, *parent)));
+
+        if (valid)
         {
-            omega::Entity dragged{};
-
-            std::memcpy(&dragged, active->Data, sizeof(dragged));
-
-            auto& entities = m_engine.entities();
-
-            auto& hierarchy = m_engine.hierarchy();
-
-            const bool valid = entities.is_alive(dragged) && dragged != m_excluded_entity &&
-                               (!parent || (entities.is_alive(*parent) && !is_in_subtree(hierarchy, dragged, *parent)));
-
-            if (valid)
-            {
-                const auto* payload = ImGui::AcceptDragDropPayload("ENTITY");
-
-                if (payload && payload->IsDelivery())
-                {
-                    m_pending_reparent = PendingReparent{dragged, parent};
-                }
-            }
+            if (const auto* payload = ImGui::AcceptDragDropPayload(widgets::entity_payload_type);
+                payload && payload->IsDelivery())
+                m_pending_reparent = PendingReparent{*dragged, parent};
         }
     }
 

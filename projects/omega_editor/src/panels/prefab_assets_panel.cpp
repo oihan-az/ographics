@@ -2,12 +2,15 @@
 
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 #include <omega_editor/widgets/inspector.hpp>
+#include <omega_editor/panels/hierarchy_panel.hpp>
+#include <omega_editor/widgets/entity_drag_drop.hpp>
 #include <omega_editor/widgets/prefab_drag_drop.hpp>
 #include <omega_editor/widgets/asset_toolbar.hpp>
 
 #include <omega_scene/prefab/prefab_system.hpp>
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include <string>
 #include <utility>
@@ -17,8 +20,8 @@ namespace omega_editor
 {
 
 PrefabAssetsPanel::PrefabAssetsPanel(const omega::PrefabSystem& prefabs, EditorSelection& selection,
-                                     omega::importing::AssetFileImporter& importer)
-    : AssetImportPanel(importer), m_prefabs(prefabs), m_selection(selection)
+                                     omega::importing::AssetFileImporter& importer, HierarchyPanel& hierarchy)
+    : AssetImportPanel(importer), m_prefabs(prefabs), m_selection(selection), m_hierarchy(hierarchy)
 {
 }
 
@@ -70,6 +73,9 @@ void PrefabAssetsPanel::render()
             selection = widgets::asset_browser_key(*prefab);
     }
 
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const ImVec2 size = ImGui::GetContentRegionAvail();
+    const ImRect drop_area{origin, {origin.x + size.x, origin.y + size.y}};
     const auto result = m_browser.render(
         items,
 
@@ -97,6 +103,18 @@ void PrefabAssetsPanel::render()
 
         if (m_prefabs.is_valid(handle))
             m_selection.select_asset(handle);
+    }
+
+    if (const auto entity = widgets::dragged_entity(ImGui::GetDragDropPayload());
+        entity && ImGui::BeginDragDropTargetCustom(drop_area, ImGui::GetID("CreatePrefabDrop")))
+    {
+        if (m_hierarchy.can_create_prefab(*entity))
+        {
+            if (const auto* payload = ImGui::AcceptDragDropPayload(widgets::entity_payload_type);
+                payload && payload->IsDelivery())
+                m_hierarchy.create_prefab(*entity);
+        }
+        ImGui::EndDragDropTarget();
     }
 
     ImGui::PopID();

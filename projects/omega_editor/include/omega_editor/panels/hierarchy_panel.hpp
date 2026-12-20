@@ -38,6 +38,8 @@ class HierarchyPanel : public PanelContent
     const char* title() const override;
     void render() override;
     void apply_pending_delete();
+    bool can_create_prefab(omega::Entity root) const;
+    void create_prefab(omega::Entity root);
     void set_scene_state(std::string_view name, bool dirty);
 
   private:
