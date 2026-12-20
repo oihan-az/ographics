@@ -140,6 +140,8 @@ void AssetAuthoringRegistry::rename(omega::ErasedHandle source, std::string name
 {
     if (!can_edit(source))
         throw std::invalid_argument("Only project assets can be renamed");
+    if (name.find_first_not_of(" \t\r\n") == std::string::npos)
+        throw std::invalid_argument("A project asset requires a non-empty name");
 
     const auto id = *m_project.registry().find_id(source);
     const auto previous = m_serializers.require(source.type).inspect(source)->name;

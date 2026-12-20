@@ -27,6 +27,7 @@ template <typename THandle> struct AssetSerializer
     bool allow_unloaded = false;
 
     std::function<std::optional<AssetRuntimeState>(THandle)> inspect;
+    // Replay may restore an empty stored name
     std::function<bool(THandle, std::string)> rename;
     std::function<bool(THandle)> retain;
     std::function<void(THandle)> release;

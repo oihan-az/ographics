@@ -213,6 +213,40 @@ void test_authoring()
     require(saved.entries().size() == before, "Authored assets were not persisted");
 }
 
+void test_unnamed_asset_rename()
+{
+    using namespace omega;
+    using namespace omega_editor;
+
+    TemporaryDirectory temporary;
+    std::vector<ErasedHandle> destroyed;
+    Store<Leaf> store{.destroyed = destroyed};
+    AssetSerializationRegistry serializers;
+    serializers.register_serializer<Leaf>("test.leaf", store.serializer());
+    ProjectAssetSystem project(serializers);
+    project.open(temporary.path());
+    AssetAuthoringRegistry registry(project, serializers);
+    std::function<bool(bool)> replay;
+    registry.set_rename_history([&](auto edit) { replay = std::move(edit); });
+
+    for (const std::string previous : {"", "  "})
+    {
+        const auto asset = ErasedHandle::from(store.create(previous));
+        const auto id = project.persist(asset);
+        registry.rename(asset, "Named");
+        require(replay && project.has_changes(), "Naming an asset did not enter history");
+        require(replay(false), "Undo could not restore the asset's original name");
+        require(store.assets.at(asset.index).name == previous && !project.has_changes(),
+                "Undo did not restore the original name and saved state");
+        require(replay(true), "Redo could not restore the new name");
+        require(store.assets.at(asset.index).name == "Named" && project.has_changes(),
+                "Redo did not restore the new name");
+        require_failure([&] { registry.rename(asset, "  "); });
+        require(project.registry().find_handle(id) == asset, "Rename changed asset identity");
+        project.save();
+    }
+}
+
 void test_lifecycle_history()
 {
     using namespace omega;
@@ -282,6 +316,7 @@ int main()
     {
         test_authoring();
         test_lifecycle_history();
+        test_unnamed_asset_rename();
         std::cout << "Asset authoring tests passed\n";
         return 0;
     }

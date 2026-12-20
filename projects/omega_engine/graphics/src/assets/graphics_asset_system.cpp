@@ -285,7 +285,7 @@ bool GraphicsAssetSystem::set_policy(ErasedHandle id, ResidencyPolicy policy)
 bool GraphicsAssetSystem::rename(ErasedHandle id, std::string name)
 {
     auto* record = find(id);
-    if (!record || name.empty())
+    if (!record)
         return false;
     record->info.options.name = std::move(name);
     return true;

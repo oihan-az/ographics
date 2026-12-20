@@ -215,8 +215,8 @@ void ProjectAssetSystem::register_assets(std::span<const ErasedHandle> handles)
 
 void ProjectAssetSystem::rename(ErasedHandle handle, std::string name)
 {
-    if (!m_registry.find_id(handle) || name.find_first_not_of(" \t\r\n") == std::string::npos)
-        throw std::invalid_argument("A project asset requires a non-empty name");
+    if (!m_registry.find_id(handle))
+        throw std::invalid_argument("Only project assets can be renamed");
     if (!m_serializers.require(handle.type).rename(handle, std::move(name)))
         throw std::invalid_argument("Invalid runtime asset");
 }

@@ -147,7 +147,7 @@ EntityHierarchyInstance PrefabSystem::instantiate(PrefabHandle handle, Entity pa
 bool PrefabSystem::rename(PrefabHandle handle, std::string name)
 {
     auto* record = m_prefabs.get(handle);
-    if (!record || name.find_first_not_of(" \t\r\n") == std::string::npos)
+    if (!record)
         return false;
 
     record->asset.name = std::move(name);
