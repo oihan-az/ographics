@@ -770,8 +770,7 @@ void EditorApplication::finish_scene_open()
 {
     if (auto relative = std::exchange(m_pending_scene_open, std::nullopt))
     {
-        const auto context = omega::make_component_serialization_context(m_engine.project_assets().registry());
-        m_scene.mark_saved(*relative, m_scene.capture(context));
+        m_scene.mark_saved(*relative);
         set_startup_scene(*relative);
     }
 }
@@ -795,7 +794,7 @@ void EditorApplication::save_scene(std::filesystem::path relative)
 
     auto desc = m_scene.capture(context);
     omega::SceneSerializer::save(path, desc);
-    m_scene.mark_saved(relative, std::move(desc));
+    m_scene.mark_saved(relative);
     set_startup_scene(relative);
 }
 
@@ -1085,16 +1084,8 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
         const bool leaving_project = std::holds_alternative<ProjectMenuRequest>(navigation) ||
                                      std::holds_alternative<Exit>(navigation) ||
                                      std::holds_alternative<omega::ProjectRuntimeConfig>(navigation);
-        pending_scene_dirty = true;
+        pending_scene_dirty = m_scene.is_dirty();
         pending_assets_dirty = leaving_project;
-        try
-        {
-            pending_scene_dirty =
-                m_scene.has_changes(omega::make_component_serialization_context(m_engine.project_assets().registry()));
-        }
-        catch (const std::exception&)
-        {
-        }
         if (leaving_project)
         {
             try
@@ -1173,6 +1164,7 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
         // Requests from the previous UI frame see committed ECS changes
         try
         {
+            m_scene.complete_scene_action();
             finish_scene_open();
             if (close_requested && !scene_dialog.active() && !switcher && !settings_draft)
                 navigate(Exit{});
@@ -1307,10 +1299,6 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
             const auto scene_name = m_scene.path() ? omega::path_to_utf8(m_scene.path()->stem()) : "Untitled";
             const bool input_blocked = switcher.has_value() || settings_draft.has_value() || scene_dialog.active() ||
                                        transition.has_value() || exiting || restart.has_value();
-            if (!input_blocked)
-                m_scene.refresh_dirty_state(
-                    omega::make_component_serialization_context(m_engine.project_assets().registry()));
-
             if (!input_blocked && Clock::now() >= next_assets_check)
             {
                 try

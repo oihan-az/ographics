@@ -1,4 +1,5 @@
 #include <omega_editor/layout/camera_viewport.hpp>
+#include <omega_editor/scene/scene_document.hpp>
 
 #include <omega_ecs/component/component_system.hpp>
 #include <omega_graphics/camera/camera.hpp>
@@ -9,7 +10,10 @@
 namespace omega_editor
 {
 
-CameraViewport::CameraViewport(omega::ComponentSystem& components) : m_components(components) {}
+CameraViewport::CameraViewport(omega::ComponentSystem& components, SceneDocument& document)
+    : m_components(components), m_document(document)
+{
+}
 
 void CameraViewport::set_camera(CameraSelection camera)
 {
@@ -62,7 +66,7 @@ bool CameraViewport::update(const ViewportRect& available, bool allow_auto_aspec
     return false;
 }
 
-void CameraViewport::set_aspect_ratio(AspectRatioPreset preset)
+void CameraViewport::set_aspect_ratio(AspectRatioPreset preset, bool record_edit)
 {
     const auto it = std::find_if(aspect_ratio_presets.begin(), aspect_ratio_presets.end(),
                                  [preset](const auto& info) { return info.preset == preset; });
@@ -70,7 +74,7 @@ void CameraViewport::set_aspect_ratio(AspectRatioPreset preset)
     if (it == aspect_ratio_presets.end())
         return;
 
-    apply_aspect_ratio(it->ratio);
+    apply_aspect_ratio(it->ratio, record_edit);
 }
 
 std::optional<AspectRatioPreset> CameraViewport::aspect_ratio_preset() const
@@ -200,12 +204,32 @@ const ViewportRect& CameraViewport::rect() const
     return m_rect;
 }
 
-bool CameraViewport::apply_aspect_ratio(float ratio)
+bool CameraViewport::apply_aspect_ratio(float ratio, bool record_edit)
 {
     if (!std::isfinite(ratio) || ratio <= 0.0f)
         return false;
 
     constexpr float epsilon = 0.0001f;
+
+    const auto apply_projection = [this, record_edit]<typename Camera>(Camera& camera, const auto& projection)
+    {
+        const auto replay =
+            [&components = m_components, before = camera.proj, after = projection](omega::Entity entity, bool forward)
+        {
+            auto* target = components.get<Camera>(entity);
+            if (!target || !components.has_requested<Camera>(entity))
+                return false;
+
+            target->proj = forward ? after : before;
+            components.mark_dirty<Camera>(entity);
+            return true;
+        };
+
+        if (record_edit)
+            return m_document.record_entity_edit("Change Camera Aspect Ratio", m_camera.entity, replay);
+
+        return replay(m_camera.entity, true);
+    };
 
     switch (m_camera.type)
     {
@@ -219,11 +243,9 @@ bool CameraViewport::apply_aspect_ratio(float ratio)
         if (std::abs(camera->proj.aspect_ratio - ratio) < epsilon)
             return false;
 
-        camera->proj.aspect_ratio = ratio;
-
-        m_components.mark_dirty<omega::PerspectiveCamera>(m_camera.entity);
-
-        return true;
+        auto projection = camera->proj;
+        projection.aspect_ratio = ratio;
+        return apply_projection(*camera, projection);
     }
 
     case omega::CameraType::Orthographic:
@@ -232,7 +254,7 @@ bool CameraViewport::apply_aspect_ratio(float ratio)
         if (!camera)
             return false;
 
-        auto& proj = camera->proj;
+        auto proj = camera->proj;
 
         const float width = proj.right - proj.left;
         const float height = proj.top - proj.bottom;
@@ -249,9 +271,7 @@ bool CameraViewport::apply_aspect_ratio(float ratio)
         proj.left = center_x - half_width;
         proj.right = center_x + half_width;
 
-        m_components.mark_dirty<omega::OrthogonalCamera>(m_camera.entity);
-
-        return true;
+        return apply_projection(*camera, proj);
     }
     }
 

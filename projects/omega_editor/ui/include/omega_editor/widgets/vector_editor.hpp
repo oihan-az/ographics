@@ -38,6 +38,7 @@ struct VectorEditorOptions
     VectorEditorMode mode = VectorEditorMode::Drag;
 
     std::array<const char*, 4> component_labels = {"X", "Y", "Z", "W"};
+    bool* active = nullptr;
 };
 
 namespace
@@ -197,6 +198,9 @@ inline bool edit_vector_component(std::size_t index, float& value, float width, 
 
         break;
     }
+
+    if (options.active)
+        *options.active |= ImGui::IsItemActive();
 
     ImGui::EndGroup();
     ImGui::PopID();

@@ -11,7 +11,7 @@ struct Transform;
 namespace omega_editor
 {
 
-bool edit_transform(omega::Transform& transform);
+bool edit_transform(omega::Transform& transform, bool* active = nullptr);
 
 } // namespace omega_editor
 

@@ -252,7 +252,7 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
                         viewport.set_auto_aspect_ratio(false);
                     }
 
-                    viewport.set_aspect_ratio(info.preset);
+                    viewport.set_aspect_ratio(info.preset, !supports_auto);
                 }
 
                 if (selected)

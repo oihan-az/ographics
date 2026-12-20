@@ -40,7 +40,7 @@ Editor::Editor(omega::Engine& engine, SceneDocument& document, omega::importing:
       m_document(document),
       m_modules(modules),
       m_asset_importer(importer),
-      m_camera_viewport(engine.components()),
+      m_camera_viewport(engine.components(), document),
       m_viewport_toolbar(engine.components(), m_camera_entity)
 {
 }
@@ -216,14 +216,14 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         m_scene_request = ImGui::GetIO().KeyShift ? SceneMenuAction::SaveSceneAs : SceneMenuAction::SaveAll;
     }
 
-    if (!input_blocked && !ImGui::GetIO().WantTextInput && ImGui::GetIO().KeyCtrl && !ImGui::IsAnyItemActive())
-    {
-        if (ImGui::IsKeyPressed(ImGuiKey_Y, false) ||
-            (ImGui::GetIO().KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z, false)))
-            m_document.redo();
-        else if (ImGui::IsKeyPressed(ImGuiKey_Z, false))
-            m_document.undo();
-    }
+    const bool history_shortcut = !input_blocked && !ImGui::GetIO().WantTextInput && ImGui::GetIO().KeyCtrl &&
+                                  !ImGui::IsAnyItemActive() && !m_document.is_transform_editing();
+    const bool undo_pressed = history_shortcut && !ImGui::GetIO().KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z, false);
+    const bool redo_pressed = history_shortcut && (ImGui::IsKeyPressed(ImGuiKey_Y, false) ||
+                                                   (ImGui::GetIO().KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z, false)));
+
+    const bool cancelled_transform =
+        !input_blocked && ImGui::IsKeyPressed(ImGuiKey_Escape, false) && m_document.cancel_transform();
 
     // Display mode shortcuts
     if (!input_blocked && ImGui::IsKeyPressed(ImGuiKey_F11, false))
@@ -232,7 +232,8 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
                                                                       : ViewportDisplayMode::Expanded);
     }
 
-    if (!input_blocked && m_camera_viewport.is_immersive() && ImGui::IsKeyPressed(ImGuiKey_Escape, false) &&
+    if (!input_blocked && !cancelled_transform && m_camera_viewport.is_immersive() &&
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false) &&
         !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
     {
         m_camera_viewport.set_display_mode(ViewportDisplayMode::Workspace);
@@ -288,6 +289,11 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
     {
         window.set_title_bar_regions({});
     }
+
+    if (redo_pressed)
+        m_document.redo();
+    else if (undo_pressed)
+        m_document.undo();
 
     // Status bar
     PanelBounds status_bounds{};
@@ -400,13 +406,15 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
             render_transform_gizmo();
     }
 
+    m_document.end_transform_frame();
+
     // Collect world-space selection highlights
     update_selection_highlights();
 
     // Status bar
     if (!m_camera_viewport.is_immersive())
     {
-        render_status_bar(status_bounds);
+        render_status_bar(status_bounds, input_blocked);
     }
 
     if (!input_blocked)
@@ -785,7 +793,7 @@ void Editor::update_selection_highlights()
     m_component_highlights.draw(*entity, m_engine.components(), context, m_highlight_settings);
 }
 
-void Editor::render_status_bar(const PanelBounds& bounds)
+void Editor::render_status_bar(const PanelBounds& bounds, bool input_blocked)
 {
     auto& entities = m_engine.entities();
 
@@ -821,7 +829,7 @@ void Editor::render_status_bar(const PanelBounds& bounds)
     // Frame rate
     data.fps = ImGui::GetIO().Framerate;
 
-    m_status_bar.render(bounds, data);
+    m_status_bar.render(bounds, data, m_document, input_blocked);
 }
 
 void Editor::update_editor_camera()
@@ -917,7 +925,7 @@ void Editor::render_transform_gizmo()
 
     m_transform_gizmo.render(m_camera_viewport, selected_entity, camera_data.view, camera_data.projection,
                              m_engine.components(), m_engine.transforms(), m_engine.hierarchy(),
-                             m_editor_camera_controller.is_navigating());
+                             m_editor_camera_controller.is_navigating(), m_document);
 }
 
 } // namespace omega_editor

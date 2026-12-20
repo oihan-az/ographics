@@ -10,13 +10,14 @@
 namespace omega_editor
 {
 
-bool edit_transform(omega::Transform& transform)
+bool edit_transform(omega::Transform& transform, bool* active)
 {
     bool changed = false;
 
     // Position
     widgets::VectorEditorOptions position_options{};
 
+    position_options.active = active;
     position_options.speed = 0.1f;
     position_options.format = "%.3f";
     position_options.reset_values = std::array<float, 4>{0.0f, 0.0f, 0.0f, 0.0f};
@@ -26,6 +27,7 @@ bool edit_transform(omega::Transform& transform)
     // Rotation
     widgets::VectorEditorOptions rotation_options{};
 
+    rotation_options.active = active;
     rotation_options.speed = 0.1f;
     rotation_options.format = "%.3f";
     rotation_options.reset_values = std::array<float, 4>{0.0f, 0.0f, 0.0f, 0.0f};
@@ -41,6 +43,7 @@ bool edit_transform(omega::Transform& transform)
     // Scale
     widgets::VectorEditorOptions scale_options{};
 
+    scale_options.active = active;
     scale_options.speed = 0.1f;
     scale_options.format = "%.3f";
     scale_options.reset_values = std::array<float, 4>{1.0f, 1.0f, 1.0f, 1.0f};
@@ -83,6 +86,8 @@ bool edit_transform(omega::Transform& transform)
             transform.scale = omega::Vector3(scale);
             changed = true;
         }
+        if (active)
+            *active |= ImGui::IsItemActive();
     }
     else
     {

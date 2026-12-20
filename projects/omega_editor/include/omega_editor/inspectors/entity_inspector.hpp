@@ -1,6 +1,9 @@
 #ifndef OMEGA_EDITOR_ENTITY_INSPECTOR_HPP
 #define OMEGA_EDITOR_ENTITY_INSPECTOR_HPP
 
+#include <functional>
+#include <string>
+
 #include <omega_ecs/entity/entity.hpp>
 
 #include <omega_editor/component_editor/component_editor.hpp>
@@ -36,6 +39,9 @@ class EntityInspector
     void reset();
 
   private:
+    void apply_scene_action(std::string label, const std::function<bool()>& action);
+    std::string m_edit_error;
+
     omega::Engine& m_engine;
     SceneDocument& m_document;
     ComponentEditorRegistry& m_registry;

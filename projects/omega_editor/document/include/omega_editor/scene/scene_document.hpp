@@ -2,8 +2,9 @@
 #define OMEGA_EDITOR_SCENE_DOCUMENT_HPP
 
 #include <omega_scene/scene/scene_serializer.hpp>
+#include <omega_scene/transform/transform.hpp>
 
-#include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -33,27 +34,81 @@ class SceneDocument
     void synchronize();
     bool rename(omega::Entity entity, const std::string& name);
     bool reparent(omega::TransformSystem& transforms, omega::Entity entity, std::optional<omega::Entity> parent);
-    void undo();
-    void redo();
+    enum class TransformSource
+    {
+        Inspector,
+        Gizmo
+    };
+    void preview_transform(omega::Entity entity, const omega::Transform& value, TransformSource source, bool active);
+    bool is_transform_editing() const;
+    bool cancel_transform();
+    void end_transform_frame();
+
+    bool undo();
+    bool redo();
+    std::size_t history_position() const;
+    std::size_t history_size() const;
+    const std::string& history_label(std::size_t index) const;
+    const std::string& history_error() const;
+    std::optional<std::size_t> saved_history_position() const;
+    void note_untracked_edit();
+
+    bool record_entity_edit(std::string label, omega::Entity entity, std::function<bool(omega::Entity, bool)> replay);
+
+    bool record_scene_action(std::string label, const std::function<bool()>& action);
+    void complete_scene_action();
 
     const std::optional<std::filesystem::path>& path() const;
     const omega::Scene& scene() const;
 
     omega::SceneDesc capture(const omega::ComponentSerializationContext& context);
-    bool has_changes(const omega::ComponentSerializationContext& context);
-    void refresh_dirty_state(const omega::ComponentSerializationContext& context);
     bool is_dirty() const;
 
     // All operations use committed world state; the caller advances ECS normally
     // A replacement is decoded and queued before the old scene is destroyed
     void replace(const omega::SceneDesc& desc, const omega::ComponentSerializationContext& context);
-    void mark_saved(std::filesystem::path path, omega::SceneDesc saved);
+    void mark_saved(std::filesystem::path path);
 
   private:
-    using Edit = std::function<bool(bool forward)>;
+    std::string m_history_error;
+    bool replay_at(std::size_t index, bool forward);
 
-    bool apply(Edit edit);
-    void invalidate_dirty_state();
+    using Replay = std::function<bool(bool forward)>;
+    struct Edit
+    {
+        std::string label;
+        Replay replay;
+        uint64_t revision = 0;
+    };
+
+    struct PendingSceneAction
+    {
+        std::string label;
+        omega::SceneDesc before;
+        omega::ComponentSerializationContext context;
+    };
+
+    omega::Entity find_entity(const std::string& id) const;
+    void restore_history_scene(const omega::SceneDesc& desc, const omega::ComponentSerializationContext& context);
+    std::optional<PendingSceneAction> m_pending_scene_action;
+    bool m_history_restore_pending = false;
+
+    struct TransformEdit
+    {
+        omega::Entity entity;
+        omega::Transform before;
+        omega::Transform after;
+        TransformSource source;
+        bool active_this_frame = false;
+    };
+
+    bool apply(Edit edit, bool already_applied = false);
+    void finish_transform();
+    omega::Transform* editable_transform(omega::Entity entity);
+    void write_transform(omega::Entity entity, omega::Transform& transform, const omega::Transform& value);
+    std::optional<TransformEdit> m_transform_edit;
+    std::optional<TransformSource> m_cancelled_transform_source;
+    uint64_t current_revision() const;
 
     std::vector<Edit> m_edits;
     std::size_t m_edit_cursor = 0;
@@ -66,9 +121,10 @@ class SceneDocument
     omega::Scene m_scene;
     std::unordered_set<omega::Entity, omega::EntityHash> m_excluded;
     std::optional<std::filesystem::path> m_path;
-    std::optional<omega::SceneDesc> m_saved;
-    bool m_dirty = true;
-    std::chrono::steady_clock::time_point m_next_dirty_check{};
+    uint64_t m_next_revision = 1;
+    std::optional<uint64_t> m_saved_revision;
+    uint64_t m_untracked_revision = 0;
+    uint64_t m_saved_untracked_revision = 0;
 };
 
 } // namespace omega_editor

@@ -164,7 +164,7 @@ class Editor
 
     MainMenuBar m_main_menu_bar;
     StatusBar m_status_bar;
-    void render_status_bar(const PanelBounds& bounds);
+    void render_status_bar(const PanelBounds& bounds, bool input_blocked);
 
     EditorCameraControls m_editor_camera_controls;
     EditorCameraController m_editor_camera_controller;

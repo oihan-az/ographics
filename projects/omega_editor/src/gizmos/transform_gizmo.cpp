@@ -1,4 +1,5 @@
 #include <omega_editor/gizmos/transform_gizmo.hpp>
+#include <omega_editor/scene/scene_document.hpp>
 
 #include <omega_ecs/component/component_system.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
@@ -35,7 +36,7 @@ void TransformGizmo::handle_shortcuts()
 void TransformGizmo::render(const CameraViewport& viewport, omega::Entity selected_entity, const glm::mat4& view_matrix,
                             const glm::mat4& projection_matrix, omega::ComponentSystem& components,
                             omega::TransformSystem& transforms, omega::HierarchySystem& hierarchy,
-                            bool navigation_active)
+                            bool navigation_active, SceneDocument& document)
 {
     const ImGuiIO& io = ImGui::GetIO();
     const bool allow_gizmo = !navigation_active && !io.KeyAlt;
@@ -109,8 +110,14 @@ void TransformGizmo::render(const CameraViewport& viewport, omega::Entity select
                                               reinterpret_cast<const float*>(&gizmo_projection), m_operation, mode,
                                               reinterpret_cast<float*>(&world_matrix), nullptr, snap_ptr);
 
+    const auto* transform = components.get<omega::Transform>(selected_entity);
+    const bool active = ImGuizmo::IsUsing();
+    const auto source = SceneDocument::TransformSource::Gizmo;
     if (!changed)
+    {
+        document.preview_transform(selected_entity, *transform, source, active);
         return;
+    }
 
     // Convert the manipulated world matrix back to local space
     omega::Matrix4 local_matrix = world_matrix;
@@ -129,15 +136,13 @@ void TransformGizmo::render(const CameraViewport& viewport, omega::Entity select
     omega::Vector4 perspective;
     if (!omega::decompose(local_matrix, scale, rotation, position, skew, perspective))
     {
+        document.preview_transform(selected_entity, *transform, source, active);
         return;
     }
 
-    auto transform = components.get<omega::Transform>(selected_entity);
-    transform->position = position;
-    transform->rotation = omega::normalize(rotation);
-    transform->scale = scale;
-
-    components.mark_dirty<omega::Transform>(selected_entity);
+    document.preview_transform(selected_entity,
+                               {.position = position, .rotation = omega::normalize(rotation), .scale = scale}, source,
+                               active);
 }
 
 ImGuizmo::OPERATION TransformGizmo::operation() const

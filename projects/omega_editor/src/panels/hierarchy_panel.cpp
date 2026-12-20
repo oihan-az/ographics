@@ -237,7 +237,15 @@ void HierarchyPanel::render_toolbar()
 
     if (ImGui::Button("##CreateEntity", ImVec2(button_size, button_size)))
     {
-        m_engine.entities().create_entity();
+        try
+        {
+            m_document.record_scene_action("Create Entity",
+                                           [&] { return m_engine.entities().create_entity().is_valid(); });
+        }
+        catch (const std::exception& error)
+        {
+            m_prefab_error = error.what();
+        }
     }
 
     if (ImGui::IsItemVisible())
@@ -727,7 +735,8 @@ void HierarchyPanel::delete_entity(const PendingDelete& action)
     switch (action.mode)
     {
     case DeleteMode::Entity:
-        destroyed = entities.destroy_entity(action.entity);
+        destroyed =
+            m_document.record_scene_action("Delete Entity", [&] { return entities.destroy_entity(action.entity); });
         break;
 
     case DeleteMode::Hierarchy:
@@ -737,7 +746,8 @@ void HierarchyPanel::delete_entity(const PendingDelete& action)
             return;
         }
 
-        destroyed = entities.destroy_hierarchy(action.entity, hierarchy);
+        destroyed = m_document.record_scene_action("Delete Hierarchy", [&]
+                                                   { return entities.destroy_hierarchy(action.entity, hierarchy); });
 
         break;
     }
@@ -761,28 +771,14 @@ void HierarchyPanel::apply_pending_actions()
     auto& entities = m_engine.entities();
     auto& hierarchy = m_engine.hierarchy();
 
-    // Reparent entity
-    if (m_pending_reparent)
-    {
-        const PendingReparent action = *m_pending_reparent;
-
-        m_pending_reparent.reset();
-
-        m_document.reparent(m_engine.transforms(), action.entity, action.parent);
-    }
-
-    // Delete entities
-    if (m_pending_delete)
-    {
-        const PendingDelete action = *m_pending_delete;
-
-        m_pending_delete.reset();
-
-        delete_entity(action);
-    }
-
     try
     {
+        if (const auto action = std::exchange(m_pending_reparent, std::nullopt))
+            m_document.reparent(m_engine.transforms(), action->entity, action->parent);
+
+        if (const auto action = std::exchange(m_pending_delete, std::nullopt))
+            delete_entity(*action);
+
         if (const auto root = std::exchange(m_pending_prefab_capture, std::nullopt))
         {
             if (*root != m_excluded_entity && entities.is_alive(*root))
@@ -906,13 +902,20 @@ void HierarchyPanel::instantiate_prefab(const PendingPrefabInstantiation& action
     if (action.parent && (parent == m_excluded_entity || !m_engine.entities().is_alive(parent)))
         return;
 
-    const auto instance = m_engine.prefabs().instantiate(action.prefab, parent);
-    m_rename.cancel();
-    m_rename_request.reset();
-    m_search_query.clear();
-    if (!instance.roots.empty())
-        m_selection.set(instance.roots.front());
-    m_open_after_drop = action.parent;
+    m_document.record_scene_action("Instantiate Prefab",
+                                   [&]
+                                   {
+                                       const auto instance = m_engine.prefabs().instantiate(action.prefab, parent);
+                                       if (instance.roots.empty())
+                                           return false;
+
+                                       m_rename.cancel();
+                                       m_rename_request.reset();
+                                       m_search_query.clear();
+                                       m_selection.set(instance.roots.front());
+                                       m_open_after_drop = action.parent;
+                                       return true;
+                                   });
 }
 
 } // namespace omega_editor

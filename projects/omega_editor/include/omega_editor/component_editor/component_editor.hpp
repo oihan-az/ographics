@@ -29,23 +29,21 @@ struct ComponentEditor
 
     std::function<bool(omega::Entity, omega::ComponentSystem&)> has;
 
-    std::function<void(omega::Entity, omega::ComponentSystem&, ComponentEditorContext*)> draw_callback;
+    std::function<bool(omega::Entity, omega::ComponentSystem&, ComponentEditorContext*)> draw_callback;
 
     std::function<void(omega::Entity, omega::ComponentSystem&)> create;
     std::function<void(omega::Entity, omega::ComponentSystem&)> remove;
 
     std::function<void(omega::ComponentSystem&)> prepare;
 
-    void draw(omega::Entity entity, omega::ComponentSystem& components) const
+    bool draw(omega::Entity entity, omega::ComponentSystem& components) const
     {
-        if (draw_callback)
-            draw_callback(entity, components, nullptr);
+        return draw_callback && draw_callback(entity, components, nullptr);
     }
 
-    void draw(omega::Entity entity, omega::ComponentSystem& components, ComponentEditorContext& ctx) const
+    bool draw(omega::Entity entity, omega::ComponentSystem& components, ComponentEditorContext& ctx) const
     {
-        if (draw_callback)
-            draw_callback(entity, components, &ctx);
+        return draw_callback && draw_callback(entity, components, &ctx);
     }
 };
 

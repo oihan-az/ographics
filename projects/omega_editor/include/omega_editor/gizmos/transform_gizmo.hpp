@@ -20,12 +20,15 @@ class HierarchySystem;
 namespace omega_editor
 {
 
+class SceneDocument;
+
 class TransformGizmo
 {
   public:
     void render(const CameraViewport& viewport, omega::Entity selected_entity, const glm::mat4& view_matrix,
                 const glm::mat4& projection_matrix, omega::ComponentSystem& components,
-                omega::TransformSystem& transforms, omega::HierarchySystem& hierarchy, bool navigation_active);
+                omega::TransformSystem& transforms, omega::HierarchySystem& hierarchy, bool navigation_active,
+                SceneDocument& document);
 
     ImGuizmo::OPERATION operation() const;
     void set_operation(ImGuizmo::OPERATION operation);

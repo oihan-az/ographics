@@ -19,6 +19,8 @@ class ComponentSystem;
 namespace omega_editor
 {
 
+class SceneDocument;
+
 enum class AspectRatioPreset
 {
     Ratio16To9,
@@ -70,13 +72,13 @@ enum class ViewportDisplayMode
 class CameraViewport
 {
   public:
-    CameraViewport(omega::ComponentSystem& components);
+    CameraViewport(omega::ComponentSystem& components, SceneDocument& document);
 
     void set_camera(CameraSelection camera);
     CameraSelection camera() const;
     bool update(const ViewportRect& available, bool allow_auto_aspect_ratio);
 
-    void set_aspect_ratio(AspectRatioPreset preset);
+    void set_aspect_ratio(AspectRatioPreset preset, bool record_edit);
     std::optional<AspectRatioPreset> aspect_ratio_preset() const;
     float aspect_ratio() const;
     const char* aspect_ratio_label() const;
@@ -97,11 +99,12 @@ class CameraViewport
 
   private:
     omega::ComponentSystem& m_components;
+    SceneDocument& m_document;
     CameraSelection m_camera;
 
     ViewportRect m_rect;
     ViewportDisplayMode m_display_mode = ViewportDisplayMode::Workspace;
-    bool apply_aspect_ratio(float ratio);
+    bool apply_aspect_ratio(float ratio, bool record_edit = false);
     bool m_perspective_auto_aspect_ratio = true;
     bool m_orthographic_auto_aspect_ratio = true;
 };

@@ -77,29 +77,24 @@ void test_scene_document()
     document.exclude(camera);
     world.components.add(camera, Name{"Editor Camera"});
 
-    const auto parent = world.entities.create_entity();
-    const auto child = world.entities.create_entity();
+    auto parent = world.entities.create_entity();
+    auto child = world.entities.create_entity();
     world.components.add(parent, Name{"Root"});
     world.components.add(child, Transform{.position = {2.0f, 4.0f, 6.0f}});
     require(static_cast<bool>(world.hierarchy.set_parent(child, parent)), "Could not parent child");
     world.update();
 
-    require(document.has_changes({}), "New document should be unsaved");
+    require(document.is_dirty(), "New document should be unsaved");
     const auto saved = document.capture({});
     require(saved.entities.size() == 2, "Transient editor camera was captured");
     const auto root_id = document.scene().entities().at(parent);
     const auto child_id = document.scene().entities().at(child);
     SceneSerializer::save(project.resolve_scene_path(relative), saved);
-    document.mark_saved(relative, saved);
+    document.mark_saved(relative);
     projects.set_startup_scene(relative);
     projects.save();
 
-    require(!document.has_changes({}), "Saved document should be clean");
-    world.components.get<Transform>(child)->position.x = 9.0f;
-    require(document.has_changes({}), "Component edit not detected");
-    world.components.get<Transform>(child)->position.x = 2.0f;
-    require(!document.has_changes({}), "Reverted edit should be clean");
-
+    require(!document.is_dirty(), "Saved document should be clean");
     require(document.rename(child, "Child"), "Could not name unnamed child");
     world.update();
     document.undo();
@@ -110,28 +105,61 @@ void test_scene_document()
     require(world.components.get<Name>(child)->value == "Child", "Redo should restore the name");
     document.undo();
     world.update();
-    require(!document.has_changes({}), "Undo to the saved state should clear dirty state");
+    require(!document.is_dirty(), "Undo to the saved state should clear dirty state");
 
+    const auto resolve_entities = [&]
+    {
+        for (const auto& [entity, id] : document.scene().entities())
+        {
+            if (id == root_id)
+                parent = entity;
+            if (id == child_id)
+                child = entity;
+        }
+    };
     require(!document.reparent(world.transforms, parent, child), "Cycle should be rejected");
     require(document.reparent(world.transforms, child, std::nullopt), "Could not detach child");
     world.update();
+    document.complete_scene_action();
     require(!world.hierarchy.has_parent(child), "Detach was not applied");
-    document.undo();
+    require(document.undo(), "Could not undo reparenting");
     world.update();
+    document.complete_scene_action();
+    resolve_entities();
     require(world.hierarchy.get_parent(child) == parent, "Undo should restore the parent");
-    document.redo();
+    require(document.redo(), "Could not redo reparenting");
     world.update();
+    document.complete_scene_action();
+    resolve_entities();
     require(!world.hierarchy.has_parent(child), "Redo should detach the child again");
-    document.undo();
+    require(document.undo(), "Could not restore the saved hierarchy");
     world.update();
-    require(!document.has_changes({}), "Restored hierarchy and name should match the saved state");
+    document.complete_scene_action();
+    resolve_entities();
+    require(!document.is_dirty(), "Restored hierarchy and name should match the saved state");
 
-    const auto new_entity = world.entities.create_entity();
-    world.update();
-    require(document.has_changes({}), "New entity not detected");
-    world.entities.destroy_entity(new_entity);
-    world.update();
-    require(!document.has_changes({}), "Deleted temporary entity should be gone");
+    auto draft = *world.components.get<Transform>(child);
+    using TransformSource = SceneDocument::TransformSource;
+    draft.position.x = 3.0f;
+    document.preview_transform(child, draft, TransformSource::Inspector, true);
+    document.end_transform_frame();
+    draft.position.x = 4.0f;
+    document.preview_transform(child, draft, TransformSource::Inspector, true);
+    document.end_transform_frame();
+    document.preview_transform(child, draft, TransformSource::Inspector, false);
+    document.undo();
+    require(world.components.get<Transform>(child)->position.x == 2.0f, "Undo should restore the start of the drag");
+    document.redo();
+    require(world.components.get<Transform>(child)->position.x == 4.0f, "Redo should restore the end of the drag");
+
+    draft.position.x = 8.0f;
+    document.preview_transform(child, draft, TransformSource::Gizmo, true);
+    require(document.cancel_transform(), "Active gizmo edit should cancel");
+    document.preview_transform(child, draft, TransformSource::Gizmo, true);
+    document.preview_transform(child, draft, TransformSource::Gizmo, false);
+    require(world.components.get<Transform>(child)->position.x == 4.0f, "Cancelled gizmo must stay reverted");
+    document.undo();
+    require(!document.is_dirty(), "Undo after cancellation should return to the saved scene");
 
     auto bad = saved;
     bad.entities.front().components.emplace("omega.unknown", SerializedComponent{});
@@ -148,8 +176,8 @@ void test_scene_document()
 
     document.replace(loaded, {});
     world.update();
-    document.mark_saved(relative, document.capture({}));
-    require(!document.has_changes({}), "Loaded document should be clean");
+    document.mark_saved(relative);
+    require(!document.is_dirty(), "Loaded document should be clean");
     require(world.entities.is_alive(camera), "Scene replacement destroyed the editor camera");
     require(!world.entities.is_alive(parent) && !world.entities.is_alive(child), "Old scene entities are still alive");
 
@@ -170,13 +198,72 @@ void test_scene_document()
     world.update();
     require(document.capture({}).entities.empty() && !document.path(), "New scene is not empty");
     require(world.entities.is_alive(camera), "New scene destroyed the editor camera");
-    require(document.has_changes({}), "New untitled scene must be unsaved");
+    require(document.is_dirty(), "New untitled scene must be unsaved");
 
     projects.close();
     const auto moved = root.path() / "Moved";
     std::filesystem::rename(manifest.parent_path(), moved);
     const auto& relocated = projects.open(moved / manifest.filename());
     require(SceneSerializer::load(relocated.resolve_scene_path(relative)) == saved, "Relocated scene changed");
+}
+
+void test_structural_history()
+{
+    World world;
+    ComponentSerializationRegistry serializers;
+    register_component_serializers(serializers);
+    SceneDocument document(world.entities, world.components, world.hierarchy, serializers);
+    document.mark_saved("scene");
+
+    Entity entity;
+    require(document.record_scene_action("Create Entity",
+                                         [&]
+                                         {
+                                             entity = world.entities.create_entity();
+                                             return entity.is_valid();
+                                         }),
+            "Could not record creation");
+    world.update();
+    document.complete_scene_action();
+    require(document.is_dirty(), "Creation must change the revision");
+    require(document.rename(entity, "Renamed"), "Could not rename the new entity");
+    world.update();
+    require(document.record_scene_action("Delete Entity", [&] { return world.entities.destroy_entity(entity); }),
+            "Could not record deletion");
+    world.update();
+    document.complete_scene_action();
+    require(document.undo(), "Could not undo deletion");
+    world.update();
+    document.complete_scene_action();
+    const auto restored = document.scene().entities().begin()->first;
+    const auto* restored_name = world.components.get<Name>(restored);
+    require(restored_name && restored_name->value == "Renamed", "Undo must restore the entity and its name");
+    require(document.undo(), "Rename history must resolve the recreated entity");
+    world.update();
+    require(!world.components.has_requested<Name>(restored), "Undo should remove the name");
+    require(document.undo(), "Could not undo creation");
+    world.update();
+    document.complete_scene_action();
+    require(!document.is_dirty(), "Undo to the saved revision must clear dirty state");
+
+    require(document.redo(), "Could not redo creation");
+    world.update();
+    document.complete_scene_action();
+    document.mark_saved("scene");
+    require(document.undo(), "Could not return to the start");
+    world.update();
+    document.complete_scene_action();
+    require(document.record_scene_action("Create Entity on New Branch",
+                                         [&] { return world.entities.create_entity().is_valid(); }),
+            "Could not apply a new edit after undo");
+    world.update();
+    document.complete_scene_action();
+    require(document.is_dirty(), "An edit at the saved depth must have a distinct revision");
+    require(!document.saved_history_position(), "The saved revision is no longer reachable");
+
+    document.mark_saved("scene");
+    document.note_untracked_edit();
+    require(document.is_dirty(), "Untracked inspector edits must mark the scene dirty");
 }
 
 } // namespace
@@ -186,6 +273,7 @@ int main()
     try
     {
         test_scene_document();
+        test_structural_history();
         std::cout << "Editor scene document tests passed\n";
         return 0;
     }

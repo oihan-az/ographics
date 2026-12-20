@@ -1,5 +1,6 @@
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/layout/status_bar.hpp>
+#include <omega_editor/scene/scene_document.hpp>
 #include <omega_editor/ui/fonts.hpp>
 
 #include <algorithm>
@@ -112,7 +113,8 @@ float StatusBar::height() const
     return ImGui::GetFrameHeight() + 2.0f;
 }
 
-void StatusBar::render(const PanelBounds& bounds, const StatusBarData& data) const
+void StatusBar::render(const PanelBounds& bounds, const StatusBarData& data, SceneDocument& document,
+                       bool input_blocked) const
 {
     if (bounds.width <= 0.0f || bounds.height <= 0.0f)
         return;
@@ -120,7 +122,7 @@ void StatusBar::render(const PanelBounds& bounds, const StatusBarData& data) con
     constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollbar |
                                        ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoFocusOnAppearing |
-                                       ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoInputs;
+                                       ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus;
 
     ImGui::SetNextWindowPos(ImVec2(bounds.x, bounds.y), ImGuiCond_Always);
 
@@ -208,6 +210,60 @@ void StatusBar::render(const PanelBounds& bounds, const StatusBarData& data) con
 
         // Left-aligned items
         float left = left_limit;
+        const auto undo_count = document.history_position();
+        const auto redo_count = document.history_size() - undo_count;
+        const std::string history_button =
+            "Undo " + std::to_string(undo_count) + "  /  Redo " + std::to_string(redo_count) + "###SceneHistoryButton";
+        const float button_width =
+            ImGui::CalcTextSize(history_button.c_str(), nullptr, true).x + 2.0f * style.FramePadding.x;
+        if (left + button_width <= right)
+        {
+            ImGui::SetCursorScreenPos(ImVec2(left, center_y - ImGui::GetFrameHeight() * 0.5f));
+            ImGui::BeginDisabled(input_blocked);
+            if (ImGui::SmallButton(history_button.c_str()))
+                ImGui::OpenPopup("##SceneHistory");
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered())
+            {
+                const auto position = document.history_position();
+                ImGui::SetTooltip("Undo: %s\nRedo: %s",
+                                  position > 0 ? document.history_label(position - 1).c_str() : "—",
+                                  position < document.history_size() ? document.history_label(position).c_str() : "—");
+            }
+
+            const float history_height = ImGui::GetTextLineHeightWithSpacing() * 14.0f;
+            ImGui::SetNextWindowSizeConstraints(ImVec2(220.0f, 0.0f), ImVec2(420.0f, history_height));
+            if (ImGui::BeginPopup("##SceneHistory"))
+            {
+                if (input_blocked)
+                    ImGui::CloseCurrentPopup();
+
+                const auto position = document.history_position();
+                const bool can_replay = !input_blocked && !document.is_transform_editing();
+                if (ImGui::MenuItem("Undo", "Ctrl+Z", false, can_replay && position > 0))
+                    document.undo();
+                if (ImGui::MenuItem("Redo", "Ctrl+Y", false, can_replay && position < document.history_size()))
+                    document.redo();
+
+                if (!document.history_error().empty())
+                    ImGui::TextWrapped("%s", document.history_error().c_str());
+
+                ImGui::Separator();
+                const auto current = document.history_position();
+                const auto saved = document.saved_history_position();
+                ImGui::BulletText("Start%s%s", current == 0 ? " (current)" : "", saved == 0 ? " (saved)" : "");
+                for (std::size_t index = 0; index < document.history_size(); ++index)
+                {
+                    ImGui::BeginDisabled(index >= current);
+                    ImGui::BulletText("%s%s%s", document.history_label(index).c_str(),
+                                      current == index + 1 ? " (current)" : "", saved == index + 1 ? " (saved)" : "");
+                    ImGui::EndDisabled();
+                }
+                ImGui::EndPopup();
+            }
+
+            left += button_width + group_spacing;
+        }
 
         const float left_max = std::max(left_limit, right - group_spacing);
 

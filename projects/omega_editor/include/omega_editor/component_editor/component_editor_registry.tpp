@@ -59,8 +59,11 @@ void ComponentEditorRegistry::register_component_impl(std::string name,
     {
         T* component = components.get<T>(entity);
 
-        if (component && draw && draw(*component, ctx))
-            components.mark_dirty<T>(entity);
+        if (!component || !draw || !draw(*component, ctx))
+            return false;
+
+        components.mark_dirty<T>(entity);
+        return true;
     };
 
     editor.create = [](omega::Entity entity, omega::ComponentSystem& components)

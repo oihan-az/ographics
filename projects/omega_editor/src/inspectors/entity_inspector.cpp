@@ -1,5 +1,9 @@
 #include <omega_editor/inspectors/entity_inspector.hpp>
 #include <omega_editor/scene/scene_document.hpp>
+#include <omega_graphics/camera/camera.hpp>
+#include <omega_editor/component_editor/editors/transform_editor.hpp>
+#include <omega_editor/component_editor/editors/orthogonal_camera_editor.hpp>
+#include <omega_editor/component_editor/editors/perspective_camera_editor.hpp>
 #include <omega_editor/inspectors/inspector_registry.hpp>
 #include <omega_editor/inspectors/scoped_inspector_id.hpp>
 #include <omega_editor/component_editor/component_editor_registry.hpp>
@@ -19,6 +23,31 @@
 
 namespace
 {
+
+template <typename Camera>
+void edit_camera_with_history(omega::Entity entity, omega::ComponentSystem& components,
+                              omega_editor::SceneDocument& document, const char* label, bool (*draw)(Camera&))
+{
+    if (const auto* camera = components.get<Camera>(entity))
+    {
+        auto after = *camera;
+        if (!draw(after))
+            return;
+
+        document.record_entity_edit(label, entity,
+                                    [&components, before = *camera, after](omega::Entity target, bool forward)
+                                    {
+                                        auto* value = components.get<Camera>(target);
+                                        if (!value || !components.has_requested<Camera>(target))
+                                            return false;
+
+                                        // Projection changes are authoring data; preserve any derived camera state
+                                        value->proj = forward ? after.proj : before.proj;
+                                        components.mark_dirty<Camera>(target);
+                                        return true;
+                                    });
+    }
+}
 
 using ComponentType = std::type_index;
 
@@ -546,6 +575,13 @@ EntityInspector::EntityInspector(omega::Engine& engine, SceneDocument& document,
 
 void EntityInspector::render(omega::Entity entity)
 {
+    if (!m_edit_error.empty())
+    {
+        ImGui::TextWrapped("%s", m_edit_error.c_str());
+        if (ImGui::SmallButton("Dismiss##SceneEditError"))
+            m_edit_error.clear();
+    }
+
     {
         omega::ComponentSystem& components = m_engine.components();
 
@@ -670,13 +706,33 @@ void EntityInspector::render(omega::Entity entity)
                         ImGui::Spacing();
 
                         // Draw properties
-                        if (m_context)
+                        if (editor.type == typeid(omega::Transform))
                         {
-                            editor.draw(entity, components, *m_context);
+                            if (const auto* transform = components.get<omega::Transform>(entity))
+                            {
+                                auto draft = *transform;
+                                bool active = false;
+                                edit_transform(draft, &active);
+                                m_document.preview_transform(entity, draft, SceneDocument::TransformSource::Inspector,
+                                                             active);
+                            }
+                        }
+                        else if (editor.type == typeid(omega::PerspectiveCamera))
+                        {
+                            edit_camera_with_history<omega::PerspectiveCamera>(
+                                entity, components, m_document, "Edit Perspective Camera", edit_perspective_camera);
+                        }
+                        else if (editor.type == typeid(omega::OrthogonalCamera))
+                        {
+                            edit_camera_with_history<omega::OrthogonalCamera>(
+                                entity, components, m_document, "Edit Orthographic Camera", edit_orthogonal_camera);
                         }
                         else
                         {
-                            editor.draw(entity, components);
+                            const bool changed = m_context ? editor.draw(entity, components, *m_context)
+                                                           : editor.draw(entity, components);
+                            if (changed)
+                                m_document.note_untracked_edit();
                         }
 
                         // Draw relationships
@@ -796,10 +852,15 @@ void EntityInspector::render(omega::Entity entity)
 
                 if (affected.empty())
                 {
-                    if (adding)
-                        editor->create(entity, components);
-                    else
-                        editor->remove(entity, components);
+                    apply_scene_action(std::string(adding ? "Add " : "Remove ") + editor->name,
+                                       [&]
+                                       {
+                                           if (adding)
+                                               editor->create(entity, components);
+                                           else
+                                               editor->remove(entity, components);
+                                           return true;
+                                       });
 
                     clear_pending_action();
                 }
@@ -821,10 +882,15 @@ void EntityInspector::render(omega::Entity entity)
                 draw_component_confirmation(*editor, entity, components, m_registry, adding);
             if (result == ConfirmationResult::Confirmed)
             {
-                if (adding)
-                    editor->create(entity, components);
-                else
-                    editor->remove(entity, components);
+                apply_scene_action(std::string(adding ? "Add " : "Remove ") + editor->name,
+                                   [&]
+                                   {
+                                       if (adding)
+                                           editor->create(entity, components);
+                                       else
+                                           editor->remove(entity, components);
+                                       return true;
+                                   });
 
                 clear_pending_action();
             }
@@ -839,6 +905,18 @@ void EntityInspector::render(omega::Entity entity)
     }
 }
 
+void EntityInspector::apply_scene_action(std::string label, const std::function<bool()>& action)
+{
+    try
+    {
+        m_document.record_scene_action(std::move(label), action);
+    }
+    catch (const std::exception& error)
+    {
+        m_edit_error = error.what();
+    }
+}
+
 void EntityInspector::set_context(ComponentEditorContext ctx)
 {
     m_context.emplace(std::move(ctx));
@@ -846,6 +924,7 @@ void EntityInspector::set_context(ComponentEditorContext ctx)
 
 void EntityInspector::reset()
 {
+    m_edit_error.clear();
     m_rename.cancel();
     m_navigation_target.reset();
 

@@ -11,6 +11,8 @@
 namespace omega_editor
 {
 
+class SceneDocument;
+
 struct StatusBarData
 {
     uint32_t entity_count = 0;
@@ -27,7 +29,8 @@ class StatusBar
   public:
     float height() const;
 
-    void render(const PanelBounds& bounds, const StatusBarData& data) const;
+    void render(const PanelBounds& bounds, const StatusBarData& data, SceneDocument& document,
+                bool input_blocked) const;
 };
 
 } // namespace omega_editor
