@@ -86,6 +86,7 @@ Editor::Editor(omega::Engine& engine, SceneDocument& document, omega::importing:
 
 Editor::~Editor()
 {
+    cancel_camera_navigation();
     m_asset_importer.set_import_history({});
     m_engine.graphics().wait();
 
@@ -477,15 +478,17 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         m_camera_changed = true;
     }
 
-    // Modal project selection must not manipulate the scene behind it
-    if (input_blocked)
+    const bool camera_blocked = input_blocked || !window.is_focused() ||
+                                ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+    if (camera_blocked)
     {
-        m_editor_camera_controller.cancel_navigation();
+        cancel_camera_navigation();
         ImGuizmo::Enable(false);
     }
     else
     {
         update_editor_camera();
+        window.set_cursor_captured(m_editor_camera_controller.is_navigating());
 
         if (!m_camera_viewport.is_immersive() && active_camera.entity == world.camera)
             render_transform_gizmo();
@@ -539,6 +542,7 @@ void Editor::bind_editing_world()
     m_entity_inspector.set_world(world.entities, world.components, world.document);
     m_hierarchy_content.set_editing_world(world, m_in_prefab_mode);
     m_properties_panel.set_only_content(m_in_prefab_mode ? &m_inspector_content : nullptr);
+    cancel_camera_navigation();
     m_editor_camera_controller = {};
     m_camera_viewport.set_camera({world.camera, omega::CameraType::Perspective});
     m_last_selection = {};
@@ -817,7 +821,7 @@ void Editor::reset_scene_selection()
     m_selection.clear();
     m_last_selection = {};
     m_camera_viewport.set_camera({m_camera_entity, omega::CameraType::Perspective});
-    m_editor_camera_controller.cancel_navigation();
+    cancel_camera_navigation();
 }
 
 void Editor::set_imgui_layer(ImGuiLayer& imgui)
@@ -1151,6 +1155,12 @@ void Editor::update_editor_camera()
 
     m_editor_camera_controller.update(ImGui::GetIO().DeltaTime, m_camera_viewport, m_editor_camera_controls, world,
                                       world.camera, selected_entity);
+}
+
+void Editor::cancel_camera_navigation()
+{
+    m_editor_camera_controller.cancel_navigation();
+    m_engine.platform().window().set_cursor_captured(false);
 }
 
 void Editor::render_panels(const PanelBounds& work_area)

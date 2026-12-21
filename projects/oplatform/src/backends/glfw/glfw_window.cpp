@@ -108,6 +108,19 @@ void Window::poll_events()
     update_size();
 }
 
+bool Window::is_focused() const
+{
+    return glfwGetWindowAttrib(m_impl->m_handle, GLFW_FOCUSED) == GLFW_TRUE;
+}
+
+void Window::set_cursor_captured(bool captured)
+{
+    auto* window = m_impl->m_handle;
+    const bool currently_captured = glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
+    if (currently_captured != captured)
+        glfwSetInputMode(window, GLFW_CURSOR, captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+}
+
 bool Window::should_close() const
 {
     return glfwWindowShouldClose(m_impl->m_handle);

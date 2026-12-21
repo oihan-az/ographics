@@ -189,6 +189,7 @@ class Editor
     EditorCameraControls m_editor_camera_controls;
     EditorCameraController m_editor_camera_controller;
     void update_editor_camera();
+    void cancel_camera_navigation();
 
     HierarchyPanel m_hierarchy_content{
         m_engine, m_document, m_selection, m_camera_entity, m_component_editors, m_asset_authoring, m_asset_selection};

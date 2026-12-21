@@ -113,6 +113,9 @@ class Window
 
     void poll_events();
 
+    [[nodiscard]] bool is_focused() const;
+    void set_cursor_captured(bool captured);
+
     [[nodiscard]] ogfx::Surface create_surface(const ogfx::Instance& instance) const;
 
     [[nodiscard]] bool should_close() const;
