@@ -14,12 +14,12 @@ namespace omega_editor
 class AssetSelectionRegistry;
 struct AssetSelectionNavigation;
 class MaterialInspector;
-class MaterialAssetsPanel;
+class AssetBrowserPanel;
 class MaterialEditorRegistry;
 
 void register_material_selection_handler(AssetSelectionRegistry& registry, const omega::GraphicsAssetSystem& assets,
                                          const MaterialEditorRegistry& editors, MaterialInspector& inspector,
-                                         MaterialAssetsPanel& panel, AssetSelectionNavigation navigation);
+                                         AssetBrowserPanel& panel, AssetSelectionNavigation navigation);
 
 } // namespace omega_editor
 

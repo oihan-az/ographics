@@ -2,7 +2,7 @@
 #include <omega_editor/selection/asset_selection_registry.hpp>
 #include <omega_editor/selection/asset_selection_navigation.hpp>
 #include <omega_editor/inspectors/prefab_inspector.hpp>
-#include <omega_editor/panels/prefab_assets_panel.hpp>
+#include <omega_editor/panels/asset_browser_panel.hpp>
 #include <omega_scene/prefab/prefab_system.hpp>
 
 #include <string>
@@ -11,7 +11,7 @@ namespace omega_editor
 {
 
 void register_prefab_selection_handler(AssetSelectionRegistry& registry, const omega::PrefabSystem& prefabs,
-                                       PrefabInspector& inspector, PrefabAssetsPanel& panel,
+                                       PrefabInspector& inspector, AssetBrowserPanel& panel,
                                        AssetSelectionNavigation navigation)
 {
     registry.register_handler<omega::PrefabHandle>(

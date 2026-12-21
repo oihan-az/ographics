@@ -27,8 +27,9 @@ void MaterialEditorRegistry::register_material(
     editor.type = type;
     editor.name = std::move(name);
 
-    editor.preview = [preview](const widgets::AssetBrowserKey& key,
-                               const omega::GraphicsAssetSystem& materials) -> std::optional<MaterialPreview>
+    editor.preview =
+        [preview = std::move(preview)](const widgets::AssetBrowserKey& key,
+                                       const omega::GraphicsAssetSystem& materials) -> std::optional<MaterialPreview>
     {
         if (key.type != typeid(Handle) || !preview)
             return std::nullopt;
@@ -41,21 +42,18 @@ void MaterialEditorRegistry::register_material(
     };
 
     // Enumerate all materials of this type
-    editor.enumerate = [preview = std::move(preview)](const omega::GraphicsAssetSystem& materials,
+    editor.enumerate = [](const omega::GraphicsAssetSystem& materials,
 
-                                                      const MaterialAssetVisitor& visitor)
+                          const MaterialAssetVisitor& visitor)
     {
         materials.for_each_material<T>(
-            [&](Handle handle, const omega::AssetInfo& asset, const T& material)
+            [&](Handle handle, const omega::AssetInfo& asset, const T&)
             {
                 MaterialAssetInfo info{};
 
                 info.key = widgets::asset_browser_key(handle);
                 info.referenced = asset.references != 0;
                 info.references = asset.references;
-
-                if (preview)
-                    info.preview = preview(material, materials);
 
                 visitor(info);
             });

@@ -14,10 +14,10 @@ namespace omega_editor
 class AssetSelectionRegistry;
 struct AssetSelectionNavigation;
 class MeshInspector;
-class MeshAssetsPanel;
+class AssetBrowserPanel;
 
 void register_mesh_selection_handler(AssetSelectionRegistry& registry, const omega::GraphicsAssetSystem& assets,
-                                     MeshInspector& inspector, MeshAssetsPanel& panel,
+                                     MeshInspector& inspector, AssetBrowserPanel& panel,
                                      AssetSelectionNavigation navigation);
 
 } // namespace omega_editor

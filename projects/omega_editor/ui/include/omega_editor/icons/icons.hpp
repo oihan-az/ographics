@@ -53,6 +53,11 @@ void draw_rotate(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color
 void draw_scale(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_snap(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 
+// Asset browser
+void draw_mesh_asset(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_texture_asset(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_material_asset(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+
 // Entities
 void draw_entity(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 

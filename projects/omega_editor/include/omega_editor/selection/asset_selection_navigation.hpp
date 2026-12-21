@@ -8,7 +8,6 @@ namespace omega_editor
 
 struct AssetSelectionNavigation
 {
-    TabbedPanel& assets_panel;
     TabbedPanel& properties_panel;
     const PanelContent& inspector;
 
@@ -17,7 +16,6 @@ struct AssetSelectionNavigation
         if (!panel.select(handle))
             return false;
 
-        assets_panel.select_content(panel);
         properties_panel.select_content(inspector);
         return true;
     }

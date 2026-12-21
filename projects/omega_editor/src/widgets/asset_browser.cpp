@@ -16,6 +16,8 @@
 #include <string_view>
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <tuple>
 
 namespace
 {
@@ -51,21 +53,21 @@ void draw_preview(const AssetBrowserItem& item, const ImVec2& min, const ImVec2&
 {
     ImDrawList& draw = *ImGui::GetWindowDrawList();
 
-    std::optional<ImTextureID> texture;
+    const auto preview = provider ? provider(item) : AssetPreview{};
+    if (preview.texture)
+    {
+        draw_asset_preview(draw, min, max, preview.texture, item.preview_aspect, preview.tint);
+        return;
+    }
 
-    if (provider)
-        texture = provider(item.preview_texture.value_or(item.key));
-
-    auto color = item.preview_color;
-
-    // Rendered thumbnails must not be tinted
-    if (texture && !item.preview_texture)
-        color.reset();
-
-    draw_asset_preview(draw, min, max, texture, item.preview_aspect, color);
+    draw.AddRectFilled(min, max, ImGui::GetColorU32(ImGuiCol_FrameBg), 4.0f);
+    const float size = std::min(max.x - min.x, max.y - min.y) * 0.48f;
+    const auto icon = item.icon ? item.icon : omega_editor::icons::draw_default_component;
+    icon(&draw, {(min.x + max.x - size) * 0.5f, (min.y + max.y - size) * 0.5f}, size,
+         ImGui::GetColorU32(ImGuiCol_TextDisabled));
 }
 
-void render_asset_tooltip(const AssetBrowserItem& item, std::initializer_list<const char*> columns)
+void render_asset_tooltip(const AssetBrowserItem& item, AssetBrowserColumns columns)
 {
     ImGui::BeginTooltip();
 
@@ -77,8 +79,13 @@ void render_asset_tooltip(const AssetBrowserItem& item, std::initializer_list<co
 
     ImGui::Separator();
 
-    ImGui::Text("Index: %u", item.key.index);
-    ImGui::Text("Generation: %u", item.key.generation);
+    if (item.show_handle)
+    {
+        ImGui::Text("Index: %u", item.key.index);
+        ImGui::Text("Generation: %u", item.key.generation);
+    }
+    if (!item.detail_columns.empty())
+        columns = item.detail_columns;
 
     size_t index = 0;
 
@@ -294,7 +301,7 @@ void AssetBrowser::render_toolbar()
 }
 
 std::optional<AssetBrowserKey> AssetBrowser::render(const std::vector<AssetBrowserItem>& items,
-                                                    std::initializer_list<const char*> columns,
+                                                    AssetBrowserColumns columns,
                                                     std::optional<AssetBrowserKey> selection,
                                                     const AssetPreviewProvider& preview,
                                                     const AssetDragSource& drag_source)
@@ -306,9 +313,13 @@ std::optional<AssetBrowserKey> AssetBrowser::render(const std::vector<AssetBrows
     if (m_authored_asset)
         selection = m_authored_asset;
 
-    const bool has_visible_assets =
-        std::any_of(items.begin(), items.end(), [this](const AssetBrowserItem& item) { return is_visible(item); });
-    if (!has_visible_assets)
+    std::vector<const AssetBrowserItem*> visible;
+    visible.reserve(items.size());
+    for (const auto& item : items)
+        if (is_visible(item))
+            visible.push_back(&item);
+
+    if (visible.empty())
     {
         if (items.empty())
         {
@@ -328,15 +339,18 @@ std::optional<AssetBrowserKey> AssetBrowser::render(const std::vector<AssetBrows
         return selection;
     }
 
+    std::sort(visible.begin(), visible.end(), [](const auto* a, const auto* b)
+              { return std::tie(a->name, a->key.type, a->key.index) < std::tie(b->name, b->key.type, b->key.index); });
+
     switch (m_view_mode)
     {
     case ViewMode::List:
 
-        render_list(items, columns, selection, preview, drag_source);
+        render_list(visible, columns, selection, preview, drag_source);
         break;
 
     case ViewMode::Grid:
-        render_grid(items, columns, selection, preview, drag_source);
+        render_grid(visible, columns, selection, preview, drag_source);
         break;
     }
 
@@ -345,7 +359,7 @@ std::optional<AssetBrowserKey> AssetBrowser::render(const std::vector<AssetBrows
     return selection;
 }
 
-void AssetBrowser::render_list(const std::vector<AssetBrowserItem>& items, std::initializer_list<const char*> columns,
+void AssetBrowser::render_list(std::span<const AssetBrowserItem* const> items, AssetBrowserColumns columns,
                                std::optional<AssetBrowserKey>& selection, const AssetPreviewProvider& preview,
                                const AssetDragSource& drag_source)
 {
@@ -355,7 +369,7 @@ void AssetBrowser::render_list(const std::vector<AssetBrowserItem>& items, std::
 
     const int column_count = static_cast<int>(columns.size()) + 1;
 
-    if (!ImGui::BeginTable("AssetList", column_count, flags))
+    if (!ImGui::BeginTable(columns.empty() ? "AssetList" : columns.front(), column_count, flags))
         return;
 
     ImGui::TableSetupColumn("Asset", ImGuiTableColumnFlags_WidthStretch, 1.5f);
@@ -375,69 +389,78 @@ void AssetBrowser::render_list(const std::vector<AssetBrowserItem>& items, std::
 
     constexpr float preview_size = 32.0f;
 
-    for (const AssetBrowserItem& item : items)
+    ImGuiListClipper clipper;
+    clipper.Begin(static_cast<int>(items.size()));
+    while (clipper.Step())
     {
-        if (!is_visible(item))
-            continue;
-
-        push_asset_id(item.key);
-
-        ImGui::TableNextRow();
-
-        if (ImGui::TableSetColumnIndex(0))
+        for (int index = clipper.DisplayStart; index < clipper.DisplayEnd; ++index)
         {
-            const ImVec2 min = ImGui::GetCursorScreenPos();
-            const ImVec2 max(min.x + preview_size, min.y + preview_size);
+            auto item = *items[index];
+            push_asset_id(item.key);
 
-            if (ImGui::IsRectVisible(min, max))
-                draw_preview(item, min, max, preview);
+            ImGui::TableNextRow();
+            if (m_item_details)
+                m_item_details(item, false);
 
-            ImGui::Dummy(ImVec2(preview_size, preview_size));
-            ImGui::SameLine();
-
-            const bool selected = selection && *selection == item.key;
-
+            if (ImGui::TableSetColumnIndex(0))
             {
-                const fonts::ScopedFont font(fonts::medium());
+                const ImVec2 min = ImGui::GetCursorScreenPos();
+                const ImVec2 max(min.x + preview_size, min.y + preview_size);
 
-                if (ImGui::Selectable(item.name.c_str(), selected, ImGuiSelectableFlags_None,
-                                      ImVec2(0.0f, preview_size)))
+                if (ImGui::IsRectVisible(min, max))
+                    draw_preview(item, min, max, preview);
+
+                ImGui::Dummy(ImVec2(preview_size, preview_size));
+                ImGui::SameLine();
+
+                const bool selected = selection && *selection == item.key;
+
                 {
-                    selection = item.key;
+                    const fonts::ScopedFont font(fonts::medium());
+
+                    if (ImGui::Selectable(item.name.c_str(), selected, ImGuiSelectableFlags_AllowDoubleClick,
+                                          ImVec2(0.0f, preview_size)))
+                    {
+                        selection = item.key;
+                    }
                 }
+
+                render_item_actions(item, drag_source);
+
+                if (ImGui::IsItemHovered())
+                {
+                    if (m_item_details)
+                        m_item_details(item, true);
+                    render_asset_tooltip(item, columns);
+                }
+                render_context(item, selection);
             }
 
-            if (drag_source)
-                drag_source(item.key);
+            const auto& cells = item.summary_cells.empty() ? item.cells : item.summary_cells;
+            for (int i = 0; i < column_count - 1; ++i)
+            {
+                if (!ImGui::TableSetColumnIndex(i + 1))
+                    continue;
 
-            if (ImGui::IsItemHovered())
-                render_asset_tooltip(item, columns);
-            render_context(item, selection);
+                if (static_cast<size_t>(i) >= cells.size())
+                    continue;
+
+                const auto& cell = cells[i];
+
+                if (cell.color)
+                    ImGui::TextColored(*cell.color, "%s", cell.text.c_str());
+                else
+                    ImGui::TextUnformatted(cell.text.c_str());
+            }
+
+            pop_asset_id();
         }
-
-        for (int i = 0; i < column_count - 1; ++i)
-        {
-            if (!ImGui::TableSetColumnIndex(i + 1))
-                continue;
-
-            if (static_cast<size_t>(i) >= item.cells.size())
-                continue;
-
-            const auto& cell = item.cells[i];
-
-            if (cell.color)
-                ImGui::TextColored(*cell.color, "%s", cell.text.c_str());
-            else
-                ImGui::TextUnformatted(cell.text.c_str());
-        }
-
-        pop_asset_id();
     }
 
     ImGui::EndTable();
 }
 
-void AssetBrowser::render_grid(const std::vector<AssetBrowserItem>& items, std::initializer_list<const char*> columns,
+void AssetBrowser::render_grid(std::span<const AssetBrowserItem* const> items, AssetBrowserColumns columns,
                                std::optional<AssetBrowserKey>& selection, const AssetPreviewProvider& preview,
                                const AssetDragSource& drag_source)
 {
@@ -469,101 +492,106 @@ void AssetBrowser::render_grid(const std::vector<AssetBrowserItem>& items, std::
     const float thumbnail_size = std::max(1.0f, card_width - padding * 2.0f);
     const float card_height = thumbnail_size + padding * 3.0f + text_height * 3.0f;
 
-    int index = 0;
-
-    for (const AssetBrowserItem& item : items)
+    const int count = static_cast<int>(items.size());
+    ImGuiListClipper clipper;
+    clipper.Begin((count + column_count - 1) / column_count, card_height + ImGui::GetStyle().ItemSpacing.y);
+    while (clipper.Step())
     {
-        if (!is_visible(item))
-            continue;
-
-        if (index % column_count != 0)
-            ImGui::SameLine();
-
-        ++index;
-
-        push_asset_id(item.key);
-
-        if (ImGui::InvisibleButton("##AssetCard", ImVec2(card_width, card_height)))
+        for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row)
         {
-            selection = item.key;
-        }
-
-        if (drag_source)
-            drag_source(item.key);
-
-        const bool hovered = ImGui::IsItemHovered();
-
-        const bool selected = selection && *selection == item.key;
-
-        if (ImGui::IsItemVisible())
-        {
-            ImDrawList* draw = ImGui::GetWindowDrawList();
-
-            const ImVec2 min = ImGui::GetItemRectMin();
-            const ImVec2 max = ImGui::GetItemRectMax();
-
-            const ImGuiCol background = selected  ? ImGuiCol_HeaderActive
-                                        : hovered ? ImGuiCol_HeaderHovered
-                                                  : ImGuiCol_FrameBg;
-
-            draw->AddRectFilled(min, max, ImGui::GetColorU32(background), 4.0f);
-
-            if (selected)
+            const int first = row * column_count;
+            const int last = std::min(first + column_count, count);
+            for (int index = first; index < last; ++index)
             {
-                draw->AddRect(min, max, ImGui::GetColorU32(ImGuiCol_CheckMark), 4.0f);
+                if (index != first)
+                    ImGui::SameLine();
+                auto item = *items[index];
+                push_asset_id(item.key);
+
+                if (ImGui::InvisibleButton("##AssetCard", ImVec2(card_width, card_height)))
+                {
+                    selection = item.key;
+                }
+
+                render_item_actions(item, drag_source);
+
+                const bool hovered = ImGui::IsItemHovered();
+
+                const bool selected = selection && *selection == item.key;
+
+                if (ImGui::IsItemVisible())
+                {
+                    if (m_item_details)
+                        m_item_details(item, hovered);
+                    ImDrawList* draw = ImGui::GetWindowDrawList();
+
+                    const ImVec2 min = ImGui::GetItemRectMin();
+                    const ImVec2 max = ImGui::GetItemRectMax();
+
+                    const ImGuiCol background = selected  ? ImGuiCol_HeaderActive
+                                                : hovered ? ImGuiCol_HeaderHovered
+                                                          : ImGuiCol_FrameBg;
+
+                    draw->AddRectFilled(min, max, ImGui::GetColorU32(background), 4.0f);
+
+                    if (selected)
+                    {
+                        draw->AddRect(min, max, ImGui::GetColorU32(ImGuiCol_CheckMark), 4.0f);
+                    }
+
+                    const ImVec2 preview_min(min.x + padding, min.y + padding);
+                    const ImVec2 preview_max(preview_min.x + thumbnail_size, preview_min.y + thumbnail_size);
+
+                    draw_preview(item, preview_min, preview_max, preview);
+
+                    // Status indicator
+                    if (thumbnail_size >= 24.0f)
+                    {
+                        const ImVec2 indicator(preview_max.x - 9.0f, preview_min.y + 9.0f);
+
+                        draw->AddCircleFilled(indicator, 6.0f, IM_COL32(25, 25, 25, 220));
+
+                        draw->AddCircleFilled(indicator, 3.5f, ImGui::GetColorU32(item.status_color));
+                    }
+
+                    // Metadata
+                    ImVec2 text_pos(preview_min.x, preview_max.y + padding);
+
+                    draw->PushClipRect(min, max, true);
+
+                    // Asset name
+                    draw->AddText(fonts::medium(), ImGui::GetFontSize(), text_pos, ImGui::GetColorU32(ImGuiCol_Text),
+                                  item.name.c_str());
+
+                    // Asset subtitle
+                    text_pos.y += text_height;
+
+                    draw->AddText(text_pos, ImGui::GetColorU32(ImGuiCol_TextDisabled), item.subtitle.c_str());
+
+                    // Asset detail
+                    text_pos.y += text_height;
+
+                    draw->AddText(text_pos, ImGui::GetColorU32(item.status_color), item.detail.c_str());
+
+                    draw->PopClipRect();
+
+                    if (hovered)
+                        render_asset_tooltip(item, columns);
+                }
+
+                render_context(item, selection);
+                pop_asset_id();
             }
-
-            const ImVec2 preview_min(min.x + padding, min.y + padding);
-            const ImVec2 preview_max(preview_min.x + thumbnail_size, preview_min.y + thumbnail_size);
-
-            draw_preview(item, preview_min, preview_max, preview);
-
-            // Status indicator
-            if (thumbnail_size >= 24.0f)
-            {
-                const ImVec2 indicator(preview_max.x - 9.0f, preview_min.y + 9.0f);
-
-                draw->AddCircleFilled(indicator, 6.0f, IM_COL32(25, 25, 25, 220));
-
-                draw->AddCircleFilled(indicator, 3.5f, ImGui::GetColorU32(item.status_color));
-            }
-
-            // Metadata
-            ImVec2 text_pos(preview_min.x, preview_max.y + padding);
-
-            draw->PushClipRect(min, max, true);
-
-            // Asset name
-            draw->AddText(fonts::medium(), ImGui::GetFontSize(), text_pos, ImGui::GetColorU32(ImGuiCol_Text),
-                          item.name.c_str());
-
-            // Asset subtitle
-            text_pos.y += text_height;
-
-            draw->AddText(text_pos, ImGui::GetColorU32(ImGuiCol_TextDisabled), item.subtitle.c_str());
-
-            // Asset detail
-            text_pos.y += text_height;
-
-            draw->AddText(text_pos, ImGui::GetColorU32(item.status_color), item.detail.c_str());
-
-            draw->PopClipRect();
-
-            if (hovered)
-                render_asset_tooltip(item, columns);
         }
-
-        render_context(item, selection);
-        pop_asset_id();
     }
 
     ImGui::EndChild();
 }
 
-void AssetBrowser::set_authoring(AssetAuthoringRegistry& authoring, AcceptsType accepts_type)
+void AssetBrowser::set_authoring(AssetAuthoringRegistry& authoring, AssetCategory category)
 {
     m_authoring = &authoring;
-    m_accepts_type = std::move(accepts_type);
+    m_category = std::move(category);
 }
 
 std::optional<AssetBrowserKey> AssetBrowser::take_authored_asset()
@@ -573,26 +601,33 @@ std::optional<AssetBrowserKey> AssetBrowser::take_authored_asset()
 
 void AssetBrowser::render_create_menu()
 {
-    if (!m_authoring || !m_accepts_type || !m_authoring->is_open())
+    if (!m_authoring || !m_category || !m_authoring->is_open())
         return;
 
     const auto& entries = m_authoring->entries();
-    std::vector<std::pair<std::type_index, std::string_view>> actions;
-    for (const auto& [type, entry] : entries)
-        if (entry.create && m_accepts_type(type))
-            actions.emplace_back(type, entry.name);
-
-    if (actions.empty())
+    const auto creatable = [this](const auto& entry)
+    {
+        return entry.second.create && !m_category(entry.first).empty();
+    };
+    if (std::none_of(entries.begin(), entries.end(), creatable))
         return;
-
-    std::sort(actions.begin(), actions.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
 
     asset_toolbar_same_line(ImGui::GetFrameHeight());
     if (icon_button("##CreateAsset", icons::draw_plus, "Create asset"))
         ImGui::OpenPopup("CreateAsset");
 
-    if (ImGui::BeginPopup("CreateAsset"))
+    if (!ImGui::BeginPopup("CreateAsset"))
+        return;
+
+    std::map<std::string_view, std::vector<std::pair<std::type_index, std::string_view>>> groups;
+    for (const auto& entry : entries)
+        if (creatable(entry))
+            groups[m_category(entry.first)].emplace_back(entry.first, entry.second.name);
+
+    for (auto& [category, actions] : groups)
     {
+        ImGui::SeparatorText(category.data());
+        std::sort(actions.begin(), actions.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
         for (const auto& [type, name] : actions)
         {
             ImGui::PushID(type.name());
@@ -610,16 +645,24 @@ void AssetBrowser::render_create_menu()
             }
             ImGui::PopID();
         }
-        ImGui::EndPopup();
     }
+    ImGui::EndPopup();
 }
 
 void AssetBrowser::render_context(const AssetBrowserItem& item, std::optional<AssetBrowserKey>& selection)
 {
-    if (!m_authoring || !m_authoring->can_edit(asset_id(item.key)))
-        return;
-    if (ImGui::BeginPopupContextItem("AssetActions"))
+    const bool custom_context = m_context && item.has_context;
+    const bool can_open = custom_context || (m_authoring && item.has_context);
+    if (can_open && ImGui::BeginPopupContextItem("AssetActions"))
     {
+        const bool editable = m_authoring && m_authoring->can_edit(asset_id(item.key));
+        if (custom_context)
+            m_context(item.key);
+        if (!editable)
+        {
+            ImGui::EndPopup();
+            return;
+        }
         if (icon_menu_item("Rename...", icons::draw_rename))
         {
             m_rename_key = item.key;
@@ -719,6 +762,36 @@ void AssetBrowser::render_rename()
         }
         ImGui::EndPopup();
     }
+}
+
+void AssetBrowser::set_item_actions(ItemAction activate, ItemAction context)
+{
+    m_activate = std::move(activate);
+    m_context = std::move(context);
+}
+
+void AssetBrowser::render_item_actions(const AssetBrowserItem& item, const AssetDragSource& drag_source)
+{
+    if (m_activate && ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+        m_activate(item.key);
+
+    if (drag_source)
+    {
+        const ImGuiID source_id = ImGui::GetItemID();
+        drag_source(item.key);
+        const auto* payload = ImGui::GetDragDropPayload();
+        if (payload && payload->SourceId == source_id)
+        {
+            m_drag_source_id = source_id;
+            m_dragged_asset = item.key;
+        }
+    }
+}
+
+std::optional<AssetBrowserKey> AssetBrowser::dragged_asset() const
+{
+    const auto* payload = ImGui::GetDragDropPayload();
+    return payload && payload->SourceId == m_drag_source_id ? m_dragged_asset : std::nullopt;
 }
 
 void AssetBrowser::clear_search()

@@ -88,9 +88,11 @@ target_sources(
         "src/inspectors/editor_camera_inspector.cpp"
         "src/panels/render_features_panel.cpp"
         "src/panels/performance_panel.cpp"
-        "src/panels/texture_assets_panel.cpp"
-        "src/panels/material_assets_panel.cpp"
-        "src/panels/prefab_assets_panel.cpp"
+        "src/panels/asset_browser_panel.cpp"
+        "src/panels/asset_browser_folders.cpp"
+        "src/panels/asset_browser_textures.cpp"
+        "src/panels/asset_browser_materials.cpp"
+        "src/panels/asset_browser_prefabs.cpp"
         "src/inspectors/prefab_inspector.cpp"
 
         "src/gizmos/transform_gizmo.cpp"
@@ -109,7 +111,7 @@ target_sources(
 
 
         "src/layout/status_bar.cpp"
-        "src/panels/mesh_assets_panel.cpp"
+        "src/panels/asset_browser_meshes.cpp"
         "src/inspectors/mesh_inspector.cpp"
 
 

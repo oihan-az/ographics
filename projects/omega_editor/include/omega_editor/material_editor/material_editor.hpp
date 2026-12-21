@@ -33,8 +33,6 @@ struct MaterialAssetInfo
 
     bool referenced = false;
     uint32_t references = 0;
-
-    std::optional<MaterialPreview> preview;
 };
 
 using MaterialAssetVisitor = std::function<void(const MaterialAssetInfo&)>;

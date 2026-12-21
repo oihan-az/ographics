@@ -14,10 +14,10 @@ namespace omega_editor
 class AssetSelectionRegistry;
 struct AssetSelectionNavigation;
 class PrefabInspector;
-class PrefabAssetsPanel;
+class AssetBrowserPanel;
 
 void register_prefab_selection_handler(AssetSelectionRegistry& registry, const omega::PrefabSystem& prefabs,
-                                       PrefabInspector& inspector, PrefabAssetsPanel& panel,
+                                       PrefabInspector& inspector, AssetBrowserPanel& panel,
                                        AssetSelectionNavigation navigation);
 
 } // namespace omega_editor

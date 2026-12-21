@@ -58,13 +58,6 @@ void TabbedPanel::render_content()
 {
     clear_file_drop_target();
 
-    if (m_only_content)
-    {
-        const fonts::ScopedFont font(fonts::regular());
-        m_only_content->render();
-        return;
-    }
-
     const fonts::ScopedFont font(fonts::medium());
 
     if (m_unsaved)
@@ -73,6 +66,14 @@ void TabbedPanel::render_content()
         ImGui::TextUnformatted("Project Assets");
         ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
         widgets::unsaved_status(ImGui::GetFrameHeight(), "Unsaved project assets - Ctrl+S to save all");
+    }
+
+    if (m_only_content)
+    {
+        record_file_drop_target(*m_only_content);
+        const fonts::ScopedFont content_font(fonts::regular());
+        m_only_content->render();
+        return;
     }
 
     if (!ImGui::BeginTabBar("##PanelTabs"))

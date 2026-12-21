@@ -2,7 +2,7 @@
 #include <omega_editor/selection/asset_selection_registry.hpp>
 #include <omega_editor/selection/asset_selection_navigation.hpp>
 #include <omega_editor/inspectors/material_inspector.hpp>
-#include <omega_editor/panels/material_assets_panel.hpp>
+#include <omega_editor/panels/asset_browser_panel.hpp>
 #include <omega_editor/selection/handlers/graphics_asset_name.hpp>
 #include <omega_editor/material_editor/material_editor_registry.hpp>
 
@@ -11,7 +11,7 @@ namespace omega_editor
 
 void register_material_selection_handler(AssetSelectionRegistry& registry, const omega::GraphicsAssetSystem& assets,
                                          const MaterialEditorRegistry& editors, MaterialInspector& inspector,
-                                         MaterialAssetsPanel& panel, AssetSelectionNavigation navigation)
+                                         AssetBrowserPanel& panel, AssetSelectionNavigation navigation)
 {
     // Register the handle types exposed by the material editor registry
     for (const auto& editor : editors.editors())

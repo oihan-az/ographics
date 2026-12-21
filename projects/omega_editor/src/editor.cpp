@@ -2,7 +2,6 @@
 #include <omega_editor/settings/editor_settings.hpp>
 #include <omega_editor/scene/scene_document.hpp>
 #include <omega_editor/asset_authoring/register_asset_authoring.hpp>
-#include <omega_editor/panels/asset_import_panel.hpp>
 
 #include <omega_editor/component_editor/register_component_editors.hpp>
 #include <omega_editor/ui/imgui_layer.hpp>
@@ -149,30 +148,23 @@ void Editor::initialize()
     m_properties_panel.add_content(m_render_features_content);
 
     // Assets
-    m_assets_panel.add_content(m_mesh_assets_content);
-    m_assets_panel.add_content(m_texture_assets_content);
-    m_assets_panel.add_content(m_material_assets_content);
-    m_assets_panel.add_content(m_prefab_assets_content);
-
-    m_mesh_assets_content.set_authoring(m_asset_authoring);
-    m_texture_assets_content.set_authoring(m_asset_authoring);
-    m_material_assets_content.set_authoring(m_asset_authoring);
-    m_prefab_assets_content.set_authoring(m_asset_authoring);
+    m_assets_panel.set_only_content(&m_asset_browser);
+    m_asset_browser.open_project(*m_engine.projects().active_project());
 
     // Thumbnail providers
     const auto mesh_thumbnail = [this](omega::MeshHandle handle)
     {
-        return m_mesh_assets_content.get_thumbnail(handle, true);
+        return m_asset_browser.mesh_thumbnail(handle, true);
     };
 
     const auto texture_thumbnail = [this](omega::TextureHandle handle)
     {
-        return m_texture_assets_content.get_thumbnail(handle);
+        return m_asset_browser.texture_thumbnail(handle);
     };
 
     const auto material_thumbnail = [this](const widgets::AssetBrowserKey& key)
     {
-        return m_material_assets_content.get_thumbnail(key, true);
+        return m_asset_browser.material_thumbnail(key, true);
     };
 
     // Typed widget callbacks forward navigation through the registry
@@ -264,6 +256,7 @@ void Editor::validate_selection()
 void Editor::render(const RecentProjects& recent_projects, std::string_view scene_name, bool scene_dirty,
                     bool assets_dirty, bool input_blocked)
 {
+    m_asset_browser.set_scene_open_enabled(!m_in_prefab_mode);
     m_assets_panel.set_unsaved_status(assets_dirty);
     const auto world = editing_world();
     auto& window = m_engine.platform().window();
@@ -809,6 +802,11 @@ std::optional<ProjectMenuRequest> Editor::take_project_request()
     return std::exchange(m_project_request, std::nullopt);
 }
 
+std::optional<std::filesystem::path> Editor::take_browser_scene_request()
+{
+    return m_asset_browser.take_scene_request();
+}
+
 std::optional<SceneMenuAction> Editor::take_scene_request()
 {
     return std::exchange(m_scene_request, std::nullopt);
@@ -831,11 +829,7 @@ void Editor::set_imgui_layer(ImGuiLayer& imgui)
     if (m_preview_renderer && m_preview_module->register_previews)
         m_preview_module->register_previews(*m_rendered_thumbnails, m_engine);
 
-    m_texture_assets_content.set_thumbnail_cache(*m_texture_thumbnails);
-    m_material_assets_content.set_texture_thumbnail_cache(*m_texture_thumbnails);
-    m_material_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
-    m_prefab_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
-    m_mesh_assets_content.set_thumbnail_cache(*m_rendered_thumbnails);
+    m_asset_browser.set_thumbnail_caches(*m_rendered_thumbnails, *m_texture_thumbnails);
     m_texture_inspector.set_thumbnail_cache(*m_texture_thumbnails);
     m_mesh_inspector.set_thumbnail_cache(*m_rendered_thumbnails);
     m_prefab_inspector.set_thumbnail_cache(*m_rendered_thumbnails);
@@ -880,21 +874,14 @@ void Editor::process_file_drops()
 
     for (const auto& event : batch.events)
     {
-        PanelContent* target = m_assets_panel.file_drop_target(event.x, event.y);
-
-        if (!target)
+        if (!m_assets_panel.file_drop_target(event.x, event.y))
             continue;
 
         for (const auto& path : event.paths)
         {
             try
             {
-                auto* importer = dynamic_cast<AssetImportTarget*>(target);
-                if (!importer)
-                    throw std::runtime_error("This asset panel does not support file imports");
-
-                importer->import_file(path);
-                m_assets_panel.select_content(*target);
+                m_asset_browser.import_file(path);
             }
             catch (const std::exception& exception)
             {

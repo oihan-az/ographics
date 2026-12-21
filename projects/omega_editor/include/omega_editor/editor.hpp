@@ -21,11 +21,8 @@
 #include <omega_editor/panels/hierarchy_panel.hpp>
 #include <omega_editor/panels/performance_panel.hpp>
 #include <omega_editor/panels/render_features_panel.hpp>
-#include <omega_editor/panels/mesh_assets_panel.hpp>
-#include <omega_editor/panels/texture_assets_panel.hpp>
-#include <omega_editor/panels/material_assets_panel.hpp>
 #include <omega_editor/panels/asset_settings_panel.hpp>
-#include <omega_editor/panels/prefab_assets_panel.hpp>
+#include <omega_editor/panels/asset_browser_panel.hpp>
 #include <omega_editor/inspectors/prefab_inspector.hpp>
 
 #include <omega_editor/inspectors/entity_inspector.hpp>
@@ -78,6 +75,7 @@ class Editor
     ~Editor();
 
     void initialize();
+    void note_saved_scene(const std::filesystem::path& relative) { m_asset_browser.note_saved_scene(relative); }
     void render(const RecentProjects& recent_projects, std::string_view scene_name, bool scene_dirty, bool assets_dirty,
                 bool input_blocked = false);
 
@@ -100,6 +98,7 @@ class Editor
     std::optional<std::string> take_scene_pipeline_request();
     std::optional<ProjectMenuRequest> take_project_request();
     std::optional<SceneMenuAction> take_scene_request();
+    std::optional<std::filesystem::path> take_browser_scene_request();
 
     void set_imgui_layer(ImGuiLayer& imgui);
 
@@ -203,10 +202,8 @@ class Editor
     PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(),
                                            m_engine.graphics().gpu_memory_monitor(), m_engine.graphics().assets()};
     RenderFeaturesPanel m_render_features_content{m_render_feature_editors, m_document};
-    MeshAssetsPanel m_mesh_assets_content{m_engine.graphics().assets(), m_selection, m_asset_importer};
-    TextureAssetsPanel m_texture_assets_content{m_engine.graphics().assets(), m_selection, m_asset_importer};
-    MaterialAssetsPanel m_material_assets_content{m_engine.graphics().assets(), m_material_editors, m_selection};
-    PrefabAssetsPanel m_prefab_assets_content{m_engine.prefabs(), m_selection, m_asset_importer, m_hierarchy_content};
+    AssetBrowserPanel m_asset_browser{m_engine,         m_material_editors,  m_selection,
+                                      m_asset_importer, m_hierarchy_content, m_asset_authoring};
     AssetSettingsPanel m_asset_settings_content{m_engine.graphics().assets()};
 
     void render_panels(const PanelBounds& work_area);

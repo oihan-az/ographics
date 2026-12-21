@@ -41,7 +41,7 @@ class HierarchyPanel : public PanelContent
     void apply_pending_delete();
     void set_editing_world(EditingWorld world, bool prefab_mode);
     bool can_create_prefab(omega::Entity root) const;
-    void create_prefab(omega::Entity root);
+    std::optional<omega::PrefabHandle> create_prefab(omega::Entity root);
     void set_scene_state(std::string_view name, bool dirty);
 
   private:

@@ -2,14 +2,14 @@
 #include <omega_editor/selection/asset_selection_registry.hpp>
 #include <omega_editor/selection/asset_selection_navigation.hpp>
 #include <omega_editor/inspectors/mesh_inspector.hpp>
-#include <omega_editor/panels/mesh_assets_panel.hpp>
+#include <omega_editor/panels/asset_browser_panel.hpp>
 #include <omega_editor/selection/handlers/graphics_asset_name.hpp>
 
 namespace omega_editor
 {
 
 void register_mesh_selection_handler(AssetSelectionRegistry& registry, const omega::GraphicsAssetSystem& assets,
-                                     MeshInspector& inspector, MeshAssetsPanel& panel,
+                                     MeshInspector& inspector, AssetBrowserPanel& panel,
                                      AssetSelectionNavigation navigation)
 {
     registry.register_handler<omega::MeshHandle>(

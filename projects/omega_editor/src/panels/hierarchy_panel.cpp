@@ -806,20 +806,22 @@ bool HierarchyPanel::can_create_prefab(omega::Entity root) const
     return true;
 }
 
-void HierarchyPanel::create_prefab(omega::Entity root)
+std::optional<omega::PrefabHandle> HierarchyPanel::create_prefab(omega::Entity root)
 {
     if (!can_create_prefab(root))
-        return;
+        return std::nullopt;
 
     try
     {
         const auto handle =
             capture_prefab(m_authoring, m_engine.prefabs(), root, omega::entity_display_name(root, world().components));
         m_asset_selection.navigate(omega::ErasedHandle::from(handle));
+        return handle;
     }
     catch (const std::exception& error)
     {
         m_prefab_error = error.what();
+        return std::nullopt;
     }
 }
 

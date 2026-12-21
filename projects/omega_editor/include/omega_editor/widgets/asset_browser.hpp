@@ -2,15 +2,18 @@
 #define OMEGA_EDITOR_ASSET_BROWSER_HPP
 
 #include <imgui.h>
+#include <omega_editor/icons/icons.hpp>
 #include <omega/core/erased_handle.hpp>
 
 #include <cstdint>
 #include <functional>
-#include <initializer_list>
+#include <span>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <typeindex>
 #include <vector>
+#include <utility>
 #include <array>
 
 namespace omega_editor
@@ -40,6 +43,8 @@ struct AssetBrowserCell
     std::optional<ImVec4> color;
 };
 
+using AssetBrowserColumns = std::span<const char* const>;
+
 struct AssetBrowserItem
 {
     AssetBrowserKey key;
@@ -51,32 +56,45 @@ struct AssetBrowserItem
     ImVec4 status_color{};
 
     float preview_aspect = 1.0f;
-    std::optional<ImVec4> preview_color;
-    std::optional<AssetBrowserKey> preview_texture;
 
     std::vector<AssetBrowserCell> cells;
 
+    AssetBrowserColumns detail_columns;
+    std::vector<AssetBrowserCell> summary_cells;
+    icons::DrawIcon icon = nullptr;
+    bool show_handle = true;
+    bool has_context = false;
     bool visible = true;
 };
 
-using AssetPreviewProvider = std::function<std::optional<ImTextureID>(const AssetBrowserKey&)>;
+struct AssetPreview
+{
+    std::optional<ImTextureID> texture;
+    std::optional<ImVec4> tint;
+};
+
+using AssetPreviewProvider = std::function<AssetPreview(const AssetBrowserItem&)>;
 using AssetDragSource = std::function<void(const AssetBrowserKey&)>;
 
 class AssetBrowser
 {
   public:
     void render_toolbar();
+    bool is_list_view() const { return m_view_mode == ViewMode::List; }
 
-    std::optional<AssetBrowserKey> render(const std::vector<AssetBrowserItem>& items,
-                                          std::initializer_list<const char*> columns,
+    std::optional<AssetBrowserKey> render(const std::vector<AssetBrowserItem>& items, AssetBrowserColumns columns,
                                           std::optional<AssetBrowserKey> selection,
                                           const AssetPreviewProvider& preview = {},
                                           const AssetDragSource& drag_source = {});
 
+    using ItemDetails = std::function<void(AssetBrowserItem&, bool)>;
+    void set_item_details(ItemDetails details) { m_item_details = std::move(details); }
     void clear_search();
-    // Each panel declares which runtime handle types it can display
-    using AcceptsType = std::function<bool(std::type_index)>;
-    void set_authoring(AssetAuthoringRegistry& authoring, AcceptsType accepts_type);
+    std::optional<AssetBrowserKey> dragged_asset() const;
+    using ItemAction = std::function<void(const AssetBrowserKey&)>;
+    void set_item_actions(ItemAction activate, ItemAction context);
+    using AssetCategory = std::function<std::string_view(std::type_index)>;
+    void set_authoring(AssetAuthoringRegistry& authoring, AssetCategory category);
     std::optional<AssetBrowserKey> take_authored_asset();
 
   private:
@@ -94,24 +112,30 @@ class AssetBrowser
 
     std::string m_search_query;
     AssetAuthoringRegistry* m_authoring = nullptr;
-    AcceptsType m_accepts_type;
+    AssetCategory m_category;
     std::optional<AssetBrowserKey> m_authored_asset;
     std::optional<AssetBrowserKey> m_delete_key;
     std::string m_delete_block_reason;
     std::optional<AssetBrowserKey> m_rename_key;
     std::string m_rename_name;
     std::string m_action_error;
+    ImGuiID m_drag_source_id = 0;
+    std::optional<AssetBrowserKey> m_dragged_asset;
+    ItemAction m_activate;
+    ItemAction m_context;
+    ItemDetails m_item_details;
+    void render_item_actions(const AssetBrowserItem& item, const AssetDragSource& drag_source);
     void render_context(const AssetBrowserItem& item, std::optional<AssetBrowserKey>& selection);
     void render_create_menu();
     void render_rename();
 
     bool is_visible(const AssetBrowserItem& item) const;
 
-    void render_list(const std::vector<AssetBrowserItem>& items, std::initializer_list<const char*> columns,
+    void render_list(std::span<const AssetBrowserItem* const> items, AssetBrowserColumns columns,
                      std::optional<AssetBrowserKey>& selection, const AssetPreviewProvider& preview,
                      const AssetDragSource& drag_source);
 
-    void render_grid(const std::vector<AssetBrowserItem>& items, std::initializer_list<const char*> columns,
+    void render_grid(std::span<const AssetBrowserItem* const> items, AssetBrowserColumns columns,
                      std::optional<AssetBrowserKey>& selection, const AssetPreviewProvider& preview,
                      const AssetDragSource& drag_source);
 };

@@ -106,6 +106,64 @@ void draw_open_folder(ImDrawList* draw_list, ImVec2 position, float size, ImU32 
     path.stroke();
 }
 
+void draw_mesh_asset(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+    path.move(12, 3);
+    path.line(21, 8);
+    path.line(21, 16);
+    path.line(12, 21);
+    path.line(3, 16);
+    path.line(3, 8);
+    path.line(12, 3);
+    path.stroke();
+
+    path.move(3, 8);
+    path.line(12, 13);
+    path.line(21, 8);
+    path.move(12, 13);
+    path.line(12, 21);
+    path.move(3, 16);
+    path.line(12, 13);
+    path.line(12, 3);
+    path.stroke();
+}
+
+void draw_texture_asset(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+    path.move(3, 5);
+    path.line(21, 5);
+    path.line(21, 19);
+    path.line(3, 19);
+    path.line(3, 5);
+    path.stroke();
+
+    path.move(3, 17);
+    path.line(9, 11);
+    path.line(13, 15);
+    path.line(17, 12);
+    path.line(21, 16);
+    path.stroke();
+    draw_list->AddCircleFilled({position.x + size * (16.0f / 24.0f), position.y + size * (9.0f / 24.0f)},
+                               size * (1.0f / 24.0f), color);
+}
+
+void draw_material_asset(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    const ImVec2 center{position.x + size * 0.5f, position.y + size * 0.5f};
+    draw_list->AddCircle(center, size * (9.0f / 24.0f), color, 0, size * (1.5f / 24.0f));
+    draw_list->AddCircleFilled({position.x + size * (9.0f / 24.0f), position.y + size * (8.0f / 24.0f)},
+                               size * (1.4f / 24.0f), color);
+
+    IconPath path(draw_list, position, size, color);
+    path.move(5, 15);
+    path.line(9, 17);
+    path.line(14, 17);
+    path.line(19, 14);
+    path.stroke();
+}
+
 void draw_pin(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
 {
     draw_pushpin(draw_list, position, size, color, false);

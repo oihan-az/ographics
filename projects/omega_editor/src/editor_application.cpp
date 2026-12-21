@@ -840,6 +840,8 @@ void EditorApplication::save_scene(std::filesystem::path relative)
     auto desc = m_scene.capture(context);
     omega::SceneSerializer::save(path, desc);
     m_scene.mark_saved(relative);
+    if (m_editor)
+        m_editor->note_saved_scene(relative);
     set_startup_scene(relative);
 }
 
@@ -1331,6 +1333,11 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
                 }
                 else if (project_request)
                     navigate(std::move(*project_request));
+                else if (const auto path = m_editor->take_browser_scene_request(); path && !m_editor->in_prefab_mode())
+                {
+                    if (m_scene.path() != path)
+                        navigate(OpenScene{*path});
+                }
                 else if (scene_request)
                 {
                     switch (*scene_request)
