@@ -105,8 +105,9 @@ bool draw_project_settings(std::optional<omega::ProjectRuntimeConfig>& draft, st
 
 } // namespace
 
-EditorApplication::EditorApplication(std::span<const EditorModule> catalog)
+EditorApplication::EditorApplication(std::span<const EditorModule> catalog, ConsoleLog& log)
     : m_catalog(catalog),
+      m_console_log(log),
       m_engine(make_engine_desc()),
       m_scene(m_engine.entities(), m_engine.components(), m_engine.hierarchy(), m_engine.component_serializers()),
       m_splash(m_engine.graphics(), m_imgui_layer),
@@ -888,7 +889,7 @@ void EditorApplication::set_startup_scene(const std::filesystem::path& relative)
 // ============================================================
 void EditorApplication::initialize_editor()
 {
-    m_editor = std::make_unique<Editor>(m_engine, m_scene, m_importer, m_modules);
+    m_editor = std::make_unique<Editor>(m_engine, m_scene, m_importer, m_modules, m_console_log);
 
     m_editor->apply_preferences(m_editor_settings.workspace);
     m_editor->initialize();

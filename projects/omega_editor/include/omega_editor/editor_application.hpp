@@ -28,6 +28,7 @@
 namespace omega_editor
 {
 
+class ConsoleLog;
 class Editor;
 class EditorPipeline;
 class ProjectLauncher;
@@ -36,7 +37,7 @@ struct ProjectLauncherRequest;
 class EditorApplication
 {
   public:
-    explicit EditorApplication(std::span<const EditorModule> catalog);
+    EditorApplication(std::span<const EditorModule> catalog, ConsoleLog& log);
     ~EditorApplication();
 
     EditorApplication(const EditorApplication&) = delete;
@@ -48,6 +49,7 @@ class EditorApplication
   private:
     // Application resources
     std::span<const EditorModule> m_catalog;
+    ConsoleLog& m_console_log;
     std::vector<EditorModule> m_modules;
     std::vector<ModuleTypes> m_module_types;
     omega::Engine m_engine;

@@ -23,6 +23,7 @@
 #include <omega_editor/panels/render_features_panel.hpp>
 #include <omega_editor/panels/asset_settings_panel.hpp>
 #include <omega_editor/panels/asset_browser_panel.hpp>
+#include <omega_editor/panels/console_panel.hpp>
 #include <omega_editor/inspectors/prefab_inspector.hpp>
 
 #include <omega_editor/inspectors/entity_inspector.hpp>
@@ -71,7 +72,7 @@ class Editor
 {
   public:
     Editor(omega::Engine& engine, SceneDocument& document, omega::importing::AssetFileImporter& importer,
-           std::span<const EditorModule> modules);
+           std::span<const EditorModule> modules, ConsoleLog& log);
     ~Editor();
 
     void initialize();
@@ -177,7 +178,7 @@ class Editor
 
     Panel m_hierarchy_panel{m_left_slot, "Hierarchy"};
     TabbedPanel m_properties_panel{m_right_slot, "Properties"};
-    TabbedPanel m_assets_panel{m_bottom_slot, "Assets"};
+    TabbedPanel m_assets_panel{m_bottom_slot, "Workspace"};
 
     CameraViewport m_camera_viewport;
     std::optional<ViewportDisplayMode> m_pending_display_mode;
@@ -205,6 +206,7 @@ class Editor
     RenderFeaturesPanel m_render_features_content{m_render_feature_editors, m_document};
     AssetBrowserPanel m_asset_browser{m_engine,         m_material_editors,  m_selection,
                                       m_asset_importer, m_hierarchy_content, m_asset_authoring};
+    ConsolePanel m_console_panel;
     AssetSettingsPanel m_asset_settings_content{m_engine.graphics().assets()};
 
     void render_panels(const PanelBounds& work_area);

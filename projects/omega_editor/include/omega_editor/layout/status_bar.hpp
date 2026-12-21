@@ -5,6 +5,7 @@
 
 #include <imgui.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -24,6 +25,8 @@ struct StatusBarData
     ImVec2 viewport_size{0.0f, 0.0f};
 
     float fps = 0.0f;
+    std::size_t console_warnings = 0;
+    std::size_t console_errors = 0;
 };
 
 class StatusBar

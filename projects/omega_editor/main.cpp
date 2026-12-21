@@ -1,3 +1,4 @@
+#include <omega_editor/console/console_log.hpp>
 #include <omega_editor/editor_application.hpp>
 #include <omega_editor/project/plugin_catalog.hpp>
 
@@ -9,13 +10,19 @@
 
 #ifdef _WIN32
 #include "windows_taskbar.hpp"
+
+#include <windows.h>
 #endif // _WIN32
 
-int main(int, char** argv)
+namespace
+{
+
+int run_editor(const char* executable)
 {
     try
     {
-        const auto executable_dir = omega_editor::executable_directory(argv[0]);
+        omega_editor::ConsoleLog log;
+        const auto executable_dir = omega_editor::executable_directory(executable);
         std::optional<omega_editor::EditorSessionRequest> next_session;
 #ifdef _WIN32
         if (const auto project = omega_editor::windows_project_argument())
@@ -28,7 +35,7 @@ int main(int, char** argv)
 
         do
         {
-            omega_editor::EditorApplication application(plugins.modules());
+            omega_editor::EditorApplication application(plugins.modules(), log);
             next_session = application.run(next_session);
         } while (next_session);
 
@@ -36,7 +43,25 @@ int main(int, char** argv)
     }
     catch (const std::exception& error)
     {
+#ifdef _WIN32
+        MessageBoxA(nullptr, error.what(), "Omega Editor failed", MB_OK | MB_ICONERROR);
+#else
         std::cerr << "Omega Editor failed: " << error.what() << '\n';
+#endif // _WIN32
         return EXIT_FAILURE;
     }
 }
+
+} // namespace
+
+#ifdef _WIN32
+int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
+{
+    return run_editor(nullptr);
+}
+#else
+int main(int, char** argv)
+{
+    return run_editor(argv[0]);
+}
+#endif // _WIN32

@@ -2,6 +2,7 @@
 #include <omega_editor/layout/status_bar.hpp>
 #include <omega_editor/scene/scene_document.hpp>
 #include <omega_editor/ui/fonts.hpp>
+#include <omega_editor/ui/semantic_colors.hpp>
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega_editor/render_feature_editor/render_feature_editor_registry.hpp>
 
@@ -20,6 +21,7 @@ struct StatusItem
     std::string_view value;
 
     icons::DrawIcon icon = nullptr;
+    ImU32 accent = 0;
 };
 
 float text_width(std::string_view text)
@@ -69,14 +71,14 @@ void draw_item(ImDrawList& draw, const StatusItem& item, float x, float center_y
 
     const ImU32 label_color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
 
-    const ImU32 value_color = ImGui::GetColorU32(ImGuiCol_Text);
+    const ImU32 value_color = item.accent ? item.accent : ImGui::GetColorU32(ImGuiCol_Text);
 
     // Optional icon
     if (item.icon)
     {
         const float icon_size = ImGui::GetTextLineHeight();
 
-        item.icon(&draw, ImVec2(x, center_y - icon_size * 0.5f), icon_size, label_color);
+        item.icon(&draw, ImVec2(x, center_y - icon_size * 0.5f), icon_size, item.accent ? item.accent : label_color);
 
         x += icon_size + spacing;
     }
@@ -401,6 +403,16 @@ void StatusBar::render(const PanelBounds& bounds, const StatusBarData& data, Sce
         };
 
         // Render from right to left, in priority order
+        if (data.console_errors != 0)
+        {
+            const auto count = std::to_string(data.console_errors);
+            draw_right({"Errors", count, icons::draw_close, ImGui::GetColorU32(semantic_colors::error)});
+        }
+        if (data.console_warnings != 0)
+        {
+            const auto count = std::to_string(data.console_warnings);
+            draw_right({"Warnings", count, icons::draw_warning, ImGui::GetColorU32(semantic_colors::warning)});
+        }
         draw_right({"", fps_text});
         draw_right({"", frame_time_text});
         draw_right({"Viewport", viewport_text});

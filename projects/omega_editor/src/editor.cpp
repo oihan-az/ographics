@@ -74,13 +74,14 @@ void require_no_saved_scene_references(const omega::Project& project, std::span<
 } // namespace
 
 Editor::Editor(omega::Engine& engine, SceneDocument& document, omega::importing::AssetFileImporter& importer,
-               std::span<const EditorModule> modules)
+               std::span<const EditorModule> modules, ConsoleLog& log)
     : m_engine(engine),
       m_document(document),
       m_modules(modules),
       m_asset_importer(importer),
       m_camera_viewport(engine.components(), document),
-      m_viewport_toolbar(engine.components(), m_camera_entity)
+      m_viewport_toolbar(engine.components(), m_camera_entity),
+      m_console_panel(log)
 {
 }
 
@@ -149,7 +150,8 @@ void Editor::initialize()
     m_properties_panel.add_content(m_render_features_content);
 
     // Assets
-    m_assets_panel.set_only_content(&m_asset_browser);
+    m_assets_panel.add_content(m_asset_browser);
+    m_assets_panel.add_content(m_console_panel);
     m_asset_browser.open_project(*m_engine.projects().active_project());
 
     // Thumbnail providers
@@ -878,7 +880,7 @@ void Editor::process_file_drops()
 
     for (const auto& event : batch.events)
     {
-        if (!m_assets_panel.file_drop_target(event.x, event.y))
+        if (m_assets_panel.file_drop_target(event.x, event.y) != &m_asset_browser)
             continue;
 
         for (const auto& path : event.paths)
@@ -1136,6 +1138,10 @@ void Editor::render_status_bar(const PanelBounds& bounds, bool input_blocked)
 
     // Frame rate
     data.fps = ImGui::GetIO().Framerate;
+
+    const auto console_counts = m_console_panel.counts();
+    data.console_warnings = console_counts.warnings;
+    data.console_errors = console_counts.errors;
 
     m_status_bar.render(bounds, data, world.document, input_blocked, m_component_editors, m_render_feature_editors);
 }

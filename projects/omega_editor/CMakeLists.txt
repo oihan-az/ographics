@@ -21,6 +21,7 @@ og_check_target_option(oplatform::oplatform OG_PLATFORM_BACKEND "${OMEGA_EDITOR_
 
 add_executable(omega_editor main.cpp)
 if(WIN32)
+    set_target_properties(omega_editor PROPERTIES WIN32_EXECUTABLE TRUE)
     enable_language(RC)
     target_sources(omega_editor PRIVATE
         src/platform/windows/windows_taskbar.cpp
@@ -106,6 +107,8 @@ target_sources(
 
         "src/gizmos/transform_gizmo.cpp"
         "src/camera/editor_camera_controller.cpp"
+        "src/console/console_log.cpp"
+        "src/panels/console_panel.cpp"
 
         "src/component_editor/component_editor_registry.cpp"
         "src/component_editor/register_component_editors.cpp"
