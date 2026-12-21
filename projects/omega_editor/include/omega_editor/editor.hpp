@@ -24,6 +24,7 @@
 #include <omega_editor/panels/asset_settings_panel.hpp>
 #include <omega_editor/panels/asset_browser_panel.hpp>
 #include <omega_editor/panels/console_panel.hpp>
+#include <omega_editor/panels/recording_panel.hpp>
 #include <omega_editor/inspectors/prefab_inspector.hpp>
 
 #include <omega_editor/inspectors/entity_inspector.hpp>
@@ -183,6 +184,7 @@ class Editor
     TabbedPanel m_assets_panel{m_bottom_slot, "Workspace"};
 
     CameraViewport m_camera_viewport;
+    RecordingPanel m_recording_panel{m_engine, m_document, m_camera_viewport, m_camera_entity};
     std::optional<ViewportDisplayMode> m_pending_display_mode;
 
     MainMenuBar m_main_menu_bar;

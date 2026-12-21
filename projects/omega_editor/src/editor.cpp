@@ -100,6 +100,7 @@ Editor::~Editor()
 void Editor::initialize()
 {
     create_editor_camera();
+    m_recording_panel.initialize();
     bind_editing_world();
 
     register_component_editors(m_component_editors);
@@ -147,6 +148,7 @@ void Editor::initialize()
     m_assets_panel.add_content(m_asset_browser);
     m_assets_panel.add_content(m_console_panel);
     m_assets_panel.add_content(m_performance_content);
+    m_assets_panel.add_content(m_recording_panel);
     m_asset_browser.open_project(*m_engine.projects().active_project());
 
     // Thumbnail providers
@@ -387,6 +389,8 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
     m_hierarchy_content.set_scene_state(m_in_prefab_mode ? m_prefab_inspector.name() : scene_name,
                                         m_in_prefab_mode ? m_prefab_inspector.dirty() : scene_dirty);
 
+    m_recording_panel.begin_frame(!m_in_prefab_mode, input_blocked);
+
     // Editor panels
     if (m_camera_viewport.is_workspace())
     {
@@ -461,10 +465,14 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         }
     }
 
+    const CameraSelection previous_render_camera = m_camera_viewport.render_camera();
+    m_camera_viewport.set_preview_camera(m_recording_panel.update_preview());
+    const bool recording_preview = m_camera_viewport.render_camera() != m_camera_viewport.camera();
+
     // Automatic aspect ratio is restricted to the
     // internal editor perspective camera
     const CameraSelection active_camera = m_camera_viewport.camera();
-    const bool allow_auto_aspect = active_camera.entity == world.camera;
+    const bool allow_auto_aspect = !recording_preview && active_camera.entity == world.camera;
 
     // Update the actual scene viewport
     const bool auto_projection_changed = m_camera_viewport.update(available, allow_auto_aspect);
@@ -480,12 +488,12 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         m_camera_changed = true;
     }
 
-    if (previous_camera != active_camera)
+    if (previous_camera != active_camera || previous_render_camera != m_camera_viewport.render_camera())
     {
         m_camera_changed = true;
     }
 
-    const bool camera_blocked = input_blocked || !window.is_focused() ||
+    const bool camera_blocked = input_blocked || recording_preview || !window.is_focused() ||
                                 ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
     if (camera_blocked)
     {
@@ -1043,8 +1051,7 @@ void Editor::update_selection_highlights()
     if (!m_highlight_settings.enabled)
         return;
 
-    // Immersive mode should not display editor annotations
-    if (m_camera_viewport.is_immersive())
+    if (m_camera_viewport.is_immersive() || m_camera_viewport.render_camera() != m_camera_viewport.camera())
         return;
 
     const auto& rect = m_camera_viewport.rect();
@@ -1126,11 +1133,14 @@ void Editor::render_status_bar(const PanelBounds& bounds, bool input_blocked)
     // Scene entity count
     data.entity_count = entities.entity_count();
 
-    // Exclude the internal editor camera
+    // Exclude internal cameras
     if (entities.is_alive(world.camera) && data.entity_count > 0)
     {
         --data.entity_count;
     }
+
+    if (!m_in_prefab_mode && entities.is_alive(m_recording_panel.preview_entity()))
+        --data.entity_count;
 
     // Selected object
     const Selection& selection = m_selection.get();

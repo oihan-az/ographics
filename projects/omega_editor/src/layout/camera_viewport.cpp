@@ -19,6 +19,7 @@ void CameraViewport::set_world(omega::ComponentSystem& components, SceneDocument
 {
     m_components = &components;
     m_document = &document;
+    m_preview_camera.reset();
 }
 
 void CameraViewport::set_camera(CameraSelection camera)
@@ -29,6 +30,21 @@ void CameraViewport::set_camera(CameraSelection camera)
 CameraSelection CameraViewport::camera() const
 {
     return m_camera;
+}
+
+CameraSelection CameraViewport::render_camera() const
+{
+    return m_preview_camera.value_or(m_camera);
+}
+
+void CameraViewport::set_preview_camera(std::optional<CameraSelection> camera)
+{
+    m_preview_camera = camera;
+}
+
+bool CameraViewport::is_internal_camera(omega::Entity entity) const
+{
+    return m_document->is_excluded(entity);
 }
 
 bool CameraViewport::update(const ViewportRect& available, bool allow_auto_aspect_ratio)
@@ -53,7 +69,7 @@ bool CameraViewport::update(const ViewportRect& available, bool allow_auto_aspec
     }
 
     // Preserve the camera projection's aspect ratio
-    const float ratio = aspect_ratio();
+    const float ratio = aspect_ratio(render_camera());
 
     if (!std::isfinite(ratio) || ratio <= 0.0f)
     {
@@ -99,24 +115,29 @@ std::optional<AspectRatioPreset> CameraViewport::aspect_ratio_preset() const
 
 float CameraViewport::aspect_ratio() const
 {
-    switch (m_camera.type)
+    return aspect_ratio(m_camera);
+}
+
+float CameraViewport::aspect_ratio(CameraSelection selection) const
+{
+    switch (selection.type)
     {
     case omega::CameraType::Perspective:
     {
-        if (!m_components->has<omega::PerspectiveCamera>(m_camera.entity))
+        if (!m_components->has<omega::PerspectiveCamera>(selection.entity))
             break;
 
-        const auto camera = m_components->get<omega::PerspectiveCamera>(m_camera.entity);
+        const auto camera = m_components->get<omega::PerspectiveCamera>(selection.entity);
 
         return camera->proj.aspect_ratio;
     }
 
     case omega::CameraType::Orthographic:
     {
-        if (!m_components->has<omega::OrthogonalCamera>(m_camera.entity))
+        if (!m_components->has<omega::OrthogonalCamera>(selection.entity))
             break;
 
-        const auto camera = m_components->get<omega::OrthogonalCamera>(m_camera.entity);
+        const auto camera = m_components->get<omega::OrthogonalCamera>(selection.entity);
         const auto& proj = camera->proj;
 
         const float width = proj.right - proj.left;

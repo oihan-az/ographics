@@ -1495,7 +1495,7 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
                 }
             }
 
-            const auto& camera = m_editor->camera_viewport().camera();
+            const auto camera = m_editor->camera_viewport().render_camera();
             m_pipeline->update({camera.entity, camera.type, delta_time});
 
             m_imgui_layer.end_frame();

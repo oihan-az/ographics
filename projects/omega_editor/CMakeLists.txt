@@ -109,6 +109,8 @@ target_sources(
         "src/camera/editor_camera_controller.cpp"
         "src/console/console_log.cpp"
         "src/panels/console_panel.cpp"
+        "src/recording/camera_track.cpp"
+        "src/panels/recording_panel.cpp"
 
         "src/component_editor/component_editor_registry.cpp"
         "src/component_editor/register_component_editors.cpp"

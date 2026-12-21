@@ -77,6 +77,9 @@ class CameraViewport
     void set_world(omega::ComponentSystem& components, SceneDocument& document);
     void set_camera(CameraSelection camera);
     CameraSelection camera() const;
+    CameraSelection render_camera() const;
+    void set_preview_camera(std::optional<CameraSelection> camera);
+    bool is_internal_camera(omega::Entity entity) const;
     bool update(const ViewportRect& available, bool allow_auto_aspect_ratio);
 
     void set_aspect_ratio(AspectRatioPreset preset, bool record_edit);
@@ -102,6 +105,8 @@ class CameraViewport
     omega::ComponentSystem* m_components;
     SceneDocument* m_document;
     CameraSelection m_camera;
+    std::optional<CameraSelection> m_preview_camera;
+    float aspect_ratio(CameraSelection camera) const;
 
     ViewportRect m_rect;
     ViewportDisplayMode m_display_mode = ViewportDisplayMode::Workspace;

@@ -70,10 +70,13 @@ class SceneDocument
     {
         Scene,
         Asset,
-        Pipeline
+        Pipeline,
+        Recording
     };
     void end_history_frame(uint32_t active_control);
     void forget_pipeline_history();
+    void forget_recording_history();
+    bool record_recording_edit(std::string label, std::function<bool(bool)> replay);
     uint64_t pipeline_configuration_revision() const { return m_pipeline_configuration_revision; }
     bool record_applied_edit(std::string label, std::function<bool(bool)> replay, HistoryIcon icon, HistoryScope scope,
                              uint32_t gesture, std::type_index item_type = typeid(void));
@@ -161,6 +164,7 @@ class SceneDocument
     };
 
     bool apply(Edit edit, bool already_applied = false);
+    void forget_history_scope(HistoryScope scope);
     void finish_transform();
     omega::Transform* editable_transform(omega::Entity entity);
     void write_transform(omega::Entity entity, omega::Transform& transform, const omega::Transform& value);

@@ -35,9 +35,11 @@ class TransformSystem
 
     Matrix4 get_world_matrix(Entity entity);
 
+    // Refresh a leaf transform changed after the world update
+    void invalidate_cache(Entity entity);
+
   private:
     void invalidate(Entity entity);
-    void invalidate_cache(Entity entity);
     void mark_hierarchy_dirty(Entity entity);
     void mark_descendants_dirty(Entity entity);
 

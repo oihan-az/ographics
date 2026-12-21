@@ -446,7 +446,7 @@ void ViewportToolbar::draw_camera_picker(CameraViewport& viewport, bool& changed
     {
         for (omega::Entity entity : entities)
         {
-            if (entity == m_editor_camera)
+            if (entity == m_editor_camera || viewport.is_internal_camera(entity))
                 continue;
 
             const CameraSelection selection{entity, type};

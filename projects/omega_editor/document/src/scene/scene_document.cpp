@@ -438,12 +438,32 @@ void SceneDocument::end_history_frame(uint32_t active_control)
 
 void SceneDocument::forget_pipeline_history()
 {
-    const auto first_pending = m_edits.begin() + m_edit_cursor;
-    const auto applied_pipeline_entries = std::count_if(m_edits.begin(), first_pending, [](const Edit& edit)
-                                                        { return edit.scope == HistoryScope::Pipeline; });
-    m_edit_cursor -= static_cast<std::size_t>(applied_pipeline_entries);
-    std::erase_if(m_edits, [](const Edit& edit) { return edit.scope == HistoryScope::Pipeline; });
+    forget_history_scope(HistoryScope::Pipeline);
+}
+
+void SceneDocument::forget_recording_history()
+{
+    forget_history_scope(HistoryScope::Recording);
+}
+
+void SceneDocument::forget_history_scope(HistoryScope scope)
+{
+    const auto matches = [scope](const Edit& edit)
+    {
+        return edit.scope == scope;
+    };
+    const auto applied_entries = std::count_if(m_edits.begin(), m_edits.begin() + m_edit_cursor, matches);
+    m_edit_cursor -= static_cast<std::size_t>(applied_entries);
+    std::erase_if(m_edits, matches);
     m_merge_gesture = 0;
+}
+
+bool SceneDocument::record_recording_edit(std::string label, std::function<bool(bool)> replay)
+{
+    finish_transform();
+    Edit edit{std::move(label), std::move(replay), HistoryIcon::Camera};
+    edit.scope = HistoryScope::Recording;
+    return apply(std::move(edit));
 }
 
 bool SceneDocument::record_applied_edit(std::string label, std::function<bool(bool)> replay, HistoryIcon icon,
@@ -916,7 +936,7 @@ void SceneDocument::replace(const omega::SceneDesc& desc, const omega::Component
     m_merge_gesture = 0;
     const auto scene_edit = [](const Edit& edit)
     {
-        return edit.scope == HistoryScope::Scene;
+        return edit.scope == HistoryScope::Scene || edit.scope == HistoryScope::Recording;
     };
     const auto applied_scene_entries = std::count_if(m_edits.begin(), m_edits.begin() + m_edit_cursor, scene_edit);
     m_edit_cursor -= static_cast<std::size_t>(applied_scene_entries);
