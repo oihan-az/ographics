@@ -22,10 +22,10 @@ RenderFeaturesPanel::RenderFeaturesPanel(RenderFeatureEditorRegistry& registry, 
 {
 }
 
-void RenderFeaturesPanel::set_pipeline(orenderer::RenderPipeline& pipeline)
+void RenderFeaturesPanel::set_pipeline(orenderer::RenderPipeline* pipeline)
 {
     m_document.forget_pipeline_history();
-    m_pipeline = &pipeline;
+    m_pipeline = pipeline;
 }
 
 const char* RenderFeaturesPanel::title() const

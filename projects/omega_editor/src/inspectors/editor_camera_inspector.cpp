@@ -377,19 +377,20 @@ void EditorCameraInspector::render_components(omega::Entity entity)
 }
 
 void register_editor_camera_inspector(InspectorRegistry& registry, const omega::Entity& camera_entity,
-                                      EditorCameraInspector& inspector)
+                                      EditorCameraInspector& inspector, const bool& in_prefab_mode)
 {
-    registry.register_inspector<omega::Entity>(
-        "EditorCameraInspector", {.priority = 10,
-                                  .matches = [&camera_entity](omega::Entity entity) { return entity == camera_entity; },
-                                  .render =
-                                      [&inspector](omega::Entity entity)
-                                  {
-                                      const ScopedInspectorId scope("EditorCameraInspector");
-                                      inspector.render(entity);
-                                      return true;
-                                  },
-                                  .reset = {}});
+    registry.register_inspector<omega::Entity>("EditorCameraInspector",
+                                               {.priority = 10,
+                                                .matches = [&camera_entity, &in_prefab_mode](omega::Entity entity)
+                                                { return !in_prefab_mode && entity == camera_entity; },
+                                                .render =
+                                                    [&inspector](omega::Entity entity)
+                                                {
+                                                    const ScopedInspectorId scope("EditorCameraInspector");
+                                                    inspector.render(entity);
+                                                    return true;
+                                                },
+                                                .reset = {}});
 }
 
 } // namespace omega_editor

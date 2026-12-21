@@ -295,6 +295,7 @@ std::optional<EditorSessionRequest> EditorApplication::run(const std::optional<E
     // The scene pipeline references the editor; thumbnail caches reference ImGui
     m_engine.graphics().renderer().clear_pipelines();
     m_pipeline = nullptr;
+    m_pipeline_uses_prefab = false;
 
     m_editor.reset();
     bind_module_ui(false);
@@ -370,7 +371,7 @@ void EditorApplication::save_workspace_preferences()
 bool EditorApplication::save_pipeline_configuration()
 {
     const auto revision = m_scene.pipeline_configuration_revision();
-    if (!m_pipeline || !m_editor || revision == m_saved_pipeline_revision)
+    if (!m_pipeline || !m_editor || m_pipeline_uses_prefab || revision == m_saved_pipeline_revision)
         return true;
 
     m_attempted_pipeline_revision = revision;
@@ -927,7 +928,16 @@ void EditorApplication::install_editor_pipeline(std::string id)
     const auto& configurations = m_engine.projects().active_project()->desc().pipeline_configurations;
     const auto saved = configurations.find(id);
     std::unique_ptr<omega::IScenePipeline> scene_pipeline;
-    if (saved != configurations.end())
+    const bool switching_worlds = m_pipeline && m_pipeline_uses_prefab != m_editor->in_prefab_mode();
+    if (switching_worlds)
+    {
+        // Pipeline features are built with world references, so rebuild the active slot
+        // using the live settings when changing the world underneath the viewport
+        const auto configuration = m_pipeline->scene_configuration();
+        scene_pipeline = configuration.is_null() ? graphics.scene_pipelines().create(id)
+                                                 : graphics.scene_pipelines().create(id, configuration);
+    }
+    else if (saved != configurations.end())
     {
         try
         {
@@ -941,13 +951,14 @@ void EditorApplication::install_editor_pipeline(std::string id)
     if (!scene_pipeline)
         scene_pipeline = graphics.scene_pipelines().create(id);
 
+    const auto world = m_editor->editing_world();
     EditorPipelineDesc desc{.scene = {.camera = m_editor->camera_viewport().camera().entity,
                                       .camera_type = m_editor->camera_viewport().camera().type,
-                                      .entities = m_engine.entities(),
-                                      .components = m_engine.components(),
-                                      .events = m_engine.events(),
-                                      .transforms = m_engine.transforms(),
-                                      .cameras = m_engine.cameras(),
+                                      .entities = world.entities,
+                                      .components = world.components,
+                                      .events = world.events,
+                                      .transforms = world.transforms,
+                                      .cameras = world.cameras,
                                       .graphics = graphics},
                             .scene_pipeline = std::move(scene_pipeline),
                             .imgui_layer = m_imgui_layer,
@@ -975,6 +986,7 @@ void EditorApplication::install_editor_pipeline(std::string id)
 
     // Rebind the panel only after a successful installation. Keep the existing
     // ImGui layer, thumbnail caches, editor state, and preview renderer alive
+    m_pipeline_uses_prefab = m_editor->in_prefab_mode();
     m_editor->set_pipeline(*m_pipeline);
     m_editor->set_active_scene_pipeline(std::move(id));
     m_saved_pipeline_revision = m_scene.pipeline_configuration_revision();
@@ -1212,6 +1224,8 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
 
         // Process requests from the previous UI frame before acquiring another
         // swapchain image or starting an ImGui frame
+        m_editor->update_editing_world();
+        m_editor->process_mode_request([this](std::string pipeline) { install_editor_pipeline(std::move(pipeline)); });
         apply_scene_pipeline_request();
 
         if (!m_engine.start_frame())
@@ -1231,7 +1245,9 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
         if (m_engine.should_close())
         {
             m_engine.platform().window().cancel_close();
-            if (!scene_dialog.active() && !switcher && !settings_draft)
+            if (m_editor->in_prefab_mode())
+                m_editor->request_scene_mode();
+            else if (!scene_dialog.active() && !switcher && !settings_draft)
                 close_requested = true;
         }
 

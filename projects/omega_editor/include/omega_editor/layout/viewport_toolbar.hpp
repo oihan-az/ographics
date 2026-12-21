@@ -36,17 +36,18 @@ class ViewportToolbar
 {
   public:
     ViewportToolbar(omega::ComponentSystem& components, const omega::Entity& editor_camera);
+    void set_world(omega::ComponentSystem& components, omega::Entity editor_camera);
 
     ViewportToolbarAction render(const ViewportRect& available, CameraViewport& viewport, TransformGizmo& gizmo,
                                  SelectionHighlightSettings& highlights, const omega::ScenePipelineRegistry& pipelines,
                                  std::string_view active_pipeline, std::optional<std::string>& requested_pipeline,
-                                 DebugVisualizationRegistry* visualizations);
+                                 DebugVisualizationRegistry* visualizations, bool allow_pipeline_selection);
 
     float height() const;
 
   private:
-    omega::ComponentSystem& m_components;
-    const omega::Entity& m_editor_camera;
+    omega::ComponentSystem* m_components;
+    omega::Entity m_editor_camera;
 
     void draw_camera_picker(CameraViewport& viewport, bool& changed);
     void draw_scene_pipeline_picker(const omega::ScenePipelineRegistry& pipelines, std::string_view active_pipeline,

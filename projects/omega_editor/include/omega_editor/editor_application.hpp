@@ -62,6 +62,7 @@ class EditorApplication
     std::unique_ptr<Editor> m_editor;
 
     EditorPipeline* m_pipeline = nullptr;
+    bool m_pipeline_uses_prefab = false;
     uint64_t m_saved_pipeline_revision = 0;
     uint64_t m_attempted_pipeline_revision = 0;
     bool save_pipeline_configuration();

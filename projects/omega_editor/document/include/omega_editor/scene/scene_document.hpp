@@ -35,6 +35,7 @@ class SceneDocument
     SceneDocument& operator=(const SceneDocument&) = delete;
 
     void exclude(omega::Entity entity);
+    bool is_excluded(omega::Entity entity) const { return m_excluded.contains(entity); }
     void synchronize();
     bool rename(omega::Entity entity, const std::string& name);
     bool reparent(omega::TransformSystem& transforms, omega::Entity entity, std::optional<omega::Entity> parent);

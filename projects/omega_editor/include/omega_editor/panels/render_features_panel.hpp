@@ -21,7 +21,7 @@ class RenderFeaturesPanel : public PanelContent
   public:
     RenderFeaturesPanel(RenderFeatureEditorRegistry& registry, SceneDocument& document);
 
-    void set_pipeline(orenderer::RenderPipeline& pipeline);
+    void set_pipeline(orenderer::RenderPipeline* pipeline);
 
     const char* title() const override;
     void render() override;

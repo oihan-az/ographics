@@ -28,6 +28,7 @@ enum class MainMenuBarAction
 
 struct MainMenuBarData
 {
+    bool prefab_mode = false;
     bool editor_camera_selected = false;
     std::span<const RecentProject> recent_projects;
     std::filesystem::path active_project;

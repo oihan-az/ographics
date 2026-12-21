@@ -85,7 +85,7 @@ MainMenuBarResult MainMenuBar::render(oplatform::Window& window, const MainMenuB
 
         widgets::bar_separator();
 
-        if (widgets::begin_icon_menu("Project", icons::draw_open_folder))
+        if (widgets::begin_icon_menu("Project", icons::draw_open_folder, !data.prefab_mode))
         {
             if (widgets::icon_menu_item("New Project...", icons::draw_plus))
                 result.project_request = ProjectMenuRequest{ProjectMenuAction::NewProject, {}};
@@ -137,7 +137,7 @@ MainMenuBarResult MainMenuBar::render(oplatform::Window& window, const MainMenuB
             ImGui::EndMenu();
         }
 
-        if (widgets::begin_icon_menu("Scene", icons::draw_entity))
+        if (widgets::begin_icon_menu("Scene", icons::draw_entity, !data.prefab_mode))
         {
             if (widgets::icon_menu_item("New Scene", icons::draw_plus))
                 result.scene_request = SceneMenuAction::NewScene;
@@ -182,7 +182,7 @@ MainMenuBarResult MainMenuBar::render(oplatform::Window& window, const MainMenuB
         }
 
         // Editor camera shortcut
-        if (render_editor_camera_button(data.editor_camera_selected))
+        if (!data.prefab_mode && render_editor_camera_button(data.editor_camera_selected))
             result.action = MainMenuBarAction::InspectEditorCamera;
 
         // Native window controls

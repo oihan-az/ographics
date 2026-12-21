@@ -1,4 +1,5 @@
 #include <omega_pbr_editor/pbr_editor_module.hpp>
+#include <omega_pbr_editor/scene_template/default_scene_environment.hpp>
 
 #include <omega/engine/engine.hpp>
 #include <omega_importing/importers/prefab_file_importer.hpp>
@@ -66,6 +67,7 @@ EditorModule pbr_editor_module()
             .create_preview_pipeline = create_preview_pipeline,
             .register_previews = register_previews,
             .register_debug_visualizations = register_debug_visualizations,
+            .create_prefab_environment = create_default_scene_environment,
             .display_name = "Physically Based Rendering"};
 }
 

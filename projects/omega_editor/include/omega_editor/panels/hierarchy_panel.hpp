@@ -2,6 +2,7 @@
 #define OMEGA_EDITOR_PANEL_HIERARCHY_HPP
 
 #include <omega_ecs/entity/entity.hpp>
+#include <omega_editor/editing_world.hpp>
 #include <omega_editor/layout/panel_content.hpp>
 #include <omega_editor/widgets/entity_rename.hpp>
 #include <omega_editor/selection/selection.hpp>
@@ -38,6 +39,7 @@ class HierarchyPanel : public PanelContent
     const char* title() const override;
     void render() override;
     void apply_pending_delete();
+    void set_editing_world(EditingWorld world, bool prefab_mode);
     bool can_create_prefab(omega::Entity root) const;
     void create_prefab(omega::Entity root);
     void set_scene_state(std::string_view name, bool dirty);
@@ -75,7 +77,10 @@ class HierarchyPanel : public PanelContent
     AssetAuthoringRegistry& m_authoring;
     AssetSelectionRegistry& m_asset_selection;
     omega::Engine& m_engine;
-    SceneDocument& m_document;
+    SceneDocument& m_scene_document;
+    std::optional<EditingWorld> m_editing_world;
+    bool m_prefab_mode = false;
+    EditingWorld world() const;
     EditorSelection& m_selection;
     omega::Entity& m_excluded_entity;
 

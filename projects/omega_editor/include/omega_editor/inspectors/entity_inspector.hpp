@@ -35,19 +35,21 @@ class EntityInspector
                     ComponentEditorRegistry& registry);
 
     void render(omega::Entity entity);
+    void set_world(omega::EntitySystem& entities, omega::ComponentSystem& components, SceneDocument& document);
 
     void set_context(ComponentEditorContext ctx);
 
     void reset();
+    void reset_ui();
 
   private:
     void apply_component_action(omega::Entity entity, bool adding, std::type_index type, const std::string& component,
                                 const std::function<void()>& action);
     std::string m_edit_error;
 
-    omega::EntitySystem& m_entities;
-    omega::ComponentSystem& m_components;
-    SceneDocument& m_document;
+    omega::EntitySystem* m_entities;
+    omega::ComponentSystem* m_components;
+    SceneDocument* m_document;
     ComponentEditorRegistry& m_registry;
 
     enum class ComponentAction
@@ -70,6 +72,8 @@ class EntityInspector
     widgets::EntityRename m_rename;
 
     void clear_pending_action();
+    void dismiss_popups();
+    bool m_close_popups = false;
 };
 
 void register_entity_inspector(InspectorRegistry& registry, EntityInspector& inspector);

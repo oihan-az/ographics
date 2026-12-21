@@ -38,7 +38,7 @@ class EditorCameraInspector
 };
 
 void register_editor_camera_inspector(InspectorRegistry& registry, const omega::Entity& camera_entity,
-                                      EditorCameraInspector& inspector);
+                                      EditorCameraInspector& inspector, const bool& in_prefab_mode);
 
 } // namespace omega_editor
 

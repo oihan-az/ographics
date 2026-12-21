@@ -5,7 +5,10 @@
 #include <omega/core/math/quaternion.hpp>
 
 #include <omega_graphics/camera/camera.hpp>
-#include <omega/engine/engine.hpp>
+#include <omega_editor/editing_world.hpp>
+#include <omega_ecs/component/component_system.hpp>
+#include <omega_scene/transform/transform_system.hpp>
+#include <omega_graphics/camera/camera_system.hpp>
 #include <omega_scene/transform/transform.hpp>
 
 #include <ImGuizmo.h>
@@ -46,7 +49,7 @@ namespace omega_editor
 {
 
 void EditorCameraController::update(float delta_time, const CameraViewport& viewport,
-                                    const EditorCameraControls& controls, omega::Engine& engine,
+                                    const EditorCameraControls& controls, const EditingWorld& world,
                                     omega::Entity editor_camera, omega::Entity selected_entity)
 {
     // Only control the internal editor camera
@@ -56,7 +59,7 @@ void EditorCameraController::update(float delta_time, const CameraViewport& view
         return;
     }
 
-    auto& components = engine.components();
+    auto& components = world.components;
     auto* transform = components.get<omega::Transform>(editor_camera);
     if (!transform)
     {
@@ -74,7 +77,7 @@ void EditorCameraController::update(float delta_time, const CameraViewport& view
 
     if (can_focus && ImGui::IsKeyPressed(controls.focus, false))
     {
-        transform_changed |= focus_entity(*transform, engine, selected_entity);
+        transform_changed |= focus_entity(*transform, world, selected_entity);
     }
 
     switch (m_mode)
@@ -98,11 +101,11 @@ void EditorCameraController::update(float delta_time, const CameraViewport& view
         break;
 
     case CameraNavigationMode::Pan:
-        transform_changed |= update_pan(*transform, viewport, controls, engine);
+        transform_changed |= update_pan(*transform, viewport, controls, world);
         break;
 
     case CameraNavigationMode::Dolly:
-        transform_changed |= update_dolly(*transform, viewport, controls, engine, io.MouseDelta.y * 0.01f);
+        transform_changed |= update_dolly(*transform, viewport, controls, world, io.MouseDelta.y * 0.01f);
         break;
 
     case CameraNavigationMode::None:
@@ -113,7 +116,7 @@ void EditorCameraController::update(float delta_time, const CameraViewport& view
     if (m_mode != CameraNavigationMode::Fly && io.MouseWheel != 0.0f && contains(viewport.rect(), io.MousePos) &&
         !ImGui::IsAnyItemHovered() && !ImGui::IsAnyItemActive())
     {
-        transform_changed |= update_dolly(*transform, viewport, controls, engine, -io.MouseWheel * 0.15f);
+        transform_changed |= update_dolly(*transform, viewport, controls, world, -io.MouseWheel * 0.15f);
     }
 
     if (transform_changed)
@@ -185,16 +188,16 @@ void EditorCameraController::initialize_pivot(const omega::Transform& transform)
     m_pivot_initialized = true;
 }
 
-bool EditorCameraController::focus_entity(omega::Transform& camera_transform, omega::Engine& engine,
+bool EditorCameraController::focus_entity(omega::Transform& camera_transform, const EditingWorld& world,
                                           omega::Entity selected_entity)
 {
     if (selected_entity == omega::Entity{})
         return false;
 
-    if (!engine.components().has<omega::Transform>(selected_entity))
+    if (!world.components.has<omega::Transform>(selected_entity))
         return false;
 
-    const glm::mat4 world_matrix = engine.transforms().get_world_matrix(selected_entity);
+    const glm::mat4 world_matrix = world.transforms.get_world_matrix(selected_entity);
 
     const omega::Vector3 target = glm::vec3(world_matrix[3]);
     constexpr float focus_distance = 5.0f;
@@ -310,7 +313,7 @@ bool EditorCameraController::update_orbit(omega::Transform& transform, const Edi
 }
 
 bool EditorCameraController::update_pan(omega::Transform& transform, const CameraViewport& viewport,
-                                        const EditorCameraControls& controls, omega::Engine& engine)
+                                        const EditorCameraControls& controls, const EditingWorld& world)
 {
     const ImVec2 delta = ImGui::GetIO().MouseDelta;
 
@@ -327,7 +330,7 @@ bool EditorCameraController::update_pan(omega::Transform& transform, const Camer
     float visible_height = 0.0f;
 
     const auto selection = viewport.camera();
-    auto& components = engine.components();
+    auto& components = world.components;
     if (selection.type == omega::CameraType::Perspective)
     {
         const auto* camera = components.get<omega::PerspectiveCamera>(selection.entity);
@@ -358,7 +361,7 @@ bool EditorCameraController::update_pan(omega::Transform& transform, const Camer
 }
 
 bool EditorCameraController::update_dolly(omega::Transform& transform, const CameraViewport& viewport,
-                                          const EditorCameraControls& controls, omega::Engine& engine, float amount)
+                                          const EditorCameraControls& controls, const EditingWorld& world, float amount)
 {
     if (amount == 0.0f)
         return false;
@@ -379,7 +382,7 @@ bool EditorCameraController::update_dolly(omega::Transform& transform, const Cam
         return true;
     }
 
-    auto& components = engine.components();
+    auto& components = world.components;
 
     auto* camera = components.get<omega::OrthogonalCamera>(selection.entity);
     if (!camera)
@@ -413,7 +416,7 @@ bool EditorCameraController::update_dolly(omega::Transform& transform, const Cam
     components.mark_dirty<omega::OrthogonalCamera>(selection.entity);
 
     // Refresh the cached projection for the current frame
-    engine.cameras().invalidate(selection.entity, omega::CameraType::Orthographic);
+    world.cameras.invalidate(selection.entity, omega::CameraType::Orthographic);
 
     return false;
 }

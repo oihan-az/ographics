@@ -2,6 +2,7 @@
 #define OMEGA_EDITOR_MODULE_HPP
 
 #include <omega/engine/runtime_module.hpp>
+#include <omega_editor/editing_world.hpp>
 #include <omega_graphics/pipelines/scene_pipeline.hpp>
 #include <omega_graphics/render_view.hpp>
 #include <omega_graphics/render_view_pose.hpp>
@@ -79,6 +80,7 @@ struct EditorModule
     PreviewPipeline& (*create_preview_pipeline)(orenderer::Renderer&, omega::GraphicsSystem&) = nullptr;
     void (*register_previews)(RenderedThumbnailCache&, omega::Engine&) = nullptr;
     DebugVisualizationRegistration register_debug_visualizations = nullptr;
+    PreviewEnvironment create_prefab_environment = nullptr;
     void (*bind_ui)(const PluginUiContext&) = nullptr;
     std::string_view display_name;
 };

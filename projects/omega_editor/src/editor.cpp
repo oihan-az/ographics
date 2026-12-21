@@ -7,6 +7,8 @@
 #include <omega_editor/component_editor/register_component_editors.hpp>
 #include <omega_editor/ui/imgui_layer.hpp>
 #include <omega_editor/ui/fonts.hpp>
+#include <omega_editor/widgets/icon_button.hpp>
+#include <omega_editor/widgets/primary_button.hpp>
 
 #include <omega/core/math/angle.hpp>
 #include <omega/core/math/quaternion.hpp>
@@ -97,14 +99,17 @@ Editor::~Editor()
 void Editor::initialize()
 {
     create_editor_camera();
+    bind_editing_world();
 
     register_component_editors(m_component_editors);
 
     register_asset_authoring(m_asset_authoring, m_engine.prefabs());
     m_asset_authoring.set_scene_asset_use_check(
-        [&document = m_document, &assets = m_engine.project_assets(),
+        [this, &document = m_document, &assets = m_engine.project_assets(),
          &projects = m_engine.projects()](std::span<const omega::PersistentAssetId> ids)
         {
+            if (m_in_prefab_mode)
+                m_prefab_inspector.require_assets_unused(assets.registry(), ids);
             document.require_assets_unused(assets.registry(), ids);
             if (const auto* project = projects.active_project())
                 require_no_saved_scene_references(*project, ids);
@@ -201,8 +206,7 @@ void Editor::initialize()
                                              .meshes = {.assets = m_engine.graphics().assets(),
                                                         .mesh_thumbnail = mesh_thumbnail,
                                                         .select_mesh = select_mesh}};
-    m_entity_inspector.set_context(component_context);
-    m_prefab_inspector.set_context(std::move(component_context));
+    m_entity_inspector.set_context(std::move(component_context));
 
     if (m_preview_module)
         m_preview_renderer =
@@ -244,7 +248,7 @@ void Editor::validate_selection()
 
     if (const auto* entity = std::get_if<omega::Entity>(&selection))
     {
-        if (!m_engine.entities().is_valid(*entity))
+        if (!editing_world().entities.is_valid(*entity))
             m_selection.clear();
 
         return;
@@ -260,8 +264,8 @@ void Editor::validate_selection()
 void Editor::render(const RecentProjects& recent_projects, std::string_view scene_name, bool scene_dirty,
                     bool assets_dirty, bool input_blocked)
 {
-    m_hierarchy_content.set_scene_state(scene_name, scene_dirty);
     m_assets_panel.set_unsaved_status(assets_dirty);
+    const auto world = editing_world();
     auto& window = m_engine.platform().window();
 
     if (input_blocked)
@@ -291,18 +295,20 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
     if (!input_blocked && !ImGui::GetIO().WantTextInput && ImGui::GetIO().KeyCtrl &&
         ImGui::IsKeyPressed(ImGuiKey_S, false))
     {
-        m_scene_request = ImGui::GetIO().KeyShift ? SceneMenuAction::SaveSceneAs : SceneMenuAction::SaveAll;
+        if (m_in_prefab_mode)
+            m_apply_prefab_requested = true;
+        else
+            m_scene_request = ImGui::GetIO().KeyShift ? SceneMenuAction::SaveSceneAs : SceneMenuAction::SaveAll;
     }
 
-    const bool history_shortcut = !m_prefab_inspector.is_editing() && !input_blocked && !ImGui::GetIO().WantTextInput &&
-                                  ImGui::GetIO().KeyCtrl && !ImGui::IsAnyItemActive() &&
-                                  !m_document.is_transform_editing();
+    const bool history_shortcut = !input_blocked && !ImGui::GetIO().WantTextInput && ImGui::GetIO().KeyCtrl &&
+                                  !ImGui::IsAnyItemActive() && !world.document.is_transform_editing();
     const bool undo_pressed = history_shortcut && !ImGui::GetIO().KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z, false);
     const bool redo_pressed = history_shortcut && (ImGui::IsKeyPressed(ImGuiKey_Y, false) ||
                                                    (ImGui::GetIO().KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z, false)));
 
     const bool cancelled_transform =
-        !input_blocked && ImGui::IsKeyPressed(ImGuiKey_Escape, false) && m_document.cancel_transform();
+        !input_blocked && ImGui::IsKeyPressed(ImGuiKey_Escape, false) && world.document.cancel_transform();
 
     // Display mode shortcuts
     if (!input_blocked && ImGui::IsKeyPressed(ImGuiKey_F11, false))
@@ -330,7 +336,8 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
 
         const auto* active_project = m_engine.projects().active_project();
         const MainMenuBarData data{
-            .editor_camera_selected = selected_entity && *selected_entity == m_camera_entity,
+            .prefab_mode = m_in_prefab_mode,
+            .editor_camera_selected = selected_entity && *selected_entity == world.camera,
             .recent_projects = recent_projects.entries(),
             .active_project = active_project ? active_project->manifest_path() : std::filesystem::path{},
             .scene_name = scene_name,
@@ -350,7 +357,7 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         {
         case MainMenuBarAction::InspectEditorCamera:
         {
-            m_selection.set(m_camera_entity);
+            m_selection.set(world.camera);
 
             m_properties_panel.select_content(m_inspector_content);
 
@@ -370,9 +377,12 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
     }
 
     if (redo_pressed)
-        m_document.request_history(true);
+        world.document.request_history(true);
     else if (undo_pressed)
-        m_document.request_history(false);
+        world.document.request_history(false);
+
+    if (m_in_prefab_mode || !m_mode_error.empty())
+        render_mode_bar(work_area, input_blocked);
 
     // Status bar
     PanelBounds status_bounds{};
@@ -383,6 +393,9 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         status_bounds = {work_area.x, work_area.y + work_area.height - status_height, work_area.width, status_height};
         work_area.height -= status_height;
     }
+
+    m_hierarchy_content.set_scene_state(m_in_prefab_mode ? m_prefab_inspector.name() : scene_name,
+                                        m_in_prefab_mode ? m_prefab_inspector.dirty() : scene_dirty);
 
     // Editor panels
     if (m_camera_viewport.is_workspace())
@@ -406,12 +419,12 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         const float toolbar_height = m_viewport_toolbar.height();
 
         std::optional<std::string> requested_pipeline;
-        const ViewportToolbarAction action =
-            m_viewport_toolbar.render(available, m_camera_viewport, m_transform_gizmo, m_highlight_settings,
-                                      m_engine.graphics().scene_pipelines(), active_scene_pipeline(),
-                                      requested_pipeline, m_pipeline ? &m_pipeline->debug_visualizations() : nullptr);
+        const ViewportToolbarAction action = m_viewport_toolbar.render(
+            available, m_camera_viewport, m_transform_gizmo, m_highlight_settings,
+            m_engine.graphics().scene_pipelines(), active_scene_pipeline(), requested_pipeline,
+            m_pipeline ? &m_pipeline->debug_visualizations() : nullptr, !m_in_prefab_mode);
 
-        if (requested_pipeline)
+        if (requested_pipeline && !m_in_prefab_mode)
             request_scene_pipeline(*requested_pipeline);
 
         // Reserve the toolbar space
@@ -450,7 +463,7 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
     // Automatic aspect ratio is restricted to the
     // internal editor perspective camera
     const CameraSelection active_camera = m_camera_viewport.camera();
-    const bool allow_auto_aspect = active_camera.entity == m_camera_entity;
+    const bool allow_auto_aspect = active_camera.entity == world.camera;
 
     // Update the actual scene viewport
     const bool auto_projection_changed = m_camera_viewport.update(available, allow_auto_aspect);
@@ -460,7 +473,7 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
     // Invalidate cached projection data immediately
     if (auto_projection_changed || manual_projection_changed)
     {
-        m_engine.cameras().invalidate(active_camera.entity, active_camera.type);
+        world.cameras.invalidate(active_camera.entity, active_camera.type);
 
         // Also refresh camera-dependent rendering features
         m_camera_changed = true;
@@ -481,12 +494,12 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
     {
         update_editor_camera();
 
-        if (!m_camera_viewport.is_immersive() && active_camera.entity == m_camera_entity)
+        if (!m_camera_viewport.is_immersive() && active_camera.entity == world.camera)
             render_transform_gizmo();
     }
 
-    m_document.end_transform_frame();
-    m_document.end_history_frame(ImGui::GetActiveID());
+    world.document.end_transform_frame();
+    world.document.end_history_frame(ImGui::GetActiveID());
 
     // Collect world-space selection highlights
     update_selection_highlights();
@@ -514,6 +527,199 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
     {
         window.set_title_bar_regions({});
     }
+}
+
+EditingWorld Editor::editing_world() const
+{
+    if (m_in_prefab_mode)
+        return m_prefab_inspector.world();
+
+    return {m_engine.entities(),   m_engine.components(), m_engine.events(), m_engine.hierarchy(),
+            m_engine.transforms(), m_engine.cameras(),    m_document,        m_camera_entity};
+}
+
+void Editor::bind_editing_world()
+{
+    const auto world = editing_world();
+    m_camera_viewport.set_world(world.components, world.document);
+    m_viewport_toolbar.set_world(world.components, world.camera);
+    m_entity_inspector.set_world(world.entities, world.components, world.document);
+    m_hierarchy_content.set_editing_world(world, m_in_prefab_mode);
+    m_properties_panel.set_only_content(m_in_prefab_mode ? &m_inspector_content : nullptr);
+    m_editor_camera_controller = {};
+    m_camera_viewport.set_camera({world.camera, omega::CameraType::Perspective});
+    m_last_selection = {};
+    m_highlight_draw_list.clear();
+}
+
+void Editor::request_scene_mode()
+{
+    if (!m_in_prefab_mode)
+        return;
+
+    if (m_prefab_inspector.dirty())
+        m_confirm_leave = true;
+    else
+        m_leave_requested = true;
+}
+
+void Editor::update_editing_world()
+{
+    if (!m_in_prefab_mode)
+        return;
+
+    try
+    {
+        m_prefab_inspector.update();
+    }
+    catch (const std::exception& error)
+    {
+        m_mode_error = error.what();
+        m_apply_prefab_requested = false;
+        m_leave_requested = false;
+    }
+}
+
+void Editor::process_mode_request(const std::function<void(std::string)>& install_pipeline)
+{
+    if (const auto request = m_prefab_inspector.take_edit_request(); request && !m_in_prefab_mode)
+    {
+        try
+        {
+            m_scene_selection = m_selection.get();
+            m_scene_camera = m_camera_viewport.camera();
+            m_scene_display_mode = m_camera_viewport.display_mode();
+            const auto lighting = std::ranges::find_if(m_modules, [](const EditorModule& module)
+                                                       { return module.create_prefab_environment != nullptr; });
+            m_prefab_inspector.begin_edit(*request, m_engine.graphics().assets(),
+                                          lighting == m_modules.end() ? nullptr : lighting->create_prefab_environment);
+            m_in_prefab_mode = true;
+            bind_editing_world();
+            m_selection.set(m_prefab_inspector.root());
+            m_camera_viewport.set_display_mode(ViewportDisplayMode::Workspace);
+            install_pipeline(m_active_scene_pipeline);
+            m_mode_error.clear();
+        }
+        catch (const std::exception& error)
+        {
+            m_in_prefab_mode = false;
+            bind_editing_world();
+            m_prefab_inspector.end_edit();
+            m_selection.set(m_scene_selection);
+            m_camera_viewport.set_camera(m_scene_camera);
+            m_camera_viewport.set_display_mode(m_scene_display_mode);
+            m_mode_error = error.what();
+        }
+    }
+
+    if (!m_in_prefab_mode)
+        return;
+
+    if (std::exchange(m_apply_prefab_requested, false))
+    {
+        try
+        {
+            m_prefab_inspector.apply();
+            m_mode_error.clear();
+        }
+        catch (const std::exception& error)
+        {
+            m_leave_requested = false;
+            m_mode_error = error.what();
+        }
+    }
+
+    if (std::exchange(m_leave_requested, false))
+    {
+        const auto draft_selection = m_selection.get();
+        const auto draft_camera = m_camera_viewport.camera();
+        const auto draft_display_mode = m_camera_viewport.display_mode();
+        m_in_prefab_mode = false;
+        bind_editing_world();
+        m_camera_viewport.set_camera(m_scene_camera);
+        m_camera_viewport.set_display_mode(m_scene_display_mode);
+        try
+        {
+            install_pipeline(m_active_scene_pipeline);
+            m_prefab_inspector.end_edit();
+            m_selection.set(m_scene_selection);
+            m_mode_error.clear();
+        }
+        catch (const std::exception& error)
+        {
+            m_in_prefab_mode = true;
+            bind_editing_world();
+            m_selection.set(draft_selection);
+            m_camera_viewport.set_camera(draft_camera);
+            m_camera_viewport.set_display_mode(draft_display_mode);
+            m_mode_error = error.what();
+        }
+    }
+}
+
+void Editor::render_mode_bar(PanelBounds& bounds, bool input_blocked)
+{
+    const float height = ImGui::GetFrameHeight() + 2.0f * ImGui::GetStyle().WindowPadding.y;
+    ImGui::SetNextWindowPos({bounds.x, bounds.y});
+    ImGui::SetNextWindowSize({bounds.width, height});
+    constexpr auto flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove;
+    if (ImGui::Begin("##EditingMode", nullptr, flags))
+    {
+        ImGui::BeginDisabled(input_blocked);
+        if (m_in_prefab_mode)
+        {
+            if (ImGui::Button("Scene"))
+                request_scene_mode();
+            ImGui::SameLine();
+            ImGui::AlignTextToFramePadding();
+            const auto name = m_prefab_inspector.name();
+            ImGui::Text("/  %.*s%s", static_cast<int>(name.size()), name.data(),
+                        m_prefab_inspector.dirty() ? " *" : "");
+            ImGui::SameLine();
+            ImGui::BeginDisabled(!m_prefab_inspector.dirty());
+            if (widgets::primary_button("Apply", ImVec2(75, 0)))
+                m_apply_prefab_requested = true;
+            ImGui::EndDisabled();
+        }
+
+        if (!m_mode_error.empty())
+        {
+            if (m_in_prefab_mode)
+                ImGui::SameLine();
+            if (ImGui::Button("Dismiss"))
+                m_mode_error.clear();
+            ImGui::SameLine();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(m_mode_error.c_str());
+        }
+        ImGui::EndDisabled();
+
+        if (std::exchange(m_confirm_leave, false))
+            ImGui::OpenPopup("Unapplied Prefab Edits");
+        if (ImGui::BeginPopupModal("Unapplied Prefab Edits", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::TextUnformatted("Apply your prefab edits before returning to the scene?");
+            if (widgets::primary_button("Apply", ImVec2(90, 0)))
+            {
+                m_apply_prefab_requested = true;
+                m_leave_requested = true;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Discard", ImVec2(90, 0)))
+            {
+                m_leave_requested = true;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel", ImVec2(90, 0)))
+                ImGui::CloseCurrentPopup();
+            ImGui::EndPopup();
+        }
+    }
+    ImGui::End();
+    bounds.y += height;
+    bounds.height = std::max(0.0f, bounds.height - height);
 }
 
 void Editor::apply_pending_hierarchy_delete()
@@ -572,7 +778,7 @@ EditorWorkspacePreferences Editor::preferences() const
 void Editor::set_pipeline(EditorPipeline& pipeline)
 {
     m_pipeline = &pipeline;
-    m_render_features_content.set_pipeline(pipeline);
+    m_render_features_content.set_pipeline(m_in_prefab_mode ? nullptr : &pipeline);
 }
 
 std::string_view Editor::active_scene_pipeline() const
@@ -786,14 +992,15 @@ void Editor::create_editor_camera()
 
 bool Editor::validate_camera_selection()
 {
+    const auto world = editing_world();
     const CameraSelection selection = m_camera_viewport.camera();
 
-    if (selection.entity == m_camera_entity && selection.type == omega::CameraType::Perspective)
+    if (selection.entity == world.camera && selection.type == omega::CameraType::Perspective)
         return false;
 
-    auto& components = m_engine.components();
+    auto& components = world.components;
 
-    bool valid = m_engine.entities().is_alive(selection.entity);
+    bool valid = world.entities.is_alive(selection.entity);
 
     if (valid)
     {
@@ -816,13 +1023,14 @@ bool Editor::validate_camera_selection()
     if (valid)
         return false;
 
-    m_camera_viewport.set_camera({m_camera_entity, omega::CameraType::Perspective});
+    m_camera_viewport.set_camera({world.camera, omega::CameraType::Perspective});
 
     return true;
 }
 
 void Editor::update_selection_highlights()
 {
+    const auto world = editing_world();
     m_highlight_draw_list.clear();
 
     if (!m_highlight_settings.enabled)
@@ -842,15 +1050,15 @@ void Editor::update_selection_highlights()
         return;
 
     // Don't visualize the internal editor camera
-    if (*entity == m_camera_entity)
+    if (*entity == world.camera)
         return;
 
-    if (!m_engine.entities().is_alive(*entity))
+    if (!world.entities.is_alive(*entity))
         return;
 
     const CameraSelection camera = m_camera_viewport.camera();
-    const omega::Matrix4 entity_world = m_engine.transforms().get_world_matrix(*entity);
-    const omega::CameraData camera_data = m_engine.cameras().get_camera_data(camera.entity, camera.type);
+    const omega::Matrix4 entity_world = world.transforms.get_world_matrix(*entity);
+    const omega::CameraData camera_data = world.cameras.get_camera_data(camera.entity, camera.type);
 
     // Use the inverse of the actual rendering view matrix
     const omega::Matrix4 camera_world = omega::inverse(camera_data.view);
@@ -898,12 +1106,13 @@ void Editor::update_selection_highlights()
                                       .draw = m_highlight_draw_list,
                                       .color = {color.x, color.y, color.z, color.w}};
 
-    m_component_highlights.draw(*entity, m_engine.components(), context, m_highlight_settings);
+    m_component_highlights.draw(*entity, world.components, context, m_highlight_settings);
 }
 
 void Editor::render_status_bar(const PanelBounds& bounds, bool input_blocked)
 {
-    auto& entities = m_engine.entities();
+    const auto world = editing_world();
+    auto& entities = world.entities;
 
     StatusBarData data;
 
@@ -911,7 +1120,7 @@ void Editor::render_status_bar(const PanelBounds& bounds, bool input_blocked)
     data.entity_count = entities.entity_count();
 
     // Exclude the internal editor camera
-    if (entities.is_alive(m_camera_entity) && data.entity_count > 0)
+    if (entities.is_alive(world.camera) && data.entity_count > 0)
     {
         --data.entity_count;
     }
@@ -923,7 +1132,7 @@ void Editor::render_status_bar(const PanelBounds& bounds, bool input_blocked)
     {
         if (entities.is_alive(*entity))
         {
-            data.selected_object = omega::entity_display_name(*entity, m_engine.components());
+            data.selected_object = omega::entity_display_name(*entity, world.components);
         }
     }
     else if (const auto* asset = std::get_if<omega::ErasedHandle>(&selection))
@@ -937,23 +1146,24 @@ void Editor::render_status_bar(const PanelBounds& bounds, bool input_blocked)
     // Frame rate
     data.fps = ImGui::GetIO().Framerate;
 
-    m_status_bar.render(bounds, data, m_document, input_blocked, m_component_editors, m_render_feature_editors);
+    m_status_bar.render(bounds, data, world.document, input_blocked, m_component_editors, m_render_feature_editors);
 }
 
 void Editor::update_editor_camera()
 {
+    const auto world = editing_world();
     omega::Entity selected_entity;
 
     if (const auto* entity = std::get_if<omega::Entity>(&m_selection.get()))
     {
-        if (*entity != m_camera_entity && m_engine.entities().is_alive(*entity))
+        if (*entity != world.camera && world.entities.is_alive(*entity))
         {
             selected_entity = *entity;
         }
     }
 
-    m_editor_camera_controller.update(ImGui::GetIO().DeltaTime, m_camera_viewport, m_editor_camera_controls, m_engine,
-                                      m_camera_entity, selected_entity);
+    m_editor_camera_controller.update(ImGui::GetIO().DeltaTime, m_camera_viewport, m_editor_camera_controls, world,
+                                      world.camera, selected_entity);
 }
 
 void Editor::render_panels(const PanelBounds& work_area)
@@ -1017,23 +1227,24 @@ ViewportRect Editor::camera_viewport_area(const PanelBounds& work_area) const
 
 void Editor::render_transform_gizmo()
 {
+    const auto world = editing_world();
     const CameraSelection selection = m_camera_viewport.camera();
 
-    const omega::CameraData& camera_data = m_engine.cameras().get_camera_data(selection.entity, selection.type);
+    const omega::CameraData& camera_data = world.cameras.get_camera_data(selection.entity, selection.type);
 
     omega::Entity selected_entity;
 
     if (const auto* entity = std::get_if<omega::Entity>(&m_selection.get()))
     {
-        if (*entity != m_camera_entity && m_engine.entities().is_alive(*entity))
+        if (*entity != world.camera && world.entities.is_alive(*entity))
         {
             selected_entity = *entity;
         }
     }
 
     m_transform_gizmo.render(m_camera_viewport, selected_entity, camera_data.view, camera_data.projection,
-                             m_engine.components(), m_engine.transforms(), m_engine.hierarchy(),
-                             m_editor_camera_controller.is_navigating(), m_document);
+                             world.components, world.transforms, world.hierarchy,
+                             m_editor_camera_controller.is_navigating(), world.document);
 }
 
 } // namespace omega_editor

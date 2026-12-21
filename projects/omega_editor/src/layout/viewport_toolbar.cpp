@@ -154,7 +154,7 @@ namespace omega_editor
 {
 
 ViewportToolbar::ViewportToolbar(omega::ComponentSystem& components, const omega::Entity& editor_camera)
-    : m_components(components), m_editor_camera(editor_camera)
+    : m_components(&components), m_editor_camera(editor_camera)
 {
 }
 
@@ -163,12 +163,18 @@ float ViewportToolbar::height() const
     return ImGui::GetFrameHeight();
 }
 
+void ViewportToolbar::set_world(omega::ComponentSystem& components, omega::Entity editor_camera)
+{
+    m_components = &components;
+    m_editor_camera = editor_camera;
+}
+
 ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, CameraViewport& viewport,
                                               TransformGizmo& gizmo, SelectionHighlightSettings& highlights,
                                               const omega::ScenePipelineRegistry& pipelines,
                                               std::string_view active_pipeline,
                                               std::optional<std::string>& requested_pipeline,
-                                              DebugVisualizationRegistry* visualizations)
+                                              DebugVisualizationRegistry* visualizations, bool allow_pipeline_selection)
 {
     const float toolbar_height = height();
 
@@ -294,7 +300,9 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
                                       ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x - controls_width));
 
         // Scene rendering mode
+        ImGui::BeginDisabled(!allow_pipeline_selection);
         draw_scene_pipeline_picker(pipelines, active_pipeline, requested_pipeline);
+        ImGui::EndDisabled();
 
         ImGui::SameLine(0.0f, spacing);
 
@@ -454,9 +462,9 @@ void ViewportToolbar::draw_camera_picker(CameraViewport& viewport, bool& changed
         }
     };
 
-    draw_cameras(m_components.entities_with<omega::PerspectiveCamera>(), omega::CameraType::Perspective);
+    draw_cameras(m_components->entities_with<omega::PerspectiveCamera>(), omega::CameraType::Perspective);
 
-    draw_cameras(m_components.entities_with<omega::OrthogonalCamera>(), omega::CameraType::Orthographic);
+    draw_cameras(m_components->entities_with<omega::OrthogonalCamera>(), omega::CameraType::Orthographic);
 
     ImGui::EndPopup();
 }

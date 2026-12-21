@@ -1,17 +1,23 @@
 #include <omega_editor/inspectors/prefab_inspector.hpp>
 
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
+#include <omega_editor/rendering/preview_scene.hpp>
+#include <omega_graphics/assets/graphics_asset_system.hpp>
+#include "../rendering/viewport_renderables.hpp"
+#include <limits>
 #include <omega_editor/ui/fonts.hpp>
 #include <omega_editor/widgets/asset_browser.hpp>
 #include <omega_editor/widgets/asset_thumbnail.hpp>
 #include <omega_editor/widgets/inspector.hpp>
-#include <omega_editor/widgets/primary_button.hpp>
 #include <omega_editor/widgets/icon_button.hpp>
-#include <omega_editor/inspectors/entity_inspector.hpp>
-#include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega/core/event/event_system.hpp>
 #include <omega_ecs/entity/entity_system.hpp>
 #include <omega_ecs/hierarchy/hierarchy_system.hpp>
+#include <omega_scene/transform/transform_system.hpp>
+#include <omega_graphics/camera/camera_system.hpp>
+#include <omega_scene/transform/transform.hpp>
+#include <omega/core/math/angle.hpp>
+#include <utility>
 #include <omega_scene/name/entity_name.hpp>
 #include <omega_editor/scene/scene_document.hpp>
 
@@ -40,18 +46,15 @@ struct PrefabInspector::Edit
     omega::HierarchySystem hierarchy{events, entities};
     omega::ComponentSystem components{events, entities};
     SceneDocument document;
-    EntityInspector inspector;
+    omega::TransformSystem transforms{events, components, hierarchy, entities};
+    omega::CameraSystem cameras{events, components, hierarchy, entities, transforms};
     omega::EntityHierarchyInstance instance;
-    omega::Entity selected;
-    std::string error;
+    omega::Entity camera;
 
     Edit(omega::PrefabHandle handle, const omega::PrefabAsset& source,
-         const omega::ComponentSerializationRegistry& serializers, ComponentEditorRegistry& editors,
-         const std::optional<ComponentEditorContext>& context)
-        : handle(handle),
-          original(source),
-          document(entities, components, hierarchy, serializers),
-          inspector(entities, components, document, editors)
+         const omega::ComponentSerializationRegistry& serializers, const omega::GraphicsAssetSystem& assets,
+         PreviewEnvironment environment)
+        : handle(handle), original(source), document(entities, components, hierarchy, serializers)
     {
         omega::ComponentSerializationContext references{.read_asset = [&](const std::string& id)
                                                         {
@@ -59,24 +62,63 @@ struct PrefabInspector::Edit
                                                         }};
         instance = omega::EntityHierarchySerializer::instantiate(original.hierarchy, entities, components, hierarchy,
                                                                  serializers, references);
-        selected = instance.roots.front();
-        if (context)
-        {
-            auto draft_context = *context;
-            draft_context.meshes.select_mesh = {};
-            draft_context.materials.select_material = {};
-            draft_context.materials.select_texture = {};
-            inspector.set_context(std::move(draft_context));
-        }
         update();
+
+        auto center = omega::Vector3(transforms.get_world_matrix(instance.roots.front())[3]);
+        float radius = 3.0f;
+        omega::MeshBounds bounds;
+        bounds.minimum.fill(std::numeric_limits<float>::max());
+        bounds.maximum.fill(std::numeric_limits<float>::lowest());
+        bool fitted = false;
+        for_each_viewport_renderable(entities, components,
+                                     [&](omega::Entity entity, const omega::Renderable& renderable)
+                                     {
+                                         if (const auto* mesh = assets.metadata(renderable.mesh); mesh && mesh->bounds)
+                                             fitted |= extend_preview_bounds(bounds, *mesh->bounds,
+                                                                             transforms.get_world_matrix(entity));
+                                     });
+        if (fitted)
+        {
+            const omega::Vector3 minimum{bounds.minimum[0], bounds.minimum[1], bounds.minimum[2]};
+            const omega::Vector3 maximum{bounds.maximum[0], bounds.maximum[1], bounds.maximum[2]};
+            center = (minimum + maximum) * 0.5f;
+            radius = std::max(0.25f, glm::length(maximum - minimum) * 0.5f);
+        }
+        const auto offset = omega::normalize(omega::Vector3{1.0f, 0.6f, 1.0f}) * radius * 2.5f;
+        camera = entities.create_entity();
+        components.add(camera, omega::Transform{.position = center + offset,
+                                                .rotation = glm::quatLookAt(omega::normalize(-offset), {0, 1, 0})});
+        omega::PerspectiveCamera perspective;
+        perspective.proj.field_of_view = omega::radians(60.0f);
+        perspective.proj.aspect_ratio = 16.0f / 9.0f;
+        perspective.proj.near_plane = 0.05f;
+        perspective.proj.far_plane = std::max(1000.0f, radius * 20.0f);
+        components.add(camera, perspective);
+        omega::OrthogonalCamera orthographic;
+        orthographic.proj.left = -radius;
+        orthographic.proj.right = radius;
+        orthographic.proj.bottom = -radius;
+        orthographic.proj.top = radius;
+        orthographic.proj.near_plane = perspective.proj.near_plane;
+        orthographic.proj.far_plane = perspective.proj.far_plane;
+        components.add(camera, orthographic);
+        document.exclude(camera);
+        if (environment)
+            document.exclude(environment(entities, components));
+        update();
+        document.mark_saved("Prefab");
     }
 
     void update()
     {
+        document.replay_requested_history();
         events.swap_all_buffers();
         entities.update();
+        transforms.prepare_hierarchy_changes();
         hierarchy.update();
         components.update();
+        transforms.update();
+        cameras.update();
         document.complete_scene_action();
     }
 
@@ -102,16 +144,86 @@ struct PrefabInspector::Edit
 };
 
 PrefabInspector::PrefabInspector(omega::PrefabSystem& prefabs, const omega::ComponentSerializationRegistry& serializers,
-                                 SceneDocument& document, ComponentEditorRegistry& editors)
-    : m_prefabs(prefabs), m_serializers(serializers), m_document(document), m_editors(editors)
+                                 SceneDocument& document)
+    : m_prefabs(prefabs), m_serializers(serializers), m_document(document)
 {
 }
 
 PrefabInspector::~PrefabInspector() = default;
 
-void PrefabInspector::set_context(ComponentEditorContext context)
+std::optional<omega::PrefabHandle> PrefabInspector::take_edit_request()
 {
-    m_context.emplace(std::move(context));
+    return std::exchange(m_requested, std::nullopt);
+}
+
+void PrefabInspector::begin_edit(omega::PrefabHandle handle, const omega::GraphicsAssetSystem& assets,
+                                 PreviewEnvironment environment)
+{
+    const auto* asset = m_prefabs.get(handle);
+    if (!asset)
+        throw std::invalid_argument("Prefab is unavailable");
+    m_edit = std::make_unique<Edit>(handle, *asset, m_serializers, assets, environment);
+}
+
+void PrefabInspector::end_edit()
+{
+    m_edit.reset();
+}
+
+EditingWorld PrefabInspector::world() const
+{
+    auto& edit = *m_edit;
+    return {edit.entities,   edit.components, edit.events,   edit.hierarchy,
+            edit.transforms, edit.cameras,    edit.document, edit.camera};
+}
+
+omega::Entity PrefabInspector::root() const
+{
+    return m_edit->instance.roots.front();
+}
+
+std::string_view PrefabInspector::name() const
+{
+    return m_edit->original.name;
+}
+
+bool PrefabInspector::dirty() const
+{
+    return m_edit->document.is_dirty();
+}
+
+void PrefabInspector::update()
+{
+    m_edit->update();
+}
+
+void PrefabInspector::require_assets_unused(const omega::PersistentAssetRegistry& registry,
+                                            std::span<const omega::PersistentAssetId> ids) const
+{
+    const auto* id = registry.find_id(omega::ErasedHandle::from(m_edit->handle));
+    if (id && std::ranges::find(ids, *id) != ids.end())
+        throw std::runtime_error("Prefab is open for editing");
+    m_edit->document.require_assets_unused(registry, ids);
+}
+
+void PrefabInspector::apply()
+{
+    auto& edit = *m_edit;
+    auto draft = edit.capture(m_serializers);
+    if (draft.hierarchy != edit.original.hierarchy || draft.references != edit.original.references)
+    {
+        auto replay =
+            [&prefabs = m_prefabs, handle = edit.handle, before = edit.original, after = std::move(draft)](bool forward)
+        {
+            return prefabs.set_content(handle, forward ? before : after, forward ? after : before);
+        };
+        if (!replay(true))
+            throw std::runtime_error("The prefab changed while it was being edited");
+        m_document.record_applied_edit("Edit Prefab", std::move(replay), SceneDocument::HistoryIcon::Prefab,
+                                       SceneDocument::HistoryScope::Asset, 0);
+        edit.original = *m_prefabs.get(edit.handle);
+    }
+    edit.document.mark_saved("Prefab");
 }
 
 void PrefabInspector::set_thumbnail_cache(RenderedThumbnailCache& cache)
@@ -148,23 +260,10 @@ void PrefabInspector::render(omega::PrefabHandle handle)
             ImGui::TextWrapped("%s", prefab->name.c_str());
     }
 
+    ImGui::BeginDisabled(is_editing());
     if (icon_text_button("Edit Prefab", icons::draw_prefab, ImVec2(-1, ImGui::GetFrameHeight())))
-    {
-        try
-        {
-            m_edit = std::make_unique<Edit>(handle, *prefab, m_serializers, m_editors, m_context);
-            ImGui::OpenPopup("Prefab Editor");
-            m_open_error.clear();
-        }
-        catch (const std::exception& error)
-        {
-            m_open_error = error.what();
-        }
-    }
-    if (!m_open_error.empty())
-        ImGui::TextWrapped("%s", m_open_error.c_str());
-    render_editor();
-
+        m_requested = handle;
+    ImGui::EndDisabled();
     ImGui::Spacing();
 
     // Rendered preview
@@ -257,108 +356,6 @@ void PrefabInspector::render(omega::PrefabHandle handle)
     ImGui::PopID();
     ImGui::PopID();
     ImGui::PopID();
-}
-
-void PrefabInspector::render_editor()
-{
-    if (!m_edit)
-        return;
-
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(820, 540), ImGuiCond_FirstUseEver);
-    bool open = true;
-    if (!ImGui::BeginPopupModal("Prefab Editor", &open))
-    {
-        m_edit.reset();
-        return;
-    }
-
-    auto& edit = *m_edit;
-    const auto& io = ImGui::GetIO();
-    if (io.KeyCtrl && !io.WantTextInput)
-    {
-        if (ImGui::IsKeyPressed(ImGuiKey_Z, false))
-            edit.document.request_history(io.KeyShift);
-        else if (ImGui::IsKeyPressed(ImGuiKey_Y, false))
-            edit.document.request_history(true);
-    }
-    const float footer = ImGui::GetFrameHeightWithSpacing();
-    ImGui::BeginChild("Hierarchy", ImVec2(ImGui::GetContentRegionAvail().x * 0.31f, -footer), ImGuiChildFlags_Borders);
-    ImGui::SeparatorText("Hierarchy");
-    const auto draw_node = [&](auto&& self, omega::Entity entity) -> void
-    {
-        const auto& id = edit.instance.entities.at(entity);
-        const auto& children = edit.hierarchy.get_children(entity);
-        const auto name = omega::entity_display_name(entity, edit.components);
-        ImGuiTreeNodeFlags flags =
-            ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_DefaultOpen;
-        if (children.empty())
-            flags |= ImGuiTreeNodeFlags_Leaf;
-        if (edit.selected == entity)
-            flags |= ImGuiTreeNodeFlags_Selected;
-        const bool expanded = ImGui::TreeNodeEx(id.c_str(), flags, "%s", name.c_str());
-        if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen() && entity != edit.selected)
-        {
-            edit.inspector.reset();
-            edit.selected = entity;
-        }
-        if (expanded)
-        {
-            for (const auto child : children)
-                self(self, child);
-            ImGui::TreePop();
-        }
-    };
-    for (const auto root : edit.instance.roots)
-        draw_node(draw_node, root);
-    ImGui::EndChild();
-
-    ImGui::SameLine();
-    ImGui::BeginChild("Inspector", ImVec2(0, -footer), ImGuiChildFlags_Borders);
-    ImGui::SeparatorText("Inspector");
-    edit.inspector.render(edit.selected);
-    edit.document.end_transform_frame();
-    if (!edit.error.empty())
-        ImGui::TextWrapped("%s", edit.error.c_str());
-    ImGui::EndChild();
-
-    try
-    {
-        edit.document.replay_requested_history();
-        edit.update();
-        if (widgets::primary_button("Apply", ImVec2(100, 0)))
-        {
-            auto draft = edit.capture(m_serializers);
-            if (draft.hierarchy != edit.original.hierarchy || draft.references != edit.original.references)
-            {
-                auto replay = [&prefabs = m_prefabs, handle = edit.handle, before = edit.original,
-                               after = std::move(draft)](bool forward)
-                {
-                    return prefabs.set_content(handle, forward ? before : after, forward ? after : before);
-                };
-                if (!replay(true))
-                    throw std::runtime_error("The prefab changed while the editor was open");
-                m_document.record_applied_edit("Edit Prefab", std::move(replay), SceneDocument::HistoryIcon::Prefab,
-                                               SceneDocument::HistoryScope::Asset, 0);
-            }
-            ImGui::CloseCurrentPopup();
-            open = false;
-        }
-    }
-    catch (const std::exception& error)
-    {
-        edit.error = error.what();
-    }
-
-    ImGui::SameLine();
-    if (ImGui::Button("Cancel", ImVec2(100, 0)))
-    {
-        ImGui::CloseCurrentPopup();
-        open = false;
-    }
-    ImGui::EndPopup();
-    if (!open)
-        m_edit.reset();
 }
 
 } // namespace omega_editor

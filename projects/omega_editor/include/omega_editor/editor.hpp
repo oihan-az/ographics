@@ -53,6 +53,7 @@
 
 #include <omega_importing/asset_file_importer.hpp>
 
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -81,6 +82,11 @@ class Editor
                 bool input_blocked = false);
 
     void apply_pending_hierarchy_delete();
+    EditingWorld editing_world() const;
+    bool in_prefab_mode() const { return m_in_prefab_mode; }
+    void process_mode_request(const std::function<void(std::string)>& install_pipeline);
+    void update_editing_world();
+    void request_scene_mode();
     void render_previews();
     void update_texture_thumbnails();
 
@@ -145,6 +151,16 @@ class Editor
     void create_editor_camera();
     omega::Entity m_camera_entity;
     bool m_camera_changed = false;
+    bool m_in_prefab_mode = false;
+    bool m_leave_requested = false;
+    bool m_confirm_leave = false;
+    bool m_apply_prefab_requested = false;
+    Selection m_scene_selection;
+    CameraSelection m_scene_camera;
+    ViewportDisplayMode m_scene_display_mode = ViewportDisplayMode::Workspace;
+    std::string m_mode_error;
+    void bind_editing_world();
+    void render_mode_bar(PanelBounds& bounds, bool input_blocked);
     bool validate_camera_selection();
 
     ComponentEditorRegistry m_component_editors;
@@ -181,8 +197,7 @@ class Editor
     MeshInspector m_mesh_inspector{m_engine.graphics().assets()};
     TextureInspector m_texture_inspector{m_engine.graphics().assets()};
     MaterialInspector m_material_inspector{m_engine.graphics().assets(), m_document};
-    PrefabInspector m_prefab_inspector{m_engine.prefabs(), m_engine.component_serializers(), m_document,
-                                       m_component_editors};
+    PrefabInspector m_prefab_inspector{m_engine.prefabs(), m_engine.component_serializers(), m_document};
     EditorCameraInspector m_camera_inspector{m_engine, m_editor_camera_controls, m_component_editors};
     InspectorPanel m_inspector_content{m_selection, m_inspectors};
     PerformancePanel m_performance_content{m_engine.performance(), m_engine.graphics().renderer(),

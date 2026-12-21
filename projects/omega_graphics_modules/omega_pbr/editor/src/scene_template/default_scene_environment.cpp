@@ -10,7 +10,7 @@
 namespace omega_editor
 {
 
-void create_default_scene_environment(omega::EntitySystem& entities, omega::ComponentSystem& components)
+omega::Entity create_default_scene_environment(omega::EntitySystem& entities, omega::ComponentSystem& components)
 {
     const auto entity = entities.create_entity();
 
@@ -25,6 +25,7 @@ void create_default_scene_environment(omega::EntitySystem& entities, omega::Comp
 
     components.add(entity, omega::Atmosphere{});
     components.add(entity, omega::DirectionalShadow{});
+    return entity;
 }
 
 } // namespace omega_editor

@@ -11,8 +11,14 @@ namespace omega_editor
 {
 
 CameraViewport::CameraViewport(omega::ComponentSystem& components, SceneDocument& document)
-    : m_components(components), m_document(document)
+    : m_components(&components), m_document(&document)
 {
+}
+
+void CameraViewport::set_world(omega::ComponentSystem& components, SceneDocument& document)
+{
+    m_components = &components;
+    m_document = &document;
 }
 
 void CameraViewport::set_camera(CameraSelection camera)
@@ -97,20 +103,20 @@ float CameraViewport::aspect_ratio() const
     {
     case omega::CameraType::Perspective:
     {
-        if (!m_components.has<omega::PerspectiveCamera>(m_camera.entity))
+        if (!m_components->has<omega::PerspectiveCamera>(m_camera.entity))
             break;
 
-        const auto camera = m_components.get<omega::PerspectiveCamera>(m_camera.entity);
+        const auto camera = m_components->get<omega::PerspectiveCamera>(m_camera.entity);
 
         return camera->proj.aspect_ratio;
     }
 
     case omega::CameraType::Orthographic:
     {
-        if (!m_components.has<omega::OrthogonalCamera>(m_camera.entity))
+        if (!m_components->has<omega::OrthogonalCamera>(m_camera.entity))
             break;
 
-        const auto camera = m_components.get<omega::OrthogonalCamera>(m_camera.entity);
+        const auto camera = m_components->get<omega::OrthogonalCamera>(m_camera.entity);
         const auto& proj = camera->proj;
 
         const float width = proj.right - proj.left;
@@ -214,7 +220,7 @@ bool CameraViewport::apply_aspect_ratio(float ratio, bool record_edit)
     const auto apply_projection = [this, record_edit]<typename Camera>(Camera& camera, const auto& projection)
     {
         const auto replay =
-            [&components = m_components, before = camera.proj, after = projection](omega::Entity entity, bool forward)
+            [&components = *m_components, before = camera.proj, after = projection](omega::Entity entity, bool forward)
         {
             auto* target = components.get<Camera>(entity);
             if (!target || !components.has_requested<Camera>(entity))
@@ -226,8 +232,8 @@ bool CameraViewport::apply_aspect_ratio(float ratio, bool record_edit)
         };
 
         if (record_edit)
-            return m_document.record_entity_edit("Change Camera Aspect Ratio", m_camera.entity, replay,
-                                                 SceneDocument::HistoryIcon::Camera);
+            return m_document->record_entity_edit("Change Camera Aspect Ratio", m_camera.entity, replay,
+                                                  SceneDocument::HistoryIcon::Camera);
 
         return replay(m_camera.entity, true);
     };
@@ -236,7 +242,7 @@ bool CameraViewport::apply_aspect_ratio(float ratio, bool record_edit)
     {
     case omega::CameraType::Perspective:
     {
-        auto* camera = m_components.get<omega::PerspectiveCamera>(m_camera.entity);
+        auto* camera = m_components->get<omega::PerspectiveCamera>(m_camera.entity);
 
         if (!camera)
             return false;
@@ -251,7 +257,7 @@ bool CameraViewport::apply_aspect_ratio(float ratio, bool record_edit)
 
     case omega::CameraType::Orthographic:
     {
-        auto* camera = m_components.get<omega::OrthogonalCamera>(m_camera.entity);
+        auto* camera = m_components->get<omega::OrthogonalCamera>(m_camera.entity);
         if (!camera)
             return false;
 

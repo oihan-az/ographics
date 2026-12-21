@@ -10,7 +10,7 @@ namespace omega_editor
 void Editor::register_inspectors()
 {
     register_entity_inspector(m_inspectors, m_entity_inspector);
-    register_editor_camera_inspector(m_inspectors, m_camera_entity, m_camera_inspector);
+    register_editor_camera_inspector(m_inspectors, m_camera_entity, m_camera_inspector, m_in_prefab_mode);
     register_asset_inspector(m_inspectors, m_asset_selection);
 }
 

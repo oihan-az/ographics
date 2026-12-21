@@ -74,6 +74,7 @@ class CameraViewport
   public:
     CameraViewport(omega::ComponentSystem& components, SceneDocument& document);
 
+    void set_world(omega::ComponentSystem& components, SceneDocument& document);
     void set_camera(CameraSelection camera);
     CameraSelection camera() const;
     bool update(const ViewportRect& available, bool allow_auto_aspect_ratio);
@@ -98,8 +99,8 @@ class CameraViewport
     const ViewportRect& rect() const;
 
   private:
-    omega::ComponentSystem& m_components;
-    SceneDocument& m_document;
+    omega::ComponentSystem* m_components;
+    SceneDocument* m_document;
     CameraSelection m_camera;
 
     ViewportRect m_rect;
