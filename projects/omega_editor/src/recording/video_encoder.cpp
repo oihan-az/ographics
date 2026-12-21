@@ -1,0 +1,164 @@
+#include <omega_editor/recording/video_encoder.hpp>
+
+#include <omega/core/filesystem/temporary_directory.hpp>
+
+#include <stdexcept>
+#include <string>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif // !defined(NOMINMAX)
+#include <windows.h>
+#endif // _WIN32
+
+namespace omega_editor
+{
+
+#ifdef _WIN32
+namespace
+{
+
+class Handle
+{
+  public:
+    explicit Handle(HANDLE value = nullptr) : m_value(value) {}
+    ~Handle() { reset(); }
+    Handle(const Handle&) = delete;
+    Handle& operator=(const Handle&) = delete;
+
+    HANDLE get() const { return m_value; }
+    void reset(HANDLE value = nullptr)
+    {
+        if (m_value && m_value != INVALID_HANDLE_VALUE)
+            CloseHandle(m_value);
+        m_value = value;
+    }
+
+  private:
+    HANDLE m_value;
+};
+
+std::wstring dimensions(VideoExtent size)
+{
+    return std::to_wstring(size.width) + L"x" + std::to_wstring(size.height);
+}
+
+} // namespace
+
+struct VideoEncoder::Process
+{
+    Process(const std::filesystem::path& executable, const std::filesystem::path& output, VideoExtent source,
+            VideoExtent target, int fps)
+        : destination(output), staging(output.parent_path()), video(staging.path() / "capture.mp4")
+    {
+        SECURITY_ATTRIBUTES inherit{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+        HANDLE read_end = nullptr;
+        HANDLE write_end = nullptr;
+        if (!CreatePipe(&read_end, &write_end, &inherit, 0))
+            throw std::runtime_error("Could not create the FFmpeg input pipe");
+
+        Handle child_input(read_end);
+        input.reset(write_end);
+        if (!SetHandleInformation(input.get(), HANDLE_FLAG_INHERIT, 0))
+            throw std::runtime_error("Could not configure the FFmpeg input pipe");
+
+        const auto log_path = staging.path() / "ffmpeg.log";
+        Handle log(CreateFileW(log_path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit,
+                               CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
+        if (log.get() == INVALID_HANDLE_VALUE)
+            throw std::runtime_error("Could not open the FFmpeg log");
+
+        STARTUPINFOW startup{};
+        startup.cb = sizeof(startup);
+        startup.dwFlags = STARTF_USESTDHANDLES;
+        startup.hStdInput = child_input.get();
+        startup.hStdOutput = log.get();
+        startup.hStdError = log.get();
+
+        std::wstring command = L"\"" + executable.native() +
+                               L"\" -hide_banner -loglevel error -nostdin -n -f rawvideo -pixel_format rgba ";
+        command +=
+            L"-video_size " + dimensions(source) + L" -framerate " + std::to_wstring(fps) +
+            L" -i pipe:0 -an -vf scale=" + std::to_wstring(target.width) + L":" + std::to_wstring(target.height) +
+            L":flags=lanczos,setsar=1 -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p -movflags +faststart \"" +
+            video.native() + L"\"";
+
+        PROCESS_INFORMATION process{};
+        if (!CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr,
+                            nullptr, &startup, &process))
+            throw std::runtime_error("Could not start FFmpeg (Windows error " + std::to_string(GetLastError()) +
+                                     "). Use Locate FFmpeg to choose a working executable");
+
+        child.reset(process.hProcess);
+        Handle thread(process.hThread);
+    }
+
+    ~Process()
+    {
+        input.reset();
+        if (child.get() && WaitForSingleObject(child.get(), 0) == WAIT_TIMEOUT)
+        {
+            TerminateProcess(child.get(), 1);
+            WaitForSingleObject(child.get(), INFINITE);
+        }
+    }
+
+    std::filesystem::path destination;
+    omega::TemporaryDirectory staging;
+    std::filesystem::path video;
+    Handle input;
+    Handle child;
+};
+
+VideoEncoder::VideoEncoder(const std::filesystem::path& executable, const std::filesystem::path& output,
+                           VideoExtent source, VideoExtent target, int fps)
+    : m_process(std::make_unique<Process>(executable, output, source, target, fps)),
+      m_frame_bytes(static_cast<std::size_t>(source.width) * source.height * 4)
+{
+}
+
+void VideoEncoder::write_frame(std::span<const unsigned char> rgba)
+{
+    if (rgba.size() != m_frame_bytes)
+        throw std::runtime_error("Scene frame size changed during export");
+
+    while (!rgba.empty())
+    {
+        const auto count = static_cast<DWORD>(rgba.size());
+        DWORD written = 0;
+        if (!WriteFile(m_process->input.get(), rgba.data(), count, &written, nullptr) || written == 0)
+            throw std::runtime_error("FFmpeg stopped accepting frames. Check that the build includes libx264");
+        rgba = rgba.subspan(written);
+    }
+}
+
+void VideoEncoder::finish()
+{
+    m_process->input.reset();
+    DWORD result = 1;
+    if (WaitForSingleObject(m_process->child.get(), 60000) != WAIT_OBJECT_0 ||
+        !GetExitCodeProcess(m_process->child.get(), &result) || result != 0)
+        throw std::runtime_error("FFmpeg could not finalize the MP4");
+
+    if (!MoveFileW(m_process->video.c_str(), m_process->destination.c_str()))
+        throw std::runtime_error("Could not save the MP4. Check the destination and choose an unused filename");
+}
+
+#else
+struct VideoEncoder::Process
+{
+};
+
+VideoEncoder::VideoEncoder(const std::filesystem::path&, const std::filesystem::path&, VideoExtent, VideoExtent, int)
+    : m_frame_bytes(0)
+{
+    throw std::runtime_error("MP4 export is currently available on Windows");
+}
+void VideoEncoder::write_frame(std::span<const unsigned char>) {}
+void VideoEncoder::finish() {}
+#endif // _WIN32
+
+VideoEncoder::~VideoEncoder() = default;
+
+} // namespace omega_editor

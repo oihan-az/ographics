@@ -63,6 +63,7 @@ class CommandBuffer
 
     void copy_buffer_to_buffer(const BufferToBufferCopyInfo& info);
     void copy_buffer_to_image(const BufferToImageCopyInfo& info);
+    void copy_image_to_host_buffer(const ImageToHostBufferCopyInfo& info);
     void copy_image_to_image(const ImageToImageCopyInfo& info);
     void blit_image(const ImageBlitInfo& info);
     void clear_image(const ImageClearInfo& info);

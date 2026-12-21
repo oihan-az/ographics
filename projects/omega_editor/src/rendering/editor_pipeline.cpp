@@ -28,6 +28,20 @@ void EditorPipeline::setup(EditorPipelineDesc& desc)
     if (!output.color.image.is_valid() || !output.color.view.is_valid())
         throw std::logic_error("Scene pipeline did not produce a valid color output");
 
+    // Read scene color before any editor feature can write overlays to it
+    m_scene_color = output.color.image;
+    auto* capture = render_graph().add_node<orendergraph::GeneralContext>(
+        "Record Scene Color",
+        [this](orendergraph::RenderGraph& graph, auto&) { graph.read(m_scene_color, ogfx::ImageState::TransferSrc); });
+    capture->set_execute(
+        [this](orendergraph::RenderGraph& graph, ogfx::CommandBuffer& command, auto&)
+        {
+            if (!std::exchange(m_capture_requested, false))
+                return;
+            command.copy_image_to_host_buffer({graph.get_resource(m_scene_color), m_recording_buffer.get()});
+            m_capture_recorded = true;
+        });
+
     for (const auto& module : desc.modules)
     {
         if (!module.register_debug_visualizations)
@@ -84,6 +98,51 @@ void EditorPipeline::update(const omega::SceneFrameContext& frame)
     m_camera = frame.camera;
     m_camera_type = frame.camera_type;
     m_scene_pipeline->update(frame);
+}
+
+VideoExtent EditorPipeline::recording_extent()
+{
+    const auto* image = render_graph().get_resource(m_scene_color);
+    if (!image || image->format() != ogfx::Format::RGBA8_UNORM || !image->width() || !image->height())
+        throw std::runtime_error("The active scene pipeline has no RGBA8 recording output");
+
+    return {image->width(), image->height()};
+}
+
+void EditorPipeline::request_recording_frame(omega::GraphicsSystem& graphics)
+{
+    const auto [width, height] = recording_extent();
+    const auto bytes = static_cast<uint64_t>(width) * height * 4;
+    if (!m_recording_buffer || m_recording_buffer->size() != bytes)
+    {
+        auto buffer = std::make_unique<ogfx::Buffer>(
+            graphics.physical_device(), graphics.device(),
+            ogfx::BufferDesc{bytes, ogfx::BufferUsage::TransferDst,
+                             ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent});
+        buffer->allocate_memory();
+        buffer->bind_memory();
+        m_recording_buffer = std::move(buffer);
+    }
+    m_capture_recorded = false;
+    m_capture_requested = true;
+}
+
+std::span<const unsigned char> EditorPipeline::recording_frame()
+{
+    if (!std::exchange(m_capture_recorded, false))
+        throw std::runtime_error("The scene pipeline did not produce an export frame");
+
+    auto* data = static_cast<const unsigned char*>(m_recording_buffer->map_coherent());
+    if (!data)
+        throw std::runtime_error("Could not map the scene readback buffer");
+    return {data, static_cast<std::size_t>(m_recording_buffer->size())};
+}
+
+void EditorPipeline::release_recording_buffer()
+{
+    m_capture_requested = false;
+    m_capture_recorded = false;
+    m_recording_buffer.reset();
 }
 
 void EditorPipeline::set_viewport(const omega::RenderRegion& region)

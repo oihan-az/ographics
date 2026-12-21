@@ -121,6 +121,36 @@ void CommandBuffer::copy_buffer_to_image(const BufferToImageCopyInfo& info)
     OGFX_LOG("  Aspect: " + to_string_bitmask(info.aspect));
 }
 
+void CommandBuffer::copy_image_to_host_buffer(const ImageToHostBufferCopyInfo& info)
+{
+    if (!m_impl || !info.image || !info.buffer || info.image->format() != Format::RGBA8_UNORM ||
+        info.image->width() == 0 || info.image->height() == 0 || info.image->depth() != 1)
+        throw std::invalid_argument("Readback requires a two-dimensional RGBA8_UNORM image");
+
+    const VkDeviceSize bytes = static_cast<VkDeviceSize>(info.image->width()) * info.image->height() * 4;
+    if (info.buffer->size() < bytes)
+        throw std::invalid_argument("Readback buffer is too small");
+
+    VkBufferImageCopy copy{};
+    copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    copy.imageExtent = {info.image->width(), info.image->height(), 1};
+
+    const auto buffer = vulkan::VulkanAccess::buffer(*info.buffer);
+    vkCmdCopyImageToBuffer(m_impl->m_command_buffer, vulkan::VulkanAccess::image(*info.image),
+                           VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer, 1, &copy);
+
+    VkBufferMemoryBarrier barrier{};
+    barrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+    barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    barrier.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.buffer = buffer;
+    barrier.size = bytes;
+    vkCmdPipelineBarrier(m_impl->m_command_buffer, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 0,
+                         nullptr, 1, &barrier, 0, nullptr);
+}
+
 void CommandBuffer::copy_image_to_image(const ImageToImageCopyInfo& info)
 {
     if (!m_impl || !info.src_image || !info.dst_image || info.width == 0 || info.height == 0 || info.depth == 0 ||

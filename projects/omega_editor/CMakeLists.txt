@@ -28,7 +28,7 @@ if(WIN32)
         src/platform/windows/omega_editor.rc
     )
     target_include_directories(omega_editor PRIVATE src/platform/windows)
-    target_link_libraries(omega_editor PRIVATE ole32 shell32 propsys uuid)
+    target_link_libraries(omega_editor PRIVATE ole32 shell32 propsys uuid crypt32)
 endif()
 add_library(omega_editor_sdk STATIC)
 og_register(omega_editor_sdk)
@@ -110,6 +110,8 @@ target_sources(
         "src/console/console_log.cpp"
         "src/panels/console_panel.cpp"
         "src/recording/camera_track.cpp"
+        "src/recording/video_encoder.cpp"
+        "src/recording/ffmpeg_tool.cpp"
         "src/panels/recording_panel.cpp"
 
         "src/component_editor/component_editor_registry.cpp"

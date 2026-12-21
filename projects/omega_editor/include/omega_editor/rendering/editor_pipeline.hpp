@@ -6,6 +6,9 @@
 
 #include <omega_editor/rendering/debug_visualization_registry.hpp>
 #include <omega_editor/editor_module.hpp>
+#include <omega_editor/recording/video_encoder.hpp>
+
+#include <ogfx/buffer.hpp>
 
 #include <memory>
 
@@ -46,6 +49,10 @@ class EditorPipeline : public omega::AssetPreparedPipeline
     void prepare(omega::AssetUsageContext& usage) override;
     void update(const omega::SceneFrameContext& frame);
     void set_viewport(const omega::RenderRegion& region);
+    VideoExtent recording_extent();
+    void request_recording_frame(omega::GraphicsSystem& graphics);
+    std::span<const unsigned char> recording_frame();
+    void release_recording_buffer();
     nlohmann::json scene_configuration() const { return m_scene_pipeline->configuration(); }
     DebugVisualizationRegistry& debug_visualizations() { return m_debug_visualizations; }
 
@@ -55,6 +62,11 @@ class EditorPipeline : public omega::AssetPreparedPipeline
 
     omega::Entity m_camera{};
     omega::CameraType m_camera_type{};
+
+    orendergraph::ResourceHandle<ogfx::Image> m_scene_color;
+    std::unique_ptr<ogfx::Buffer> m_recording_buffer;
+    bool m_capture_requested = false;
+    bool m_capture_recorded = false;
 
     omega::ToSwapchain* m_to_swapchain = nullptr;
     SelectionHighlightFeature* m_selection_highlight_feature = nullptr;

@@ -46,6 +46,12 @@ struct BufferToImageCopyInfo
     int32_t image_offset_z = 0;
 };
 
+struct ImageToHostBufferCopyInfo
+{
+    const Image* image = nullptr;
+    const Buffer* buffer = nullptr;
+};
+
 struct ImageToImageCopyInfo
 {
     const Image* src_image = nullptr;

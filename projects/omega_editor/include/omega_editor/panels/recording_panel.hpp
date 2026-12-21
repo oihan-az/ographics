@@ -4,6 +4,10 @@
 #include <omega_editor/layout/camera_viewport.hpp>
 #include <omega_editor/layout/panel_content.hpp>
 #include <omega_editor/recording/camera_track.hpp>
+#include <omega_editor/recording/video_encoder.hpp>
+#include <omega_editor/recording/ffmpeg_tool.hpp>
+
+#include <array>
 
 namespace omega
 {
@@ -14,6 +18,8 @@ class Engine;
 
 namespace omega_editor
 {
+
+class EditorPipeline;
 
 class RecordingPanel : public PanelContent
 {
@@ -28,6 +34,9 @@ class RecordingPanel : public PanelContent
     void initialize();
     void begin_frame(bool scene_mode, bool input_blocked);
     std::optional<CameraSelection> update_preview();
+    bool prepare_export_frame(EditorPipeline& pipeline);
+    void finish_export_frame(EditorPipeline& pipeline);
+    float export_frame_delta() const;
     omega::Entity preview_entity() const { return m_preview_entity; }
 
   private:
@@ -41,6 +50,34 @@ class RecordingPanel : public PanelContent
     void add_key(CameraSelection camera);
     void cancel_key_drag();
     void stop_preview();
+    void draw_export();
+    bool draw_ffmpeg_controls();
+    void draw_export_settings();
+    void choose_export_directory();
+    std::filesystem::path export_destination() const;
+    void start_export();
+
+    struct ExportJob
+    {
+        std::filesystem::path destination;
+        VideoExtent output_extent;
+        int fps;
+        double start;
+        unsigned frame_count;
+        unsigned frame = 0;
+        std::optional<VideoExtent> source_extent;
+        std::unique_ptr<VideoEncoder> encoder;
+    };
+
+    FfmpegTool m_ffmpeg;
+    std::optional<ExportJob> m_export;
+    const EditorPipeline* m_export_pipeline = nullptr;
+    bool m_export_pose_ready = false;
+    std::array<char, 1024> m_export_path{};
+    std::array<int, 2> m_export_size{1920, 1080};
+    std::array<float, 2> m_export_range{};
+    int m_export_fps = 60;
+    std::string m_export_status;
 
     omega::Engine& m_engine;
     SceneDocument& m_document;

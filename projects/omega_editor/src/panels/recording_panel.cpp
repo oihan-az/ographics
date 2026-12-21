@@ -1,5 +1,9 @@
 #include <omega_editor/panels/recording_panel.hpp>
 #include <omega_editor/scene/scene_document.hpp>
+#include <omega_editor/rendering/editor_pipeline.hpp>
+
+#include <omega/core/filesystem/path.hpp>
+#include <oplatform/file_dialog.hpp>
 #include <omega_editor/widgets/icon_button.hpp>
 #include <omega_editor/widgets/vector_editor.hpp>
 
@@ -14,6 +18,8 @@
 #include <cstdio>
 #include <exception>
 #include <utility>
+#include <stdexcept>
+#include <limits>
 
 namespace omega_editor
 {
@@ -74,6 +80,36 @@ void draw_camera_key(ImDrawList* draw, ImVec2 p, float size, ImU32 color)
 {
     icons::draw_camera(draw, p, size * 0.85f, color);
     icons::draw_plus(draw, {p.x + size * 0.38f, p.y + size * 0.38f}, size * 0.62f, color);
+}
+
+[[maybe_unused]] void draw_setup_spinner()
+{
+    const float size = ImGui::GetFrameHeight();
+    ImGui::Dummy({size, size});
+    if (!ImGui::IsItemVisible())
+        return;
+
+    const auto min = ImGui::GetItemRectMin();
+    const ImVec2 center{min.x + size * 0.5f, min.y + size * 0.5f};
+    const float radius = size * 0.29f;
+    constexpr double turn = 6.283185307179586;
+    const auto angle = static_cast<float>(std::fmod(ImGui::GetTime() * turn, turn));
+
+    auto* draw = ImGui::GetWindowDrawList();
+    draw->AddCircle(center, radius, ImGui::GetColorU32(ImGuiCol_Border), 24, 1.5f);
+    draw->PathArcTo(center, radius, angle, angle + static_cast<float>(turn * 0.70), 22);
+    draw->PathStroke(ImGui::GetColorU32(ImGuiCol_CheckMark), 0, 1.5f);
+}
+
+[[maybe_unused]] void draw_download(ImDrawList* draw, ImVec2 p, float size, ImU32 color)
+{
+    const float center = p.x + size * 0.5f;
+    const float tip = p.y + size * 0.65f;
+    const float shoulder = p.y + size * 0.42f;
+    draw->AddLine({center, p.y + size * 0.10f}, {center, tip}, color, 1.5f);
+    draw->AddLine({p.x + size * 0.28f, shoulder}, {center, tip}, color, 1.5f);
+    draw->AddLine({center, tip}, {p.x + size * 0.72f, shoulder}, color, 1.5f);
+    draw->AddLine({p.x + size * 0.18f, p.y + size * 0.86f}, {p.x + size * 0.82f, p.y + size * 0.86f}, color, 1.5f);
 }
 
 std::string camera_label(CameraSelection camera, const omega::ComponentSystem& components)
@@ -141,6 +177,8 @@ void RecordingPanel::begin_frame(bool scene_mode, bool input_blocked)
 void RecordingPanel::load_track()
 {
     stop_preview();
+    m_export.reset();
+    m_export_status.clear();
     m_drag_start.reset();
     m_pose_draft.reset();
     m_track = {};
@@ -159,6 +197,7 @@ void RecordingPanel::load_track()
         m_load_failed = true;
         m_error = error.what();
     }
+    m_export_range = {0.0f, m_track.duration};
 }
 
 bool RecordingPanel::commit_edit(const char* label, CameraTrack next)
@@ -186,6 +225,13 @@ void RecordingPanel::apply_track(const CameraTrack& track)
 {
     CameraTrack next = track;
     next.save(m_track_path);
+    if (m_export)
+    {
+        m_export.reset();
+        m_export_status = "Export canceled because the camera track changed";
+    }
+    if (m_export_range[1] == m_track.duration)
+        m_export_range[1] = next.duration;
     cancel_key_drag();
     m_pose_draft.reset();
     m_track = std::move(next);
@@ -436,11 +482,7 @@ void RecordingPanel::draw_key_editor()
     const auto key =
         m_selected_key ? std::ranges::find(m_track.keys, *m_selected_key, &CameraKey::time) : m_track.keys.end();
     if (key == m_track.keys.end())
-    {
-        ImGui::SeparatorText("Selected Key");
-        ImGui::TextDisabled("Select a key on the timeline");
         return;
-    }
 
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Selected Key");
@@ -526,6 +568,12 @@ void RecordingPanel::render()
     }
 
     m_drawn = true;
+    if (m_export)
+    {
+        draw_export();
+        ImGui::PopID();
+        return;
+    }
     draw_camera_picker(recording_camera());
     ImGui::SeparatorText("Timeline");
     const auto camera = recording_camera();
@@ -605,10 +653,323 @@ void RecordingPanel::render()
 
     ImGui::Spacing();
     draw_key_editor();
+    draw_export();
     if (!m_error.empty())
         ImGui::TextWrapped("%s", m_error.c_str());
 
     ImGui::PopID();
+}
+
+void RecordingPanel::draw_export()
+{
+    ImGui::SeparatorText("Video Export");
+
+    if (m_export)
+    {
+        const auto& job = *m_export;
+        if (toolbar_button("##CancelExport", icons::draw_close, "Cancel video export"))
+        {
+            m_export.reset();
+            m_export_status = "Export canceled";
+            return;
+        }
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("Exporting MP4");
+
+        const auto filename = omega::path_to_utf8(job.destination.filename());
+        ImGui::TextWrapped("%s", filename.c_str());
+        ImGui::TextDisabled("%u \xC3\x97 %u  |  %d fps", job.output_extent.width, job.output_extent.height, job.fps);
+
+        char progress[64];
+        std::snprintf(progress, sizeof(progress), "%u / %u frames", job.frame, job.frame_count);
+        ImGui::ProgressBar(static_cast<float>(job.frame) / static_cast<float>(job.frame_count),
+                           {-1.0f, ImGui::GetFrameHeight()}, progress);
+        return;
+    }
+
+    if (draw_ffmpeg_controls())
+    {
+        ImGui::Spacing();
+        draw_export_settings();
+    }
+
+    if (!m_export_status.empty())
+    {
+        ImGui::Spacing();
+        ImGui::TextWrapped("%s", m_export_status.c_str());
+    }
+}
+
+bool RecordingPanel::draw_ffmpeg_controls()
+{
+    m_ffmpeg.update();
+#ifdef _WIN32
+    if (m_ffmpeg.busy())
+    {
+        if (toolbar_button("##CancelFfmpegSetup", icons::draw_close, "Cancel FFmpeg setup"))
+            m_ffmpeg.cancel();
+        ImGui::SameLine();
+        draw_setup_spinner();
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextWrapped("%s", m_ffmpeg.status().c_str());
+        return false;
+    }
+
+    const bool ready = !m_ffmpeg.executable().empty();
+    if (!ready)
+    {
+        if (toolbar_button("##InstallFfmpeg", draw_download,
+                           "Install the Gyan FFmpeg 9.1 Essentials build (GPL, 114 MB)"))
+            m_ffmpeg.install();
+        ImGui::SameLine();
+    }
+    ImGui::BeginDisabled(m_ffmpeg.busy() || !oplatform::file_dialogs_supported());
+    if (toolbar_button("##LocateFfmpeg", icons::draw_open_folder, "Locate ffmpeg.exe"))
+    {
+        const oplatform::FileDialogDesc dialog{.title = "Locate ffmpeg.exe",
+                                               .initial_directory = m_ffmpeg.executable().parent_path(),
+                                               .filters = {{"FFmpeg executable", "*.exe"}}};
+        if (const auto path = oplatform::show_file_dialog(m_engine.platform().window(), dialog))
+            m_ffmpeg.locate(*path);
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(ready ? "FFmpeg ready" : "FFmpeg setup");
+    if (ready && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        ImGui::SetTooltip("%s", omega::path_to_utf8(m_ffmpeg.executable()).c_str());
+
+    if (!m_ffmpeg.status().empty())
+        ImGui::TextWrapped("%s", m_ffmpeg.status().c_str());
+
+    return ready && !m_ffmpeg.busy();
+#else
+    ImGui::TextDisabled("%s", m_ffmpeg.status().c_str());
+    return false;
+#endif // _WIN32
+}
+
+void RecordingPanel::draw_export_settings()
+{
+    if (ImGui::BeginTable("##ExportSettings", 2, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoPadOuterX))
+    {
+        ImGui::TableSetupColumn("Setting", ImGuiTableColumnFlags_WidthFixed);
+        ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
+        const auto property = [](const char* label, const char* tooltip = nullptr)
+        {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(label);
+            if (tooltip && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+                ImGui::SetTooltip("%s", tooltip);
+            ImGui::TableNextColumn();
+            ImGui::SetNextItemWidth(-1.0f);
+        };
+
+        property("Output", "Relative paths are saved in the project folder");
+        const float spacing = ImGui::GetStyle().ItemSpacing.x;
+        const float browse_width = ImGui::GetFrameHeight() + spacing;
+        ImGui::SetNextItemWidth(std::max(1.0f, ImGui::GetContentRegionAvail().x - browse_width));
+        ImGui::InputTextWithHint("##OutputPath", "camera-track.mp4", m_export_path.data(), m_export_path.size());
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!oplatform::file_dialogs_supported());
+        if (toolbar_button("##OutputDirectory", icons::draw_open_folder, "Choose output folder"))
+            choose_export_directory();
+        ImGui::EndDisabled();
+
+        property("Resolution", "Output dimensions. Frames are scaled from the scene render resolution");
+        const float separator_width = ImGui::CalcTextSize("\xC3\x97").x + 2.0f * spacing;
+        const float dimension_width = std::max(1.0f, (ImGui::GetContentRegionAvail().x - separator_width) * 0.5f);
+        ImGui::SetNextItemWidth(dimension_width);
+        ImGui::InputScalar("##OutputWidth", ImGuiDataType_S32, &m_export_size[0], nullptr, nullptr, "%d px");
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            ImGui::SetTooltip("Output width in pixels");
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("\xC3\x97");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::InputScalar("##OutputHeight", ImGuiDataType_S32, &m_export_size[1], nullptr, nullptr, "%d px");
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            ImGui::SetTooltip("Output height in pixels");
+
+        property("Frame rate");
+        ImGui::InputScalar("##OutputFps", ImGuiDataType_S32, &m_export_fps, nullptr, nullptr, "%d fps");
+
+        property("In point", "Start time on the camera timeline");
+        ImGui::InputFloat("##ExportIn", &m_export_range[0], 0.0f, 0.0f, "%.3f s");
+        property("Out point", "End time on the camera timeline");
+        ImGui::InputFloat("##ExportOut", &m_export_range[1], 0.0f, 0.0f, "%.3f s");
+        ImGui::EndTable();
+    }
+
+    const bool can_export = recording_camera().has_value() && !m_track.keys.empty();
+    ImGui::BeginDisabled(!can_export);
+    if (toolbar_button("##ExportMp4", icons::draw_save,
+                       can_export ? "Export scene video to MP4" : "Choose a recording camera and add a key to export",
+                       ImGuiCol_CheckMark))
+        start_export();
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextDisabled("MP4 \xC2\xB7 H.264");
+}
+
+std::filesystem::path RecordingPanel::export_destination() const
+{
+    const char* name = m_export_path[0] ? m_export_path.data() : "camera-track.mp4";
+    auto destination = omega::path_from_utf8(name);
+    if (!destination.is_absolute())
+        destination = m_engine.projects().active_project()->root_directory() / destination;
+    destination = std::filesystem::absolute(destination).lexically_normal();
+    if (destination.extension().empty())
+        destination += ".mp4";
+    return destination;
+}
+
+void RecordingPanel::choose_export_directory()
+{
+    try
+    {
+        const auto destination = export_destination();
+        const auto& project = *m_engine.projects().active_project();
+        const oplatform::FileDialogDesc dialog{
+            .mode = oplatform::FileDialogMode::SelectDirectory,
+            .title = "Choose MP4 output folder",
+            .initial_directory = std::filesystem::is_directory(destination.parent_path()) ? destination.parent_path()
+                                                                                          : project.root_directory(),
+            .filters = {}};
+
+        if (const auto directory = oplatform::show_file_dialog(m_engine.platform().window(), dialog))
+        {
+            auto filename = destination.filename();
+            if (filename.empty())
+                filename = "camera-track.mp4";
+            const auto path = omega::path_to_utf8(*directory / filename);
+            if (path.size() >= m_export_path.size())
+                throw std::invalid_argument("The selected output path is too long");
+
+            std::ranges::copy(path, m_export_path.begin());
+            m_export_path[path.size()] = '\0';
+            m_export_status.clear();
+        }
+    }
+    catch (const std::exception& error)
+    {
+        m_export_status = error.what();
+    }
+}
+
+void RecordingPanel::start_export()
+{
+    try
+    {
+        const double start = m_export_range[0];
+        const double end = m_export_range[1];
+        if (!std::isfinite(start) || !std::isfinite(end) || start < 0.0 || end <= start || end > m_track.duration)
+            throw std::invalid_argument("Choose a nonempty export range within the recording duration");
+        if (m_export_fps < 1 || m_export_fps > 240)
+            throw std::invalid_argument("Frame rate must be between 1 and 240");
+        for (const int size : m_export_size)
+            if (size < 2 || size > 8192 || size % 2 != 0)
+                throw std::invalid_argument("Width and height must be even and between 2 and 8192");
+
+        auto destination = export_destination();
+        if (destination.extension() != ".mp4" && destination.extension() != ".MP4")
+            throw std::invalid_argument("Choose an MP4 output filename");
+        if (std::filesystem::exists(destination))
+            throw std::invalid_argument("The output already exists. Choose a new filename");
+        if (!std::filesystem::is_directory(destination.parent_path()))
+            throw std::invalid_argument("The output directory does not exist");
+
+        const auto span_frames = (end - start) * m_export_fps;
+        const auto tolerance = std::numeric_limits<float>::epsilon() * end * m_export_fps;
+        const auto count = std::max(1u, static_cast<unsigned>(std::ceil(std::max(0.0, span_frames - tolerance))));
+        m_export.emplace(ExportJob{
+            .destination = std::move(destination),
+            .output_extent = {static_cast<unsigned>(m_export_size[0]), static_cast<unsigned>(m_export_size[1])},
+            .fps = m_export_fps,
+            .start = start,
+            .frame_count = count,
+            .source_extent = std::nullopt,
+            .encoder = {}});
+        m_export_pipeline = nullptr;
+        m_export_status.clear();
+        stop_preview();
+    }
+    catch (const std::exception& error)
+    {
+        m_export_status = error.what();
+    }
+}
+
+bool RecordingPanel::prepare_export_frame(EditorPipeline& pipeline)
+{
+    if (!m_export)
+    {
+        pipeline.release_recording_buffer();
+        return false;
+    }
+
+    try
+    {
+        if (!m_export_pose_ready)
+            throw std::runtime_error("The recording camera could not be prepared for export");
+        if (m_export_pipeline && m_export_pipeline != &pipeline)
+            throw std::runtime_error("Export canceled because the scene pipeline changed");
+
+        auto& job = *m_export;
+        const auto source = pipeline.recording_extent();
+        if (job.source_extent && *job.source_extent != source)
+            throw std::runtime_error("Export canceled because the render extent changed");
+
+        if (!job.encoder)
+        {
+            job.encoder = std::make_unique<VideoEncoder>(m_ffmpeg.executable(), job.destination, source,
+                                                         job.output_extent, job.fps);
+            job.source_extent = source;
+            m_export_pipeline = &pipeline;
+        }
+
+        pipeline.request_recording_frame(m_engine.graphics());
+        return true;
+    }
+    catch (const std::exception& error)
+    {
+        m_export_status = error.what();
+        m_export.reset();
+        return false;
+    }
+}
+
+float RecordingPanel::export_frame_delta() const
+{
+    return m_export->frame == 0 ? 0.0f : 1.0f / static_cast<float>(m_export->fps);
+}
+
+void RecordingPanel::finish_export_frame(EditorPipeline& pipeline)
+{
+    try
+    {
+        // The staging buffer is reused only after the submitted copy completes
+        m_engine.graphics().device().wait_idle();
+        auto& job = *m_export;
+        job.encoder->write_frame(pipeline.recording_frame());
+        if (++job.frame == job.frame_count)
+        {
+            job.encoder->finish();
+            m_export_status = "Saved " + omega::path_to_utf8(job.destination);
+            m_export.reset();
+        }
+    }
+    catch (const std::exception& error)
+    {
+        m_export_status = error.what();
+        m_export.reset();
+    }
 }
 
 void RecordingPanel::cancel_key_drag()
@@ -628,13 +989,20 @@ void RecordingPanel::stop_preview()
 
 std::optional<CameraSelection> RecordingPanel::update_preview()
 {
+    m_export_pose_ready = false;
     if (!m_drawn || m_input_blocked)
     {
         cancel_key_drag();
         m_pose_draft.reset();
     }
 
-    if (!m_drawn || !m_preview)
+    if (m_export && (!m_drawn || m_input_blocked))
+    {
+        m_export.reset();
+        m_export_status = "Export canceled because the Recording panel is inactive";
+    }
+
+    if (!m_export && (!m_drawn || !m_preview))
     {
         stop_preview();
         return std::nullopt;
@@ -643,13 +1011,23 @@ std::optional<CameraSelection> RecordingPanel::update_preview()
     const auto camera = recording_camera();
     if (!camera || m_track.keys.empty())
     {
+        if (m_export)
+        {
+            m_export.reset();
+            m_export_status = "Export canceled because the recording camera or keys are missing";
+        }
         stop_preview();
         return std::nullopt;
     }
 
-    const auto pose = m_pose_draft && m_selected_key == m_playhead
-                          ? m_pose_draft
-                          : m_track.evaluate(m_drag_start.value_or(m_playhead));
+    const auto pose =
+        m_export ? m_track.evaluate(
+                       static_cast<float>(m_export->start + static_cast<double>(m_export->frame) / m_export->fps))
+        : m_pose_draft && m_selected_key == m_playhead ? m_pose_draft
+                                                       : m_track.evaluate(m_drag_start.value_or(m_playhead));
+    const auto export_aspect = m_export ? static_cast<float>(m_export->output_extent.width) /
+                                              static_cast<float>(m_export->output_extent.height)
+                                        : 0.0f;
     auto& components = m_engine.components();
     auto* transform = components.get<omega::Transform>(m_preview_entity);
     if (!pose || !transform)
@@ -661,6 +1039,8 @@ std::optional<CameraSelection> RecordingPanel::update_preview()
         if (!projection)
             return std::nullopt;
         *projection = *components.get<omega::PerspectiveCamera>(camera->entity);
+        if (m_export)
+            projection->proj.aspect_ratio = export_aspect;
     }
     else
     {
@@ -668,12 +1048,21 @@ std::optional<CameraSelection> RecordingPanel::update_preview()
         if (!projection)
             return std::nullopt;
         *projection = *components.get<omega::OrthogonalCamera>(camera->entity);
+        if (m_export)
+        {
+            auto& p = projection->proj;
+            const float center = (p.left + p.right) * 0.5f;
+            const float half_width = (p.top - p.bottom) * export_aspect * 0.5f;
+            p.left = center - half_width;
+            p.right = center + half_width;
+        }
     }
 
     transform->position = pose->position;
     transform->rotation = pose->rotation;
     m_engine.transforms().invalidate_cache(m_preview_entity);
     m_engine.cameras().invalidate(m_preview_entity, camera->type);
+    m_export_pose_ready = m_export.has_value();
     return CameraSelection{m_preview_entity, camera->type};
 }
 

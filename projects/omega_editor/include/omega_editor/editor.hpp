@@ -109,6 +109,7 @@ class Editor
     omega::Entity editor_camera() const;
     void reset_scene_selection();
     const CameraViewport& camera_viewport() const;
+    RecordingPanel& recording_panel() { return m_recording_panel; }
     bool camera_changed() const;
 
     const SelectionHighlightSettings& highlight_settings() const;
