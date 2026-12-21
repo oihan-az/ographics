@@ -48,14 +48,17 @@ bool apply_fog_configuration(omega::VolumetricFogFeature& fog, const omega::Volu
 namespace omega_editor
 {
 
-void register_render_feature_editors(RenderFeatureEditorRegistry& registry, omega::ComponentSystem& components)
+void register_shadow_feature_editor(RenderFeatureEditorRegistry& registry, omega::ComponentSystem& components)
 {
     registry.register_configurable_feature<omega::ShadowMapGen>(
         "Shadow Map Generation", [&components](omega::ShadowMapGen& shadows)
         { return edit_shadow_map_gen(shadows, components); }, [](const omega::ShadowMapGen& shadows)
         { return ShadowConfiguration{shadows.lod_settings(), shadows.page_budget()}; }, apply_shadow_configuration,
         icons::draw_shadow_map_generation);
+}
 
+void register_volumetric_fog_feature_editor(RenderFeatureEditorRegistry& registry)
+{
     registry.register_configurable_feature<omega::VolumetricFogFeature>(
         "Volumetric Fog", edit_volumetric_fog, [](const omega::VolumetricFogFeature& fog) { return fog.settings(); },
         apply_fog_configuration, icons::draw_volumetric_fog);

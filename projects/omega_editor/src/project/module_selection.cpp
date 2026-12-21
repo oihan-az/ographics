@@ -1,4 +1,5 @@
 #include <omega_editor/project/module_selection.hpp>
+#include <omega_editor/project/project_modules.hpp>
 
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/ui/fonts.hpp>
@@ -7,6 +8,7 @@
 #include <imgui_internal.h>
 
 #include <algorithm>
+#include <stdexcept>
 
 namespace omega_editor
 {
@@ -170,6 +172,21 @@ void draw_pipeline_selection(omega::ProjectRuntimeConfig& config, std::span<cons
 void draw_module_selection(omega::ProjectRuntimeConfig& config, std::span<const EditorModule> catalog,
                            const ModuleLocks& locks)
 {
+    // Make dependencies visible and keep them selected after disabling a dependent module
+    try
+    {
+        const auto selected = resolve_project_modules({config.modules, {}}, catalog);
+        for (const auto& module : selected)
+        {
+            if (std::ranges::find(config.modules, module.runtime.id) == config.modules.end())
+                config.modules.emplace_back(module.runtime.id);
+        }
+    }
+    catch (const std::invalid_argument&)
+    {
+        // Keep the draft editable if an installed module or dependency is missing
+    }
+
     ImGui::SeparatorText("Modules");
     if (catalog.empty())
         ImGui::TextDisabled("No modules installed");
@@ -183,18 +200,51 @@ void draw_module_selection(omega::ProjectRuntimeConfig& config, std::span<const 
             config.default_pipeline &&
             std::ranges::find(module.pipelines, *config.default_pipeline) != module.pipelines.end();
 
+        const bool required = std::ranges::any_of(
+            catalog,
+            [&](const EditorModule& dependent)
+            {
+                return std::ranges::find(config.modules, dependent.runtime.id) != config.modules.end() &&
+                       std::ranges::find(dependent.dependencies, module.runtime.id) != dependent.dependencies.end();
+            });
+
         const char* lock_reason = nullptr;
-        if (active && locked != locks.end())
+        if (active && required)
+            lock_reason = "Required by another enabled module";
+        else if (active && locked != locks.end())
             lock_reason = locked->second.c_str();
         else if (active && provides_default)
             lock_reason = "Choose a different default game pipeline before disabling this module";
+
+        std::vector<EditorModule> to_enable;
+        std::string unavailable;
+        if (!active && !module.dependencies.empty())
+        {
+            try
+            {
+                to_enable = resolve_project_modules({{std::string(module.runtime.id)}, {}}, catalog);
+            }
+            catch (const std::invalid_argument& error)
+            {
+                unavailable = error.what();
+                lock_reason = unavailable.c_str();
+            }
+        }
 
         if (draw_module_row(module, active, lock_reason))
         {
             if (active)
                 config.modules.erase(enabled);
-            else
+            else if (to_enable.empty())
                 config.modules.emplace_back(module.runtime.id);
+            else
+            {
+                for (const auto& dependency : to_enable)
+                {
+                    if (std::ranges::find(config.modules, dependency.runtime.id) == config.modules.end())
+                        config.modules.emplace_back(dependency.runtime.id);
+                }
+            }
         }
     }
 

@@ -44,6 +44,13 @@ target_sources(omega_pbr PRIVATE
     src/pipelines/pbr_pipeline/pbr_pipeline.cpp
     src/pipelines/pbr_pipeline/pbr_pipeline_configuration.cpp
     src/pipelines/pbr_pipeline/pbr_runtime_module.cpp
+    src/pipelines/pbr_pipeline/lights_runtime.cpp
+    src/pipelines/pbr_pipeline/shadows_runtime.cpp
+    src/pipelines/pbr_pipeline/pbr_surface_runtime.cpp
+    src/pipelines/pbr_pipeline/atmosphere_runtime.cpp
+    src/pipelines/pbr_pipeline/tone_mapping_runtime.cpp
+    src/pipelines/pbr_pipeline/volumetric_fog_runtime.cpp
+    src/pipelines/pbr_pipeline/pbr_pipeline_runtime.cpp
     src/shadows/atlas/shadow_atlas_allocator.cpp
     src/shadows/atlas/shadow_atlas_manager.cpp
     src/shadows/atlas/shadow_change_journal.cpp

@@ -21,7 +21,7 @@ extern "C" OMEGA_EDITOR_PLUGIN_EXPORT bool omega_get_editor_module(omega_editor:
     if (!module)
         return false;
 
-    *module = omega_editor::pbr_editor_module();
+    *module = omega_editor::OMEGA_PLUGIN_FACTORY();
     module->bind_ui = bind_ui;
     return true;
 }

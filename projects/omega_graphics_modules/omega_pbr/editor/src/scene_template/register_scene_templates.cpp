@@ -11,7 +11,7 @@ namespace omega_editor
 
 void register_scene_templates(SceneTemplateRegistry& registry)
 {
-    const std::string module(omega::PBR_RUNTIME_MODULE_ID);
+    const std::string module(omega::PBR_PIPELINE_MODULE_ID);
     const omega::ProjectRuntimeConfig defaults{{module}, std::string(omega::PBR_SCENE_PIPELINE_ID)};
 
     registry.register_template<BasicSceneTemplate>({.key = "basic",

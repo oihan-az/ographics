@@ -45,6 +45,20 @@ int main()
         if (selected.size() != 2 || selected[0].runtime.id != "test.other" || selected[1].runtime.id != "test.module")
             throw std::runtime_error("Module selection order changed");
 
+        constexpr std::string_view depends_on_other[] = {"test.other"};
+        constexpr std::string_view depends_on_module[] = {"test.module"};
+        auto with_dependencies = catalog;
+        with_dependencies[0].dependencies = depends_on_other;
+        const auto closure =
+            omega_editor::resolve_project_modules({{"test.module", "test.other"}, "test.pipeline"}, with_dependencies);
+        if (closure.size() != 2 || closure[0].runtime.id != "test.other" || closure[1].runtime.id != "test.module")
+            throw std::runtime_error("Dependencies were duplicated or registered out of order");
+
+        auto cyclic = with_dependencies;
+        cyclic[1].dependencies = depends_on_module;
+        require_rejected({{"test.module"}, {}}, cyclic);
+        require_rejected({{"test.module"}, {}}, std::span(with_dependencies).first(1));
+
         require_rejected({{"missing.module"}, {}}, catalog);
         require_rejected({{"test.other"}, "test.pipeline"}, catalog);
         require_rejected({{"test.module"}, "unlit"}, catalog);

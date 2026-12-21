@@ -39,7 +39,7 @@ int main(int argc, char** argv)
         .fullscreen = false,
     };
     desc.max_frames_in_flight = 2;
-    desc.runtime_modules = {{omega::PBR_RUNTIME_MODULE_ID, omega::register_pbr_runtime}};
+    desc.runtime_modules = {{omega::PBR_PIPELINE_MODULE_ID, omega::register_pbr_runtime}};
 
     omega::Engine engine(desc);
 

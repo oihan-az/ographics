@@ -83,6 +83,7 @@ struct EditorModule
     PreviewEnvironment create_prefab_environment = nullptr;
     void (*bind_ui)(const PluginUiContext&) = nullptr;
     std::string_view display_name;
+    std::span<const std::string_view> dependencies;
 };
 
 } // namespace omega_editor

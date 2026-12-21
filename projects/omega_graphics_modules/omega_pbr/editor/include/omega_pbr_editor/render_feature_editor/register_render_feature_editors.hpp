@@ -13,7 +13,8 @@ namespace omega_editor
 
 class RenderFeatureEditorRegistry;
 
-void register_render_feature_editors(RenderFeatureEditorRegistry& registry, omega::ComponentSystem& components);
+void register_shadow_feature_editor(RenderFeatureEditorRegistry& registry, omega::ComponentSystem& components);
+void register_volumetric_fog_feature_editor(RenderFeatureEditorRegistry& registry);
 
 } // namespace omega_editor
 

@@ -22,7 +22,10 @@ target_sources(omega_pbr_editor PRIVATE
     src/component_editor/editors/shadow_caster_editor.cpp
     src/component_editor/editors/spot_light_editor.cpp
     src/component_editor/editors/spot_shadow_editor.cpp
-    src/component_editor/register_component_editors.cpp
+    src/component_editor/register_lights_component_editors.cpp
+    src/component_editor/register_shadows_component_editors.cpp
+    src/component_editor/register_pbr_surface_component_editors.cpp
+    src/component_editor/register_atmosphere_component_editors.cpp
     src/component_highlight/highlights/directional_light_highlight.cpp
     src/component_highlight/highlights/point_light_highlight.cpp
     src/component_highlight/highlights/spot_light_highlight.cpp
@@ -33,6 +36,12 @@ target_sources(omega_pbr_editor PRIVATE
     src/model/materials/opaque_model_material.cpp
     src/model/materials/pbr_opaque_model_material.cpp
     src/pbr_editor_module.cpp
+    src/pbr_surface_editor_module.cpp
+    src/lights_editor_module.cpp
+    src/shadows_editor_module.cpp
+    src/atmosphere_editor_module.cpp
+    src/tone_mapping_editor_module.cpp
+    src/volumetric_fog_editor_module.cpp
     src/render_feature_editor/editors/shadow_map_gen_editor.cpp
     src/render_feature_editor/editors/volumetric_fog_editor.cpp
     src/render_feature_editor/register_render_feature_editors.cpp
@@ -64,8 +73,19 @@ target_link_libraries(omega_pbr_editor PRIVATE
 get_target_property(_pbr_shader_sources omega_pbr::omega_pbr OG_SHADER_SOURCE_DIR)
 og_compile_shaders(omega_pbr_editor BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}" INCLUDE_DIRS "${_pbr_shader_sources}")
 
-add_library(omega_pbr_plugin MODULE src/plugin_entry.cpp)
-target_link_libraries(omega_pbr_plugin PRIVATE omega_pbr_editor omega_editor_sdk)
-omega_stage_editor_plugin(omega_pbr_plugin)
+function(omega_add_pbr_plugin target factory)
+    add_library(${target} MODULE src/plugin_entry.cpp)
+    target_compile_definitions(${target} PRIVATE OMEGA_PLUGIN_FACTORY=${factory})
+    target_link_libraries(${target} PRIVATE omega_pbr_editor omega_editor_sdk)
+    omega_stage_editor_plugin(${target})
+endfunction()
+
+omega_add_pbr_plugin(omega_pbr_pipeline_plugin pbr_pipeline_editor_module)
+omega_add_pbr_plugin(omega_pbr_surface_plugin pbr_surface_editor_module)
+omega_add_pbr_plugin(omega_lights_plugin lights_editor_module)
+omega_add_pbr_plugin(omega_shadows_plugin shadows_editor_module)
+omega_add_pbr_plugin(omega_atmosphere_plugin atmosphere_editor_module)
+omega_add_pbr_plugin(omega_tone_mapping_plugin tone_mapping_editor_module)
+omega_add_pbr_plugin(omega_volumetric_fog_plugin volumetric_fog_editor_module)
 og_stage_module_shaders(omega_editor omega_pbr)
 og_stage_module_shaders(omega_editor omega_pbr_editor)

@@ -1148,7 +1148,8 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
                     std::vector<ModuleTypes> removed;
                     for (const auto& types : m_module_types)
                     {
-                        if (std::ranges::find(action.modules, types.id) == action.modules.end())
+                        if (std::ranges::none_of(modules, [&](const EditorModule& module)
+                                                 { return module.runtime.id == types.id; }))
                             removed.push_back(types);
                     }
                     const auto used =
