@@ -1,0 +1,1 @@
+#define IDI_OMEGA_EDITOR 101

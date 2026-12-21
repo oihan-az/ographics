@@ -1,4 +1,9 @@
 #include <omega_editor/editor_application.hpp>
+
+#ifdef _WIN32
+#include "windows_taskbar.hpp"
+#endif // _WIN32
+
 #include <omega_editor/project/project_modules.hpp>
 #include <omega_editor/project/module_selection.hpp>
 #include <omega_editor/ui/fonts.hpp>
@@ -206,6 +211,11 @@ omega::EngineDesc EditorApplication::make_engine_desc()
 std::optional<EditorSessionRequest> EditorApplication::run(const std::optional<EditorSessionRequest>& requested_session)
 {
     load_editor_configuration();
+#ifdef _WIN32
+    set_windows_editor_icon(m_engine.platform().window());
+    if (m_recent_projects_writable)
+        update_windows_jump_list(m_recent_projects);
+#endif // _WIN32
 
     if (const auto manifest = startup_project(m_editor_settings, m_recent_projects, requested_session))
     {
@@ -399,6 +409,9 @@ void EditorApplication::save_recent_projects()
         throw std::runtime_error("Recent projects were not loaded safely; the existing file has been preserved");
 
     m_recent_projects.save(m_storage_paths->recent_projects_file());
+#ifdef _WIN32
+    update_windows_jump_list(m_recent_projects);
+#endif // _WIN32
 }
 
 // ============================================================

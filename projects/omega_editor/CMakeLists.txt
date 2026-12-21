@@ -20,6 +20,15 @@ og_check_target_option(ogfx::ogfx OG_BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}")
 og_check_target_option(oplatform::oplatform OG_PLATFORM_BACKEND "${OMEGA_EDITOR_PLATFORM_BACKEND}")
 
 add_executable(omega_editor main.cpp)
+if(WIN32)
+    enable_language(RC)
+    target_sources(omega_editor PRIVATE
+        src/platform/windows/windows_taskbar.cpp
+        src/platform/windows/omega_editor.rc
+    )
+    target_include_directories(omega_editor PRIVATE src/platform/windows)
+    target_link_libraries(omega_editor PRIVATE ole32 shell32 propsys uuid)
+endif()
 add_library(omega_editor_sdk STATIC)
 og_register(omega_editor_sdk)
 target_link_libraries(omega_editor PRIVATE omega_editor_sdk)
