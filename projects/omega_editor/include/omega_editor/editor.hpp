@@ -146,7 +146,7 @@ class Editor
     InspectorRegistry m_inspectors;
     void register_inspectors();
     void register_asset_selection_handlers();
-    Selection m_last_selection;
+    bool m_inspect_pipeline = false;
     void record_asset_lifecycle(std::string label, std::span<const omega::ErasedHandle> handles, bool created);
     void validate_selection();
 
@@ -179,7 +179,7 @@ class Editor
     PanelSlot m_bottom_slot{PanelAnchor::Bottom, {{}, {0.40f, 0.20f, 0.45f}}};
 
     Panel m_hierarchy_panel{m_left_slot, "Hierarchy"};
-    TabbedPanel m_properties_panel{m_right_slot, "Properties"};
+    TabbedPanel m_inspector_panel{m_right_slot, "Inspector"};
     TabbedPanel m_assets_panel{m_bottom_slot, "Workspace"};
 
     CameraViewport m_camera_viewport;

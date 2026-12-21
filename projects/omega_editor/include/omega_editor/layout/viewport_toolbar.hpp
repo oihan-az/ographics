@@ -29,7 +29,8 @@ enum class ViewportToolbarAction
     None,
     ToggleExpanded,
     ToggleImmersive,
-    CameraChanged
+    CameraChanged,
+    InspectPipeline
 };
 
 class ViewportToolbar
@@ -50,8 +51,8 @@ class ViewportToolbar
     omega::Entity m_editor_camera;
 
     void draw_camera_picker(CameraViewport& viewport, bool& changed);
-    void draw_scene_pipeline_picker(const omega::ScenePipelineRegistry& pipelines, std::string_view active_pipeline,
-                                    std::optional<std::string>& requested_pipeline);
+    bool draw_scene_pipeline_picker(const omega::ScenePipelineRegistry& pipelines, std::string_view active_pipeline,
+                                    std::optional<std::string>& requested_pipeline, bool allow_edit);
     void draw_transform_tools(TransformGizmo& gizmo);
     void draw_overlay_tools(SelectionHighlightSettings& settings);
 };

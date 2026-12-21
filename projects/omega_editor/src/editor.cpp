@@ -143,10 +143,6 @@ void Editor::initialize()
     // Hierarchy
     m_hierarchy_panel.set_content(m_hierarchy_content);
 
-    // Properties
-    m_properties_panel.add_content(m_inspector_content);
-    m_properties_panel.add_content(m_render_features_content);
-
     // Assets
     m_assets_panel.add_content(m_asset_browser);
     m_assets_panel.add_content(m_console_panel);
@@ -353,8 +349,7 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         case MainMenuBarAction::InspectEditorCamera:
         {
             m_selection.set(world.camera);
-
-            m_properties_panel.select_content(m_inspector_content);
+            m_inspect_pipeline = false;
 
             // The inspector must be visible
             m_camera_viewport.set_display_mode(ViewportDisplayMode::Workspace);
@@ -417,7 +412,7 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         const ViewportToolbarAction action = m_viewport_toolbar.render(
             available, m_camera_viewport, m_transform_gizmo, m_highlight_settings,
             m_engine.graphics().scene_pipelines(), active_scene_pipeline(), requested_pipeline,
-            m_pipeline ? &m_pipeline->debug_visualizations() : nullptr, !m_in_prefab_mode);
+            m_pipeline ? &m_pipeline->debug_visualizations() : nullptr, !m_in_prefab_mode && !input_blocked);
 
         if (requested_pipeline && !m_in_prefab_mode)
             request_scene_pipeline(*requested_pipeline);
@@ -447,6 +442,17 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         {
             m_camera_changed = true;
 
+            break;
+        }
+
+        case ViewportToolbarAction::InspectPipeline:
+        {
+            if (m_pipeline && !m_in_prefab_mode && !input_blocked)
+            {
+                m_selection.clear();
+                m_inspect_pipeline = true;
+                m_pending_display_mode = ViewportDisplayMode::Workspace;
+            }
             break;
         }
 
@@ -542,11 +548,10 @@ void Editor::bind_editing_world()
     m_viewport_toolbar.set_world(world.components, world.camera);
     m_entity_inspector.set_world(world.entities, world.components, world.document);
     m_hierarchy_content.set_editing_world(world, m_in_prefab_mode);
-    m_properties_panel.set_only_content(m_in_prefab_mode ? &m_inspector_content : nullptr);
     cancel_camera_navigation();
     m_editor_camera_controller = {};
     m_camera_viewport.set_camera({world.camera, omega::CameraType::Perspective});
-    m_last_selection = {};
+    m_inspect_pipeline = false;
     m_highlight_draw_list.clear();
 }
 
@@ -830,7 +835,7 @@ std::optional<SceneMenuAction> Editor::take_scene_request()
 void Editor::reset_scene_selection()
 {
     m_selection.clear();
-    m_last_selection = {};
+    m_inspect_pipeline = false;
     m_camera_viewport.set_camera({m_camera_entity, omega::CameraType::Perspective});
     cancel_camera_navigation();
 }
@@ -1196,22 +1201,13 @@ void Editor::render_panels(const PanelBounds& work_area)
     // Validate any selection changes
     validate_selection();
 
-    const Selection selection = m_selection.get();
+    if (!std::holds_alternative<std::monostate>(m_selection.get()))
+        m_inspect_pipeline = false;
 
-    // Activate the inspector when selecting a different object
-    if (selection != m_last_selection)
-    {
-        if (!std::holds_alternative<std::monostate>(selection))
-        {
-            m_properties_panel.select_content(m_inspector_content);
-        }
-    }
-
-    // Properties
-    m_properties_panel.render(remaining);
-
-    // Inspectors themselves can also change the selection
-    m_last_selection = m_selection.get();
+    PanelContent* content = m_inspect_pipeline ? static_cast<PanelContent*>(&m_render_features_content)
+                                               : static_cast<PanelContent*>(&m_inspector_content);
+    m_inspector_panel.set_only_content(content);
+    m_inspector_panel.render(remaining);
 }
 
 ViewportRect Editor::camera_viewport_area(const PanelBounds& work_area) const

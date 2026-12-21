@@ -11,7 +11,7 @@ namespace omega_editor
 
 void Editor::register_asset_selection_handlers()
 {
-    const AssetSelectionNavigation navigation{m_properties_panel, m_inspector_content};
+    const AssetSelectionNavigation navigation{m_inspector_panel, m_inspector_content};
     const auto& assets = m_engine.graphics().assets();
 
     register_mesh_selection_handler(m_asset_selection, assets, m_mesh_inspector, m_asset_browser, navigation);

@@ -4,6 +4,7 @@
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/gizmos/transform_gizmo.hpp>
 #include <omega_editor/widgets/bar_separator.hpp>
+#include <omega_editor/widgets/icon_menu.hpp>
 #include <omega_editor/layout/viewport_overlay_settings.hpp>
 #include <omega_editor/rendering/selection_highlight_settings.hpp>
 #include <omega_editor/layout/viewport_snap_settings.hpp>
@@ -301,7 +302,8 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
 
         // Scene rendering mode
         ImGui::BeginDisabled(!allow_pipeline_selection);
-        draw_scene_pipeline_picker(pipelines, active_pipeline, requested_pipeline);
+        if (draw_scene_pipeline_picker(pipelines, active_pipeline, requested_pipeline, allow_pipeline_selection))
+            action = ViewportToolbarAction::InspectPipeline;
         ImGui::EndDisabled();
 
         ImGui::SameLine(0.0f, spacing);
@@ -381,7 +383,7 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(5);
 
-    if (camera_changed)
+    if (camera_changed && action != ViewportToolbarAction::InspectPipeline)
         action = ViewportToolbarAction::CameraChanged;
 
     return action;
@@ -469,9 +471,9 @@ void ViewportToolbar::draw_camera_picker(CameraViewport& viewport, bool& changed
     ImGui::EndPopup();
 }
 
-void ViewportToolbar::draw_scene_pipeline_picker(const omega::ScenePipelineRegistry& pipelines,
+bool ViewportToolbar::draw_scene_pipeline_picker(const omega::ScenePipelineRegistry& pipelines,
                                                  std::string_view active_pipeline,
-                                                 std::optional<std::string>& requested_pipeline)
+                                                 std::optional<std::string>& requested_pipeline, bool allow_edit)
 {
     const auto& entries = pipelines.entries();
     const char* label = scene_pipeline_label(pipelines, active_pipeline);
@@ -480,11 +482,20 @@ void ViewportToolbar::draw_scene_pipeline_picker(const omega::ScenePipelineRegis
     if (flat_picker_button("##ScenePipelinePicker", label))
         ImGui::OpenPopup("##ScenePipelineSelection");
 
+    const bool can_edit = allow_edit && !active_pipeline.empty();
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Select scene rendering pipeline");
+        ImGui::SetTooltip("%s", can_edit ? "Select scene rendering pipeline. Right-click to edit."
+                                         : "Select scene rendering pipeline");
+
+    if (can_edit && ImGui::BeginPopupContextItem("##ScenePipelineActions", ImGuiPopupFlags_MouseButtonRight))
+    {
+        const bool edit = widgets::icon_menu_item("Edit", icons::draw_rename);
+        ImGui::EndPopup();
+        return edit;
+    }
 
     if (!ImGui::BeginPopup("##ScenePipelineSelection"))
-        return;
+        return false;
 
     if (entries.empty())
         ImGui::TextDisabled("No scene pipelines registered");
@@ -504,6 +515,7 @@ void ViewportToolbar::draw_scene_pipeline_picker(const omega::ScenePipelineRegis
     }
 
     ImGui::EndPopup();
+    return false;
 }
 
 void ViewportToolbar::draw_transform_tools(TransformGizmo& gizmo)
