@@ -1,18 +1,15 @@
 #include <omega_editor/panels/asset_settings_panel.hpp>
 
 #include <omega_editor/widgets/inspector.hpp>
-#include <omega_editor/ui/visualization_colors.hpp>
-#include <omega_editor/widgets/progress_bar.hpp>
 #include <omega_editor/widgets/icon_button.hpp>
 
-#include <omega_graphics/assets/graphics_asset_system.hpp>
+#include <omega_graphics/assets/residency/asset_budget.hpp>
 
 #include <imgui.h>
 
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
-#include <cstdio>
 
 namespace omega_editor
 {
@@ -21,22 +18,6 @@ namespace
 {
 
 constexpr uint64_t mib = 1024ull * 1024;
-
-void render_memory_usage(const char* label, uint64_t bytes, uint64_t budget)
-{
-    ImGui::TextUnformatted(label);
-
-    const float fraction =
-        budget != 0 ? static_cast<float>(static_cast<double>(bytes) / static_cast<double>(budget)) : 0.0f;
-
-    char overlay[96];
-
-    std::snprintf(overlay, sizeof(overlay), "%.1f / %.1f MiB", static_cast<double>(bytes) / mib,
-                  static_cast<double>(budget) / mib);
-
-    const ImVec4 color = visualization_colors::memory_utilization(fraction);
-    omega_editor::widgets::progress_bar(std::clamp(fraction, 0.0f, 1.0f), color, ImVec2(-1.0f, 0.0f), overlay);
-}
 
 void edit_memory_budget(const char* label, uint64_t& bytes)
 {
@@ -70,14 +51,7 @@ void edit_timeout(const char* label, std::chrono::seconds& duration)
 
 } // namespace
 
-AssetSettingsPanel::AssetSettingsPanel(omega::GraphicsAssetSystem& assets) : m_assets(assets) {}
-
-const char* AssetSettingsPanel::title() const
-{
-    return "Asset Settings";
-}
-
-void AssetSettingsPanel::render()
+void AssetSettingsPanel::render(omega::AssetBudget& budget)
 {
     ImGui::PushID(this);
 
@@ -86,79 +60,27 @@ void AssetSettingsPanel::render()
 
     if (widgets::reset_button_right("##ResetAssetSettings", "Restore all default asset settings"))
     {
-        m_assets.budget() = omega::AssetBudget{};
-        m_generate_thumbnails = true;
+        budget = omega::AssetBudget{};
     }
 
     ImGui::Separator();
     ImGui::Spacing();
 
-    render_memory();
+    render_budgets(budget);
 
     ImGui::Spacing();
 
-    render_budgets();
+    render_streaming(budget);
 
     ImGui::Spacing();
 
-    render_streaming();
-
-    ImGui::Spacing();
-
-    render_eviction();
-
-    ImGui::Spacing();
-
-    render_previews();
+    render_eviction(budget);
 
     ImGui::PopID();
 }
 
-void AssetSettingsPanel::render_memory()
+void AssetSettingsPanel::render_budgets(omega::AssetBudget& budget)
 {
-    const auto stats = m_assets.memory_stats();
-
-    const auto& budget = m_assets.budget();
-
-    ImGui::SeparatorText("Memory");
-
-    render_memory_usage("CPU asset memory", stats.cpu_payload_bytes + stats.cpu_loading_reserved_bytes,
-                        budget.cpu_bytes);
-
-    render_memory_usage("GPU asset memory", stats.mesh_page_bytes + stats.texture_bytes, budget.gpu_bytes);
-
-    render_memory_usage("CPU streaming memory", stats.cpu_streaming_bytes, budget.cpu_streaming_bytes);
-
-    if (widgets::begin_properties("AssetMemory"))
-    {
-        widgets::property("CPU payloads");
-
-        ImGui::Text("%.2f MiB", static_cast<double>(stats.cpu_payload_bytes) / mib);
-
-        widgets::property("Loading reservations");
-
-        ImGui::Text("%.2f MiB", static_cast<double>(stats.cpu_loading_reserved_bytes) / mib);
-
-        widgets::property("Mesh pages");
-
-        ImGui::Text("%.2f MiB", static_cast<double>(stats.mesh_page_bytes) / mib);
-
-        widgets::property("Textures");
-
-        ImGui::Text("%.2f MiB", static_cast<double>(stats.texture_bytes) / mib);
-
-        widgets::property("Staging memory");
-
-        ImGui::Text("%.2f MiB", static_cast<double>(stats.staging_bytes) / mib);
-
-        ImGui::EndTable();
-    }
-}
-
-void AssetSettingsPanel::render_budgets()
-{
-    auto& budget = m_assets.budget();
-
     ImGui::SeparatorText("Budgets");
 
     if (widgets::begin_properties("AssetBudgets"))
@@ -175,10 +97,8 @@ void AssetSettingsPanel::render_budgets()
     }
 }
 
-void AssetSettingsPanel::render_streaming()
+void AssetSettingsPanel::render_streaming(omega::AssetBudget& budget)
 {
-    auto& budget = m_assets.budget();
-
     ImGui::SeparatorText("Streaming");
 
     if (widgets::begin_properties("AssetStreaming"))
@@ -199,10 +119,8 @@ void AssetSettingsPanel::render_streaming()
     }
 }
 
-void AssetSettingsPanel::render_eviction()
+void AssetSettingsPanel::render_eviction(omega::AssetBudget& budget)
 {
-    auto& budget = m_assets.budget();
-
     ImGui::SeparatorText("Eviction");
 
     if (widgets::begin_properties("AssetEviction"))
@@ -223,15 +141,6 @@ void AssetSettingsPanel::render_eviction()
     }
 
     ImGui::TextDisabled("Memory pressure: 90%% / 80%%");
-}
-
-void AssetSettingsPanel::render_previews()
-{
-    ImGui::SeparatorText("Editor Previews");
-
-    ImGui::Checkbox("Generate asset thumbnails", &m_generate_thumbnails);
-
-    ImGui::TextDisabled("Disable to isolate scene asset demand.");
 }
 
 } // namespace omega_editor

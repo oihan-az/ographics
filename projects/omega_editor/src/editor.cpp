@@ -145,13 +145,12 @@ void Editor::initialize()
 
     // Properties
     m_properties_panel.add_content(m_inspector_content);
-    m_properties_panel.add_content(m_performance_content);
-    m_properties_panel.add_content(m_asset_settings_content);
     m_properties_panel.add_content(m_render_features_content);
 
     // Assets
     m_assets_panel.add_content(m_asset_browser);
     m_assets_panel.add_content(m_console_panel);
+    m_assets_panel.add_content(m_performance_content);
     m_asset_browser.open_project(*m_engine.projects().active_project());
 
     // Thumbnail providers
@@ -728,7 +727,7 @@ void Editor::apply_pending_hierarchy_delete()
 
 void Editor::render_previews()
 {
-    if (!m_asset_settings_content.generate_thumbnails())
+    if (!m_asset_browser.generate_thumbnails())
         return;
 
     // Texture thumbnails use CPU payloads even when there is no offscreen pipeline
@@ -744,7 +743,7 @@ void Editor::render_previews()
 
 void Editor::update_texture_thumbnails()
 {
-    if (!m_asset_settings_content.generate_thumbnails())
+    if (!m_asset_browser.generate_thumbnails())
         return;
 
     if (m_texture_thumbnails)
@@ -755,11 +754,21 @@ void Editor::apply_preferences(const EditorWorkspacePreferences& settings)
 {
     static_cast<EditorCameraPreferences&>(m_editor_camera_controls) = settings.camera;
     m_highlight_settings = settings.highlights;
-    m_asset_settings_content.set_generate_thumbnails(settings.generate_thumbnails);
+    m_asset_browser.set_generate_thumbnails(settings.generate_thumbnails);
     m_transform_gizmo.set_snapping_enabled(settings.gizmo_snapping);
     m_transform_gizmo.set_translation_snap(settings.translation_snap);
     m_transform_gizmo.set_rotation_snap(settings.rotation_snap);
     m_transform_gizmo.set_scale_snap(settings.scale_snap);
+}
+
+void Editor::render_asset_settings(omega::AssetBudget& budget)
+{
+    m_asset_settings_content.render(budget);
+}
+
+void Editor::apply_asset_settings(const omega::AssetBudget& budget)
+{
+    m_engine.graphics().assets().budget() = budget;
 }
 
 EditorWorkspacePreferences Editor::preferences() const
@@ -767,7 +776,7 @@ EditorWorkspacePreferences Editor::preferences() const
     return {.asset_budget = m_engine.graphics().assets().budget(),
             .camera = m_editor_camera_controls,
             .highlights = m_highlight_settings,
-            .generate_thumbnails = m_asset_settings_content.generate_thumbnails(),
+            .generate_thumbnails = m_asset_browser.generate_thumbnails(),
             .gizmo_snapping = m_transform_gizmo.snapping_enabled(),
             .translation_snap = m_transform_gizmo.translation_snap(),
             .rotation_snap = m_transform_gizmo.rotation_snap(),

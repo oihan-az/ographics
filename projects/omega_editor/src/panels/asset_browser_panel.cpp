@@ -331,6 +331,11 @@ void AssetBrowserPanel::render()
                 refresh_scenes();
         }
         render_texture_layer();
+        constexpr const char* thumbnails_label = "Generate thumbnails";
+        const float checkbox_width =
+            ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x + ImGui::CalcTextSize(thumbnails_label).x;
+        widgets::asset_toolbar_same_line(checkbox_width);
+        ImGui::Checkbox(thumbnails_label, &m_generate_thumbnails);
         widgets::asset_info_button([this] { render_overview(); });
 
         if (const auto authored = m_browser.take_authored_asset())

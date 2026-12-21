@@ -1659,6 +1659,17 @@ void PerformancePanel::render_asset_memory_metrics()
 {
     const auto stats = m_assets.memory_stats();
     const auto& budget = m_assets.budget();
+
+    ImGui::TextUnformatted("CPU asset memory");
+    render_memory_bar(stats.cpu_payload_bytes + stats.cpu_loading_reserved_bytes, budget.cpu_bytes);
+    ImGui::Spacing();
+    ImGui::TextUnformatted("GPU asset memory");
+    render_memory_bar(stats.mesh_page_bytes + stats.texture_bytes, budget.gpu_bytes);
+    ImGui::Spacing();
+    ImGui::TextUnformatted("CPU streaming memory");
+    render_memory_bar(stats.cpu_streaming_bytes, budget.cpu_streaming_bytes);
+    ImGui::Spacing();
+
     if (widgets::begin_properties("AssetMemory"))
     {
         widgets::property("CPU Payloads");

@@ -92,6 +92,8 @@ class Editor
     void set_pipeline(EditorPipeline& pipeline);
     void apply_preferences(const EditorWorkspacePreferences& settings);
     EditorWorkspacePreferences preferences() const;
+    void render_asset_settings(omega::AssetBudget& budget);
+    void apply_asset_settings(const omega::AssetBudget& budget);
 
     std::string_view active_scene_pipeline() const;
     void set_active_scene_pipeline(std::string id);
@@ -207,7 +209,7 @@ class Editor
     AssetBrowserPanel m_asset_browser{m_engine,         m_material_editors,  m_selection,
                                       m_asset_importer, m_hierarchy_content, m_asset_authoring};
     ConsolePanel m_console_panel;
-    AssetSettingsPanel m_asset_settings_content{m_engine.graphics().assets()};
+    AssetSettingsPanel m_asset_settings_content;
 
     void render_panels(const PanelBounds& work_area);
 

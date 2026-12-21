@@ -7,6 +7,8 @@
 #include <omega_editor/project/project_modules.hpp>
 #include <omega_editor/project/module_selection.hpp>
 #include <omega_editor/ui/fonts.hpp>
+#include <omega_editor/icons/icons.hpp>
+#include <omega_editor/widgets/icon_button.hpp>
 #include <omega_editor/widgets/centered_modal.hpp>
 #include <omega_editor/widgets/primary_button.hpp>
 #include <omega_serialization/asset/component_asset_references.hpp>
@@ -74,15 +76,49 @@ SceneTemplateRegistry make_scene_templates(std::span<const EditorModule> modules
     return templates;
 }
 
-bool draw_project_settings(std::optional<omega::ProjectRuntimeConfig>& draft, std::span<const EditorModule> catalog,
-                           const ModuleLocks& locks)
+enum class ProjectSettingsSection
+{
+    Plugins,
+    Assets
+};
+
+struct ProjectSettingsDraft
+{
+    omega::ProjectRuntimeConfig runtime;
+    omega::AssetBudget asset_budget;
+    ProjectSettingsSection section = ProjectSettingsSection::Plugins;
+};
+
+bool draw_project_settings(std::optional<ProjectSettingsDraft>& draft, std::span<const EditorModule> catalog,
+                           const ModuleLocks& locks, Editor& editor, const omega::ProjectRuntimeConfig& current_runtime)
 {
     if (!widgets::begin_centered_modal("Project Settings", ImVec2(540.0f, 400.0f)))
         return false;
 
+    const auto section_button = [&](ProjectSettingsSection section, const char* label, icons::DrawIcon icon)
+    {
+        const auto color = draft->section == section ? ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive)
+                                                     : ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+        ImGui::PushStyleColor(ImGuiCol_Button, color);
+        if (widgets::icon_text_button(label, icon, ImVec2(104.0f, ImGui::GetFrameHeight()), ImGui::GetTextLineHeight()))
+            draft->section = section;
+        ImGui::PopStyleColor();
+    };
+    section_button(ProjectSettingsSection::Plugins, "Plugins", icons::draw_module);
+    ImGui::SameLine();
+    section_button(ProjectSettingsSection::Assets, "Assets", icons::draw_open_folder);
+    ImGui::Separator();
+
+    const bool plugins = draft->section == ProjectSettingsSection::Plugins;
+    const char* fields_id = plugins ? "##ProjectPluginSettings" : "##ProjectAssetSettings";
     const float body_height = std::max(1.0f, ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing());
-    if (ImGui::BeginChild("##ProjectSettingsFields", ImVec2(0.0f, body_height)))
-        draw_module_selection(*draft, catalog, locks);
+    if (ImGui::BeginChild(fields_id, ImVec2(0.0f, body_height)))
+    {
+        if (plugins)
+            draw_module_selection(draft->runtime, catalog, locks);
+        else
+            editor.render_asset_settings(draft->asset_budget);
+    }
     ImGui::EndChild();
 
     constexpr float cancel_width = 88.0f;
@@ -95,7 +131,8 @@ bool draw_project_settings(std::optional<omega::ProjectRuntimeConfig>& draft, st
         ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    const bool save = draft && widgets::primary_button("Save and Reopen", ImVec2(save_width, 0.0f));
+    const char* save_label = draft && draft->runtime != current_runtime ? "Save and Reopen" : "Save";
+    const bool save = draft && widgets::primary_button(save_label, ImVec2(save_width, 0.0f));
     if (save)
         ImGui::CloseCurrentPopup();
 
@@ -1101,7 +1138,7 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
     bool opening_switcher = false;
     bool opening_project_settings = false;
     ModuleLocks settings_locks;
-    std::optional<omega::ProjectRuntimeConfig> settings_draft;
+    std::optional<ProjectSettingsDraft> settings_draft;
     std::optional<omega::ProjectRuntimeConfig> settings_request;
     std::optional<EditorSessionRequest> restart;
 
@@ -1343,7 +1380,9 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
                         for (const auto& module : m_module_types)
                             settings_locks.emplace(module.id, reason);
                     }
-                    settings_draft = project.desc().runtime.value_or(omega::ProjectRuntimeConfig{});
+                    const auto preferences = m_editor->preferences();
+                    settings_draft = ProjectSettingsDraft{
+                        project.desc().runtime.value_or(omega::ProjectRuntimeConfig{}), preferences.asset_budget};
                     opening_project_settings = true;
                 }
                 else if (project_request)
@@ -1442,8 +1481,19 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
                 ImGui::OpenPopup("Project Settings");
                 opening_project_settings = false;
             }
-            if (settings_draft && draw_project_settings(settings_draft, m_catalog, settings_locks))
-                settings_request = std::exchange(settings_draft, std::nullopt);
+            if (settings_draft)
+            {
+                const auto current_runtime =
+                    m_engine.projects().active_project()->desc().runtime.value_or(omega::ProjectRuntimeConfig{});
+                if (draw_project_settings(settings_draft, m_catalog, settings_locks, *m_editor, current_runtime))
+                {
+                    auto draft = std::move(*std::exchange(settings_draft, std::nullopt));
+                    m_editor->apply_asset_settings(draft.asset_budget);
+                    save_workspace_preferences();
+                    if (draft.runtime != current_runtime)
+                        settings_request = std::move(draft.runtime);
+                }
+            }
 
             const auto& camera = m_editor->camera_viewport().camera();
             m_pipeline->update({camera.entity, camera.type, delta_time});

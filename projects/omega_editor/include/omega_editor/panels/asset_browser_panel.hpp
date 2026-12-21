@@ -35,6 +35,8 @@ class AssetBrowserPanel : public PanelContent
 
     const char* title() const override;
     void render() override;
+    bool generate_thumbnails() const { return m_generate_thumbnails; }
+    void set_generate_thumbnails(bool enabled) { m_generate_thumbnails = enabled; }
     void import_file(const std::filesystem::path& path);
     void set_thumbnail_caches(RenderedThumbnailCache& rendered, TextureThumbnailCache& textures);
     void note_saved_scene(std::filesystem::path relative);
@@ -142,6 +144,7 @@ class AssetBrowserPanel : public PanelContent
     std::map<Path, uint32_t> m_scene_ids;
     std::optional<Key> m_selected_scene;
     std::optional<Path> m_scene_request;
+    bool m_generate_thumbnails = true;
     bool m_scene_open_enabled = true;
 };
 
