@@ -25,11 +25,11 @@
 namespace
 {
 
-template <typename Camera>
+template <typename TCamera>
 void edit_camera_with_history(omega::Entity entity, omega::ComponentSystem& components,
-                              omega_editor::SceneDocument& document, const char* label, bool (*draw)(Camera&))
+                              omega_editor::SceneDocument& document, const char* label, bool (*draw)(TCamera&))
 {
-    if (const auto* camera = components.get<Camera>(entity))
+    if (const auto* camera = components.get<TCamera>(entity))
     {
         auto after = *camera;
         if (!draw(after))
@@ -39,13 +39,13 @@ void edit_camera_with_history(omega::Entity entity, omega::ComponentSystem& comp
             label, entity,
             [&components, before = *camera, after](omega::Entity target, bool forward)
             {
-                auto* value = components.get<Camera>(target);
-                if (!value || !components.has_requested<Camera>(target))
+                auto* value = components.get<TCamera>(target);
+                if (!value || !components.has_requested<TCamera>(target))
                     return false;
 
                 // Projection changes are authoring data; preserve any derived camera state
                 value->proj = forward ? after.proj : before.proj;
-                components.mark_dirty<Camera>(target);
+                components.mark_dirty<TCamera>(target);
                 return true;
             },
             omega_editor::SceneDocument::HistoryIcon::Camera, false, ImGui::GetActiveID());

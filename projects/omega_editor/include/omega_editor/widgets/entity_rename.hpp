@@ -38,7 +38,7 @@ class EntityRename
 
     bool active(omega::Entity entity) const { return m_entity && *m_entity == entity; }
 
-    template <typename ApplyName> bool render(float width, ApplyName apply_name)
+    template <typename TApplyName> bool render(float width, TApplyName apply_name)
     {
         if (!m_entity)
             return false;

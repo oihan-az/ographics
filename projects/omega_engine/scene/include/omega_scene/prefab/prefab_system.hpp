@@ -37,7 +37,7 @@ class PrefabSystem
     // Release instance holds only after deferred ECS and asset-usage updates have completed
     void update();
 
-    template <typename F> void for_each(F&& callback) const
+    template <typename TF> void for_each(TF&& callback) const
     {
         m_prefabs.for_each_with_handle(
             [&callback](PrefabHandle handle, const Record& record)

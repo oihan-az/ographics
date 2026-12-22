@@ -13,7 +13,7 @@ namespace omega_editor
 class PrefabPreviewRegistry
 {
   public:
-    template <typename T, typename F> void register_component(F extract)
+    template <typename T, typename TF> void register_component(TF extract)
     {
         m_extractors.emplace_back(
             [extract = std::move(extract)](

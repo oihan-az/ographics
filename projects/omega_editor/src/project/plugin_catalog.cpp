@@ -55,7 +55,7 @@ class PluginCatalog::Binary
     Binary(const Binary&) = delete;
     Binary& operator=(const Binary&) = delete;
 
-    template <typename Query> Query query(const char* symbol) const
+    template <typename TQuery> TQuery query(const char* symbol) const
     {
 #ifdef _WIN32
         auto address = GetProcAddress(m_handle, symbol);
@@ -65,7 +65,7 @@ class PluginCatalog::Binary
         if (!address)
             throw std::runtime_error(std::string("Plugin entry point missing: ") + symbol);
 
-        return reinterpret_cast<Query>(address);
+        return reinterpret_cast<TQuery>(address);
     }
 
   private:

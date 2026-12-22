@@ -10,9 +10,9 @@
 namespace omega_editor
 {
 
-template <typename F>
+template <typename TF>
 void for_each_viewport_renderable(const omega::EntitySystem& entities, const omega::ComponentSystem& components,
-                                  F&& visit)
+                                  TF&& visit)
 {
     for (const omega::Entity entity : entities)
     {

@@ -36,8 +36,8 @@ void RenderFeatureEditorRegistry::register_feature(std::string name, std::functi
         m_editors.push_back(std::move(editor));
 }
 
-template <typename T, typename Draw, typename Read, typename Apply>
-void RenderFeatureEditorRegistry::register_configurable_feature(std::string name, Draw draw, Read read, Apply apply,
+template <typename T, typename TDraw, typename TRead, typename TApply>
+void RenderFeatureEditorRegistry::register_configurable_feature(std::string name, TDraw draw, TRead read, TApply apply,
                                                                 icons::DrawIcon icon)
 {
     register_feature<T>(std::move(name), draw, icon);

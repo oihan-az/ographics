@@ -238,17 +238,17 @@ bool CameraViewport::apply_aspect_ratio(float ratio, bool record_edit)
 
     constexpr float epsilon = 0.0001f;
 
-    const auto apply_projection = [this, record_edit]<typename Camera>(Camera& camera, const auto& projection)
+    const auto apply_projection = [this, record_edit]<typename TCamera>(TCamera& camera, const auto& projection)
     {
         const auto replay =
             [&components = *m_components, before = camera.proj, after = projection](omega::Entity entity, bool forward)
         {
-            auto* target = components.get<Camera>(entity);
-            if (!target || !components.has_requested<Camera>(entity))
+            auto* target = components.get<TCamera>(entity);
+            if (!target || !components.has_requested<TCamera>(entity))
                 return false;
 
             target->proj = forward ? after : before;
-            components.mark_dirty<Camera>(entity);
+            components.mark_dirty<TCamera>(entity);
             return true;
         };
 
