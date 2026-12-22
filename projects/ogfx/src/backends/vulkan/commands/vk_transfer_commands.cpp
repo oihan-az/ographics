@@ -123,17 +123,32 @@ void CommandBuffer::copy_buffer_to_image(const BufferToImageCopyInfo& info)
 
 void CommandBuffer::copy_image_to_host_buffer(const ImageToHostBufferCopyInfo& info)
 {
-    if (!m_impl || !info.image || !info.buffer || info.image->format() != Format::RGBA8_UNORM ||
-        info.image->width() == 0 || info.image->height() == 0 || info.image->depth() != 1)
-        throw std::invalid_argument("Readback requires a two-dimensional RGBA8_UNORM image");
+    if (!m_impl || !info.image || !info.buffer || !info.image->width() || !info.image->height() || !info.image->depth())
+        throw std::invalid_argument("Readback requires a nonempty image and destination buffer");
 
-    const VkDeviceSize bytes = static_cast<VkDeviceSize>(info.image->width()) * info.image->height() * 4;
-    if (info.buffer->size() < bytes)
+    const auto format = info.image->format();
+    FormatInfo format_info{};
+    if (!get_format_info(format, format_info))
+        throw std::invalid_argument("Readback requires a defined format");
+
+    const bool has_stencil = format == Format::D24_UNORM_S8_UINT || format == Format::D32_FLOAT_S8_UINT;
+    const bool has_depth = has_stencil || format == Format::D16_UNORM || format == Format::D32_FLOAT;
+    auto texel_bytes = format_info.bytes_per_pixel;
+    if (info.aspect == ImageAspect::Stencil && has_stencil)
+        texel_bytes = 1;
+    else if (info.aspect == ImageAspect::Depth && has_depth)
+        texel_bytes = format == Format::D16_UNORM ? 2 : 4;
+    else if (info.aspect != ImageAspect::Color || has_depth)
+        throw std::invalid_argument("Readback aspect does not match the image format");
+
+    const VkDeviceSize texels_per_slice = static_cast<VkDeviceSize>(info.image->width()) * info.image->height();
+    if (texels_per_slice > info.buffer->size() / info.image->depth() / texel_bytes)
         throw std::invalid_argument("Readback buffer is too small");
 
+    const VkDeviceSize bytes = texels_per_slice * info.image->depth() * texel_bytes;
     VkBufferImageCopy copy{};
-    copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-    copy.imageExtent = {info.image->width(), info.image->height(), 1};
+    copy.imageSubresource = {to_vk_image_aspect(info.aspect), 0, 0, 1};
+    copy.imageExtent = {info.image->width(), info.image->height(), info.image->depth()};
 
     const auto buffer = vulkan::VulkanAccess::buffer(*info.buffer);
     vkCmdCopyImageToBuffer(m_impl->m_command_buffer, vulkan::VulkanAccess::image(*info.image),

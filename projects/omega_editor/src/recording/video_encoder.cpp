@@ -49,7 +49,7 @@ std::wstring dimensions(VideoExtent size)
 struct VideoEncoder::Process
 {
     Process(const std::filesystem::path& executable, const std::filesystem::path& output, VideoExtent source,
-            VideoExtent target, int fps)
+            VideoExtent target, int fps, VideoPixelFormat format, bool preserve_aspect)
         : destination(output), staging(output.parent_path()), video(staging.path() / "capture.mp4")
     {
         SECURITY_ATTRIBUTES inherit{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
@@ -76,13 +76,20 @@ struct VideoEncoder::Process
         startup.hStdOutput = log.get();
         startup.hStdError = log.get();
 
-        std::wstring command = L"\"" + executable.native() +
-                               L"\" -hide_banner -loglevel error -nostdin -n -f rawvideo -pixel_format rgba ";
-        command +=
-            L"-video_size " + dimensions(source) + L" -framerate " + std::to_wstring(fps) +
-            L" -i pipe:0 -an -vf scale=" + std::to_wstring(target.width) + L":" + std::to_wstring(target.height) +
-            L":flags=lanczos,setsar=1 -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p -movflags +faststart \"" +
-            video.native() + L"\"";
+        const auto width = std::to_wstring(target.width);
+        const auto height = std::to_wstring(target.height);
+        std::wstring filter = L"scale=" + width + L":" + height + L":flags=lanczos";
+        if (preserve_aspect)
+            filter += L":force_original_aspect_ratio=decrease:force_divisible_by=2,pad=" + width + L":" + height +
+                      L":(ow-iw)/2:(oh-ih)/2";
+
+        std::wstring command =
+            L"\"" + executable.native() + L"\" -hide_banner -loglevel error -nostdin -n -f rawvideo -pixel_format ";
+        command += format == VideoPixelFormat::Bgra ? L"bgra" : L"rgba";
+        command += L" -video_size " + dimensions(source) + L" -framerate " + std::to_wstring(fps) +
+                   L" -i pipe:0 -an -vf " + filter +
+                   L",setsar=1 -c:v libx264 -preset fast -crf 18 -pix_fmt yuv420p -movflags +faststart \"" +
+                   video.native() + L"\"";
 
         PROCESS_INFORMATION process{};
         if (!CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr,
@@ -112,8 +119,9 @@ struct VideoEncoder::Process
 };
 
 VideoEncoder::VideoEncoder(const std::filesystem::path& executable, const std::filesystem::path& output,
-                           VideoExtent source, VideoExtent target, int fps)
-    : m_process(std::make_unique<Process>(executable, output, source, target, fps)),
+                           VideoExtent source, VideoExtent target, int fps, VideoPixelFormat format,
+                           bool preserve_aspect)
+    : m_process(std::make_unique<Process>(executable, output, source, target, fps, format, preserve_aspect)),
       m_frame_bytes(static_cast<std::size_t>(source.width) * source.height * 4)
 {
 }
@@ -150,7 +158,8 @@ struct VideoEncoder::Process
 {
 };
 
-VideoEncoder::VideoEncoder(const std::filesystem::path&, const std::filesystem::path&, VideoExtent, VideoExtent, int)
+VideoEncoder::VideoEncoder(const std::filesystem::path&, const std::filesystem::path&, VideoExtent, VideoExtent, int,
+                           VideoPixelFormat, bool)
     : m_frame_bytes(0)
 {
     throw std::runtime_error("MP4 export is currently available on Windows");

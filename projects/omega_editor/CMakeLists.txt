@@ -111,6 +111,7 @@ target_sources(
         "src/panels/console_panel.cpp"
         "src/recording/camera_track.cpp"
         "src/recording/video_encoder.cpp"
+        "src/recording/live_video.cpp"
         "src/recording/ffmpeg_tool.cpp"
         "src/panels/recording_panel.cpp"
 

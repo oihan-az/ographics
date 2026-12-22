@@ -131,6 +131,9 @@ void UIFeature::add_node(orendergraph::RenderGraph& rg)
         {
             ogfx::Swapchain& swapchain = m_desc.graphics.swapchain();
 
+            const auto final_state =
+                m_desc.present_after_render ? ogfx::ImageState::Present : ogfx::ImageState::RenderTarget;
+
             // Dependencies
             m_swapchain_reads.clear();
             m_swapchain_writes.clear();
@@ -143,8 +146,8 @@ void UIFeature::add_node(orendergraph::RenderGraph& rg)
                         &rg.read(image, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color}));
                 }
 
-                m_swapchain_writes.push_back(&rg.write(image, ogfx::ImageState::RenderTarget,
-                                                       {ogfx::ImageAspect::Color}, ogfx::ImageState::Present, true));
+                m_swapchain_writes.push_back(
+                    &rg.write(image, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color}, final_state, true));
             }
 
             // Render pass
@@ -155,7 +158,7 @@ void UIFeature::add_node(orendergraph::RenderGraph& rg)
             attachment.store_op = ogfx::StoreOp::Store;
             attachment.initial_state = ogfx::ImageState::RenderTarget;
 
-            attachment.final_state = ogfx::ImageState::Present;
+            attachment.final_state = final_state;
 
             attachment.image_aspect = ogfx::ImageAspect::Color;
 

@@ -1445,7 +1445,9 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
         {
             omega::ScopedCpuTimer timer(m_engine.performance(), "Editor");
 
+            ImGui::GetIO().MouseDrawCursor = recording.capture_cursor();
             m_imgui_layer.begin_frame();
+            recording.update_live_recording();
 
             ImGuizmo::BeginFrame();
 
@@ -1500,7 +1502,7 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
             const auto camera = m_editor->camera_viewport().render_camera();
             capture_frame = recording.prepare_export_frame(*m_pipeline);
             m_pipeline->update(
-                {camera.entity, camera.type, capture_frame ? recording.export_frame_delta() : delta_time});
+                {camera.entity, camera.type, capture_frame ? recording.export_frame_delta(delta_time) : delta_time});
 
             m_imgui_layer.end_frame();
 
@@ -1520,10 +1522,10 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
 
         m_engine.render();
 
-        m_engine.end_frame();
-
         if (capture_frame)
             recording.finish_export_frame(*m_pipeline);
+
+        m_engine.end_frame();
 
         if (!ImGui::IsAnyItemActive() && m_scene.pipeline_configuration_revision() != m_attempted_pipeline_revision)
             save_pipeline_configuration();

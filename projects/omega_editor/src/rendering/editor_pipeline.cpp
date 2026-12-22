@@ -6,6 +6,8 @@
 #include <omega_graphics/graphics_system.hpp>
 #include <omega_graphics/render_view_utils.hpp>
 
+#include <ogfx/swapchain.hpp>
+
 #include <imgui.h>
 
 #include <stdexcept>
@@ -36,8 +38,9 @@ void EditorPipeline::setup(EditorPipelineDesc& desc)
     capture->set_execute(
         [this](orendergraph::RenderGraph& graph, ogfx::CommandBuffer& command, auto&)
         {
-            if (!std::exchange(m_capture_requested, false))
+            if (m_capture_requested != RecordingSource::Scene)
                 return;
+            m_capture_requested.reset();
             command.copy_image_to_host_buffer({graph.get_resource(m_scene_color), m_recording_buffer.get()});
             m_capture_recorded = true;
         });
@@ -83,7 +86,41 @@ void EditorPipeline::setup(EditorPipelineDesc& desc)
 
     UIFeatureDesc ui_feature_desc{m_to_swapchain->swapchain_images(), desc.imgui_layer, desc.platform,
                                   desc.scene.graphics};
+    const bool can_record_editor = desc.scene.graphics.swapchain().supports_readback();
+    // The graph transitions the composited image to Present after any readback
+    ui_feature_desc.present_after_render = !can_record_editor;
     add_feature<UIFeature>(ui_feature_desc, "UI");
+
+    // Read only the acquired image after the scene and ImGui have been composed
+    if (can_record_editor)
+    {
+        auto& graphics = desc.scene.graphics;
+        std::vector<orendergraph::ResourceAccess<ogfx::Image>*> reads;
+        auto* editor_capture = render_graph().add_node<orendergraph::GeneralContext>(
+            "Record Editor Color",
+            [this, &reads](orendergraph::RenderGraph& graph, auto&)
+            {
+                for (const auto& image : m_to_swapchain->swapchain_images())
+                    reads.push_back(&graph.read(image, ogfx::ImageState::TransferSrc));
+            });
+        editor_capture->set_prepare(
+            [this, &graphics, reads = std::move(reads)](orendergraph::RenderGraph&)
+            {
+                for (std::size_t i = 0; i < reads.size(); ++i)
+                    reads[i]->set_active(m_capture_requested == RecordingSource::Editor &&
+                                         i == graphics.current_image_index());
+            });
+        editor_capture->set_execute(
+            [this, &graphics](orendergraph::RenderGraph& graph, ogfx::CommandBuffer& command, auto&)
+            {
+                if (m_capture_requested != RecordingSource::Editor)
+                    return;
+                m_capture_requested.reset();
+                const auto& image = m_to_swapchain->swapchain_images()[graphics.current_image_index()];
+                command.copy_image_to_host_buffer({graph.get_resource(image), m_recording_buffer.get()});
+                m_capture_recorded = true;
+            });
+    }
 }
 
 void EditorPipeline::prepare(omega::AssetUsageContext& usage)
@@ -100,18 +137,44 @@ void EditorPipeline::update(const omega::SceneFrameContext& frame)
     m_scene_pipeline->update(frame);
 }
 
-VideoExtent EditorPipeline::recording_extent()
+const ogfx::Image& EditorPipeline::recording_image(omega::GraphicsSystem& graphics, RecordingSource source)
 {
-    const auto* image = render_graph().get_resource(m_scene_color);
-    if (!image || image->format() != ogfx::Format::RGBA8_UNORM || !image->width() || !image->height())
-        throw std::runtime_error("The active scene pipeline has no RGBA8 recording output");
+    if (source == RecordingSource::Editor && !graphics.swapchain().supports_readback())
+        throw std::runtime_error("This display surface does not support editor recording");
 
-    return {image->width(), image->height()};
+    const auto handle = source == RecordingSource::Scene
+                            ? m_scene_color
+                            : m_to_swapchain->swapchain_images()[graphics.current_image_index()];
+    const auto* image = render_graph().get_resource(handle);
+    if (!image || !image->width() || !image->height())
+        throw std::runtime_error("The active pipeline has no recording output");
+    return *image;
 }
 
-void EditorPipeline::request_recording_frame(omega::GraphicsSystem& graphics)
+VideoExtent EditorPipeline::recording_extent(omega::GraphicsSystem& graphics, RecordingSource source)
 {
-    const auto [width, height] = recording_extent();
+    const auto& image = recording_image(graphics, source);
+    return {image.width(), image.height()};
+}
+
+VideoPixelFormat EditorPipeline::recording_format(omega::GraphicsSystem& graphics, RecordingSource source)
+{
+    switch (recording_image(graphics, source).format())
+    {
+    case ogfx::Format::RGBA8_UNORM:
+    case ogfx::Format::RGBA8_SRGB:
+        return VideoPixelFormat::Rgba;
+    case ogfx::Format::BGRA8_UNORM:
+    case ogfx::Format::BGRA8_SRGB:
+        return VideoPixelFormat::Bgra;
+    default:
+        throw std::runtime_error("The pipeline output format is unsupported for recording");
+    }
+}
+
+void EditorPipeline::request_recording_frame(omega::GraphicsSystem& graphics, RecordingSource source)
+{
+    const auto [width, height] = recording_extent(graphics, source);
     const auto bytes = static_cast<uint64_t>(width) * height * 4;
     if (!m_recording_buffer || m_recording_buffer->size() != bytes)
     {
@@ -124,7 +187,7 @@ void EditorPipeline::request_recording_frame(omega::GraphicsSystem& graphics)
         m_recording_buffer = std::move(buffer);
     }
     m_capture_recorded = false;
-    m_capture_requested = true;
+    m_capture_requested = source;
 }
 
 std::span<const unsigned char> EditorPipeline::recording_frame()
@@ -140,7 +203,7 @@ std::span<const unsigned char> EditorPipeline::recording_frame()
 
 void EditorPipeline::release_recording_buffer()
 {
-    m_capture_requested = false;
+    m_capture_requested.reset();
     m_capture_recorded = false;
     m_recording_buffer.reset();
 }

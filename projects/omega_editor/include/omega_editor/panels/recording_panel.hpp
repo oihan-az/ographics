@@ -7,7 +7,10 @@
 #include <omega_editor/recording/video_encoder.hpp>
 #include <omega_editor/recording/ffmpeg_tool.hpp>
 
+#include <omega_editor/recording/live_video.hpp>
+
 #include <array>
+#include <chrono>
 
 namespace omega
 {
@@ -36,7 +39,9 @@ class RecordingPanel : public PanelContent
     std::optional<CameraSelection> update_preview();
     bool prepare_export_frame(EditorPipeline& pipeline);
     void finish_export_frame(EditorPipeline& pipeline);
-    float export_frame_delta() const;
+    float export_frame_delta(float editor_delta) const;
+    void update_live_recording();
+    bool capture_cursor() const;
     omega::Entity preview_entity() const { return m_preview_entity; }
 
   private:
@@ -52,10 +57,43 @@ class RecordingPanel : public PanelContent
     void stop_preview();
     void draw_export();
     bool draw_ffmpeg_controls();
-    void draw_export_settings();
-    void choose_export_directory();
-    std::filesystem::path export_destination() const;
-    void start_export();
+    bool draw_capture_picker(bool has_timeline);
+    void draw_export_settings(bool live);
+    void draw_live_status();
+    void choose_export_directory(bool live);
+    std::filesystem::path export_destination(bool live) const;
+    void start_export(bool live);
+    void stop_live_recording();
+    void cancel_live_recording();
+    bool prepare_live_frame(EditorPipeline& pipeline);
+
+    using Clock = std::chrono::steady_clock;
+
+    enum class LiveState
+    {
+        Recording,
+        Saving,
+        Canceling
+    };
+
+    struct LiveJob
+    {
+        std::filesystem::path destination;
+        VideoExtent output_extent;
+        int fps;
+        Clock::time_point start;
+        std::optional<VideoExtent> source_extent;
+        std::optional<VideoPixelFormat> source_format;
+        std::optional<unsigned> last_slot;
+        unsigned capture_slot = 0;
+        bool include_cursor = true;
+        LiveState state = LiveState::Recording;
+        std::unique_ptr<LiveVideo> encoder;
+    };
+
+    std::optional<LiveJob> m_live;
+    bool m_capture_editor = false;
+    bool m_include_cursor = true;
 
     struct ExportJob
     {

@@ -16,11 +16,18 @@ struct VideoExtent
     bool operator==(const VideoExtent&) const = default;
 };
 
+enum class VideoPixelFormat
+{
+    Rgba,
+    Bgra
+};
+
 class VideoEncoder
 {
   public:
     VideoEncoder(const std::filesystem::path& executable, const std::filesystem::path& output, VideoExtent source,
-                 VideoExtent target, int fps);
+                 VideoExtent target, int fps, VideoPixelFormat format = VideoPixelFormat::Rgba,
+                 bool preserve_aspect = false);
     ~VideoEncoder();
 
     void write_frame(std::span<const unsigned char> rgba);

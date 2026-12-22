@@ -177,7 +177,10 @@ void Swapchain::create()
     create_info.imageColorSpace = surface_format.colorSpace;
     create_info.imageExtent = extent;
     create_info.imageArrayLayers = 1;
+    m_supports_readback = (support.capabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
     create_info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    if (m_supports_readback)
+        create_info.imageUsage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
     create_info.preTransform = support.capabilities.currentTransform;
     create_info.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
     create_info.presentMode = present_mode;
@@ -231,7 +234,7 @@ void Swapchain::create()
             desc.mip_levels = 1;
             desc.array_layers = 1;
             desc.format = from_vk_format(surface_format.format);
-            desc.usage = from_vk_image_usage(VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+            desc.usage = from_vk_image_usage(create_info.imageUsage);
             desc.owned = false; // The VkImage is owned by the swapchain
 
             Image image(m_physical_device, m_device, desc);

@@ -54,6 +54,7 @@ struct UIFeatureDesc
     ogfx::LoadOp load_op = ogfx::LoadOp::Load;
 
     ogfx::ClearColor clear_color{};
+    bool present_after_render = true;
 };
 
 class UIFeature : public orenderer::IRenderFeature

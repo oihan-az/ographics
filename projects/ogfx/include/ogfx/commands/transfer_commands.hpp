@@ -46,10 +46,12 @@ struct BufferToImageCopyInfo
     int32_t image_offset_z = 0;
 };
 
+// Copy mip 0 of layer 0 from TransferSrc into a host-visible transfer destination
 struct ImageToHostBufferCopyInfo
 {
     const Image* image = nullptr;
     const Buffer* buffer = nullptr;
+    ImageAspect aspect = ImageAspect::Color;
 };
 
 struct ImageToImageCopyInfo

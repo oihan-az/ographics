@@ -60,6 +60,8 @@ class Swapchain
     AcquireResult acquire_next_image(Semaphore& signal_semaphore);
     void recreate(uint32_t width, uint32_t height);
 
+    [[nodiscard]] bool supports_readback() const { return m_supports_readback; }
+
     [[nodiscard]] Format format() const { return m_desc.format; }
 
     [[nodiscard]] uint32_t width() const { return m_desc.width; }
@@ -119,6 +121,7 @@ class Swapchain
     const PhysicalDevice& m_physical_device;
     const Device& m_device;
     SwapchainDesc m_desc;
+    bool m_supports_readback = false;
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

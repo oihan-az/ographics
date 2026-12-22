@@ -57,6 +57,7 @@ class GraphicsSystem
     void update();
     void render();
     void wait();
+    void wait_rendered_frame() { wait_frame(); }
 
     uint32_t current_frame() const;
     uint32_t current_image_index() const;
