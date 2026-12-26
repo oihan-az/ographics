@@ -8,9 +8,9 @@
 
 ## Documentation
 
-The complete technical documentation is available in an interactive format.
+The technical documentation is available in an interactive format.
 
-[Read the interactive documentation →](https://oihan-az.github.io/omega_engine/docs/graphics/systems/graphics-asset-management.html)
+[Read the interactive documentation →](https://oihan-az.github.io/ographics/graphics/systems/graphics-asset-management.html)
 
 ---
 

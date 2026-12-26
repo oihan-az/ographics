@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-root="../" data-page="editor/workspace.html" data-group="Editor">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workspace and scene editing · Omega Docs</title>
+<meta name="description" content="A project owns the assets and scene files. The open scene document tracks edits and whether the current revision has been saved."><link rel="canonical" href="https://oihan-az.github.io/ographics/editor/workspace.html">
+<meta property="og:image" content="https://oihan-az.github.io/ographics/assets/sponza.webp">
+<link rel="icon" href="../assets/omega.png">
+<script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
+<link rel="stylesheet" href="../graphics/shared/documentation.css">
+<link rel="stylesheet" href="../assets/docs.css">
+<noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
+<script defer src="../assets/catalog.js"></script>
+<script defer src="../assets/docs.js"></script></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="bar">
+ <a class="brand" href="../index.html"><img width="34" height="34" src="../assets/omega.png" alt="">Omega <span>Docs</span></a>
+ <button class="searchbtn" aria-label="Search documentation"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><span>Search documentation</span><kbd>/</kbd></button>
+ <a class="port" href="https://oihan-az.github.io/">Portfolio <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+ <a class="git" href="https://github.com/oihan-az/ographics" aria-label="Omega on GitHub"><svg aria-hidden="true" class="i github" viewBox="0 0 24 24"><path d="M9 22v-4c0-1 .1-1.5.6-2-3.4-.4-6.8-1.7-6.8-7A6 6 0 0 1 4.5 5c-.2-1-.3-2 .2-3 1.5 0 3 .9 3.8 1.5a15 15 0 0 1 7 0C16.5 3 18 2 19.3 2c.5 1 .4 2 .2 3a6 6 0 0 1 1.7 4c0 5.3-3.4 6.6-6.8 7 .5.5.6 1.2.6 2v4M9 20c-5 1-4-3-7-3"/></svg><span>GitHub</span></a>
+ <button class="theme" aria-label="Toggle theme"><svg aria-hidden="true" class="i sun" viewBox="0 0 24 24"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg><svg aria-hidden="true" class="i moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button>
+ <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+ </div></header>
+<div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
+<main id="main"><div class="crumb"><a href="../index.html">Docs</a> / <a href="index.html">Editor</a></div>
+<h1>Workspace and scene editing</h1>
+<p class="intro">A project owns the assets and scene files. The open scene document tracks edits and whether the current revision has been saved.</p>
+
+<h2 id="select-and-transform">Select and transform</h2>
+<p>Choose an entity in the hierarchy and inspect its components. Navigate with the editor camera, then use the transform gizmo with snapping enabled for reproducible edits. Selection outlines and occluded highlights help locate the object. Light gizmos and camera frustums show the extent of scene components.</p>
+<details class="pending" data-media="media/workspace.webm" id="pending-1"><summary>Missing video · Transform gizmo and snapping</summary><p>Move a selected child using snapping, undo the move and show the inspector values.</p><p>File in docs <code>media/workspace.webm</code></p></details>
+
+
+<h2 id="viewport-and-game-pipeline">Viewport and game pipeline</h2>
+<p>Unlit and Wireframe change the editor view. Set the default game pipeline separately in <strong>Project → Settings</strong>. A module used by a scene, asset or prefab is locked. Hover over the entry to identify the dependency before trying to disable it.</p>
+
+<h2 id="saving-changes">Saving changes</h2>
+<p>The document tracks revisions for undoable edits. Use <strong>Save and Reopen</strong> for project module changes. Camera navigation, snapping and highlight choices are machine-local editor settings. Scene data and project rendering settings travel with the project.</p>
+
+<div class="source"><a href="https://github.com/oihan-az/ographics/blob/main/projects/omega_editor/README.md">View source <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></div><nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../status.html">Documentation status</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
+<aside id="outline" aria-label="On this page"></aside></div>
+<dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>
+
+</body></html>

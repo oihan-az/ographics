@@ -19,9 +19,9 @@ Entity and component storage and structural hierarchies are provided by [Omega E
 - **Materials and geometry:** typed materials, native prefabs, textures, mesh primitives and GPU material binding management.
 - **Performance instrumentation:** CPU and GPU timings, rendering feature profiling and memory monitoring.
 
-The [graphics asset management system](https://oihan-az.github.io/omega_engine/docs/graphics/systems/graphics-asset-management.html) separates asset identity from CPU and GPU representations, allowing scene rendering and editor tools to acquire resources on demand under a common residency model.
+The [graphics asset management system](https://oihan-az.github.io/ographics/graphics/systems/graphics-asset-management.html) separates asset identity from CPU and GPU representations, allowing scene rendering and editor tools to acquire resources on demand under a common residency model.
 
-For technical articles, diagrams and interactive explanations of rendering techniques, see the [graphics documentation](https://oihan-az.github.io/omega_engine/docs/graphics/index.html).
+For technical articles, diagrams and interactive explanations of rendering techniques, see the [graphics documentation](https://oihan-az.github.io/ographics/graphics/index.html).
 
 ## Runtime registration
 

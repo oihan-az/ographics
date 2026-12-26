@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://oihan-az.github.io/ographics/</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/start.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/engine/index.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/editor/index.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/rendering/index.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/rendering/ogfx.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/rendering/orendergraph.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/rendering/orenderer.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/rendering/modules.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/pbr/index.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/pbr/environment.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/pbr/ibl.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/pbr/lights.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/render-features/shadow-map-generation.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/pbr/opaque.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/render-features/volumetric-fog.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/pbr/exposure.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/pbr/output.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/index.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/systems/graphics-asset-management.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/foundations/cascaded-shadow-maps.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/foundations/froxel-grids.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/foundations/history-rectification.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/foundations/participating-media.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/foundations/projected-light-bounds.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/foundations/punctual-light-filtering.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/foundations/shadow-mapping.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/foundations/spatial-filtering.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/foundations/temporal-accumulation.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/math/circle-intersection.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/math/gauss-legendre.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/math/quadtree-allocation.html</loc></url>
+  <url><loc>https://oihan-az.github.io/ographics/graphics/math/spatiotemporal-sampling.html</loc></url>
+</urlset>
