@@ -10,10 +10,11 @@ struct ComponentHeaderResult
 {
     bool opened = false;
     bool remove_requested = false;
+    bool reset_requested = false;
 };
 
 ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon = nullptr, bool force_open = false,
-                                       bool removable = true, bool* enabled = nullptr);
+                                       bool removable = true, bool* enabled = nullptr, bool resettable = false);
 
 } // namespace omega_editor::widgets
 

@@ -27,6 +27,7 @@ struct RenderFeatureEditor
     std::function<void(orenderer::IRenderFeature&)> draw;
     using Replay = std::function<bool(bool)>;
     std::function<Replay(orenderer::IRenderFeature&)> edit_configuration;
+    std::function<Replay(orenderer::IRenderFeature&)> reset_configuration;
     std::function<bool(const orenderer::IRenderFeature&)> is_enabled;
     std::function<Replay(orenderer::IRenderFeature&, bool)> set_enabled;
 };

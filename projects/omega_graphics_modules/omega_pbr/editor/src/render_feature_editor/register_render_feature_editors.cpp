@@ -14,6 +14,11 @@ struct ShadowConfiguration
 {
     omega::ShadowLodSettings lod;
     uint32_t page_budget;
+
+    static ShadowConfiguration defaults(const omega::ShadowMapGen& shadows)
+    {
+        return {omega::ShadowLodSettings{}, shadows.atlas_settings().max_atlases};
+    }
 };
 
 bool apply_shadow_configuration(omega::ShadowMapGen& shadows, const ShadowConfiguration& settings)

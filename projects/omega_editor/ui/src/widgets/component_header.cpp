@@ -1,4 +1,5 @@
 #include <omega_editor/widgets/component_header.hpp>
+#include <omega_editor/widgets/icon_button.hpp>
 #include <omega_editor/ui/fonts.hpp>
 
 #include <imgui.h>
@@ -9,7 +10,7 @@ namespace omega_editor::widgets
 {
 
 ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon, bool force_open, bool removable,
-                                       bool* enabled)
+                                       bool* enabled, bool resettable)
 {
     const fonts::ScopedFont font(fonts::semibold());
 
@@ -51,8 +52,11 @@ ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon, 
     const float spacing = removable ? std::min(style.ItemInnerSpacing.x, available_width * 0.1f) : 0.0f;
     // Reserve a separate hit target. The title clips before the checkbox
     const float remaining = available_width - remove_width - spacing;
-    const bool show_toggle = enabled && remaining >= height + style.ItemInnerSpacing.x + 1.0f;
-    const float header_width = remaining - (show_toggle ? height + style.ItemInnerSpacing.x : 0.0f);
+    const float action_width = height + style.ItemInnerSpacing.x;
+    const bool show_toggle = enabled && remaining >= action_width + 1.0f;
+    const float after_toggle = remaining - (show_toggle ? action_width : 0.0f);
+    const bool show_reset = resettable && after_toggle >= action_width + 1.0f;
+    const float header_width = after_toggle - (show_reset ? action_width : 0.0f);
 
     const float icon_size = ImGui::GetFontSize() + 2.0f;
     const float disclosure_size = ImGui::GetFontSize();
@@ -101,6 +105,15 @@ ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon, 
         draw_list->AddText(ImVec2(x, center_y - ImGui::GetTextLineHeight() * 0.5f), text_color, label);
 
         draw_list->PopClipRect();
+    }
+
+    if (show_reset)
+    {
+        ImGui::SameLine(0.0f, style.ItemInnerSpacing.x);
+        result.reset_requested =
+            icon_button("##ResetFeature", icons::draw_reset, nullptr, height, ImGui::GetFontSize());
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            ImGui::SetTooltip("Reset %s to defaults", label);
     }
 
     if (show_toggle)

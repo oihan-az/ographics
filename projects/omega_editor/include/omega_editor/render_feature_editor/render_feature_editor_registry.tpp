@@ -46,6 +46,25 @@ void RenderFeatureEditorRegistry::register_configurable_feature(std::string name
                                [](const RenderFeatureEditor& current) { return current.type == typeid(T); });
     // Only the feature's own flag belongs in the header, never a nested effect's flag
     using Settings = std::remove_cvref_t<std::invoke_result_t<TRead&, T&>>;
+    editor->reset_configuration = [read, apply](orenderer::IRenderFeature& feature) -> RenderFeatureEditor::Replay
+    {
+        auto* typed = dynamic_cast<T*>(&feature);
+        if (!typed)
+            return {};
+
+        auto before = read(*typed);
+        Settings defaults{};
+        if constexpr (requires { Settings::defaults(*typed); })
+            defaults = Settings::defaults(*typed);
+        if (!apply(*typed, defaults))
+            return {};
+
+        return [typed, apply, before = std::move(before), after = read(*typed)](bool forward)
+        {
+            return apply(*typed, forward ? after : before);
+        };
+    };
+
     if constexpr (requires(Settings& settings) {
                       { settings.enabled } -> std::same_as<bool&>;
                   })
