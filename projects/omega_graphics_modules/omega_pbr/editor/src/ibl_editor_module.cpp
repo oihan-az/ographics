@@ -1,4 +1,5 @@
 #include <omega_pbr_editor/pbr_editor_module.hpp>
+#include <omega_pbr_editor/rendering/register_debug_visualizations.hpp>
 #include <omega_pbr/ibl/ibl.hpp>
 
 #include <ogfx/sampler.hpp>
@@ -48,6 +49,7 @@ EditorModule ibl_editor_module()
 {
     return {.runtime = {omega::IblBuilder::id, omega::register_ibl_runtime},
             .register_tools = register_ibl_tools,
+            .register_debug_visualizations = register_ibl_visualizations,
             .display_name = "Image-Based Lighting"};
 }
 
