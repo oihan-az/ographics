@@ -95,67 +95,142 @@ window.omegaDocs = [
     "gaps": []
   },
   {
-    "path": "rendering/modules.html",
-    "group": "Rendering Modules",
-    "title": "Rendering Modules",
-    "intro": "Graphics modules add specific rendering techniques to Omega. Each module packages its runtime features with the tools used to edit and inspect them.",
-    "sections": [
-      [
-        "modules",
-        "Available modules"
-      ]
-    ],
-    "gaps": []
-  },
-  {
     "path": "pbr/index.html",
-    "group": "Rendering Modules",
-    "title": "Omega PBR",
-    "intro": "Omega PBR combines physically based materials, direct and indirect lighting, volumetric effects and HDR output. Its editor companion supplies material previews, import adapters and inspectors.",
+    "group": "Graphics Pipelines",
+    "title": "PBR Pipeline",
+    "intro": "Follow a frame from incoming light to a display-ready image. The pipeline chooses which environment illuminates the scene and which environment appears behind it.",
     "sections": [
       [
-        "features",
-        "Rendering features"
+        "pipelines",
+        "PBR frame"
       ],
       [
-        "runtime-registration",
-        "Runtime registration"
-      ]
-    ],
-    "gaps": []
-  },
-  {
-    "path": "pbr/environment.html",
-    "group": "Rendering Modules",
-    "title": "Atmosphere and sky",
-    "intro": "A generated cubemap provides a common lighting source for surfaces and the visible sky. The scene pipeline selects the atmosphere before it constructs the environment feature.",
-    "sections": [
-      [
-        "environment-map-generation",
-        "Environment map generation"
+        "features",
+        "Pipeline-specific rendering"
       ],
       [
         "skybox",
         "Skybox"
       ],
       [
-        "inspect-the-result",
-        "Inspect the result"
+        "plugin-composition",
+        "Plugin composition"
+      ],
+      [
+        "environment-and-lighting",
+        "Environment and lighting"
+      ],
+      [
+        "visibility-and-surfaces",
+        "Visibility and surfaces"
+      ],
+      [
+        "air-and-display",
+        "Air and display"
       ]
     ],
-    "gaps": [
+    "gaps": []
+  },
+  {
+    "path": "rendering/modules.html",
+    "group": "Graphics Plugins",
+    "title": "Graphics Plugins",
+    "intro": "Graphics plugins provide reusable scene components, materials and rendering operations. A graphics pipeline selects these capabilities and decides how their results form a frame.",
+    "sections": [
       [
-        "pending-1",
-        "Missing image · Atmosphere and illumination"
+        "modules",
+        "Available plugins"
+      ],
+      [
+        "pipelines",
+        "Graphics Pipelines"
       ]
-    ]
+    ],
+    "gaps": []
+  },
+  {
+    "path": "pbr/environment.html",
+    "group": "Graphics Plugins",
+    "title": "Atmosphere",
+    "intro": "A planet surrounded by a thin shell of air scatters sunlight into the camera. A single global configuration describes the air, while a directional light supplies the sun.",
+    "sections": [
+      [
+        "settings",
+        "Settings"
+      ],
+      [
+        "sun-and-observer",
+        "Sun and observer"
+      ],
+      [
+        "density-and-color",
+        "Density and color"
+      ],
+      [
+        "render-features",
+        "Render features"
+      ],
+      [
+        "environment-map-generation",
+        "Environment map generation"
+      ],
+      [
+        "the-path-through-the-atmosphere",
+        "The path through the atmosphere"
+      ],
+      [
+        "density-with-altitude",
+        "Density with altitude"
+      ],
+      [
+        "optical-depth",
+        "Optical depth and transmission"
+      ],
+      [
+        "angular-scattering",
+        "Rayleigh phase function"
+      ],
+      [
+        "mie-phase",
+        "Mie phase function"
+      ],
+      [
+        "combining-the-two-light-paths",
+        "Combining the two light paths"
+      ],
+      [
+        "sampling-and-image-quality",
+        "Sampling and image quality"
+      ],
+      [
+        "debug-visualizations",
+        "Debug visualizations"
+      ],
+      [
+        "rayleigh-scattering",
+        "Rayleigh Scattering"
+      ],
+      [
+        "mie-scattering",
+        "Mie Scattering"
+      ],
+      [
+        "view-transmittance",
+        "View Transmittance"
+      ]
+    ],
+    "gaps": []
   },
   {
     "path": "pbr/ibl.html",
-    "group": "Rendering Modules",
-    "title": "Image-based lighting",
-    "intro": "The diffuse and specular terms use different filtered representations of the same environment. A two-channel BRDF lookup accounts for view angle and roughness.",
+    "group": "Graphics Plugins",
+    "title": "Image-Based Lighting",
+    "intro": "A high dynamic range cubemap describes incoming light from every direction. Three independent calculations turn it into diffuse illumination and view-dependent reflections.",
     "sections": [
+      [
+        "render-features",
+        "Render features"
+      ],
       [
         "diffuse-irradiance",
         "Diffuse irradiance"
@@ -166,45 +241,105 @@ window.omegaDocs = [
       ],
       [
         "brdf-lookup",
-        "BRDF lookup"
+        "BRDF integration lookup"
       ]
     ],
-    "gaps": [
-      [
-        "pending-1",
-        "Missing image · Filtered environment maps"
-      ]
-    ]
+    "gaps": []
   },
   {
     "path": "pbr/lights.html",
-    "group": "Rendering Modules",
-    "title": "Light and shadow data",
-    "intro": "The pipeline keeps light parameters and shadow lookups in separate features so opaque shading and volumetric injection can share the same scene data.",
+    "group": "Graphics Plugins",
+    "title": "Lights",
+    "intro": "Each light supplies a direction and incident radiance at a shading point. Distance and cone angle determine how much of a local source reaches that point.",
     "sections": [
       [
+        "components",
+        "Components"
+      ],
+      [
+        "directional-light",
+        "Directional Light"
+      ],
+      [
+        "point-light",
+        "Point Light"
+      ],
+      [
+        "spot-light",
+        "Spot Light"
+      ],
+      [
+        "render-features",
+        "Render features"
+      ],
+      [
         "light-synchronization",
-        "Light synchronization"
+        "Light data synchronization"
       ],
       [
-        "resolve-a-shadow",
-        "Resolve a shadow"
-      ],
-      [
-        "consumers",
-        "Consumers"
+        "incident-light-and-visibility",
+        "Incident light and visibility"
       ]
     ],
-    "gaps": [
+    "gaps": []
+  },
+  {
+    "path": "pbr/shadows.html",
+    "group": "Graphics Plugins",
+    "title": "Shadows",
+    "intro": "A shadow map records the nearest visible depth from a light. Comparing a receiver with that depth estimates whether the light can reach it.",
+    "sections": [
       [
-        "pending-2",
-        "Missing video · Point light and moving occluder"
+        "components",
+        "Components"
+      ],
+      [
+        "shadow-caster",
+        "Shadow Caster"
+      ],
+      [
+        "directional-shadow",
+        "Directional Shadow"
+      ],
+      [
+        "point-shadow",
+        "Point Shadow"
+      ],
+      [
+        "spot-shadow",
+        "Spot Shadow"
+      ],
+      [
+        "render-features",
+        "Render features"
+      ],
+      [
+        "shadow-map-generation",
+        "Shadow map generation"
+      ],
+      [
+        "shadow-data-synchronization",
+        "Shadow data synchronization"
+      ],
+      [
+        "debug-visualizations",
+        "Debug visualizations"
+      ],
+      [
+        "cascade-selection",
+        "Cascade Selection"
+      ],
+      [
+        "further-reading",
+        "Further reading"
       ]
-    ]
+    ],
+    "gaps": [],
+    "owner": "Shadows"
   },
   {
     "path": "graphics/render-features/shadow-map-generation.html",
-    "group": "Rendering Modules",
+    "group": "Graphics Plugins",
     "title": "Shadow Map Generation",
     "intro": "A shared, paged shadow-map system for directional, point and spot lights. Cascaded projections, adaptive punctual-light resolution and incremental metadata synchronization control quality and storage.",
     "sections": [
@@ -290,17 +425,124 @@ window.omegaDocs = [
         "pending-9",
         "Missing video · Cascade boundaries in motion"
       ]
-    ]
+    ],
+    "owner": "Shadows"
+  },
+  {
+    "path": "graphics/foundations/shadow-mapping.html",
+    "group": "Graphics Plugins",
+    "title": "Shadow mapping",
+    "intro": "Depth-based visibility, light projections and filtering.",
+    "sections": [
+      [
+        "contents",
+        "Contents"
+      ],
+      [
+        "depth-comparison",
+        "1. Depth comparison"
+      ],
+      [
+        "light-projections",
+        "2. Light projections"
+      ],
+      [
+        "filtering",
+        "3. Bias and filtering"
+      ],
+      [
+        "references",
+        "4. References"
+      ]
+    ],
+    "gaps": [],
+    "owner": "Shadows"
+  },
+  {
+    "path": "graphics/foundations/cascaded-shadow-maps.html",
+    "group": "Graphics Plugins",
+    "title": "Cascaded shadow maps",
+    "intro": "Frustum splits, overlap, resolution distribution and stable orthographic projection fitting.",
+    "sections": [
+      [
+        "contents",
+        "Contents"
+      ],
+      [
+        "splits",
+        "1. Frustum partitioning"
+      ],
+      [
+        "stability",
+        "2. Stable projection fitting"
+      ],
+      [
+        "references",
+        "3. References"
+      ]
+    ],
+    "gaps": [],
+    "owner": "Shadows"
+  },
+  {
+    "path": "graphics/foundations/projected-light-bounds.html",
+    "group": "Graphics Plugins",
+    "title": "Projected light bounds",
+    "intro": "Conservative screen-space estimates for punctual-light influence volumes.",
+    "sections": [
+      [
+        "contents",
+        "Contents"
+      ],
+      [
+        "volumes",
+        "1. Conservative light volumes"
+      ],
+      [
+        "clipping",
+        "2. Depth clipping"
+      ],
+      [
+        "extent",
+        "3. Equivalent square extent"
+      ]
+    ],
+    "gaps": [],
+    "owner": "Shadows"
   },
   {
     "path": "pbr/opaque.html",
-    "group": "Rendering Modules",
-    "title": "Opaque shading",
-    "intro": "The fragment shader builds a surface from material factors and textures. It combines direct lighting, diffuse and specular environment lighting and emission into one HDR color.",
+    "group": "Graphics Plugins",
+    "title": "PBR Surfaces",
+    "intro": "Surface shading combines the material response with direct light, incoming environment light and emission. Two material layers separate visible coverage from the optical response.",
     "sections": [
       [
+        "components",
+        "Components"
+      ],
+      [
+        "pbr-opaque-renderable",
+        "PBR Opaque Renderable"
+      ],
+      [
+        "materials",
+        "Materials"
+      ],
+      [
+        "opaque",
+        "Opaque"
+      ],
+      [
+        "pbr-opaque",
+        "PBR Opaque"
+      ],
+      [
+        "render-features",
+        "Render features"
+      ],
+      [
         "material-channels",
-        "Material channels"
+        "Opaque surface shading"
       ],
       [
         "specular-anti-aliasing",
@@ -309,19 +551,64 @@ window.omegaDocs = [
       [
         "direct-and-indirect-light",
         "Direct and indirect light"
+      ],
+      [
+        "pipelines",
+        "Editor previews"
+      ],
+      [
+        "material-and-prefab-previews",
+        "Material and prefab previews"
       ]
     ],
-    "gaps": [
+    "gaps": []
+  },
+  {
+    "path": "pbr/fog.html",
+    "group": "Graphics Plugins",
+    "title": "Volumetric Fog",
+    "intro": "A camera-aligned grid divides the air into small volumes called froxels. Each stores the light scattered toward the camera and the rate at which light is removed.",
+    "sections": [
       [
-        "pending-1",
-        "Missing image · Material response"
+        "medium-and-sampling",
+        "Medium and sampling"
+      ],
+      [
+        "render-features",
+        "Render features"
+      ],
+      [
+        "volumetric-fog",
+        "Volumetric Fog"
+      ],
+      [
+        "light-injection",
+        "Light injection"
+      ],
+      [
+        "temporal-reconstruction",
+        "Temporal reconstruction"
+      ],
+      [
+        "spatial-filtering-and-integration",
+        "Spatial filtering and integration"
+      ],
+      [
+        "depth-composition",
+        "Depth composition"
+      ],
+      [
+        "further-reading",
+        "Further reading"
       ]
-    ]
+    ],
+    "gaps": [],
+    "owner": "Volumetric Fog"
   },
   {
     "path": "graphics/render-features/volumetric-fog.html",
-    "group": "Rendering Modules",
-    "title": "Volumetric Fog",
+    "group": "Graphics Plugins",
+    "title": "Fog integration and reconstruction",
     "intro": "Volumetric fog simulates light scattering and extinction throughout the camera frustum. Directional, point and spot lights illuminate a height-dependent medium, producing shadowed light shafts and localized beams.",
     "sections": [
       [
@@ -398,13 +685,170 @@ window.omegaDocs = [
         "pending-8",
         "Missing video · Temporal response in motion"
       ]
-    ]
+    ],
+    "owner": "Volumetric Fog"
+  },
+  {
+    "path": "graphics/foundations/participating-media.html",
+    "group": "Graphics Plugins",
+    "title": "Participating media",
+    "intro": "Optical coefficients, height density, transmittance and scattering.",
+    "sections": [
+      [
+        "optical-coefficients",
+        "Optical coefficients"
+      ],
+      [
+        "height-dependent-density",
+        "Height-dependent density"
+      ],
+      [
+        "transmittance",
+        "Transmittance"
+      ],
+      [
+        "scattering-phase-function",
+        "Scattering phase function"
+      ],
+      [
+        "single-scattering",
+        "Single scattering"
+      ],
+      [
+        "references",
+        "References"
+      ]
+    ],
+    "gaps": [],
+    "owner": "Volumetric Fog"
+  },
+  {
+    "path": "graphics/foundations/froxel-grids.html",
+    "group": "Graphics Plugins",
+    "title": "Froxel grids",
+    "intro": "Camera-aligned volume geometry and nonuniform depth slicing.",
+    "sections": [
+      [
+        "camera-aligned-volume",
+        "Camera-aligned volume"
+      ],
+      [
+        "camera-space-depth-and-ray-length",
+        "Camera-space depth and ray length"
+      ],
+      [
+        "depth-distribution",
+        "Depth distribution"
+      ],
+      [
+        "references",
+        "References"
+      ]
+    ],
+    "gaps": [],
+    "owner": "Volumetric Fog"
+  },
+  {
+    "path": "graphics/foundations/punctual-light-filtering.html",
+    "group": "Graphics Plugins",
+    "title": "Punctual light filtering",
+    "intro": "Footprint-aware distance regularization and spotlight angular coverage.",
+    "sections": [
+      [
+        "51-near-source-attenuation",
+        "Near-source attenuation"
+      ],
+      [
+        "52-narrow-spotlight-cones",
+        "Narrow spotlight cones"
+      ]
+    ],
+    "gaps": [],
+    "owner": "Volumetric Fog"
+  },
+  {
+    "path": "graphics/foundations/spatial-filtering.html",
+    "group": "Graphics Plugins",
+    "title": "3D spatial filtering",
+    "intro": "Separable binomial kernels and trilinear evaluation.",
+    "sections": [],
+    "gaps": [],
+    "owner": "Volumetric Fog"
+  },
+  {
+    "path": "graphics/foundations/temporal-accumulation.html",
+    "group": "Graphics Plugins",
+    "title": "Temporal accumulation",
+    "intro": "Exponential history weights, responsiveness and effective sample count.",
+    "sections": [],
+    "gaps": [],
+    "owner": "Volumetric Fog"
+  },
+  {
+    "path": "graphics/foundations/history-rectification.html",
+    "group": "Graphics Plugins",
+    "title": "History rectification",
+    "intro": "Current-frame neighborhood statistics constrain stale temporal estimates without changing the configured accumulation weight.",
+    "sections": [
+      [
+        "why",
+        "Why constrain history?"
+      ],
+      [
+        "statistics",
+        "Neighborhood statistics"
+      ],
+      [
+        "uncertainty",
+        "Minimum uncertainty"
+      ],
+      [
+        "bounds",
+        "Variance clipping"
+      ],
+      [
+        "response",
+        "Temporal response"
+      ],
+      [
+        "limitations",
+        "Limitations"
+      ]
+    ],
+    "gaps": [],
+    "owner": "Volumetric Fog"
+  },
+  {
+    "path": "pbr/output.html",
+    "group": "Graphics Plugins",
+    "title": "Tone Mapping",
+    "intro": "The display stage measures scene brightness, adapts the exposure and maps linear radiance into the limited range of the output image.",
+    "sections": [
+      [
+        "render-features",
+        "Render features"
+      ],
+      [
+        "auto-exposure",
+        "Auto Exposure"
+      ],
+      [
+        "tone-mapping",
+        "Tone mapping"
+      ],
+      [
+        "dithering",
+        "Dithering"
+      ]
+    ],
+    "gaps": [],
+    "owner": "Tone Mapping"
   },
   {
     "path": "pbr/exposure.html",
-    "group": "Rendering Modules",
+    "group": "Graphics Plugins",
     "title": "Automatic exposure",
-    "intro": "The exposure pass meters the HDR image after fog composition. A histogram reduces the image to a distribution of luminance values, and a second pass updates the exposure buffer.",
+    "intro": "A logarithmic meter treats a doubling of luminance as one stop, whether it occurs in a dim room or in direct sunlight.",
     "sections": [
       [
         "meter-the-image",
@@ -419,52 +863,26 @@ window.omegaDocs = [
         "Check adaptation"
       ]
     ],
-    "gaps": [
-      [
-        "pending-1",
-        "In progress · Exposure inspector"
-      ],
-      [
-        "pending-2",
-        "Missing video · Bright to dark transition"
-      ]
-    ]
-  },
-  {
-    "path": "pbr/output.html",
-    "group": "Rendering Modules",
-    "title": "Tone mapping and dithering",
-    "intro": "Two compute features convert the fogged HDR scene to the final eight-bit image. Their order matters because dithering operates on the encoded display values.",
-    "sections": [
-      [
-        "tone-mapping",
-        "Tone mapping"
-      ],
-      [
-        "dithering",
-        "Dithering"
-      ]
-    ],
-    "gaps": [
-      [
-        "pending-1",
-        "Missing image · Dithering comparison"
-      ]
-    ]
+    "gaps": [],
+    "owner": "Tone Mapping"
   },
   {
     "path": "graphics/index.html",
     "group": "Graphics Documentation",
     "title": "Graphics Documentation",
-    "intro": "Explore the foundations of real-time rendering, the mathematics behind the algorithms and how Omega streams graphics assets.",
+    "intro": "Explore reusable graphics plugins, follow the PBR pipeline through a frame, or study the mathematics behind rendering.",
     "sections": [
+      [
+        "pipelines",
+        "Graphics Pipelines"
+      ],
+      [
+        "plugins",
+        "Graphics Plugins"
+      ],
       [
         "systems",
         "Graphics Asset Management"
-      ],
-      [
-        "foundations",
-        "Foundations"
       ],
       [
         "math",
@@ -540,211 +958,8 @@ window.omegaDocs = [
     ]
   },
   {
-    "path": "graphics/foundations/cascaded-shadow-maps.html",
-    "group": "Graphics Documentation",
-    "title": "Cascaded shadow maps",
-    "intro": "Frustum splits, overlap, resolution distribution and stable orthographic projection fitting.",
-    "sections": [
-      [
-        "contents",
-        "Contents"
-      ],
-      [
-        "splits",
-        "1. Frustum partitioning"
-      ],
-      [
-        "stability",
-        "2. Stable projection fitting"
-      ],
-      [
-        "references",
-        "3. References"
-      ]
-    ],
-    "gaps": []
-  },
-  {
-    "path": "graphics/foundations/froxel-grids.html",
-    "group": "Graphics Documentation",
-    "title": "Froxel grids",
-    "intro": "Camera-aligned volume geometry and nonuniform depth slicing.",
-    "sections": [
-      [
-        "camera-aligned-volume",
-        "Camera-aligned volume"
-      ],
-      [
-        "camera-space-depth-and-ray-length",
-        "Camera-space depth and ray length"
-      ],
-      [
-        "depth-distribution",
-        "Depth distribution"
-      ],
-      [
-        "references",
-        "References"
-      ]
-    ],
-    "gaps": []
-  },
-  {
-    "path": "graphics/foundations/history-rectification.html",
-    "group": "Graphics Documentation",
-    "title": "History rectification",
-    "intro": "Current-frame neighborhood statistics constrain stale temporal estimates without changing the configured accumulation weight.",
-    "sections": [
-      [
-        "why",
-        "Why constrain history?"
-      ],
-      [
-        "statistics",
-        "Neighborhood statistics"
-      ],
-      [
-        "uncertainty",
-        "Minimum uncertainty"
-      ],
-      [
-        "bounds",
-        "Variance clipping"
-      ],
-      [
-        "response",
-        "Temporal response"
-      ],
-      [
-        "limitations",
-        "Limitations"
-      ]
-    ],
-    "gaps": []
-  },
-  {
-    "path": "graphics/foundations/participating-media.html",
-    "group": "Graphics Documentation",
-    "title": "Participating media",
-    "intro": "Optical coefficients, height density, transmittance and scattering.",
-    "sections": [
-      [
-        "optical-coefficients",
-        "Optical coefficients"
-      ],
-      [
-        "height-dependent-density",
-        "Height-dependent density"
-      ],
-      [
-        "transmittance",
-        "Transmittance"
-      ],
-      [
-        "scattering-phase-function",
-        "Scattering phase function"
-      ],
-      [
-        "single-scattering",
-        "Single scattering"
-      ],
-      [
-        "references",
-        "References"
-      ]
-    ],
-    "gaps": []
-  },
-  {
-    "path": "graphics/foundations/projected-light-bounds.html",
-    "group": "Graphics Documentation",
-    "title": "Projected light bounds",
-    "intro": "Conservative screen-space estimates for punctual-light influence volumes.",
-    "sections": [
-      [
-        "contents",
-        "Contents"
-      ],
-      [
-        "volumes",
-        "1. Conservative light volumes"
-      ],
-      [
-        "clipping",
-        "2. Depth clipping"
-      ],
-      [
-        "extent",
-        "3. Equivalent square extent"
-      ]
-    ],
-    "gaps": []
-  },
-  {
-    "path": "graphics/foundations/punctual-light-filtering.html",
-    "group": "Graphics Documentation",
-    "title": "Punctual light filtering",
-    "intro": "Footprint-aware distance regularization and spotlight angular coverage.",
-    "sections": [
-      [
-        "51-near-source-attenuation",
-        "Near-source attenuation"
-      ],
-      [
-        "52-narrow-spotlight-cones",
-        "Narrow spotlight cones"
-      ]
-    ],
-    "gaps": []
-  },
-  {
-    "path": "graphics/foundations/shadow-mapping.html",
-    "group": "Graphics Documentation",
-    "title": "Shadow mapping",
-    "intro": "Depth-based visibility, light projections and filtering.",
-    "sections": [
-      [
-        "contents",
-        "Contents"
-      ],
-      [
-        "depth-comparison",
-        "1. Depth comparison"
-      ],
-      [
-        "light-projections",
-        "2. Light projections"
-      ],
-      [
-        "filtering",
-        "3. Bias and filtering"
-      ],
-      [
-        "references",
-        "4. References"
-      ]
-    ],
-    "gaps": []
-  },
-  {
-    "path": "graphics/foundations/spatial-filtering.html",
-    "group": "Graphics Documentation",
-    "title": "3D spatial filtering",
-    "intro": "Separable binomial kernels and trilinear evaluation.",
-    "sections": [],
-    "gaps": []
-  },
-  {
-    "path": "graphics/foundations/temporal-accumulation.html",
-    "group": "Graphics Documentation",
-    "title": "Temporal accumulation",
-    "intro": "Exponential history weights, responsiveness and effective sample count.",
-    "sections": [],
-    "gaps": []
-  },
-  {
     "path": "graphics/math/circle-intersection.html",
-    "group": "Graphics Documentation",
+    "group": "Mathematics",
     "title": "Circle intersection",
     "intro": "Area of overlap between two circular cross-sections.",
     "sections": [
@@ -761,7 +976,7 @@ window.omegaDocs = [
   },
   {
     "path": "graphics/math/gauss-legendre.html",
-    "group": "Graphics Documentation",
+    "group": "Mathematics",
     "title": "Gauss–Legendre quadrature",
     "intro": "Deterministic integration using weighted function evaluations.",
     "sections": [
@@ -786,7 +1001,7 @@ window.omegaDocs = [
   },
   {
     "path": "graphics/math/quadtree-allocation.html",
-    "group": "Graphics Documentation",
+    "group": "Mathematics",
     "title": "Quadtree allocation",
     "intro": "Hierarchical power-of-two square allocation and coalescing.",
     "sections": [
@@ -811,7 +1026,7 @@ window.omegaDocs = [
   },
   {
     "path": "graphics/math/spatiotemporal-sampling.html",
-    "group": "Graphics Documentation",
+    "group": "Mathematics",
     "title": "Spatiotemporal sampling",
     "intro": "Procedural spatial phases, R3 sequences and octant stratification.",
     "sections": [

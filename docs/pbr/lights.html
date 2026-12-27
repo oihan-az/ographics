@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-root="../" data-page="pbr/lights.html" data-group="Rendering Modules">
+<html lang="en" data-theme="dark" data-root="../" data-page="pbr/lights.html" data-group="Graphics Plugins">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Light and shadow data · Omega Docs</title>
-<meta name="description" content="The pipeline keeps light parameters and shadow lookups in separate features so opaque shading and volumetric injection can share the same scene data."><link rel="canonical" href="https://oihan-az.github.io/ographics/pbr/lights.html">
+<title>Lights · Omega Docs</title>
+<meta name="description" content="Each light supplies a direction and incident radiance at a shading point. Distance and cone angle determine how much of a local source reaches that point."><link rel="canonical" href="https://oihan-az.github.io/ographics/pbr/lights.html">
 <meta property="og:image" content="https://oihan-az.github.io/ographics/assets/omega.png">
 <link rel="icon" href="../assets/omega.png">
 <script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
@@ -11,7 +11,25 @@
 <link rel="stylesheet" href="../assets/docs.css">
 <noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
 <script defer src="../assets/catalog.js"></script>
-<script defer src="../assets/docs.js"></script></head>
+<script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
+.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
+.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
+.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
+.plugin-page .inventory a:hover{border-color:var(--accent)}
+.plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
+.plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
+.plugin-page figure{margin:18px 0 32px}
+.plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
+.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
+.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
+.plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
+.plugin-page h3{margin-top:24px}
+.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
+.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
+.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+</style></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="bar">
  <a class="brand" href="../index.html"><img width="34" height="34" src="../assets/omega.png" alt="">Omega <span>Docs</span></a>
@@ -22,24 +40,25 @@
  <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
-<main id="main"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Rendering Modules</a> / <a href="../pbr/index.html">Omega PBR</a></div>
-<h1>Light and shadow data</h1>
-<p class="intro">The pipeline keeps light parameters and shadow lookups in separate features so opaque shading and volumetric injection can share the same scene data.</p>
-
-<h2 id="light-synchronization">Light synchronization</h2>
-<p><code>LightDataFeature</code> consumes components, events and transforms. The opaque shader receives separate directional, point and spot light counts. A light can contribute radiance even when no shadow view has been allocated.</p>
-
-<h2 id="resolve-a-shadow">Resolve a shadow</h2>
-<p><code>ShadowMapGen</code> prepares shadow views and atlas storage. <code>ShadowDataFeature</code> synchronizes the data used to resolve each light’s lookup, header and views. The shader receives per-type lookup and header buffers, shared view data, samplers and atlas textures.</p>
-
-<h2 id="consumers">Consumers</h2>
-<p>Shadow generation explicitly precedes shadow data sync. Both light and shadow sync precede fog injection. Opaque shading uses the same lookups to attenuate direct lighting. The editor uses published resources for <a href="../graphics/render-features/shadow-map-generation.html">cascade inspection</a>.</p>
-<p>Point lights cast shadows in every direction. Each lookup selects a cube face according to the direction from the light to the shaded point.</p>
-
-<details class="pending" data-media="media/point-shadow.webm" id="pending-2"><summary>Missing video · Point light and moving occluder</summary><p>Isolate a point light and move an occluder through a face boundary. Show its atlas allocation alongside the lit view.</p><p>File in docs <code>media/point-shadow.webm</code></p></details>
-
-
-<div class="source"><a href="https://github.com/oihan-az/ographics/blob/main/projects/omega_graphics_modules/omega_pbr/runtime/src/pipelines/pbr_pipeline/pbr_pipeline.cpp">View source <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></div><nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><span id="resolve-a-shadow"></span><span id="consumers"></span><h1>Lights</h1><p class="intro">Each light supplies a direction and incident radiance at a shading point. Distance and cone angle determine how much of a local source reaches that point.</p>
+<div class="inventory" aria-label="Plugin contents"><a href="#components">Components</a><span>Materials · None</span><a href="#render-features">Render features</a><span>Debug visualizations · None</span></div>
+<h2 id="components">Components</h2>
+<h3 id="directional-light">Directional Light</h3>
+<p>All points receive parallel rays of the same intensity. Rotation sets the direction. Translation has no lighting effect. Color multiplied by intensity gives the incident radiance before visibility and surface orientation are considered.</p>
+<h3 id="point-light">Point Light</h3>
+<p>A point source radiates around its position. At distance d inside range R, intensity falls approximately with inverse distance squared. A smooth range window brings it to zero at the boundary. The denominator is bounded near the source.</p>
+<p class="equation">w(d) = max(0, 1 − (d/R)²)² / max(d² + a², 0.0001)</p>
+<p>The optional radius a regularizes the peak. With negligible radius and well inside the range, doubling the distance reduces the contribution to about one quarter.</p>
+<h3 id="spot-light">Spot Light</h3>
+<p>A spot adds an angular weight to the point light. Let c be the cosine between the forward axis and the light-to-surface direction. The inner cone receives full light and the outer cone marks the cutoff.</p>
+<p class="equation">w<sub>cone</sub> = clamp[(c − cos θ<sub>outer</sub>) / (cos θ<sub>inner</sub> − cos θ<sub>outer</sub>), 0, 1]</p>
+<p>A wider gap between the two cones softens the transition without changing the distance falloff.</p>
+<h2 id="render-features">Render features</h2>
+<h3 id="light-synchronization">Light data synchronization</h3>
+<p>The lighting stage gathers world-space positions, directions, colors, intensities and ranges by light type. This preparation runs before shading. The surface and fog shaders then evaluate the same source at different positions.</p>
+<h3 id="incident-light-and-visibility">Incident light and visibility</h3>
+<p>The surface shader multiplies incident radiance by a visibility fraction and the positive cosine between the light direction and the surface normal. Fog instead weights the incoming light by a scattering phase function. <a href="shadows.html">Shadows</a> supplies the visibility information separately.</p>
+<nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>
 <dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>
 

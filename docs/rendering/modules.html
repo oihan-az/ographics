@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-root="../" data-page="rendering/modules.html" data-group="Rendering Modules">
+<html lang="en" data-theme="dark" data-root="../" data-page="rendering/modules.html" data-group="Graphics Plugins">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rendering Modules · Omega Docs</title>
-<meta name="description" content="Graphics modules add specific rendering techniques to Omega. Each module packages its runtime features with the tools used to edit and inspect them."><link rel="canonical" href="https://oihan-az.github.io/ographics/rendering/modules.html">
+<title>Graphics Plugins · Omega Docs</title>
+<meta name="description" content="Graphics plugins provide reusable scene components, materials and rendering operations. A graphics pipeline selects these capabilities and decides how their results form a frame."><link rel="canonical" href="https://oihan-az.github.io/ographics/rendering/modules.html">
 <meta property="og:image" content="https://oihan-az.github.io/ographics/assets/omega.png">
 <link rel="icon" href="../assets/omega.png">
 <script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
@@ -11,7 +11,25 @@
 <link rel="stylesheet" href="../assets/docs.css">
 <noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
 <script defer src="../assets/catalog.js"></script>
-<script defer src="../assets/docs.js"></script></head>
+<script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
+.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
+.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
+.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
+.plugin-page .inventory a:hover{border-color:var(--accent)}
+.plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
+.plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
+.plugin-page figure{margin:18px 0 32px}
+.plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
+.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
+.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
+.plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
+.plugin-page h3{margin-top:24px}
+.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
+.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
+.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+</style></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="bar">
  <a class="brand" href="../index.html"><img width="34" height="34" src="../assets/omega.png" alt="">Omega <span>Docs</span></a>
@@ -22,12 +40,9 @@
  <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
-<main id="main"><div class="crumb"><a href="../index.html">Docs</a> / Graphics Modules</div>
-<h1>Rendering Modules</h1>
-<p class="intro">Graphics modules add specific rendering techniques to Omega. Each module packages its runtime features with the tools used to edit and inspect them.</p>
-
-<h2 id="modules">Available modules</h2><div class="rows"><a href="../pbr/index.html"><div><b>Omega PBR</b><span>Physically based materials, lighting, shadows, fog and post-processing.</span></div><svg aria-hidden="true" class="i right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
-<div class="source"></div><nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / Graphics Plugins</div><h1>Graphics Plugins</h1><p class="intro">Graphics plugins provide reusable scene components, materials and rendering operations. A graphics pipeline selects these capabilities and decides how their results form a frame.</p>
+<h2 id="modules">Available plugins</h2><div class="rows"><a href="../pbr/environment.html"><div><b>Atmosphere</b><span>A planet surrounded by a thin shell of air scatters sunlight into the camera. A single global configuration describes the air, while a directional light supplies the sun.</span></div><svg aria-hidden="true" class="i right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../pbr/ibl.html"><div><b>Image-Based Lighting</b><span>A high dynamic range cubemap describes incoming light from every direction. Three independent calculations turn it into diffuse illumination and view-dependent reflections.</span></div><svg aria-hidden="true" class="i right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../pbr/lights.html"><div><b>Lights</b><span>Each light supplies a direction and incident radiance at a shading point. Distance and cone angle determine how much of a local source reaches that point.</span></div><svg aria-hidden="true" class="i right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../pbr/shadows.html"><div><b>Shadows</b><span>A shadow map records the nearest visible depth from a light. Comparing a receiver with that depth estimates whether the light can reach it.</span></div><svg aria-hidden="true" class="i right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../pbr/opaque.html"><div><b>PBR Surfaces</b><span>Surface shading combines the material response with direct light, incoming environment light and emission. Two material layers separate visible coverage from the optical response.</span></div><svg aria-hidden="true" class="i right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../pbr/fog.html"><div><b>Volumetric Fog</b><span>A camera-aligned grid divides the air into small volumes called froxels. Each stores the light scattered toward the camera and the rate at which light is removed.</span></div><svg aria-hidden="true" class="i right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="../pbr/output.html"><div><b>Tone Mapping</b><span>The display stage measures scene brightness, adapts the exposure and maps linear radiance into the limited range of the output image.</span></div><svg aria-hidden="true" class="i right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div><h2 id="pipelines">Graphics Pipelines</h2><div class="rows"><a href="../pbr/index.html"><div><b>PBR Pipeline</b><span>Follow a frame from incoming light to a display-ready image. The pipeline chooses which environment illuminates the scene and which environment appears behind it.</span></div><svg aria-hidden="true" class="i right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
+<nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>
 <dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>
 

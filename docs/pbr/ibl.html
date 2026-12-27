@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-root="../" data-page="pbr/ibl.html" data-group="Rendering Modules">
+<html lang="en" data-theme="dark" data-root="../" data-page="pbr/ibl.html" data-group="Graphics Plugins">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Image-based lighting · Omega Docs</title>
-<meta name="description" content="The diffuse and specular terms use different filtered representations of the same environment. A two-channel BRDF lookup accounts for view angle and roughness."><link rel="canonical" href="https://oihan-az.github.io/ographics/pbr/ibl.html">
+<title>Image-Based Lighting · Omega Docs</title>
+<meta name="description" content="A high dynamic range cubemap describes incoming light from every direction. Three independent calculations turn it into diffuse illumination and view-dependent reflections."><link rel="canonical" href="https://oihan-az.github.io/ographics/pbr/ibl.html">
 <meta property="og:image" content="https://oihan-az.github.io/ographics/assets/omega.png">
 <link rel="icon" href="../assets/omega.png">
 <script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
@@ -11,7 +11,25 @@
 <link rel="stylesheet" href="../assets/docs.css">
 <noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
 <script defer src="../assets/catalog.js"></script>
-<script defer src="../assets/docs.js"></script></head>
+<script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
+.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
+.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
+.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
+.plugin-page .inventory a:hover{border-color:var(--accent)}
+.plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
+.plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
+.plugin-page figure{margin:18px 0 32px}
+.plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
+.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
+.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
+.plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
+.plugin-page h3{margin-top:24px}
+.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
+.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
+.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+</style></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="bar">
  <a class="brand" href="../index.html"><img width="34" height="34" src="../assets/omega.png" alt="">Omega <span>Docs</span></a>
@@ -22,22 +40,23 @@
  <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
-<main id="main"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Rendering Modules</a> / <a href="../pbr/index.html">Omega PBR</a></div>
-<h1>Image-based lighting</h1>
-<p class="intro">The diffuse and specular terms use different filtered representations of the same environment. A two-channel BRDF lookup accounts for view angle and roughness.</p>
-
-<h2 id="diffuse-irradiance">Diffuse irradiance</h2>
-<p><code>IrradianceMapGen</code> builds a map sampled in the direction of the surface normal. The shader multiplies irradiance by the base color and the diffuse energy left after Fresnel reflection and metallic weighting.</p>
-
-<h2 id="specular-prefilter">Specular prefilter</h2>
-<p><code>EnvironmentPrefilterFeature</code> creates a mip chain. A smooth surface samples a sharp reflection. As roughness increases, the shader selects a blurrier mip using <code>roughness × (mip count − 1)</code>. Try a fractional level below.</p><div class="lab" data-lab="ibl"><div class="sliders"><label>Roughness <output>0.35</output><input type="range" min="0" max="1" value="0.35" step="0.01"></label><label>Mip count <output>8</output><input type="range" min="1" max="12" value="8" step="1"></label></div><div class="meter"><div></div></div><output>Selected level of detail</output></div>
-
-<h2 id="brdf-lookup">BRDF lookup</h2>
-<p><code>BrdfLutGen</code> supplies a scale and a bias indexed by the saturated dot product of normal and view direction, and by roughness. The shader multiplies prefiltered radiance by the sum of scaled base reflectance and bias.</p>
-<details class="pending" data-media="media/ibl.webp" id="pending-1"><summary>Missing image · Filtered environment maps</summary><p>Capture irradiance, three specular mip levels and the two-channel BRDF lookup. Show the roughness values.</p><p>File in docs <code>media/ibl.webp</code></p></details>
-
-
-<div class="source"><a href="https://github.com/oihan-az/ographics/blob/main/projects/omega_graphics_modules/omega_pbr/runtime/assets/shaders/pbr/ibl.hlsli">View source <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></div><nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>Image-Based Lighting</h1><p class="intro">A high dynamic range cubemap describes incoming light from every direction. Three independent calculations turn it into diffuse illumination and view-dependent reflections.</p>
+<div class="inventory" aria-label="Plugin contents"><span>Components · None</span><span>Materials · None</span><a href="#render-features">Render features</a><span>Debug visualizations · None</span></div>
+<h2 id="render-features">Render features</h2>
+<h3 id="diffuse-irradiance">Diffuse irradiance</h3>
+<p>The shader places a hemisphere around each output normal n. A direction ω contributes in proportion to its projected area. The stored value includes the Lambertian normalization, so the surface shader does not divide by π again.</p>
+<p class="equation">E(n) / π = (1 / π) ∫<sub>hemisphere</sub> L(ω) max(n · ω, 0) dω</p>
+<p>Cosine-weighted samples already account for the cosine in the integral. The shader averages their radiances and chooses source mip levels from each sample’s solid angle. A uniform white environment therefore remains white.</p>
+<h3 id="specular-prefilter">Specular prefilter</h3>
+<p>A smooth surface reflects a narrow set of directions. A rough surface mixes light over a wider lobe. For each roughness level the shader samples GGX microfacet orientations, reflects the view about each sampled normal and averages valid directions with cosine weights.</p>
+<p class="equation">L<sub>filtered</sub> = Σ L<sub>i</sub> max(n · l<sub>i</sub>, 0) / Σ max(n · l<sub>i</sub>, 0)</p>
+<p>The sharpest level keeps the original detail. For M levels and perceptual roughness r, the surface samples level r(M − 1) along the reflection vector.</p>
+<h3 id="brdf-lookup">BRDF integration lookup</h3>
+<p>The fraction of reflected light also depends on the view angle and on microfacets masking one another. A two-dimensional integration tabulates scale A and bias B against the view cosine and roughness. These factors depend on the surface model and can be evaluated independently of the environment.</p>
+<p class="equation">L<sub>specular</sub> ≈ L<sub>filtered</sub> (F₀ A + B)</p>
+<p>F₀ is the surface reflectance at normal incidence. Keeping it outside the integral lets different materials share the same lookup.</p>
+<p class="observation">The input can be any compatible linear radiance cubemap with a complete mip chain. The [PBR Pipeline](index.html) chooses its source.</p>
+<nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>
 <dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>
 

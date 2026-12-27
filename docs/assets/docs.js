@@ -48,13 +48,12 @@ if(tree){
    collections.set(p.group,box);
   }
   let container=collections.get(p.group);
-  const section=p.path.includes('/foundations/')?'Foundations':p.path.includes('/math/')?'Mathematics':
-   p.group==='Rendering Modules'&&p.path!=='rendering/modules.html'?'Omega PBR':'';
+  const section=p.owner||'';
   if(section){
    if(!subgroups.has(section)){
     const nested=el('details','',container);
     nested.className='sub';
-    nested.open=section==='Omega PBR'?group===p.group:page.split('/')[1]===p.path.split('/')[1];
+    nested.open=pages.some(item=>item.path===page&&item.owner===section);
     el('summary',section,nested);
     subgroups.set(section,nested);
    }

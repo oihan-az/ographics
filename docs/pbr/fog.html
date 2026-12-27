@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-root="../" data-page="pbr/fog.html" data-group="Graphics Plugins">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volumetric Fog · Omega Docs</title>
+<meta name="description" content="A camera-aligned grid divides the air into small volumes called froxels. Each stores the light scattered toward the camera and the rate at which light is removed."><link rel="canonical" href="https://oihan-az.github.io/ographics/pbr/fog.html">
+<meta property="og:image" content="https://oihan-az.github.io/ographics/assets/omega.png">
+<link rel="icon" href="../assets/omega.png">
+<script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
+<link rel="stylesheet" href="../graphics/shared/documentation.css">
+<link rel="stylesheet" href="../assets/docs.css">
+<noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
+<script defer src="../assets/catalog.js"></script>
+<script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
+.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
+.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
+.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
+.plugin-page .inventory a:hover{border-color:var(--accent)}
+.plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
+.plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
+.plugin-page figure{margin:18px 0 32px}
+.plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
+.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
+.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
+.plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
+.plugin-page h3{margin-top:24px}
+.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
+.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
+.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+</style></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="bar">
+ <a class="brand" href="../index.html"><img width="34" height="34" src="../assets/omega.png" alt="">Omega <span>Docs</span></a>
+ <button class="searchbtn" aria-label="Search documentation"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><span>Search documentation</span><kbd>/</kbd></button>
+ <a class="port" href="https://oihan-az.github.io/">Portfolio <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+ <a class="git" href="https://github.com/oihan-az/ographics" aria-label="Omega on GitHub"><svg aria-hidden="true" class="i github" viewBox="0 0 24 24"><path d="M9 22v-4c0-1 .1-1.5.6-2-3.4-.4-6.8-1.7-6.8-7A6 6 0 0 1 4.5 5c-.2-1-.3-2 .2-3 1.5 0 3 .9 3.8 1.5a15 15 0 0 1 7 0C16.5 3 18 2 19.3 2c.5 1 .4 2 .2 3a6 6 0 0 1 1.7 4c0 5.3-3.4 6.6-6.8 7 .5.5.6 1.2.6 2v4M9 20c-5 1-4-3-7-3"/></svg><span>GitHub</span></a>
+ <button class="theme" aria-label="Toggle theme"><svg aria-hidden="true" class="i sun" viewBox="0 0 24 24"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg><svg aria-hidden="true" class="i moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button>
+ <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+ </div></header>
+<div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>Volumetric Fog</h1><p class="intro">A camera-aligned grid divides the air into small volumes called froxels. Each stores the light scattered toward the camera and the rate at which light is removed.</p>
+<div class="inventory" aria-label="Plugin contents"><span>Components · None</span><span>Materials · None</span><a href="#render-features">Render features</a><span>Debug visualizations · None</span></div>
+<h2 id="medium-and-sampling">Medium and sampling</h2>
+<p>Extinction σₜ controls how quickly a beam fades. Scattering albedo ω determines the fraction of extinction redirected as light rather than absorbed. The density stays constant below base height h₀ and decreases above it with falloff k.</p>
+<p class="equation">σₜ(h) = σ₀ exp[−k max(h − h₀, 0)]  σₛ = ω σₜ</p>
+<p>Smaller screen tiles preserve narrower light shafts. More depth slices resolve changes along a ray. Increasing the maximum distance without adding slices reduces depth detail.</p>
+<h2 id="render-features">Render features</h2>
+<h3 id="volumetric-fog">Volumetric Fog</h3>
+<p>The feature evaluates the medium in four stages. The first two estimate local lighting. The last two integrate the result along camera rays and combine it with the visible scene.</p>
+<h3 id="light-injection">Light injection</h3>
+<p>A jittered sample inside each froxel receives shadowed illumination from directional, point and spot lights. The phase function redistributes this light according to scattering angle. Positive anisotropy favors forward scattering. Filtering a nearby light over a finite footprint reduces unstable bright spikes near its center and cone edge.</p>
+<h3 id="temporal-reconstruction">Temporal reconstruction</h3>
+<p>Reprojection finds the same world location in the previous grid. Samples outside the previous volume cannot contribute. Neighborhood statistics constrain outlying history before blending, reducing the bright trails left by moving lights. More history smooths noise but slows the response to change.</p>
+<h3 id="spatial-filtering-and-integration">Spatial filtering and integration</h3>
+<p>A binomial filter softens residual noise across the grid. For each segment of length Δs, the shader approximates the medium as constant. If j is the radiance added per unit distance, the segment contributes</p>
+<p class="equation">T<sub>segment</sub> = exp(−σₜ Δs)  ΔL = j (1 − T<sub>segment</sub>) / σₜ</p>
+<p>As extinction approaches zero, the factor multiplying j approaches Δs. Front-to-back accumulation weights each segment by the transmission of all nearer segments.</p>
+<h3 id="depth-composition">Depth composition</h3>
+<p>Scene depth locates the end of the visible air column. The shader reads accumulated scattering and transmission at that distance. A foreground object therefore blocks the fog behind it.</p>
+<p class="equation">L<sub>camera</sub> = T L<sub>scene</sub> + L<sub>scattered</sub></p>
+<p>See the <a href="../graphics/render-features/volumetric-fog.html">volumetric fog study</a> for sampling, filtering and temporal reconstruction diagrams.</p>
+<h2 id="further-reading">Further reading</h2>
+<p><a href="../graphics/foundations/participating-media.html">Participating media</a> — Optical coefficients, height density, transmittance and scattering.</p>
+<p><a href="../graphics/foundations/froxel-grids.html">Froxel grids</a> — Camera-aligned volume geometry and nonuniform depth slicing.</p>
+<p><a href="../graphics/foundations/punctual-light-filtering.html">Punctual light filtering</a> — Footprint-aware distance regularization and spotlight angular coverage.</p>
+<p><a href="../graphics/foundations/spatial-filtering.html">3D spatial filtering</a> — Separable binomial kernels and trilinear evaluation.</p>
+<p><a href="../graphics/foundations/temporal-accumulation.html">Temporal accumulation</a> — Exponential history weights, responsiveness and effective sample count.</p>
+<p><a href="../graphics/foundations/history-rectification.html">History rectification</a> — Current-frame neighborhood statistics constrain stale temporal estimates without changing the configured accumulation weight.</p>
+<nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
+<aside id="outline" aria-label="On this page"></aside></div>
+<dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>
+
+</body></html>

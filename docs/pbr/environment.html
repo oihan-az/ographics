@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-root="../" data-page="pbr/environment.html" data-group="Rendering Modules">
+<html lang="en" data-theme="dark" data-root="../" data-page="pbr/environment.html" data-group="Graphics Plugins">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Atmosphere and sky · Omega Docs</title>
-<meta name="description" content="A generated cubemap provides a common lighting source for surfaces and the visible sky. The scene pipeline selects the atmosphere before it constructs the environment feature."><link rel="canonical" href="https://oihan-az.github.io/ographics/pbr/environment.html">
+<title>Atmosphere · Omega Docs</title>
+<meta name="description" content="A planet surrounded by a thin shell of air scatters sunlight into the camera. A single global configuration describes the air, while a directional light supplies the sun."><link rel="canonical" href="https://oihan-az.github.io/ographics/pbr/environment.html">
 <meta property="og:image" content="https://oihan-az.github.io/ographics/assets/omega.png">
 <link rel="icon" href="../assets/omega.png">
 <script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
@@ -11,7 +11,25 @@
 <link rel="stylesheet" href="../assets/docs.css">
 <noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
 <script defer src="../assets/catalog.js"></script>
-<script defer src="../assets/docs.js"></script></head>
+<script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
+.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
+.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
+.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
+.plugin-page .inventory a:hover{border-color:var(--accent)}
+.plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
+.plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
+.plugin-page figure{margin:18px 0 32px}
+.plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
+.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
+.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
+.plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
+.plugin-page h3{margin-top:24px}
+.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
+.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
+.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+</style></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="bar">
  <a class="brand" href="../index.html"><img width="34" height="34" src="../assets/omega.png" alt="">Omega <span>Docs</span></a>
@@ -22,22 +40,71 @@
  <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
-<main id="main"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Rendering Modules</a> / <a href="../pbr/index.html">Omega PBR</a></div>
-<h1>Atmosphere and sky</h1>
-<p class="intro">A generated cubemap provides a common lighting source for surfaces and the visible sky. The scene pipeline selects the atmosphere before it constructs the environment feature.</p>
-
-<h2 id="environment-map-generation">Environment map generation</h2>
-<p><code>EnvironmentMapGen</code> receives the camera, selected atmosphere, component and transform data and the graphics system. It produces a cubemap and an image view. Both the diffuse irradiance and specular prefilter features consume this result.</p>
-
-<h2 id="skybox">Skybox</h2>
-<p><code>SkyboxRenderFeature</code> uses the environment and the color and depth outputs of opaque shading. Background pixels receive the sky, while surfaces retain their shading. Fog then acts on the combined view.</p>
-<details class="pending" data-media="media/atmosphere.webp" id="pending-1"><summary>Missing image · Atmosphere and illumination</summary><p>Use one camera and a reflective sphere. Show two sun positions with the sky and reflected environment visible.</p><p>File in docs <code>media/atmosphere.webp</code></p></details>
-
-
-<h2 id="inspect-the-result">Inspect the result</h2>
-<p>Compare the background with a smooth metallic surface and a diffuse object. If a sky change appears only in the background, inspect the filtered maps feeding <a href="ibl.html">image-based lighting</a> separately.</p>
-
-<div class="source"><a href="https://github.com/oihan-az/ographics/blob/main/projects/omega_graphics_modules/omega_pbr/runtime/src/pipelines/pbr_pipeline/pbr_pipeline.cpp">View source <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></div><nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><span id="skybox"></span><span id="inspect-the-result"></span><h1>Atmosphere</h1><p class="intro">A planet surrounded by a thin shell of air scatters sunlight into the camera. A single global configuration describes the air, while a directional light supplies the sun.</p>
+<div class="inventory" aria-label="Plugin contents"><span>Components · None</span><span>Materials · None</span><a href="#render-features">Render features</a><a href="#debug-visualizations">Debug visualizations</a></div>
+<h2 id="settings">Settings</h2>
+<h3 id="sun-and-observer">Sun and observer</h3>
+<p>Choose a directional light explicitly or let Automatic select a valid light. The sun direction follows the light orientation, and its radiance is the light color multiplied by intensity. A missing explicit selection leaves the environment black until the light is restored or replaced. Disabling Atmosphere also clears the sky.</p>
+<p>Planet radius sets the ground sphere. Thickness sets the distance to the outer sphere. Ground offset raises the observer relative to the surface. The integration starts at least one metre above ground. Geometry and density scale heights are measured in metres.</p>
+<h3 id="density-and-color">Density and color</h3>
+<p>Set the Rayleigh and Mie scale heights to control how quickly molecules and aerosols thin out with altitude.</p>
+<p>Rayleigh scattering uses a separate coefficient for each color channel. Stronger blue scattering produces a blue sky and attenuates blue light along long paths. Mie scattering uses a scalar coefficient. Its anisotropy g controls how tightly scattered light concentrates around the sun.</p>
+<h2 id="render-features">Render features</h2>
+<h3 id="environment-map-generation">Environment map generation</h3>
+<p>The sky is a map of radiance arriving from every direction at one observer position. Each texel on the six cube faces represents a ray. Follow one ray through the air to see why the horizon changes color and why a bright halo follows the sun.</p>
+<p class="observation">For every pair below, keep the camera, solar intensity, white balance and exposure fixed unless the caption names the changing quantity. Use the same display transform for both images.</p>
+<h3 id="the-path-through-the-atmosphere">The path through the atmosphere</h3>
+<p>Put the planet center at the origin. Let o be the observer position and d a unit viewing direction. For a sphere of radius r, a boundary crossing occurs where the distance to the center equals r.</p>
+<p class="equation">x(t) = o + td  ‖x(t)‖² = r²</p>
+<p class="equation">b = o · d  t<sub>±</sub> = −b ± √(b² + r² − ‖o‖²)</p>
+<p>A negative radicand means the ray misses the sphere. Start at the nearer forward boundary of the atmosphere, or at the observer when already inside. Stop at the outer exit or the first ground hit, whichever comes first. An empty interval contributes no light.</p>
+<p>With a ground radius of 6,360 km and an outer radius of 6,460 km, an upward ray from the surface crosses 100 km of air. A tangent ray crosses √(6,460² − 6,360²) ≈ 1,132 km. Much of that extra distance lies in the denser lower atmosphere.</p>
+<h3 id="density-with-altitude">Density with altitude</h3>
+<p>The molecular population R and aerosol population M each have a scale height H. Density here is relative to the value at ground level. At altitude H it falls to 1/e, about 37%.</p>
+<p class="equation">h = max(‖x‖ − R<sub>ground</sub>, 0)  ρ<sub>i</sub>(h) = e<sup>−h/Hᵢ</sup></p>
+<p>The default scale heights are 8 km for molecules and 1.2 km for aerosols. At 2.4 km their relative densities are about 74% and 14%. Increasing the aerosol scale height leaves its surface density unchanged while extending the haze upward.</p>
+<div class="compare"><figure data-media="media/height-low.webp"><div class="slot" role="img" aria-label="Hₘ = 1.2 km placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Comparison placeholder</small><strong>Hₘ = 1.2 km</strong></div><figcaption>Look for haze confined close to the horizon.</figcaption></figure><figure data-media="media/height-high.webp"><div class="slot" role="img" aria-label="Hₘ = 2.4 km placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Comparison placeholder</small><strong>Hₘ = 2.4 km</strong></div><figcaption>At 2.4 km the aerosol density now reaches 37%. Compare the vertical extent of the haze.</figcaption></figure></div>
+<h3 id="optical-depth">Optical depth and transmission</h3>
+<p>Integrate relative density along a segment from a to b to obtain an equivalent distance D through air at ground density. The scattering coefficients β have units of inverse metres. Their product with distance gives dimensionless optical depth τ. This model accounts for extinction through scattering.</p>
+<p class="equation">D<sub>i</sub> = ∫<sub>a</sub><sup>b</sup> ρ<sub>i</sub>(h(t)) dt</p>
+<p class="equation">τ = β<sub>R</sub>D<sub>R</sub> + β<sub>M</sub>D<sub>M</sub>  T = e<sup>−τ</sup></p>
+<p>The default red, green and blue molecular coefficients are (5.8, 13.5, 33.1) × 10⁻⁶ m⁻¹. Aerosols contribute 21 × 10⁻⁶ m⁻¹ equally to all three channels. For a hypothetical 10 km path at constant ground density, τ is (0.268, 0.345, 0.541). The surviving fractions are about (0.76, 0.71, 0.58). Blue light scatters out of the beam fastest.</p>
+<div class="compare"><figure data-media="media/sun-high.webp"><div class="slot" role="img" aria-label="Sun elevation 60° placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Comparison placeholder</small><strong>Sun elevation 60°</strong></div><figcaption>A short solar path delivers a relatively neutral beam to the lower air.</figcaption></figure><figure data-media="media/sun-low.webp"><div class="slot" role="img" aria-label="Sun elevation 5° placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Comparison placeholder</small><strong>Sun elevation 5°</strong></div><figcaption>The longer solar path removes more blue. Compare the color near the horizon.</figcaption></figure></div>
+<h3 id="angular-scattering">Rayleigh phase function</h3>
+<p>Let s point toward the sun. The cosine μ = d · s equals one when looking at the sun. A phase function describes how scattered energy is distributed over solid angle. Its integral over all directions is one.</p>
+<p class="equation">P<sub>R</sub>(μ) = 3(1 + μ²) / (16π)</p>
+<p>The molecular phase is twice as strong toward or away from the sun as it is at right angles. Its angular shape is identical across color channels. The larger blue coefficient gives the sky its blue tint. Changing a coefficient affects both the added light and the attenuation along the two paths.</p>
+<div class="compare"><figure data-media="media/blue-half.webp"><div class="slot" role="img" aria-label="βᵣ blue · 0.5× placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Comparison placeholder</small><strong>βᵣ blue · 0.5×</strong></div><figcaption>Keep red and green fixed. Inspect the sky 90° from the sun.</figcaption></figure><figure data-media="media/blue-full.webp"><div class="slot" role="img" aria-label="βᵣ blue · 1× placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Comparison placeholder</small><strong>βᵣ blue · 1×</strong></div><figcaption>Restore the default blue coefficient and compare the tint at the same angle.</figcaption></figure></div>
+<h3 id="mie-phase">Mie phase function</h3>
+<p>The Henyey–Greenstein phase approximates aerosol scattering. The parameter g is the mean scattering cosine. At zero the phase is uniform. Positive values concentrate energy toward the sun.</p>
+<p class="equation">P<sub>M</sub>(μ) = (1 − g²) / [4π (1 + g² − 2gμ)<sup>3/2</sup>]</p>
+<p>At μ = 1 the peak relative to an isotropic phase is (1 + g)/(1 − g)². Raising g from 0.80 to 0.97 increases that ratio from 45 to about 2,189. A narrow peak can be easy to miss at low angular resolution.</p>
+<div class="compare"><figure data-media="media/phase-wide.webp"><div class="slot" role="img" aria-label="g = 0.80 placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Comparison placeholder</small><strong>g = 0.80</strong></div><figcaption>Center the sun and compare the width of the luminous region.</figcaption></figure><figure data-media="media/phase-narrow.webp"><div class="slot" role="img" aria-label="g = 0.97 placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Comparison placeholder</small><strong>g = 0.97</strong></div><figcaption>The default phase concentrates energy close to the solar direction. Inspect the falloff outside the peak.</figcaption></figure></div>
+<h3 id="combining-the-two-light-paths">Combining the two light paths</h3>
+<p>Each point x receives sunlight through the air above it. Some of that light scatters once toward the observer and travels through more air. Let V equal zero where the planet blocks the sun and one elsewhere. A blocked sample still contributes to extinction along the view ray.</p>
+<p class="equation">T<sub>total</sub>(x) = exp[−τ<sub>sun</sub>(x) − τ<sub>view</sub>(x)]</p>
+<p class="equation">S(x) = β<sub>R</sub>ρ<sub>R</sub>(x)P<sub>R</sub>(μ) + β<sub>M</sub>ρ<sub>M</sub>(x)P<sub>M</sub>(μ)</p>
+<p class="equation">L<sub>sky</sub>(d) = L<sub>sun</sub> ∫<sub>a</sub><sup>b</sup> V(x) T<sub>total</sub>(x) S(x) dt</p>
+<p>All color products act channel by channel. For example, solar transmission of 0.6 followed by view transmission of 0.5 leaves 0.3 of the unattenuated contribution. This single-scattering approximation omits light scattered again by another particle.</p>
+<h3 id="sampling-and-image-quality">Sampling and image quality</h3>
+<p>Divide the visible interval into N equal lengths. Evaluate density at each midpoint and add the full step’s density contribution to the running view depth before weighting that sample. For each sunlit point, integrate another M midpoint samples to the outer boundary toward the sun.</p>
+<p class="equation">Δt = (b − a) / N  t<sub>j</sub> = a + (j + ½) Δt  j = 0, …, N − 1</p>
+<p>The default 12 view steps and 6 sun steps require up to 72 secondary density evaluations per direction. Increasing N resolves changes along the view path. Increasing M improves the solar attenuation estimate. Compare one count at a time near sunset, where density varies sharply along long paths.</p>
+<div class="compare"><figure data-media="media/view-12.webp"><div class="slot" role="img" aria-label="12 view · 6 sun placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Comparison placeholder</small><strong>12 view · 6 sun</strong></div><figcaption>Use a low sun and inspect the gradient just above the horizon.</figcaption></figure><figure data-media="media/view-24.webp"><div class="slot" role="img" aria-label="24 view · 6 sun placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Comparison placeholder</small><strong>24 view · 6 sun</strong></div><figcaption>Compare the same crop for changes in banding and brightness at twice the view sampling cost.</figcaption></figure></div>
+<div class="compare"><figure data-media="media/light-6.webp"><div class="slot" role="img" aria-label="24 view · 6 sun placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Comparison placeholder</small><strong>24 view · 6 sun</strong></div><figcaption>Inspect the transition between sunlit air and the planet’s shadow.</figcaption></figure><figure data-media="media/light-12.webp"><div class="slot" role="img" aria-label="24 view · 12 sun placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Comparison placeholder</small><strong>24 view · 12 sun</strong></div><figcaption>Doubling solar samples raises the maximum secondary count from 144 to 288. Compare the transition color.</figcaption></figure></div>
+<p>The resulting RGB radiance fills the highest resolution cube faces. Downsampling produces coarser levels. The map describes the sky at the current observer position, so changing altitude changes the result even when the viewing direction stays fixed.</p>
+<h2 id="debug-visualizations">Debug visualizations</h2>
+<p>The scattering views share a display exposure. Keep it fixed when comparing them. The transmittance view displays fractions directly.</p>
+<h3 id="rayleigh-scattering">Rayleigh Scattering</h3>
+<p>Isolate molecular scattering. With a low sun, compare the light overhead with the much longer path near the horizon.</p>
+<figure data-media="media/rayleigh.webp"><div class="slot" role="img" aria-label="Rayleigh Scattering placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Debug view placeholder</small><strong>Rayleigh Scattering</strong></div><figcaption>Look for a broad sky gradient away from the solar disc.</figcaption></figure>
+<h3 id="mie-scattering">Mie Scattering</h3>
+<p>Isolate aerosol scattering. Increase anisotropy with the light and camera fixed to check whether the forward lobe narrows around the sun.</p>
+<figure data-media="media/mie.webp"><div class="slot" role="img" aria-label="Mie Scattering placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Debug view placeholder</small><strong>Mie Scattering</strong></div><figcaption>Compare the halo against the Rayleigh view at the same exposure.</figcaption></figure>
+<h3 id="view-transmittance">View Transmittance</h3>
+<p>White means full transmission along the camera ray. Black means almost no light survives. A colored region indicates wavelength-dependent attenuation. This view excludes the secondary path to the sun.</p>
+<figure data-media="media/transmittance.webp"><div class="slot" role="img" aria-label="View Transmittance placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Debug view placeholder</small><strong>View Transmittance</strong></div><figcaption>Compare the horizon with the zenith to inspect optical path length.</figcaption></figure>
+<nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>
 <dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>
 

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-root="../" data-page="pbr/opaque.html" data-group="Rendering Modules">
+<html lang="en" data-theme="dark" data-root="../" data-page="pbr/opaque.html" data-group="Graphics Plugins">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Opaque shading · Omega Docs</title>
-<meta name="description" content="The fragment shader builds a surface from material factors and textures. It combines direct lighting, diffuse and specular environment lighting and emission into one HDR color."><link rel="canonical" href="https://oihan-az.github.io/ographics/pbr/opaque.html">
+<title>PBR Surfaces · Omega Docs</title>
+<meta name="description" content="Surface shading combines the material response with direct light, incoming environment light and emission. Two material layers separate visible coverage from the optical response."><link rel="canonical" href="https://oihan-az.github.io/ographics/pbr/opaque.html">
 <meta property="og:image" content="https://oihan-az.github.io/ographics/assets/omega.png">
 <link rel="icon" href="../assets/omega.png">
 <script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
@@ -11,7 +11,25 @@
 <link rel="stylesheet" href="../assets/docs.css">
 <noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
 <script defer src="../assets/catalog.js"></script>
-<script defer src="../assets/docs.js"></script></head>
+<script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
+.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
+.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
+.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
+.plugin-page .inventory a:hover{border-color:var(--accent)}
+.plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
+.plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
+.plugin-page figure{margin:18px 0 32px}
+.plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
+.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
+.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
+.plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
+.plugin-page h3{margin-top:24px}
+.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
+.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
+.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+</style></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="bar">
  <a class="brand" href="../index.html"><img width="34" height="34" src="../assets/omega.png" alt="">Omega <span>Docs</span></a>
@@ -22,22 +40,34 @@
  <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
-<main id="main"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Rendering Modules</a> / <a href="../pbr/index.html">Omega PBR</a></div>
-<h1>Opaque shading</h1>
-<p class="intro">The fragment shader builds a surface from material factors and textures. It combines direct lighting, diffuse and specular environment lighting and emission into one HDR color.</p>
-
-<h2 id="material-channels">Material channels</h2>
-<table><thead><tr><th>Input</th><th>Shader behavior</th></tr></thead><tbody><tr><td>Base color</td><td>Use RGB for reflectance and test alpha against the cutoff when masking is enabled.</td></tr><tr><td>Metallic and roughness</td><td>Multiply roughness by green and metallic by blue in the packed texture. Clamp metallic to the unit interval.</td></tr><tr><td>Normal</td><td>Use the normal distribution to estimate unresolved variation in a highlight.</td></tr><tr><td>Emissive</td><td>Multiply the emissive factor by the sampled RGB when the texture is present.</td></tr></tbody></table>
-
-<h2 id="specular-anti-aliasing">Specular anti-aliasing</h2>
-<p>Normal variation widens the specular lobe to reduce flickering. The shader adds geometric and normal-map variance to squared roughness, takes the square root and clamps the result to [0.04, 1]. Adjust the total variance to see the filtered value.</p><div class="lab" data-lab="rough"><div class="sliders"><label>Input roughness <output>0.15</output><input type="range" min="0" max="1" value="0.15" step="0.01"></label><label>Total variance <output>0.1</output><input type="range" min="0" max="1" value="0.1" step="0.01"></label></div><div class="meter"><div></div></div><output>Filtered roughness</output></div><p><a href="https://github.com/oihan-az/ographics/blob/main/projects/omega_graphics_modules/omega_pbr/runtime/assets/shaders/pbr/specular_aa.hlsli">Roughness filter <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></p>
-
-<h2 id="direct-and-indirect-light">Direct and indirect light</h2>
-<p>The Cook–Torrance term combines a GGX normal distribution, Smith masking and Schlick Fresnel. Back-facing light or view directions give no direct contribution. The shader adds the energy-weighted diffuse term, multiplies by incident radiance and the projected cosine, then adds <a href="ibl.html">environment lighting</a> and emission.</p><p><a href="https://github.com/oihan-az/ographics/blob/main/projects/omega_graphics_modules/omega_pbr/runtime/assets/shaders/pbr/brdf.hlsli">Direct BRDF <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></p>
-<details class="pending" data-media="media/material-grid.webp" id="pending-1"><summary>Missing image · Material response</summary><p>Capture a grid with fixed lighting. Sweep roughness along one axis and metallic along the other.</p><p>File in docs <code>media/material-grid.webp</code></p></details>
-
-
-<div class="source"><a href="https://github.com/oihan-az/ographics/blob/main/projects/omega_graphics_modules/omega_pbr/runtime/assets/shaders/pbr/pbr_opaque.frag.hlsl">View source <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></div><nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>PBR Surfaces</h1><p class="intro">Surface shading combines the material response with direct light, incoming environment light and emission. Two material layers separate visible coverage from the optical response.</p>
+<div class="inventory" aria-label="Plugin contents"><a href="#components">Components</a><a href="#materials">Materials</a><a href="#render-features">Render features</a><span>Debug visualizations · None</span></div>
+<h2 id="components">Components</h2>
+<h3 id="pbr-opaque-renderable">PBR Opaque Renderable</h3>
+<p>Pairs a mesh with a PBR Opaque material. The object transform places the mesh in the world. Interpolated texture coordinates, normals and tangents carry the surface description into each shaded fragment.</p>
+<h2 id="materials">Materials</h2>
+<h3 id="opaque">Opaque</h3>
+<p>The base color factor multiplies the sampled color. With alpha masking enabled, the product of the alpha factor and texture alpha is compared with the cutoff. Surviving fragments write opaque depth. The material preview shows the color and texture used for coverage.</p>
+<figure data-media="media/opaque.webp"><div class="slot" role="img" aria-label="Opaque material placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Material preview placeholder</small><strong>Opaque material</strong></div><figcaption>Base color and cutout coverage under neutral viewing conditions.</figcaption></figure>
+<h3 id="pbr-opaque">PBR Opaque</h3>
+<p>Adds metallic response, roughness, normal detail and emission to the underlying Opaque material. Roughness comes from the green channel of the packed map and metallic from blue. Their scalar factors modulate the sampled values.</p>
+<figure data-media="media/pbr-opaque.webp"><div class="slot" role="img" aria-label="PBR Opaque material placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Material preview placeholder</small><strong>PBR Opaque material</strong></div><figcaption>A shaded sphere reveals highlight width, reflected color and normal detail.</figcaption></figure>
+<h2 id="render-features">Render features</h2>
+<h3 id="material-channels">Opaque surface shading</h3>
+<p>The vertex shader transforms positions into camera clip space and passes the surface basis to the fragment shader. The fragment shader decodes the normal texture from the unit interval to signed components and transforms the normal from tangent space into world space.</p>
+<h3 id="specular-anti-aliasing">Specular anti-aliasing</h3>
+<p>Unresolved normal variation can produce flickering highlights. Screen-space normal derivatives estimate geometric variance. Shorter filtered normal vectors indicate additional texture variance. Both broaden the reflection lobe.</p>
+<p class="equation">r<sub>effective</sub> = clamp(√(r² + σ²<sub>geometry</sub> + σ²<sub>normal map</sub>), 0.04, 1)</p>
+<h3 id="direct-and-indirect-light">Direct and indirect light</h3>
+<p>For base color C and metallic fraction m, normal-incidence reflectance interpolates between a dielectric value of 4% and the material color. Schlick’s approximation increases the reflection toward grazing angles. Here v is the viewing direction and h is halfway between view and light.</p>
+<p class="equation">F₀ = (1 − m) 0.04 + m C  F = F₀ + (1 − F₀)(1 − v · h)⁵</p>
+<p>The GGX distribution D describes microfacet orientations. Smith visibility G accounts for masking and shadowing between facets. With n the surface normal and l the incident direction, the direct reflection model is</p>
+<p class="equation">f = (1 − F)(1 − m) C / π + D G F / [4(n · v)(n · l)]</p>
+<p>Each front-facing light contributes its radiance times this response, visibility and the incidence cosine. The shader adds diffuse and specular <a href="ibl.html">environment lighting</a> and emission. A fully metallic surface has no diffuse term.</p>
+<h2 id="pipelines">Editor previews</h2>
+<h3 id="material-and-prefab-previews">Material and prefab previews</h3>
+<p>The editor shades a sphere for a PBR material preview and uses the model geometry for a prefab. Constant diffuse and specular environments, a directional lighting setup and a reflection lookup make comparisons repeatable. This preview is separate from the selectable scene pipeline.</p>
+<nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>
 <dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>
 
