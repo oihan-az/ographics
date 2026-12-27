@@ -373,12 +373,17 @@ void AssetBrowserPanel::render()
             m_items, columns, selected,
             [this](const widgets::AssetBrowserItem& item) -> widgets::AssetPreview
             {
-                if (const auto* editor = m_material_editors.find(item.key))
+                if (const auto* editor = m_material_editors.find(item.key); editor && editor->preview)
                 {
-                    if (const auto preview = editor->preview(item.key, m_engine.graphics().assets());
-                        preview && preview->texture.is_valid())
+                    if (const auto preview = editor->preview(item.key, m_engine.graphics().assets()))
                     {
-                        return {texture_thumbnail(preview->texture), preview->color};
+                        if (preview->texture.is_valid())
+                            return {texture_thumbnail(preview->texture), preview->color};
+
+                        if (const auto rendered = thumbnail(item.key))
+                            return {rendered, std::nullopt};
+
+                        return {std::nullopt, preview->color};
                     }
                 }
                 return {thumbnail(item.key), std::nullopt};

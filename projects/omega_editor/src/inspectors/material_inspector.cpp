@@ -5,6 +5,7 @@
 
 #include <omega_editor/material_editor/material_editor_registry.hpp>
 #include <omega_editor/widgets/asset_inspection.hpp>
+#include <omega_editor/widgets/asset_thumbnail.hpp>
 
 #include <imgui.h>
 
@@ -47,24 +48,40 @@ void MaterialInspector::render(widgets::AssetBrowserKey selected)
 
     ImGui::TextDisabled("%s", editor->name.c_str());
 
-    // Material preview
+    // Prefer a rendered thumbnail, then use the material's registered preview
+    std::optional<ImTextureID> thumbnail;
+    std::optional<ImVec4> tint;
     if (context.material_thumbnail)
+        thumbnail = context.material_thumbnail(selected);
+
+    if (!thumbnail && editor->preview)
     {
-        if (const auto thumbnail = context.material_thumbnail(selected))
+        if (const auto preview = editor->preview(selected, m_materials))
         {
-            ImGui::Spacing();
+            tint = preview->color;
+            if (preview->texture.is_valid() && context.texture_thumbnail)
+                thumbnail = context.texture_thumbnail(preview->texture);
+        }
+    }
 
-            const float available_width = ImGui::GetContentRegionAvail().x;
-
-            const float preview_size = std::min(available_width, 256.0f);
-
-            if (preview_size > 0.0f)
+    if (thumbnail || tint)
+    {
+        ImGui::Spacing();
+        const float width = ImGui::GetContentRegionAvail().x;
+        const float size = std::min(width, 256.0f);
+        if (size > 0.0f)
+        {
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (width - size) * 0.5f);
+            if (tint)
             {
-                const float offset = (available_width - preview_size) * 0.5f;
-
-                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offset);
-
-                ImGui::Image(*thumbnail, ImVec2(preview_size, preview_size));
+                const ImVec2 min = ImGui::GetCursorScreenPos();
+                const ImVec2 max{min.x + size, min.y + size};
+                widgets::draw_asset_preview(*ImGui::GetWindowDrawList(), min, max, thumbnail, 1.0f, tint);
+                ImGui::Dummy(ImVec2(size, size));
+            }
+            else
+            {
+                ImGui::Image(*thumbnail, ImVec2(size, size));
             }
         }
     }

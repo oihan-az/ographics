@@ -54,7 +54,7 @@ void draw_preview(const AssetBrowserItem& item, const ImVec2& min, const ImVec2&
     ImDrawList& draw = *ImGui::GetWindowDrawList();
 
     const auto preview = provider ? provider(item) : AssetPreview{};
-    if (preview.texture)
+    if (preview.texture || preview.tint)
     {
         draw_asset_preview(draw, min, max, preview.texture, item.preview_aspect, preview.tint);
         return;
