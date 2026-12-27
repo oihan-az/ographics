@@ -45,11 +45,6 @@ void EnvironmentMapGen::build(orenderer::RenderFeatureContext& ctx)
     add_node(rg);
 }
 
-void EnvironmentMapGen::set_camera(Entity camera)
-{
-    m_desc.camera = camera;
-}
-
 Entity EnvironmentMapGen::sun() const
 {
     return resolve_atmosphere_sun(m_desc.entities, m_desc.components, m_desc.scene, m_desc.atmosphere.sun_id);

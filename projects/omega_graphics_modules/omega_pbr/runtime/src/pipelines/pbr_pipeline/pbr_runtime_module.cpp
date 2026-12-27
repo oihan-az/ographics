@@ -1,4 +1,5 @@
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
+#include <omega_pbr/ibl/ibl.hpp>
 
 namespace omega
 {
@@ -8,6 +9,8 @@ void register_pbr_runtime(ComponentSerializationRegistry& component_serializers,
 {
     register_lights_component_serializers(component_serializers);
     register_shadows_component_serializers(component_serializers);
+    register_atmosphere_runtime(component_serializers, asset_serializers, graphics);
+    register_ibl_runtime(component_serializers, asset_serializers, graphics);
     register_pbr_surface_runtime(component_serializers, asset_serializers, graphics);
     register_pbr_pipeline_runtime(component_serializers, asset_serializers, graphics);
 }

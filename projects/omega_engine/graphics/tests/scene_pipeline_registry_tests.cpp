@@ -21,6 +21,44 @@ class TestPipeline final : public omega::IScenePipeline
     nlohmann::json settings;
 };
 
+struct TestBuilder
+{
+    static constexpr std::string_view id = "test.builder";
+    using Factory = int (*)(int);
+};
+
+struct WrongSignature
+{
+    static constexpr std::string_view id = TestBuilder::id;
+    using Factory = void (*)();
+};
+
+template <typename Error, typename Function> void expect_failure(Function f)
+{
+    try
+    {
+        f();
+    }
+    catch (const Error&)
+    {
+        return;
+    }
+    throw std::runtime_error("Invalid builder operation succeeded");
+}
+
+void test_module_builders()
+{
+    omega::ScenePipelineRegistry registry;
+    omega::ScenePipelineRegistry other;
+    expect_failure<std::invalid_argument>([&]() { registry.register_builder<TestBuilder>(nullptr); });
+    registry.register_builder<TestBuilder>([](int n) { return n + 1; });
+    expect_failure<std::invalid_argument>([&]() { registry.register_builder<TestBuilder>([](int n) { return n; }); });
+    expect_failure<std::logic_error>([&]() { other.builder<TestBuilder>(); });
+    expect_failure<std::logic_error>([&]() { registry.builder<WrongSignature>(); });
+    if (registry.builder<TestBuilder>()(3) != 4 || !registry.entries().empty())
+        throw std::runtime_error("Module builders must be independent of selectable pipelines");
+}
+
 void test_explicit_pipeline_registration()
 {
     omega::ScenePipelineRegistry registry;
@@ -54,6 +92,7 @@ int main()
     try
     {
         test_explicit_pipeline_registration();
+        test_module_builders();
         return 0;
     }
     catch (const std::exception& error)

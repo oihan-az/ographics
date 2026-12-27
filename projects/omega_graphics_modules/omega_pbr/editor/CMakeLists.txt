@@ -39,6 +39,7 @@ target_sources(omega_pbr_editor PRIVATE
     src/lights_editor_module.cpp
     src/shadows_editor_module.cpp
     src/atmosphere_editor_module.cpp
+    src/ibl_editor_module.cpp
     src/tone_mapping_editor_module.cpp
     src/volumetric_fog_editor_module.cpp
     src/render_feature_editor/editors/shadow_map_gen_editor.cpp
@@ -85,6 +86,7 @@ omega_add_pbr_plugin(omega_pbr_surface_plugin pbr_surface_editor_module)
 omega_add_pbr_plugin(omega_lights_plugin lights_editor_module)
 omega_add_pbr_plugin(omega_shadows_plugin shadows_editor_module)
 omega_add_pbr_plugin(omega_atmosphere_plugin atmosphere_editor_module)
+omega_add_pbr_plugin(omega_ibl_plugin ibl_editor_module)
 omega_add_pbr_plugin(omega_tone_mapping_plugin tone_mapping_editor_module)
 omega_add_pbr_plugin(omega_volumetric_fog_plugin volumetric_fog_editor_module)
 og_stage_module_shaders(omega_editor omega_pbr)

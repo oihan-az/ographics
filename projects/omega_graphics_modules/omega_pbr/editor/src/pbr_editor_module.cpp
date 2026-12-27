@@ -1,4 +1,6 @@
 #include <omega_pbr_editor/pbr_editor_module.hpp>
+#include <omega_pbr/atmosphere/atmosphere_builder.hpp>
+#include <omega_pbr/ibl/ibl.hpp>
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_pipeline.hpp>
 #include <omega_pbr_editor/scene_template/default_scene_environment.hpp>
@@ -9,9 +11,9 @@ namespace omega_editor
 
 EditorModule pbr_pipeline_editor_module()
 {
-    static constexpr std::string_view dependencies[] = {"omega.lights",       "omega.shadows",
-                                                        "omega.pbr_surface",  "omega.atmosphere",
-                                                        "omega.tone_mapping", "omega.volumetric_fog"};
+    static constexpr std::string_view dependencies[] = {
+        "omega.lights",        "omega.shadows",      "omega.pbr_surface",   omega::AtmosphereBuilder::id,
+        omega::IblBuilder::id, "omega.tone_mapping", "omega.volumetric_fog"};
     static constexpr std::string_view pipelines[] = {omega::PBR_SCENE_PIPELINE_ID};
     return {.runtime = {omega::PBR_PIPELINE_MODULE_ID, omega::register_pbr_pipeline_runtime},
             .pipelines = pipelines,

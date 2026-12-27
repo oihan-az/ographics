@@ -7,9 +7,8 @@
 #include <omega_pbr/features/environment/environment_map_gen.hpp>
 #include <omega_pbr/features/environment/skybox_feature.hpp>
 #include <omega_pbr/features/post_processing/dithering_feature.hpp>
-#include <omega_pbr/features/environment/irradiance_map_gen.hpp>
-#include <omega_pbr/features/environment/environment_prefilter_feature.hpp>
-#include <omega_pbr/features/environment/brdf_lut_gen.hpp>
+#include <omega_pbr/atmosphere/atmosphere_builder.hpp>
+#include <omega_pbr/ibl/ibl.hpp>
 #include <omega_pbr/features/post_processing/auto_exposure_feature.hpp>
 #include <omega_pbr/features/post_processing/tone_mapping_feature.hpp>
 #include <omega_pbr/features/shadows/shadow_map_gen.hpp>
@@ -60,25 +59,14 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
     m_camera = desc.camera;
     m_camera_type = desc.camera_type;
 
-    EnvironmentMapGenDesc environment_desc{
-        desc.camera, m_configuration.atmosphere, desc.entities, desc.components, desc.transforms, desc.graphics,
-        desc.scene};
-
-    m_environment_map_gen = &pipeline.add_feature<EnvironmentMapGen>(environment_desc, "Atmosphere");
-
-    IrradianceMapGenDesc irradiance_map_gen_desc{m_environment_map_gen->environment_map(),
-                                                 m_environment_map_gen->environment_map_view()};
-
-    auto* irradiance_map_gen = &pipeline.add_feature<IrradianceMapGen>(irradiance_map_gen_desc, "Irradiance Map Gen.");
-
-    EnvironmentPrefilterFeatureDesc prefilter_desc{m_environment_map_gen->environment_map(),
-                                                   m_environment_map_gen->environment_map_view(), desc.graphics};
-
-    auto* environment_prefilter_feature =
-        &pipeline.add_feature<EnvironmentPrefilterFeature>(prefilter_desc, "Env. Prefilter");
-
-    BrdfLutGenDesc brdf_lut_desc{};
-    auto* brdf_lut_gen = &pipeline.add_feature<BrdfLutGen>(brdf_lut_desc, "BRDF LUT Gen.");
+    // Resolve both plugins before modifying the graph. Only this pipeline chooses the source
+    const auto& modules = desc.graphics.scene_pipelines();
+    const auto build_atmosphere = modules.builder<AtmosphereBuilder>();
+    const auto build_ibl = modules.builder<IblBuilder>();
+    m_environment_map_gen = &build_atmosphere(pipeline, desc, m_configuration.atmosphere);
+    const ScenePipelineImage sky{m_environment_map_gen->environment_map(),
+                                 m_environment_map_gen->environment_map_view()};
+    const IblOutput ibl = build_ibl(pipeline, desc.graphics, sky);
 
     ShadowMapGenDesc shadow_map_gen_desc{desc.camera,     desc.camera_type, desc.components, desc.events,
                                          desc.transforms, desc.cameras,     desc.graphics};
@@ -103,12 +91,12 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
                                                  light_data_feature->node()});
 
     PbrOpaqueRenderFeatureDesc pbr_opaque_desc{
-        irradiance_map_gen->irradiance_map(),
-        irradiance_map_gen->irradiance_map_view(),
-        environment_prefilter_feature->out_image(),
-        environment_prefilter_feature->out_image_view(),
-        brdf_lut_gen->brdf_lut(),
-        brdf_lut_gen->brdf_lut_view(),
+        ibl.irradiance.image,
+        ibl.irradiance.view,
+        ibl.prefiltered.image,
+        ibl.prefiltered.view,
+        ibl.brdf_lut.image,
+        ibl.brdf_lut.view,
 
         *light_data_feature,
         *shadow_data_feature,
@@ -145,8 +133,8 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
     SkyboxRenderFeatureDesc skybox_desc{desc.camera,
                                         desc.camera_type,
 
-                                        m_environment_map_gen->environment_map(),
-                                        m_environment_map_gen->environment_map_view(),
+                                        sky.image,
+                                        sky.view,
 
                                         m_pbr_opaque_feature->out_image(),
                                         m_pbr_opaque_feature->out_image_view(),
