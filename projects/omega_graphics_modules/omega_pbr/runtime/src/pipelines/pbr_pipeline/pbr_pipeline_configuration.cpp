@@ -79,6 +79,23 @@ PbrPipelineConfiguration decode_pbr_pipeline_configuration(const nlohmann::json&
         throw std::invalid_argument("Invalid persisted froxel grid dimensions");
 
     validate_volumetric_fog_settings(out.fog);
+    if (const auto it = settings.find("ibl"); it != settings.end() && it->is_object())
+    {
+        auto& s = out.ibl;
+        if (const auto flag = it->find("enabled"); flag != it->end() && flag->is_boolean())
+            s.enabled = flag->get<bool>();
+        const auto number = [&](const char* key, double fallback)
+        {
+            const auto v = it->find(key);
+            return v != it->end() && v->is_number() ? v->get<double>() : fallback;
+        };
+        s.diffuse_intensity =
+            static_cast<float>(std::clamp(number("diffuse_intensity", s.diffuse_intensity), 0.0, 8.0));
+        s.specular_intensity =
+            static_cast<float>(std::clamp(number("specular_intensity", s.specular_intensity), 0.0, 8.0));
+        s.diffuse_samples = static_cast<int>(std::clamp(number("diffuse_samples", s.diffuse_samples), 1.0, 1024.0));
+        s.specular_samples = static_cast<int>(std::clamp(number("specular_samples", s.specular_samples), 1.0, 1024.0));
+    }
     return out;
 }
 
@@ -92,6 +109,12 @@ nlohmann::json encode_pbr_pipeline_configuration(const PbrPipelineConfiguration&
         shadow["page_budget"] = *settings.shadow_page_budget;
 
     return {
+        {"ibl",
+         {{"enabled", settings.ibl.enabled},
+          {"diffuse_intensity", settings.ibl.diffuse_intensity},
+          {"specular_intensity", settings.ibl.specular_intensity},
+          {"diffuse_samples", settings.ibl.diffuse_samples},
+          {"specular_samples", settings.ibl.specular_samples}}},
         {"atmosphere", serialize_atmosphere(settings.atmosphere)},
         {"volumetric_fog",
          {{"grid", fog.grid},

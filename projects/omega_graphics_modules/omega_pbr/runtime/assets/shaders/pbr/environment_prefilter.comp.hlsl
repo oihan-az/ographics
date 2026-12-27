@@ -8,7 +8,7 @@ struct PrefilterConstants
 {
     float roughness;
     uint sample_count;
-    uint padding0;
+    float intensity;
     uint padding1;
 };
 
@@ -73,7 +73,12 @@ void CSMain(uint3 dispatch_id : SV_DispatchThreadID)
     uv = uv * 2.0f - 1.0f;
 
     float3 direction = cubemap_direction(dispatch_id.z, uv);
-    float3 radiance = prefilter_environment(direction, constants.roughness);
+    if (constants.intensity == 0.0f)
+    {
+        prefiltered_map[dispatch_id] = float4(0, 0, 0, 1);
+        return;
+    }
+    float3 radiance = constants.intensity * prefilter_environment(direction, constants.roughness);
 
     prefiltered_map[dispatch_id] = float4(radiance, 1.0f);
 }

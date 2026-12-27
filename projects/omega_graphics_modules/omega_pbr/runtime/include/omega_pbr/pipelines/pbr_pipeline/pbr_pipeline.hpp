@@ -11,6 +11,7 @@ namespace omega
 
 inline constexpr std::string_view PBR_SCENE_PIPELINE_ID = "pbr";
 
+class IrradianceMapGen;
 class EnvironmentMapGen;
 class ShadowMapGen;
 class PbrOpaqueRenderFeature;
@@ -35,6 +36,7 @@ class PbrPipeline : public IScenePipeline
     Entity m_camera{};
     CameraType m_camera_type{};
 
+    IrradianceMapGen* m_ibl = nullptr;
     EnvironmentMapGen* m_environment_map_gen = nullptr;
     ShadowMapGen* m_shadow_map_gen = nullptr;
     PbrOpaqueRenderFeature* m_pbr_opaque_feature = nullptr;

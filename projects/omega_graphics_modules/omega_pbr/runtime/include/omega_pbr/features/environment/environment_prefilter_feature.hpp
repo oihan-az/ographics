@@ -26,6 +26,7 @@ namespace omega
 {
 
 class GraphicsSystem;
+struct IblSettings;
 
 struct EnvironmentPrefilterFeatureDesc
 {
@@ -35,6 +36,7 @@ struct EnvironmentPrefilterFeatureDesc
     GraphicsSystem& graphics;
 
     uint32_t sample_count = 128;
+    const IblSettings* ibl = nullptr; // Owned by the same pipeline's irradiance feature
 };
 
 class EnvironmentPrefilterFeature : public orenderer::IRenderFeature

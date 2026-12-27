@@ -11,6 +11,7 @@
 #include <omega_graphics/graphics_system.hpp>
 #include <omega_graphics/loader/loader.hpp>
 
+#include <omega_pbr/ibl/ibl_settings.hpp>
 #include <algorithm>
 #include <bit>
 #include <filesystem>
@@ -29,7 +30,7 @@ struct PrefilterConstants
 {
     float roughness = 0.0f;
     uint32_t sample_count = 128;
-    uint32_t padding0 = 0;
+    float intensity = 1.0f;
     uint32_t padding1 = 0;
 };
 
@@ -226,6 +227,11 @@ void EnvironmentPrefilterFeature::add_node(orendergraph::RenderGraph& rg)
                 constants.roughness = static_cast<float>(mip) / static_cast<float>(m_mip_levels - 1);
 
                 constants.sample_count = m_desc.sample_count;
+                if (const auto* ibl = m_desc.ibl)
+                {
+                    constants.sample_count = static_cast<uint32_t>(ibl->specular_samples);
+                    constants.intensity = ibl->enabled ? ibl->specular_intensity : 0.0f;
+                }
 
                 ogfx::InlineConstantsInfo constants_info{};
                 constants_info.layout = ctx.pipeline_layout;

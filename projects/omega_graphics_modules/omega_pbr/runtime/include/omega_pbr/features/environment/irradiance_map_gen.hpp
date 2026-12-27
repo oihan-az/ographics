@@ -1,6 +1,7 @@
 #ifndef OMEGA_IRRADIANCE_MAP_GEN_HPP
 #define OMEGA_IRRADIANCE_MAP_GEN_HPP
 
+#include <omega_pbr/ibl/ibl_settings.hpp>
 #include <orenderer/render_feature.hpp>
 #include <orendergraph/resource_handle.hpp>
 
@@ -25,12 +26,16 @@ struct IrradianceMapGenDesc
 {
     orendergraph::ResourceHandle<ogfx::Image> environment_map;
     orendergraph::ResourceHandle<ogfx::ImageView> environment_map_view;
+    IblSettings settings{};
 };
 
 class IrradianceMapGen : public orenderer::IRenderFeature
 {
   public:
     explicit IrradianceMapGen(const IrradianceMapGenDesc& desc);
+
+    const IblSettings& settings() const { return m_desc.settings; }
+    void set_settings(const IblSettings& value) { m_desc.settings = validated_ibl(value); }
 
     void build(orenderer::RenderFeatureContext& ctx) override;
 

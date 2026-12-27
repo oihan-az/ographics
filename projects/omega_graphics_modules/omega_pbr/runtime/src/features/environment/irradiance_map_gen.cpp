@@ -19,6 +19,12 @@ namespace omega
 namespace
 {
 
+struct IrradianceConstants
+{
+    uint32_t sample_count;
+    float intensity;
+};
+
 constexpr uint32_t irradiance_resolution = 32;
 constexpr uint32_t workgroup_size = 8;
 constexpr uint32_t cubemap_face_count = 6;
@@ -104,6 +110,10 @@ void IrradianceMapGen::add_node(orendergraph::RenderGraph& rg)
             shader_desc.bytecode = load_shader(shader_path);
 
             desc.compute_shader_desc = shader_desc;
+            ogfx::InlineConstantRange range{};
+            range.stages = ogfx::ShaderStageFlags::Compute;
+            range.size = sizeof(IrradianceConstants);
+            desc.inline_constants_ranges.push_back(range);
 
             // Set 0, binding 0: source environment cubemap
             ogfx::ResourceBindingDesc environment_binding{};
@@ -167,8 +177,8 @@ void IrradianceMapGen::add_node(orendergraph::RenderGraph& rg)
         });
 
     m_irradiance_node->set_execute(
-        [](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
-           orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
+        [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
+               orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
         {
             orendergraph::ComputeContext& ctx = node.context();
             const auto& desc = node.descriptor();
@@ -181,6 +191,15 @@ void IrradianceMapGen::add_node(orendergraph::RenderGraph& rg)
 
             cmd.bind_resource_set(bind_info);
 
+            const auto& ibl = settings();
+            IrradianceConstants constants{static_cast<uint32_t>(ibl.diffuse_samples),
+                                          ibl.enabled ? ibl.diffuse_intensity : 0.0f};
+            ogfx::InlineConstantsInfo push{};
+            push.layout = ctx.pipeline_layout;
+            push.stages = ogfx::ShaderStageFlags::Compute;
+            push.size = sizeof(constants);
+            push.data = &constants;
+            cmd.set_inline_constants(push);
             cmd.dispatch({desc.group_count_x, desc.group_count_y, desc.group_count_z});
         });
 }

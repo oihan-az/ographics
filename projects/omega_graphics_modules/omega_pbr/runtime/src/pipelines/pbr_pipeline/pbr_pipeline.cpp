@@ -9,6 +9,7 @@
 #include <omega_pbr/features/post_processing/dithering_feature.hpp>
 #include <omega_pbr/atmosphere/atmosphere_builder.hpp>
 #include <omega_pbr/ibl/ibl.hpp>
+#include <omega_pbr/features/environment/irradiance_map_gen.hpp>
 #include <omega_pbr/features/post_processing/auto_exposure_feature.hpp>
 #include <omega_pbr/features/post_processing/tone_mapping_feature.hpp>
 #include <omega_pbr/features/shadows/shadow_map_gen.hpp>
@@ -39,6 +40,8 @@ void PbrPipeline::configure(const nlohmann::json& settings)
 nlohmann::json PbrPipeline::configuration() const
 {
     auto settings = m_configuration;
+    if (m_ibl)
+        settings.ibl = m_ibl->settings();
     if (m_environment_map_gen)
         settings.atmosphere = m_environment_map_gen->settings();
     if (m_shadow_map_gen)
@@ -66,7 +69,8 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
     m_environment_map_gen = &build_atmosphere(pipeline, desc, m_configuration.atmosphere);
     const ScenePipelineImage sky{m_environment_map_gen->environment_map(),
                                  m_environment_map_gen->environment_map_view()};
-    const IblOutput ibl = build_ibl(pipeline, desc.graphics, sky);
+    const IblOutput ibl = build_ibl(pipeline, desc.graphics, sky, m_configuration.ibl);
+    m_ibl = ibl.controls;
 
     ShadowMapGenDesc shadow_map_gen_desc{desc.camera,     desc.camera_type, desc.components, desc.events,
                                          desc.transforms, desc.cameras,     desc.graphics};
