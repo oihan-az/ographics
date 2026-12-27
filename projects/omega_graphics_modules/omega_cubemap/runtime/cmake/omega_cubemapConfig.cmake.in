@@ -1,0 +1,9 @@
+@PACKAGE_INIT@
+include("${CMAKE_CURRENT_LIST_DIR}/omega_cubemapTargets.cmake")
+set_target_properties(omega_cubemap::omega_cubemap PROPERTIES
+    OG_MODULE_VERSION "@PROJECT_VERSION@"
+    OG_SHADER_SOURCE_DIR "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_DATADIR@/omega_cubemap/shader-source")
+if(NOT TARGET ographics::omega_cubemap)
+    add_library(ographics::omega_cubemap ALIAS omega_cubemap::omega_cubemap)
+endif()
+check_required_components(omega_cubemap)

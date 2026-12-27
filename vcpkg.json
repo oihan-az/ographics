@@ -57,6 +57,14 @@
       "description": "omega_atmosphere example dependencies",
       "dependencies": []
     },
+    "omega-cubemap": {
+      "description": "omega_cubemap dependency closure",
+      "dependencies": []
+    },
+    "omega-cubemap-examples": {
+      "description": "omega_cubemap example dependencies",
+      "dependencies": []
+    },
     "omega-ecs": {
       "description": "omega_ecs dependency closure",
       "dependencies": [
@@ -189,6 +197,14 @@
     },
     "omega-lights-examples": {
       "description": "omega_lights example dependencies",
+      "dependencies": []
+    },
+    "omega-noise": {
+      "description": "omega_noise dependency closure",
+      "dependencies": []
+    },
+    "omega-noise-examples": {
+      "description": "omega_noise example dependencies",
       "dependencies": []
     },
     "omega-opaque-material": {

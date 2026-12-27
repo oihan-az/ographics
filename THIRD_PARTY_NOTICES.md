@@ -32,3 +32,5 @@ This index links to the module notices. Each upstream notice is kept with the mo
 ## Repository tooling
 
 See the [root vcpkg manifest](vcpkg.json), [development requirements](requirements-dev.txt), [pre-commit configuration](.pre-commit-config.yaml), and [CI workflow](.github/workflows/code_quality.yml) for dependency and tool declarations. For a distribution, use the license notices from the exact packages shipped.
+- [omega_graphics_modules/omega_cubemap/runtime](projects/omega_graphics_modules/omega_cubemap/runtime/NOTICE.md)
+- [omega_graphics_modules/omega_noise/runtime](projects/omega_graphics_modules/omega_noise/runtime/NOTICE.md)

@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "internal": {
     "omega_graphics": "0.1.0",
-    "omega_lights": "0.1.0"
+    "omega_lights": "0.1.0",
+    "omega_cubemap": "0.1.0"
   },
   "external": [
     "glm",

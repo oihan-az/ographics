@@ -15,9 +15,8 @@ target_link_libraries(omega_ibl_editor PUBLIC omega_ibl::omega_ibl PRIVATE
     omega_engine::omega_engine omega_importing::omega_importing omega_editor_ui omega_editor_preview glm::glm
 )
 og_stage_module_shaders(omega_editor omega_ibl)
-get_target_property(_graphics omega_graphics::omega_graphics OG_SHADER_SOURCE_DIR)
 get_target_property(_ibl omega_ibl::omega_ibl OG_SHADER_SOURCE_DIR)
-og_compile_shaders(omega_ibl_editor BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}" INCLUDE_DIRS "${_graphics}" "${_ibl}")
+og_compile_shaders(omega_ibl_editor BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}" INCLUDE_DIRS "${_ibl}")
 og_stage_module_shaders(omega_editor omega_ibl_editor)
 
 add_library(omega_ibl_plugin MODULE "${omega_editor_SOURCE_DIR}/src/editor_plugin_entry.cpp")

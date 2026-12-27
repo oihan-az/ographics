@@ -1,0 +1,9 @@
+@PACKAGE_INIT@
+include("${CMAKE_CURRENT_LIST_DIR}/omega_noiseTargets.cmake")
+set_target_properties(omega_noise::omega_noise PROPERTIES
+    OG_MODULE_VERSION "@PROJECT_VERSION@"
+    OG_SHADER_SOURCE_DIR "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_DATADIR@/omega_noise/shader-source")
+if(NOT TARGET ographics::omega_noise)
+    add_library(ographics::omega_noise ALIAS omega_noise::omega_noise)
+endif()
+check_required_components(omega_noise)

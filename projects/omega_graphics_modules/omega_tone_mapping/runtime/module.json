@@ -2,7 +2,8 @@
   "name": "omega_tone_mapping",
   "version": "0.1.0",
   "internal": {
-    "omega_graphics": "0.1.0"
+    "omega_graphics": "0.1.0",
+    "omega_noise": "0.1.0"
   },
   "external": [
     "glm",
