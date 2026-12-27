@@ -228,6 +228,10 @@ window.omegaDocs = [
     "intro": "A high dynamic range cubemap describes incoming light from every direction. Three independent calculations turn it into diffuse illumination and view-dependent reflections.",
     "sections": [
       [
+        "settings",
+        "Settings"
+      ],
+      [
         "render-features",
         "Render features"
       ],
@@ -240,8 +244,28 @@ window.omegaDocs = [
         "Specular prefilter"
       ],
       [
+        "sample-footprint",
+        "Choosing the source mip"
+      ],
+      [
         "brdf-lookup",
         "BRDF integration lookup"
+      ],
+      [
+        "debug-visualizations",
+        "Debug visualizations"
+      ],
+      [
+        "debug-irradiance",
+        "Diffuse Irradiance"
+      ],
+      [
+        "debug-prefilter",
+        "Prefiltered Environment"
+      ],
+      [
+        "debug-brdf",
+        "BRDF Integration LUT"
       ]
     ],
     "gaps": []
