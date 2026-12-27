@@ -1,5 +1,6 @@
 #include <omega_atmosphere_editor/render_feature_editor/editors/atmosphere_editor.hpp>
 
+#include <omega_editor/icons/icons.hpp>
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/scalar_editor.hpp>
 #include <omega_editor/widgets/vector_editor.hpp>
@@ -63,6 +64,45 @@ bool edit_atmosphere(omega::EnvironmentMapGen& feature)
     }
     if (atmosphere.enabled && !sun.is_valid())
         ImGui::TextWrapped("No matching directional light in this scene. The environment is cleared.");
+
+    ImGui::SeparatorText("Environment Map");
+    const auto face_size = std::to_string(atmosphere.cubemap_resolution) + " px";
+    const float warning_size = ImGui::GetTextLineHeight();
+    const float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+    const float field_width = ImGui::CalcItemWidth();
+    ImGui::Dummy(ImVec2(warning_size, ImGui::GetFrameHeight()));
+    if (ImGui::IsItemVisible())
+    {
+        auto position = ImGui::GetItemRectMin();
+        position.y += (ImGui::GetFrameHeight() - warning_size) * 0.5f;
+        icons::draw_warning(ImGui::GetWindowDrawList(), position, warning_size, IM_COL32(216, 175, 104, 255));
+    }
+    ImGui::SetItemTooltip("Changing resolution rebuilds the pipeline and clears render feature undo history.\n"
+                          "Resolution is measured in pixels per face. Higher values increase GPU cost.");
+    ImGui::SameLine(0.0f, spacing);
+    ImGui::SetNextItemWidth(std::max(ImGui::GetFrameHeight(), field_width - warning_size - spacing));
+    if (ImGui::BeginCombo("Cubemap Resolution", face_size.c_str()))
+    {
+        for (int size : omega::AtmosphereSettings::cubemap_resolutions)
+        {
+            const bool selected = size == atmosphere.cubemap_resolution;
+            const auto option = std::to_string(size) + " px";
+            if (ImGui::Selectable(option.c_str(), selected) && !selected)
+            {
+                atmosphere.cubemap_resolution = size;
+                changed = true;
+            }
+            if (selected)
+                ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+    if (feature.settings().cubemap_resolution != feature.active_resolution())
+    {
+        ImGui::Text("Active resolution: %d px", feature.active_resolution());
+        if (ImGui::Button("Retry pipeline rebuild"))
+            feature.set_settings(atmosphere);
+    }
 
     ImGui::SeparatorText("Integration");
     changed |= ImGui::SliderInt("View Samples", &atmosphere.view_samples, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp);

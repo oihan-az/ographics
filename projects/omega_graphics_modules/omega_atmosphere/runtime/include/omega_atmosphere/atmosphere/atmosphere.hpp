@@ -3,6 +3,7 @@
 
 #include <omega/core/math/vector3.hpp>
 
+#include <array>
 #include <string>
 
 namespace omega
@@ -33,6 +34,18 @@ struct AtmosphereSettings
 
     // Camera height offset above the surface (meters)
     float ground_offset = 2.0f;
+
+    // Edge length in texels for each of the six environment faces
+    static constexpr std::array cubemap_resolutions{64, 128, 256, 512, 1024, 2048};
+    int cubemap_resolution = 512;
+
+    static constexpr bool valid_resolution(int value)
+    {
+        for (int size : cubemap_resolutions)
+            if (size == value)
+                return true;
+        return false;
+    }
 };
 
 } // namespace omega

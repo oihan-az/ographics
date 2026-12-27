@@ -22,6 +22,8 @@
 #include <filesystem>
 #include <vector>
 #include <bit>
+#include <stdexcept>
+#include <utility>
 
 namespace omega
 {
@@ -29,8 +31,8 @@ namespace omega
 namespace
 {
 
-constexpr uint32_t environment_resolution = 512;
 constexpr uint32_t workgroup_size = 8;
+// Six faces share the same per-face resolution
 constexpr uint32_t cubemap_face_count = 6;
 
 } // namespace
@@ -41,8 +43,25 @@ void EnvironmentMapGen::build(orenderer::RenderFeatureContext& ctx)
 {
     orendergraph::RenderGraph& rg = ctx.render_graph();
 
+    m_active_resolution = m_desc.atmosphere.cubemap_resolution;
+    if (!AtmosphereSettings::valid_resolution(m_active_resolution))
+        throw std::invalid_argument("Invalid atmosphere cubemap resolution");
+    m_rebuild_requested = false;
     create_resources(rg);
     add_node(rg);
+}
+
+void EnvironmentMapGen::set_settings(const AtmosphereSettings& settings)
+{
+    if (!AtmosphereSettings::valid_resolution(settings.cubemap_resolution))
+        throw std::invalid_argument("Invalid atmosphere cubemap resolution");
+    m_desc.atmosphere = settings;
+    m_rebuild_requested = m_active_resolution != 0 && settings.cubemap_resolution != m_active_resolution;
+}
+
+bool EnvironmentMapGen::take_pipeline_rebuild_request()
+{
+    return std::exchange(m_rebuild_requested, false);
 }
 
 Entity EnvironmentMapGen::sun() const
@@ -52,6 +71,7 @@ Entity EnvironmentMapGen::sun() const
 
 void EnvironmentMapGen::create_resources(orendergraph::RenderGraph& rg)
 {
+    const auto environment_resolution = static_cast<uint32_t>(m_active_resolution);
     ogfx::ImageDesc image_desc{};
     image_desc.width = environment_resolution;
     image_desc.height = environment_resolution;
@@ -143,6 +163,7 @@ void EnvironmentMapGen::add_node(orendergraph::RenderGraph& rg)
 
             desc.resource_writes_desc.push_back(write_desc);
 
+            const auto environment_resolution = static_cast<uint32_t>(m_active_resolution);
             desc.group_count_x = (environment_resolution + workgroup_size - 1) / workgroup_size;
             desc.group_count_y = (environment_resolution + workgroup_size - 1) / workgroup_size;
             desc.group_count_z = cubemap_face_count;

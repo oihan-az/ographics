@@ -12,6 +12,7 @@ nlohmann::json serialize_atmosphere(const AtmosphereSettings& value)
 {
     return nlohmann::json{
         {"enabled", value.enabled},
+        {"cubemap_resolution", value.cubemap_resolution},
         {"sun_id", value.sun_id},
         {"view_samples", value.view_samples},
         {"sun_samples", value.sun_samples},
@@ -31,6 +32,13 @@ AtmosphereSettings deserialize_atmosphere(const nlohmann::json& data)
     if (!data.is_object())
         throw std::invalid_argument("Expected atmosphere settings object");
     AtmosphereSettings s;
+    if (const auto it = data.find("cubemap_resolution"); it != data.end())
+    {
+        if (!it->is_number_integer() || *it < 1 || *it > AtmosphereSettings::cubemap_resolutions.back() ||
+            !AtmosphereSettings::valid_resolution(it->get<int>()))
+            throw std::invalid_argument("Invalid atmosphere cubemap resolution");
+        s.cubemap_resolution = it->get<int>();
+    }
     s.enabled = data.value("enabled", s.enabled);
     s.sun_id = data.value("sun_id", s.sun_id);
     if (!s.sun_id.empty() && (!is_canonical_uuid(s.sun_id) || s.sun_id == nil_uuid))

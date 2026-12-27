@@ -22,11 +22,6 @@ bool edit_ibl(omega::IrradianceMapGen& feature)
     changed |= ImGui::SliderFloat("Specular intensity", &s.specular_intensity, 0.f, 8.f, "%.2f", flags);
     changed |= ImGui::SliderInt("Specular samples", &s.specular_samples, 1, 1024, "%d", flags);
     ImGui::SetItemTooltip("Higher sample counts increase GPU time for rough reflections.");
-    if (ImGui::Button("Reset IBL defaults"))
-    {
-        s = {};
-        changed = true;
-    }
     if (changed)
         feature.set_settings(s);
     return changed;

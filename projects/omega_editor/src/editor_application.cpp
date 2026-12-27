@@ -982,10 +982,11 @@ void EditorApplication::install_editor_pipeline(std::string id)
     const auto saved = configurations.find(id);
     std::unique_ptr<omega::IScenePipeline> scene_pipeline;
     const bool switching_worlds = m_pipeline && m_pipeline_uses_prefab != m_editor->in_prefab_mode();
-    if (switching_worlds)
+    const bool rebuilding = m_pipeline && id == m_editor->active_scene_pipeline();
+    if (switching_worlds || rebuilding)
     {
         // Pipeline features are built with world references, so rebuild the active slot
-        // using the live settings when changing the world underneath the viewport
+        // using live settings when changing worlds or recreating dependent resources
         const auto configuration = m_pipeline->scene_configuration();
         scene_pipeline = configuration.is_null() ? graphics.scene_pipelines().create(id)
                                                  : graphics.scene_pipelines().create(id, configuration);
@@ -1051,7 +1052,19 @@ void EditorApplication::apply_scene_pipeline_request()
 {
     auto requested = m_editor->take_scene_pipeline_request();
     if (!requested || *requested == m_editor->active_scene_pipeline())
-        return;
+    {
+        if (!m_pipeline || m_pipeline_uses_prefab)
+            return;
+
+        bool rebuild = false;
+        for (const auto& feature : m_pipeline->features())
+            if (feature && feature->take_pipeline_rebuild_request())
+                rebuild = true;
+        if (!rebuild)
+            return;
+
+        requested = std::string(m_editor->active_scene_pipeline());
+    }
 
     try
     {

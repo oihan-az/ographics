@@ -49,7 +49,9 @@ class EnvironmentMapGen : public orenderer::IRenderFeature
     void set_camera(Entity camera) { m_desc.camera = camera; }
     Entity camera() const { return m_desc.camera; }
     const AtmosphereSettings& settings() const { return m_desc.atmosphere; }
-    void set_settings(const AtmosphereSettings& settings) { m_desc.atmosphere = settings; }
+    void set_settings(const AtmosphereSettings& settings);
+    bool take_pipeline_rebuild_request() override;
+    int active_resolution() const { return m_active_resolution; }
     const Scene* scene() const { return m_desc.scene; }
     const ComponentSystem& components() const { return m_desc.components; }
     Entity sun() const;
@@ -63,6 +65,8 @@ class EnvironmentMapGen : public orenderer::IRenderFeature
     void add_node(orendergraph::RenderGraph& rg);
 
     EnvironmentMapGenDesc m_desc;
+    int m_active_resolution = 0;
+    bool m_rebuild_requested = false;
 
     orendergraph::ResourceHandle<ogfx::Image> m_environment_map;
     orendergraph::ResourceHandle<ogfx::ImageView> m_environment_map_storage_view;

@@ -63,7 +63,7 @@
 <tr><td>Specular intensity</td><td>1</td><td>0–8</td><td>Scales reflections at every roughness level.</td></tr>
 <tr><td>Specular samples</td><td>128</td><td>1–1,024</td><td>Sets the sampling budget per filtered texel. The sharpest level reads the source directly.</td></tr>
 </tbody></table></div>
-<p>Use <strong>Reset IBL defaults</strong> to restore all five values. For comparisons, hold the camera and exposure fixed. Automatic exposure can brighten a darker frame and hide part of the change.</p>
+<p>Use the reset control in the Image-Based Lighting header to restore the defaults. For comparisons, hold the camera and exposure fixed. Automatic exposure can brighten a darker frame and hide part of the change.</p>
 <div class="compare"><figure data-media="media/ibl/isolation-1.webp"><div class="slot" role="img" aria-label="Diffuse intensity · 0 placeholder"><small>Comparison placeholder</small><strong>Diffuse intensity · 0</strong></div><figcaption><b>Diffuse intensity · 0.</b> Inspect the shadowed side of a matte surface with specular intensity fixed at 1.</figcaption></figure><figure data-media="media/ibl/isolation-2.webp"><div class="slot" role="img" aria-label="Diffuse intensity · 1 placeholder"><small>Comparison placeholder</small><strong>Diffuse intensity · 1</strong></div><figcaption><b>Diffuse intensity · 1.</b> Compare the fill light on the same surface. Keep direct lighting fixed.</figcaption></figure></div>
 <h2 id="render-features">Render features</h2>
 <p>For a surface normal <i>n</i> and a direction <i>v</i> toward the viewer, each incoming direction <i>l</i> contributes radiance <i>Lᵢ</i> according to the material’s bidirectional reflectance distribution function (BRDF), <i>fᵣ</i>.</p>
