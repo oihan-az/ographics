@@ -1,12 +1,18 @@
-# Omega PBR
+# Omega PBR Pipeline
 
-Omega PBR supplies the physically based scene pipeline for Omega Graphics. Its runtime and Editor tooling live together so both can evolve with the rendering features they support.
+The runtime composes the frame, connects render graph resources and forwards camera changes. Each module owns its implementation and shader sources. The pipeline delegates settings conversion to the corresponding module.
 
-| Part | Target | Role |
-| --- | --- | --- |
-| [Runtime](runtime/README.md) | `omega_pbr` | Scene pipeline, materials, renderables, lights, shaders, and serializers |
-| Editor companion | `omega_pbr_editor` | Component and material editors, model import adapters, previews, scene templates, and diagnostics |
-| Editor plugin package | `omega_pbr_plugin` | Combines the runtime and companion behind the versioned Editor plugin entry point |
+| Module | Responsibility |
+| --- | --- |
+| [Lights](../omega_lights/runtime/README.md) | Light components, serialization and GPU light data |
+| [Shadows](../omega_shadows/runtime/README.md) | Shadow casters, atlas allocation, visibility and filtering |
+| [Atmosphere](../omega_atmosphere/runtime/README.md) | Observer selection and environment generation |
+| [IBL](../omega_ibl/runtime/README.md) | Irradiance, environment prefiltering and BRDF integration |
+| [PBR Surfaces](../omega_pbr_surface/runtime/README.md) | Surface shading, render items, material authoring, import and previews |
+| [Skybox](../omega_skybox/runtime/README.md) | Background from a supplied cubemap |
+| [Volumetric Fog](../omega_volumetric_fog/runtime/README.md) | Froxel lighting, reconstruction and composition |
+| [Tone Mapping](../omega_tone_mapping/runtime/README.md) | Exposure, tone mapping and dithering |
+| [Opaque Material](../omega_opaque_material/runtime/README.md) | Base color, alpha masking, material assets and editor tools |
 
 ## Real-time rendering
 
@@ -21,8 +27,8 @@ The PBR raster pipeline combines rendering features that also support offscreen 
 | [Volumetric fog](https://oihan-az.github.io/ographics/graphics/render-features/volumetric-fog.html) | Froxel-based volumetric lighting, temporal reconstruction, scattering integration and fog composition. |
 | HDR and post-processing | Histogram-based automatic exposure, ACES-fitted tone mapping and dithering. |
 
-## Using PBR in Omega Editor
+## Editor integration
 
-The workspace build stages the plugin manifest and binary in `modules/omega_pbr_plugin/` beside the Editor executable and stages the shader files in `shaders/`. Once discovered, the plugin contributes the Basic Scene template to the launcher. Each project controls whether `omega.pbr` is active and whether `pbr` is its default game pipeline.
+The PBR editor directory includes the seven feature companions for existing workspace builds. Each builds a separate plugin with its original factory and ID. Skybox is a runtime pass. The pipeline plugin supplies scene templates and selects the required plugins. Its ID is omega.pbr_pipeline.
 
-For module discovery and project settings, see the [Omega Editor README](../../omega_editor/README.md).
+See [runtime integration](runtime/README.md) and [editor discovery](../../omega_editor/README.md).

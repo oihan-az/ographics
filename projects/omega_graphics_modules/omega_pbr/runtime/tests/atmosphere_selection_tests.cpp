@@ -1,8 +1,8 @@
-#include <omega_pbr/features/environment/atmosphere_selection.hpp>
+#include <omega_atmosphere/features/environment/atmosphere_selection.hpp>
 #include <omega_scene/scene/scene.hpp>
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_pipeline_configuration.hpp>
 #include <nlohmann/json.hpp>
-#include <omega_pbr/lighting/directional_light.hpp>
+#include <omega_lights/lighting/directional_light.hpp>
 #include <omega_ecs/component/component_system.hpp>
 #include <omega_ecs/entity/entity_system.hpp>
 #include <omega/core/event/event_system.hpp>
@@ -75,6 +75,33 @@ void test_atmosphere_selection()
     throw std::runtime_error("Invalid integration settings accepted");
 }
 
+void test_composed_settings()
+{
+    omega::PbrPipelineConfiguration config{};
+    config.ibl.enabled = false;
+    config.ibl.specular_samples = 64;
+    config.shadow_lod.min_resolution = 256;
+    config.shadow_page_budget = 1;
+    config.fog.grid.tile_size = 16;
+    const auto json = omega::encode_pbr_pipeline_configuration(config);
+    const auto restored = omega::decode_pbr_pipeline_configuration(json);
+    require(!restored.ibl.enabled && restored.ibl.specular_samples == 64, "IBL settings changed");
+    require(restored.shadow_lod.min_resolution == 256 && restored.shadow_page_budget == 1, "Shadow settings changed");
+    require(restored.fog.grid.tile_size == 16, "Fog settings changed");
+    require(omega::encode_pbr_pipeline_configuration(restored) == json, "Pipeline settings did not round trip");
+    auto invalid = json;
+    invalid["shadow_maps"]["page_budget"] = 0;
+    try
+    {
+        omega::decode_pbr_pipeline_configuration(invalid);
+    }
+    catch (const std::invalid_argument&)
+    {
+        return;
+    }
+    throw std::runtime_error("Invalid page budget accepted");
+}
+
 } // namespace
 
 int main()
@@ -82,6 +109,7 @@ int main()
     try
     {
         test_atmosphere_selection();
+        test_composed_settings();
         std::cout << "Atmosphere selection tests passed\n";
         return 0;
     }

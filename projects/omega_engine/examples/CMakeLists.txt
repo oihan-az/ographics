@@ -30,5 +30,10 @@ target_link_libraries(
 ogfx_compile_shaders(
     omega_egine_demo
 )
-og_stage_module_shaders(omega_egine_demo omega_pbr)
+og_stage_module_shaders(omega_egine_demo omega_shadows)
+og_stage_module_shaders(omega_egine_demo omega_atmosphere)
+og_stage_module_shaders(omega_egine_demo omega_ibl)
+og_stage_module_shaders(omega_egine_demo omega_volumetric_fog)
+og_stage_module_shaders(omega_egine_demo omega_tone_mapping)
+og_stage_module_shaders(omega_egine_demo omega_pbr_surface)
 og_stage_module_shaders(omega_egine_demo omega_skybox)

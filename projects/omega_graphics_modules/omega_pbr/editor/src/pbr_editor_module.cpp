@@ -1,6 +1,6 @@
 #include <omega_pbr_editor/pbr_editor_module.hpp>
-#include <omega_pbr/atmosphere/atmosphere_builder.hpp>
-#include <omega_pbr/ibl/ibl.hpp>
+#include <omega_atmosphere/atmosphere/atmosphere_builder.hpp>
+#include <omega_ibl/ibl/ibl.hpp>
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_pipeline.hpp>
 #include <omega_pbr_editor/scene_template/default_scene_environment.hpp>

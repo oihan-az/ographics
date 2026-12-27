@@ -1,0 +1,18 @@
+{
+  "name": "omega_volumetric_fog",
+  "version": "0.1.0",
+  "internal": {
+    "omega_graphics": "0.1.0",
+    "omega_lights": "0.1.0",
+    "omega_shadows": "0.1.0"
+  },
+  "external": [
+    "glm",
+    {
+      "name": "directx-dxc",
+      "host": true
+    }
+  ],
+  "example_internal": {},
+  "example_external": []
+}

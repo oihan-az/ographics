@@ -27,9 +27,9 @@ flowchart TB
 
     subgraph Plugins["Graphics plugins · projects/omega_graphics_modules"]
         direction TB
-        PBRPlugin["omega_pbr_plugin"]
+        PBRPlugin["omega_pbr_pipeline_plugin"]
         PBREditor["omega_pbr_editor"]
-        PBR["Omega PBR runtime"]
+        PBR["PBR pipeline composition"]
         PBRPlugin --> PBREditor
         PBREditor --> PBR
     end
@@ -115,7 +115,7 @@ Solid arrows point from a consumer to selected build dependencies. The dashed ar
 
 | Project | Role |
 | --- | --- |
-| [Omega PBR](projects/omega_graphics_modules/omega_pbr/README.md) | PBR runtime implementation and its Editor companion, packaged together for Editor discovery |
+| [Omega PBR](projects/omega_graphics_modules/omega_pbr/README.md) | Composes the graphics modules and registers the PBR scene pipeline |
 
 ## Building
 

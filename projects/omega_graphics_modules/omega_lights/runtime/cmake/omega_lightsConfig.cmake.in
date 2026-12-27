@@ -1,0 +1,13 @@
+@PACKAGE_INIT@
+set(_omega_lights_prefix "${PACKAGE_PREFIX_DIR}")
+include(CMakeFindDependencyMacro)
+@OG_FIND_DEPENDENCIES@
+find_dependency(glm CONFIG)
+include("${CMAKE_CURRENT_LIST_DIR}/omega_lightsTargets.cmake")
+set_target_properties(omega_lights::omega_lights PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")
+set_target_properties(omega_lights::omega_lights PROPERTIES
+    OG_SHADER_SOURCE_DIR "${_omega_lights_prefix}/@CMAKE_INSTALL_DATADIR@/omega_lights/shader-source")
+if(NOT TARGET ographics::omega_lights)
+    add_library(ographics::omega_lights ALIAS omega_lights::omega_lights)
+endif()
+check_required_components(omega_lights)

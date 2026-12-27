@@ -39,6 +39,24 @@
       "description": "omega_assets example dependencies",
       "dependencies": []
     },
+    "omega-atmosphere": {
+      "description": "omega_atmosphere dependency closure",
+      "dependencies": [
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "glm",
+        "magic-enum",
+        "nlohmann-json",
+        "vulkan"
+      ]
+    },
+    "omega-atmosphere-examples": {
+      "description": "omega_atmosphere example dependencies",
+      "dependencies": []
+    },
     "omega-ecs": {
       "description": "omega_ecs dependency closure",
       "dependencies": [
@@ -125,6 +143,24 @@
       "description": "omega_graphics example dependencies",
       "dependencies": []
     },
+    "omega-ibl": {
+      "description": "omega_ibl dependency closure",
+      "dependencies": [
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "glm",
+        "magic-enum",
+        "nlohmann-json",
+        "vulkan"
+      ]
+    },
+    "omega-ibl-examples": {
+      "description": "omega_ibl example dependencies",
+      "dependencies": []
+    },
     "omega-importing": {
       "description": "omega_importing dependency closure",
       "dependencies": [
@@ -139,6 +175,34 @@
     },
     "omega-importing-examples": {
       "description": "omega_importing example dependencies",
+      "dependencies": []
+    },
+    "omega-lights": {
+      "description": "omega_lights dependency closure",
+      "dependencies": [
+        "glfw3",
+        "glm",
+        "magic-enum",
+        "nlohmann-json",
+        "vulkan"
+      ]
+    },
+    "omega-lights-examples": {
+      "description": "omega_lights example dependencies",
+      "dependencies": []
+    },
+    "omega-opaque-material": {
+      "description": "omega_opaque_material dependency closure",
+      "dependencies": [
+        "glfw3",
+        "glm",
+        "magic-enum",
+        "nlohmann-json",
+        "vulkan"
+      ]
+    },
+    "omega-opaque-material-examples": {
+      "description": "omega_opaque_material example dependencies",
       "dependencies": []
     },
     "omega-pbr": {
@@ -157,6 +221,24 @@
     },
     "omega-pbr-examples": {
       "description": "omega_pbr example dependencies",
+      "dependencies": []
+    },
+    "omega-pbr-surface": {
+      "description": "omega_pbr_surface dependency closure",
+      "dependencies": [
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "glm",
+        "magic-enum",
+        "nlohmann-json",
+        "vulkan"
+      ]
+    },
+    "omega-pbr-surface-examples": {
+      "description": "omega_pbr_surface example dependencies",
       "dependencies": []
     },
     "omega-project": {
@@ -192,6 +274,24 @@
       "description": "omega_serialization example dependencies",
       "dependencies": []
     },
+    "omega-shadows": {
+      "description": "omega_shadows dependency closure",
+      "dependencies": [
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "glm",
+        "magic-enum",
+        "nlohmann-json",
+        "vulkan"
+      ]
+    },
+    "omega-shadows-examples": {
+      "description": "omega_shadows example dependencies",
+      "dependencies": []
+    },
     "omega-skybox": {
       "description": "omega_skybox dependency closure",
       "dependencies": [
@@ -208,6 +308,42 @@
     },
     "omega-skybox-examples": {
       "description": "omega_skybox example dependencies",
+      "dependencies": []
+    },
+    "omega-tone-mapping": {
+      "description": "omega_tone_mapping dependency closure",
+      "dependencies": [
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "glm",
+        "magic-enum",
+        "nlohmann-json",
+        "vulkan"
+      ]
+    },
+    "omega-tone-mapping-examples": {
+      "description": "omega_tone_mapping example dependencies",
+      "dependencies": []
+    },
+    "omega-volumetric-fog": {
+      "description": "omega_volumetric_fog dependency closure",
+      "dependencies": [
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "glm",
+        "magic-enum",
+        "nlohmann-json",
+        "vulkan"
+      ]
+    },
+    "omega-volumetric-fog-examples": {
+      "description": "omega_volumetric_fog example dependencies",
       "dependencies": []
     },
     "oplatform": {

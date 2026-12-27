@@ -3,7 +3,7 @@ set(OMEGA_EDITOR_PLUGIN_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/projects/omega_grap
     CACHE STRING "Editor plugin source directories to build and stage")
 set(OG_WORKSPACE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 set(OGRAPHICS_MODULE "all" CACHE STRING "Workspace module or group")
-set_property(CACHE OGRAPHICS_MODULE PROPERTY STRINGS all graphics ogfx oplatform orendergraph orenderer omega_engine_core omega_ecs omega_assets omega_serialization omega_scene omega_project omega_graphics omega_skybox omega_pbr omega_engine omega_importing omega_editor)
+set_property(CACHE OGRAPHICS_MODULE PROPERTY STRINGS all graphics ogfx oplatform orendergraph orenderer omega_engine_core omega_ecs omega_assets omega_serialization omega_scene omega_project omega_graphics omega_opaque_material omega_lights omega_shadows omega_atmosphere omega_ibl omega_volumetric_fog omega_tone_mapping omega_pbr_surface omega_skybox omega_pbr omega_engine omega_importing omega_editor)
 option(OGRAPHICS_BUILD_EXAMPLES "Build examples of selected modules" OFF)
 option(OGRAPHICS_BUILD_TESTS "Build tests of selected modules" OFF)
 option(OGRAPHICS_ENABLE_PCH "Enable precompiled headers" ON)

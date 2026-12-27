@@ -1,7 +1,7 @@
-# Omega PBR
+# PBR composition
 
-The runtime provides the PBR pipeline, renderables, materials, lights, shadows, atmosphere, and their shaders and serializers.
+Link omega_pbr::omega_pbr and register the combined runtime through register_pbr_runtime. The pipeline ID stays pbr. Existing scene and settings keys are unchanged.
 
-Applications link `omega_pbr::omega_pbr` and supply `register_pbr_runtime` to their runtime registration path. The shader bundle builds with the module and is staged for the Editor and engine demo.
+Each shader-producing module needs a staging call. See [the demo](../../../omega_engine/examples/CMakeLists.txt) for the complete list. Shared include files are resolved during shader compilation.
 
-The [Omega PBR overview](../README.md) describes the rendering features, Editor companion, and plugin package.
+See the [module map](../README.md).

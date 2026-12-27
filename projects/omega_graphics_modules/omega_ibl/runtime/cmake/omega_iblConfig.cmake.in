@@ -1,0 +1,15 @@
+@PACKAGE_INIT@
+set(_omega_ibl_prefix "${PACKAGE_PREFIX_DIR}")
+include(CMakeFindDependencyMacro)
+@OG_FIND_DEPENDENCIES@
+find_dependency(glm CONFIG)
+include("${CMAKE_CURRENT_LIST_DIR}/omega_iblTargets.cmake")
+set_target_properties(omega_ibl::omega_ibl PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")
+set_target_properties(omega_ibl::omega_ibl PROPERTIES
+    OG_SHADER_SOURCE_DIR "${_omega_ibl_prefix}/@CMAKE_INSTALL_DATADIR@/omega_ibl/shader-source"
+    OG_SHADER_OUTPUT_DIR "${_omega_ibl_prefix}/@CMAKE_INSTALL_DATADIR@/omega_ibl/shaders/$<CONFIG>"
+    OG_SHADER_RELATIVE_FILES "@OG_SHADER_RELATIVE_FILES@")
+if(NOT TARGET ographics::omega_ibl)
+    add_library(ographics::omega_ibl ALIAS omega_ibl::omega_ibl)
+endif()
+check_required_components(omega_ibl)

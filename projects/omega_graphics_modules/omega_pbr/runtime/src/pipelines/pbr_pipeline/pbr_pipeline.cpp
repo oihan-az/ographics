@@ -3,25 +3,21 @@
 #include <orenderer/render_pipeline.hpp>
 
 #include <omega_graphics/graphics_system.hpp>
-#include <omega_pbr/features/geometry/pbr_opaque_feature.hpp>
-#include <omega_pbr/features/environment/environment_map_gen.hpp>
+#include <omega_pbr_surface/features/geometry/pbr_opaque_feature.hpp>
+#include <omega_atmosphere/features/environment/environment_map_gen.hpp>
 #include <omega_skybox/skybox_feature.hpp>
-#include <omega_pbr/features/post_processing/dithering_feature.hpp>
-#include <omega_pbr/atmosphere/atmosphere_builder.hpp>
-#include <omega_pbr/ibl/ibl.hpp>
-#include <omega_pbr/features/environment/irradiance_map_gen.hpp>
-#include <omega_pbr/features/post_processing/auto_exposure_feature.hpp>
-#include <omega_pbr/features/post_processing/tone_mapping_feature.hpp>
-#include <omega_pbr/features/shadows/shadow_map_gen.hpp>
-#include <omega_pbr/features/lighting/light_data_feature.hpp>
-#include <omega_pbr/features/shadows/shadow_data_feature.hpp>
-#include <omega_pbr/resources/shadow_debug_resources.hpp>
-#include <omega_pbr/features/volumetric/volumetric_fog_feature.hpp>
+#include <omega_tone_mapping/features/post_processing/dithering_feature.hpp>
+#include <omega_atmosphere/atmosphere/atmosphere_builder.hpp>
+#include <omega_ibl/ibl/ibl.hpp>
+#include <omega_ibl/features/environment/irradiance_map_gen.hpp>
+#include <omega_tone_mapping/features/post_processing/auto_exposure_feature.hpp>
+#include <omega_tone_mapping/features/post_processing/tone_mapping_feature.hpp>
+#include <omega_shadows/features/shadows/shadow_map_gen.hpp>
+#include <omega_lights/features/lighting/light_data_feature.hpp>
+#include <omega_shadows/features/shadows/shadow_data_feature.hpp>
+#include <omega_shadows/resources/shadow_debug_resources.hpp>
+#include <omega_volumetric_fog/features/volumetric/volumetric_fog_feature.hpp>
 
-#include <omega_ecs/component/component_system.hpp>
-#include <omega_scene/transform/transform_system.hpp>
-#include <omega_pbr/renderable/pbr_opaque_renderable.hpp>
-#include <omega_pbr/material/materials/opaque_material_gpu_traits.hpp>
 #include <omega_graphics/render_view_utils.hpp>
 
 #include <stdexcept>
@@ -116,18 +112,7 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
 
         [this, &transforms = desc.transforms]() { return make_render_view_pose(m_camera, transforms); },
 
-        [&components = desc.components,
-         &transforms = desc.transforms](std::vector<RenderItem<PbrOpaqueMaterial>>& items)
-        {
-            for (Entity entity : components.entities_with<PbrOpaqueRenderable>())
-            {
-                const auto* renderable = components.get<PbrOpaqueRenderable>(entity);
-                if (!renderable)
-                    continue;
-
-                items.push_back({renderable->mesh, renderable->material, transforms.get_world_matrix(entity)});
-            }
-        }};
+        make_pbr_item_provider(desc.components, desc.transforms)};
 
     m_pbr_opaque_feature = &pipeline.add_feature<PbrOpaqueRenderFeature>(pbr_opaque_desc, "PBR Opaque");
 

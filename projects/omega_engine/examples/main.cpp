@@ -3,9 +3,9 @@
 
 #include <omega_scene/prefab/prefab_system.hpp>
 #include <omega/project/assets/project_asset_system.hpp>
-#include <omega_pbr/lighting/directional_light.hpp>
-#include <omega_pbr/lighting/point_light.hpp>
-#include <omega_pbr/lighting/spot_light.hpp>
+#include <omega_lights/lighting/directional_light.hpp>
+#include <omega_lights/lighting/point_light.hpp>
+#include <omega_lights/lighting/spot_light.hpp>
 
 #include <omega_graphics/graphics_system.hpp>
 #include <omega_graphics/pipelines/scene_presentation_pipeline.hpp>
@@ -13,13 +13,13 @@
 
 #include <omega_scene/transform/transform.hpp>
 #include <omega_graphics/camera/camera.hpp>
-#include <omega_pbr/shadows/directional_shadow.hpp>
-#include <omega_pbr/shadows/point_shadow.hpp>
-#include <omega_pbr/shadows/spot_shadow.hpp>
-#include <omega_pbr/shadows/shadow_caster.hpp>
-#include <omega_pbr/renderable/pbr_opaque_renderable.hpp>
-#include <omega_pbr/material/materials/opaque_material.hpp>
-#include <omega_pbr/material/materials/pbr_opaque_material.hpp>
+#include <omega_shadows/shadows/directional_shadow.hpp>
+#include <omega_shadows/shadows/point_shadow.hpp>
+#include <omega_shadows/shadows/spot_shadow.hpp>
+#include <omega_shadows/shadows/shadow_caster.hpp>
+#include <omega_pbr_surface/renderable/pbr_opaque_renderable.hpp>
+#include <omega_opaque_material/material/materials/opaque_material.hpp>
+#include <omega_pbr_surface/material/materials/pbr_opaque_material.hpp>
 
 #include <chrono>
 #include <filesystem>

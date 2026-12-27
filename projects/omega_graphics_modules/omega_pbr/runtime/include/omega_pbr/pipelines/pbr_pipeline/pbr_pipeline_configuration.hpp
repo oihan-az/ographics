@@ -1,12 +1,12 @@
 #ifndef OMEGA_PBR_PIPELINE_CONFIGURATION_HPP
 #define OMEGA_PBR_PIPELINE_CONFIGURATION_HPP
 
-#include <omega_pbr/features/volumetric/volumetric_fog_feature.hpp>
-#include <omega_pbr/atmosphere/atmosphere.hpp>
-#include <omega_pbr/shadows/shadow_lod.hpp>
+#include <omega_volumetric_fog/features/volumetric/volumetric_fog_feature.hpp>
+#include <omega_atmosphere/atmosphere/atmosphere.hpp>
+#include <omega_shadows/shadows/shadow_lod.hpp>
 
 #include <nlohmann/json_fwd.hpp>
-#include <omega_pbr/ibl/ibl_settings.hpp>
+#include <omega_ibl/ibl/ibl_settings.hpp>
 #include <optional>
 
 namespace omega

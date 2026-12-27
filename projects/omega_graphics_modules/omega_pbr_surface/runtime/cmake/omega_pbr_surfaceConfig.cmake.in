@@ -1,0 +1,15 @@
+@PACKAGE_INIT@
+set(_omega_pbr_surface_prefix "${PACKAGE_PREFIX_DIR}")
+include(CMakeFindDependencyMacro)
+@OG_FIND_DEPENDENCIES@
+find_dependency(glm CONFIG)
+include("${CMAKE_CURRENT_LIST_DIR}/omega_pbr_surfaceTargets.cmake")
+set_target_properties(omega_pbr_surface::omega_pbr_surface PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")
+set_target_properties(omega_pbr_surface::omega_pbr_surface PROPERTIES
+    OG_SHADER_SOURCE_DIR "${_omega_pbr_surface_prefix}/@CMAKE_INSTALL_DATADIR@/omega_pbr_surface/shader-source"
+    OG_SHADER_OUTPUT_DIR "${_omega_pbr_surface_prefix}/@CMAKE_INSTALL_DATADIR@/omega_pbr_surface/shaders/$<CONFIG>"
+    OG_SHADER_RELATIVE_FILES "@OG_SHADER_RELATIVE_FILES@")
+if(NOT TARGET ographics::omega_pbr_surface)
+    add_library(ographics::omega_pbr_surface ALIAS omega_pbr_surface::omega_pbr_surface)
+endif()
+check_required_components(omega_pbr_surface)

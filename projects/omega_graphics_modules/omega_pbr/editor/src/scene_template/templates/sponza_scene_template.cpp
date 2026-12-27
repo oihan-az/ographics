@@ -8,10 +8,10 @@
 #include <omega_ecs/entity/entity_system.hpp>
 #include <omega_ecs/component/component_system.hpp>
 #include <omega_scene/transform/transform.hpp>
-#include <omega_pbr/lighting/point_light.hpp>
-#include <omega_pbr/lighting/spot_light.hpp>
-#include <omega_pbr/shadows/point_shadow.hpp>
-#include <omega_pbr/shadows/spot_shadow.hpp>
+#include <omega_lights/lighting/point_light.hpp>
+#include <omega_lights/lighting/spot_light.hpp>
+#include <omega_shadows/shadows/point_shadow.hpp>
+#include <omega_shadows/shadows/spot_shadow.hpp>
 
 #include <stdexcept>
 #include <utility>

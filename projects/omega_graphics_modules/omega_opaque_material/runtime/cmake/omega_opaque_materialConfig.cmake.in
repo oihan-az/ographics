@@ -1,0 +1,13 @@
+@PACKAGE_INIT@
+set(_omega_opaque_material_prefix "${PACKAGE_PREFIX_DIR}")
+include(CMakeFindDependencyMacro)
+@OG_FIND_DEPENDENCIES@
+find_dependency(glm CONFIG)
+include("${CMAKE_CURRENT_LIST_DIR}/omega_opaque_materialTargets.cmake")
+set_target_properties(omega_opaque_material::omega_opaque_material PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")
+set_target_properties(omega_opaque_material::omega_opaque_material PROPERTIES
+    OG_SHADER_SOURCE_DIR "${_omega_opaque_material_prefix}/@CMAKE_INSTALL_DATADIR@/omega_opaque_material/shader-source")
+if(NOT TARGET ographics::omega_opaque_material)
+    add_library(ographics::omega_opaque_material ALIAS omega_opaque_material::omega_opaque_material)
+endif()
+check_required_components(omega_opaque_material)
