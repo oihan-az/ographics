@@ -31,3 +31,4 @@ ogfx_compile_shaders(
     omega_egine_demo
 )
 og_stage_module_shaders(omega_egine_demo omega_pbr)
+og_stage_module_shaders(omega_egine_demo omega_skybox)

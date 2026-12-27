@@ -1,0 +1,15 @@
+{
+  "name": "omega_skybox",
+  "version": "0.1.0",
+  "internal": {
+    "omega_graphics": "0.1.0"
+  },
+  "external": [
+    {
+      "name": "directx-dxc",
+      "host": true
+    }
+  ],
+  "example_internal": {},
+  "example_external": []
+}

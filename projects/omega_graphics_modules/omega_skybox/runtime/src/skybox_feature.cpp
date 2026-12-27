@@ -1,4 +1,4 @@
-#include <omega_pbr/features/environment/skybox_feature.hpp>
+#include <omega_skybox/skybox_feature.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/render_graph.hpp>

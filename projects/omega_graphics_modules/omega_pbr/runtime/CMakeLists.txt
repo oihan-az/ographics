@@ -32,7 +32,6 @@ target_sources(omega_pbr PRIVATE
     src/features/environment/environment_map_gen.cpp
     src/features/environment/environment_prefilter_feature.cpp
     src/features/environment/irradiance_map_gen.cpp
-    src/features/environment/skybox_feature.cpp
     src/features/geometry/pbr_opaque_feature.cpp
     src/features/lighting/light_data_feature.cpp
     src/features/post_processing/auto_exposure_feature.cpp
@@ -61,6 +60,7 @@ target_sources(omega_pbr PRIVATE
 )
 target_link_libraries(omega_pbr PUBLIC
     omega_graphics::omega_graphics
+    omega_skybox::omega_skybox
 )
 find_package(glm CONFIG REQUIRED)
 target_link_libraries(omega_pbr PRIVATE glm::glm)

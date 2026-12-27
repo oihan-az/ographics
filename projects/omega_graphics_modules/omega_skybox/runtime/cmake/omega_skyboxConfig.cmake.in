@@ -1,0 +1,14 @@
+@PACKAGE_INIT@
+set(_omega_skybox_prefix "${PACKAGE_PREFIX_DIR}")
+include(CMakeFindDependencyMacro)
+@OG_FIND_DEPENDENCIES@
+include("${CMAKE_CURRENT_LIST_DIR}/omega_skyboxTargets.cmake")
+set_target_properties(omega_skybox::omega_skybox PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")
+set_target_properties(omega_skybox::omega_skybox PROPERTIES
+    OG_SHADER_SOURCE_DIR "${_omega_skybox_prefix}/@CMAKE_INSTALL_DATADIR@/omega_skybox/shader-source"
+    OG_SHADER_OUTPUT_DIR "${_omega_skybox_prefix}/@CMAKE_INSTALL_DATADIR@/omega_skybox/shaders/$<CONFIG>"
+    OG_SHADER_RELATIVE_FILES "@OG_SHADER_RELATIVE_FILES@")
+if(NOT TARGET ographics::omega_skybox)
+    add_library(ographics::omega_skybox ALIAS omega_skybox::omega_skybox)
+endif()
+check_required_components(omega_skybox)

@@ -192,6 +192,24 @@
       "description": "omega_serialization example dependencies",
       "dependencies": []
     },
+    "omega-skybox": {
+      "description": "omega_skybox dependency closure",
+      "dependencies": [
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "glm",
+        "magic-enum",
+        "nlohmann-json",
+        "vulkan"
+      ]
+    },
+    "omega-skybox-examples": {
+      "description": "omega_skybox example dependencies",
+      "dependencies": []
+    },
     "oplatform": {
       "description": "oplatform dependency closure",
       "dependencies": [
