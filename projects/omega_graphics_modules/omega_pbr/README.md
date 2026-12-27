@@ -11,7 +11,8 @@ The runtime composes the frame, connects render graph resources and forwards cam
 | [PBR Surfaces](../omega_pbr_surface/runtime/README.md) | Surface shading, render items, material authoring, import and previews |
 | [Skybox](../omega_skybox/runtime/README.md) | Background from a supplied cubemap |
 | [Volumetric Fog](../omega_volumetric_fog/runtime/README.md) | Froxel lighting, reconstruction and composition |
-| [Tone Mapping](../omega_tone_mapping/runtime/README.md) | Exposure, tone mapping and dithering |
+| [Tone Mapping](../omega_tone_mapping/runtime/README.md) | Exposure, highlight compression and sRGB encoding |
+| [Dithering](../omega_dithering/runtime/README.md) | Interleaved gradient noise and conversion to RGBA8 UNORM |
 | [Opaque Material](../omega_opaque_material/runtime/README.md) | Base color, alpha masking, material assets and editor tools |
 
 ## Real-time rendering
@@ -25,7 +26,8 @@ The PBR raster pipeline combines rendering features that also support offscreen 
 | Atmospheric rendering | Atmosphere-based environment map generation and sky rendering. |
 | [Shadow map generation](https://oihan-az.github.io/ographics/graphics/render-features/shadow-map-generation.html) | Cascaded directional shadows, point and spot light shadows, atlas-based allocation and configurable shadow filtering. |
 | [Volumetric fog](https://oihan-az.github.io/ographics/graphics/render-features/volumetric-fog.html) | Froxel-based volumetric lighting, temporal reconstruction, scattering integration and fog composition. |
-| HDR and post-processing | Histogram-based automatic exposure, ACES-fitted tone mapping and dithering. |
+| Tone mapping | Histogram-based automatic exposure and ACES-fitted tone mapping. |
+| Dithering | Reduces banding when storing the display image at 8 bits per channel. |
 
 ## Editor integration
 

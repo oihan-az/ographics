@@ -880,10 +880,6 @@ window.omegaDocs = [
       [
         "tone-mapping",
         "Tone mapping"
-      ],
-      [
-        "dithering",
-        "Dithering"
       ]
     ],
     "gaps": [],
@@ -910,6 +906,28 @@ window.omegaDocs = [
     ],
     "gaps": [],
     "owner": "Tone Mapping"
+  },
+  {
+    "path": "pbr/dithering.html",
+    "group": "Graphics Plugins",
+    "title": "Dithering",
+    "intro": "Dithering reduces visible bands in smooth gradients by adding a small spatial variation before conversion to 8-bit color.",
+    "sections": [
+      [
+        "render-features",
+        "Render features"
+      ],
+      [
+        "dithering",
+        "Dithering"
+      ],
+      [
+        "rounding",
+        "How rounding changes"
+      ]
+    ],
+    "gaps": [],
+    "owner": "Dithering"
   },
   {
     "path": "graphics/index.html",

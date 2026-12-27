@@ -1,4 +1,4 @@
-#include <omega_tone_mapping/features/post_processing/dithering_feature.hpp>
+#include <omega_dithering/features/post_processing/dithering_feature.hpp>
 
 #include <orenderer/render_feature_context.hpp>
 #include <orendergraph/render_graph.hpp>
@@ -114,7 +114,7 @@ void DitheringFeature::add_node(orendergraph::RenderGraph& rg)
 
             desc.compute_shader_desc = shader_desc;
 
-            // Set 0, binding 0: HDR input texture
+            // Set 0, binding 0: Display-encoded input texture
             ogfx::ResourceBindingDesc input_binding{};
             input_binding.binding = 0;
             input_binding.type = ogfx::ResourceType::SampledTexture;

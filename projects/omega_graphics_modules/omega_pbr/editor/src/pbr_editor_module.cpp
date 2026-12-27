@@ -12,8 +12,8 @@ namespace omega_editor
 EditorModule pbr_pipeline_editor_module()
 {
     static constexpr std::string_view dependencies[] = {
-        "omega.lights",        "omega.shadows",      "omega.pbr_surface",   omega::AtmosphereBuilder::id,
-        omega::IblBuilder::id, "omega.tone_mapping", "omega.volumetric_fog"};
+        "omega.lights",        "omega.shadows",      "omega.pbr_surface", omega::AtmosphereBuilder::id,
+        omega::IblBuilder::id, "omega.tone_mapping", "omega.dithering",   "omega.volumetric_fog"};
     static constexpr std::string_view pipelines[] = {omega::PBR_SCENE_PIPELINE_ID};
     return {.runtime = {omega::PBR_PIPELINE_MODULE_ID, omega::register_pbr_pipeline_runtime},
             .pipelines = pipelines,

@@ -13,7 +13,6 @@ target_include_directories(omega_tone_mapping PUBLIC
 )
 target_sources(omega_tone_mapping PRIVATE
     src/features/post_processing/auto_exposure_feature.cpp
-    src/features/post_processing/dithering_feature.cpp
     src/features/post_processing/tone_mapping_feature.cpp
     src/tone_mapping_runtime.cpp
 )
@@ -25,8 +24,7 @@ target_link_libraries(omega_tone_mapping PRIVATE glm::glm)
 
 include(GNUInstallDirs)
 include(cmake/Shaders.cmake)
-get_target_property(_noise omega_noise::omega_noise OG_SHADER_SOURCE_DIR)
-og_compile_shaders(omega_tone_mapping BACKEND VULKAN INCLUDE_DIRS "${_noise}")
+og_compile_shaders(omega_tone_mapping BACKEND VULKAN)
 get_target_property(_shader_output omega_tone_mapping OG_SHADER_OUTPUT_DIR)
 install(DIRECTORY "${_shader_output}/" DESTINATION "${CMAKE_INSTALL_DATADIR}/omega_tone_mapping/shaders/$<CONFIG>" FILES_MATCHING PATTERN "*.spv")
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/" DESTINATION "${CMAKE_INSTALL_DATADIR}/omega_tone_mapping/shader-source")

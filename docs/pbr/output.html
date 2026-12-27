@@ -51,10 +51,6 @@
 <p>Each linear color channel is scaled by the automatic and manual exposures. An ACES-derived transform converts linear sRGB into a working color space and applies a fitted curve. For a working-space channel x, the fit is approximately</p>
 <p class="equation">y = [x(x + 0.02458) − 0.000091] / [x(0.98373x + 0.43295) + 0.23808]</p>
 <p>The shader transforms back to linear sRGB, limits the result to the display range and applies the sRGB transfer curve. Highlight compression preserves differences that a simple hard cutoff would erase.</p>
-<h3 id="dithering">Dithering</h3>
-<p>A spatial gradient-noise pattern adds a small signed perturbation before 8-bit storage. For a noise value u in the unit interval, the offset spans approximately half a quantization step on either side of zero.</p>
-<p class="equation">ΔC = (u − 0.5) / 255</p>
-<p>Adjacent pixels can round to different levels. In a smooth sky this breaks long contour bands into fine variation while keeping the local average close to the intended color.</p>
 <nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>
 <dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>

@@ -25,6 +25,7 @@ This index links to the module notices. Each upstream notice is kept with the mo
 - [omega_graphics_modules/omega_ibl/runtime](projects/omega_graphics_modules/omega_ibl/runtime/NOTICE.md)
 - [omega_graphics_modules/omega_volumetric_fog/runtime](projects/omega_graphics_modules/omega_volumetric_fog/runtime/NOTICE.md)
 - [omega_graphics_modules/omega_tone_mapping/runtime](projects/omega_graphics_modules/omega_tone_mapping/runtime/NOTICE.md)
+- [omega_graphics_modules/omega_dithering/runtime](projects/omega_graphics_modules/omega_dithering/runtime/NOTICE.md)
 - [omega_graphics_modules/omega_pbr_surface/runtime](projects/omega_graphics_modules/omega_pbr_surface/runtime/NOTICE.md)
 - [omega_graphics_modules/omega_pbr/runtime](projects/omega_graphics_modules/omega_pbr/runtime/NOTICE.md)
 - [omega_graphics_modules/omega_pbr/editor](projects/omega_graphics_modules/omega_pbr/editor/NOTICE.md)

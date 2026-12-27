@@ -9,6 +9,7 @@
     "omega_ibl": "0.1.0",
     "omega_volumetric_fog": "0.1.0",
     "omega_tone_mapping": "0.1.0",
+    "omega_dithering": "0.1.0",
     "omega_pbr_surface": "0.1.0",
     "omega_skybox": "0.1.0"
   },

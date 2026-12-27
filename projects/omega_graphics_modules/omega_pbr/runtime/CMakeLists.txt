@@ -26,6 +26,7 @@ target_link_libraries(omega_pbr PUBLIC
     omega_ibl::omega_ibl
     omega_volumetric_fog::omega_volumetric_fog
     omega_tone_mapping::omega_tone_mapping
+    omega_dithering::omega_dithering
     omega_pbr_surface::omega_pbr_surface
     omega_skybox::omega_skybox
 )

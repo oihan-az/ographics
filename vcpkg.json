@@ -65,6 +65,24 @@
       "description": "omega_cubemap example dependencies",
       "dependencies": []
     },
+    "omega-dithering": {
+      "description": "omega_dithering dependency closure",
+      "dependencies": [
+        {
+          "name": "directx-dxc",
+          "host": true
+        },
+        "glfw3",
+        "glm",
+        "magic-enum",
+        "nlohmann-json",
+        "vulkan"
+      ]
+    },
+    "omega-dithering-examples": {
+      "description": "omega_dithering example dependencies",
+      "dependencies": []
+    },
     "omega-ecs": {
       "description": "omega_ecs dependency closure",
       "dependencies": [

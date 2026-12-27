@@ -1,0 +1,14 @@
+@PACKAGE_INIT@
+set(_omega_dithering_prefix "${PACKAGE_PREFIX_DIR}")
+include(CMakeFindDependencyMacro)
+@OG_FIND_DEPENDENCIES@
+include("${CMAKE_CURRENT_LIST_DIR}/omega_ditheringTargets.cmake")
+set_target_properties(omega_dithering::omega_dithering PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")
+set_target_properties(omega_dithering::omega_dithering PROPERTIES
+    OG_SHADER_SOURCE_DIR "${_omega_dithering_prefix}/@CMAKE_INSTALL_DATADIR@/omega_dithering/shader-source"
+    OG_SHADER_OUTPUT_DIR "${_omega_dithering_prefix}/@CMAKE_INSTALL_DATADIR@/omega_dithering/shaders/$<CONFIG>"
+    OG_SHADER_RELATIVE_FILES "@OG_SHADER_RELATIVE_FILES@")
+if(NOT TARGET ographics::omega_dithering)
+    add_library(ographics::omega_dithering ALIAS omega_dithering::omega_dithering)
+endif()
+check_required_components(omega_dithering)

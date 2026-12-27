@@ -6,7 +6,7 @@
 #include <omega_pbr_surface/features/geometry/pbr_opaque_feature.hpp>
 #include <omega_atmosphere/features/environment/environment_map_gen.hpp>
 #include <omega_skybox/skybox_feature.hpp>
-#include <omega_tone_mapping/features/post_processing/dithering_feature.hpp>
+#include <omega_dithering/features/post_processing/dithering_feature.hpp>
 #include <omega_atmosphere/atmosphere/atmosphere_builder.hpp>
 #include <omega_ibl/ibl/ibl.hpp>
 #include <omega_ibl/features/environment/irradiance_map_gen.hpp>

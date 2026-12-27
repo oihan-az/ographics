@@ -53,7 +53,7 @@
 <span id="skybox"></span><h3 id="air-and-display">
 <p>After opaque shading, <a href="skybox.html#depth">Skybox</a> fills the background using the existing depth buffer. Fog then receives the combined HDR color and the original scene depth.</p>
 Air and display</h3>
-<p><a href="fog.html">Volumetric Fog</a> uses the visible depth to stop integration. <a href="output.html">Tone Mapping</a> meters the composed frame, adapts the exposure, compresses highlights, encodes the result and dithers it for display.</p>
+<p><a href="fog.html">Volumetric Fog</a> uses the visible depth to stop integration. <a href="output.html">Tone Mapping</a> meters the composed frame, adapts the exposure, compresses highlights and encodes the result in sRGB. <a href="dithering.html">Dithering</a> adds a small noise offset before storing the image at 8 bits per channel.</p>
 <p class="observation">If a reflection is blurry but the sky is sharp, check surface roughness and the prefiltered environment. If the sky and reflections both lose their sun, check the selected directional light first.</p>
 <nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>
