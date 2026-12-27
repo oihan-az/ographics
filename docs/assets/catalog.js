@@ -105,14 +105,6 @@ window.omegaDocs = [
         "PBR frame"
       ],
       [
-        "features",
-        "Pipeline-specific rendering"
-      ],
-      [
-        "skybox",
-        "Skybox"
-      ],
-      [
         "plugin-composition",
         "Plugin composition"
       ],
@@ -123,10 +115,6 @@ window.omegaDocs = [
       [
         "visibility-and-surfaces",
         "Visibility and surfaces"
-      ],
-      [
-        "air-and-display",
-        "Air and display"
       ]
     ],
     "gaps": []
@@ -266,6 +254,39 @@ window.omegaDocs = [
       [
         "debug-brdf",
         "BRDF Integration LUT"
+      ]
+    ],
+    "gaps": []
+  },
+  {
+    "path": "pbr/skybox.html",
+    "group": "Graphics Plugins",
+    "title": "Skybox",
+    "intro": "Move sideways and a nearby column slides across the horizon. Turn the camera and the horizon moves too. A skybox creates this sense of distance by sampling a cubemap using only the viewing direction.",
+    "sections": [
+      [
+        "render-features",
+        "Render features"
+      ],
+      [
+        "skybox",
+        "Skybox"
+      ],
+      [
+        "view",
+        "Removing camera translation"
+      ],
+      [
+        "depth",
+        "Keeping the foreground visible"
+      ],
+      [
+        "radiance",
+        "Sampling the visible sky"
+      ],
+      [
+        "integration",
+        "Using the module"
       ]
     ],
     "gaps": []

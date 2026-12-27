@@ -43,18 +43,16 @@
 <main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../graphics/index.html#pipelines">Graphics Pipelines</a></div><span id="runtime-registration"></span><span id="frame-composition"></span><span id="pbr"></span><h1>PBR Pipeline</h1><p class="intro">Follow a frame from incoming light to a display-ready image. The pipeline chooses which environment illuminates the scene and which environment appears behind it.</p>
 <h2 id="pipelines">PBR frame</h2>
 <p>A camera defines a view and projection. The pipeline builds the lighting inputs, shades the nearest visible surfaces in linear high dynamic range, then integrates the air between those surfaces and the camera. Display conversion comes last so bright lights can contribute their full energy to the scene.</p>
-<h2 id="features">Pipeline-specific rendering</h2>
-<h3 id="skybox">Skybox</h3>
-<p>A sky represents directions at effectively infinite distance. Camera rotation changes the sampled direction. Translation alone leaves the directional lookup unchanged, although the generated atmosphere can change with observer altitude.</p>
-<p>The sky shader normalizes the interpolated direction and reads the sharpest level of the radiance cubemap. Depth testing keeps foreground surfaces intact. The background still passes through fog, exposure and display conversion.</p>
-<h2 id="plugin-composition">Plugin composition</h2>
+<span id="features"></span><h2 id="plugin-composition">Plugin composition</h2>
 <p>A frame has two environment consumers. The skybox needs a sharp background, while reflective surfaces need lighting integrated over directions. The pipeline shares the input radiance between these consumers. The shadow maps and filtered environment can be prepared independently before surface shading.</p>
 <h3 id="environment-and-lighting">Environment and lighting</h3>
-<p><a href="environment.html">Atmosphere</a> produces a sky cubemap. The pipeline routes that same image to the skybox and to <a href="ibl.html">Image-Based Lighting</a>. Only the pipeline makes this choice. A different pipeline can supply a captured environment to the lighting stage without requiring a simulated atmosphere.</p>
+<p><a href="environment.html">Atmosphere</a> produces a sky cubemap. The pipeline routes that same image to <a href="skybox.html">Skybox</a> and to <a href="ibl.html">Image-Based Lighting</a>. Only the pipeline makes this choice. A different pipeline can supply a captured environment to the lighting stage without requiring a simulated atmosphere.</p>
 <h3 id="visibility-and-surfaces">Visibility and surfaces</h3>
 <p><a href="lights.html">Lights</a> supplies incident radiance. <a href="shadows.html">Shadows</a> supplies visibility for each source. <a href="opaque.html">PBR Surfaces</a> combines direct reflection, indirect reflection and emission while writing the depth of the nearest surviving fragment.</p>
 <p class="equation">L<sub>surface</sub> = L<sub>direct</sub> + L<sub>diffuse env</sub> + L<sub>specular env</sub> + L<sub>emission</sub></p>
-<h3 id="air-and-display">Air and display</h3>
+<span id="skybox"></span><h3 id="air-and-display">
+<p>After opaque shading, <a href="skybox.html#depth">Skybox</a> fills the background using the existing depth buffer. Fog then receives the combined HDR color and the original scene depth.</p>
+Air and display</h3>
 <p><a href="fog.html">Volumetric Fog</a> uses the visible depth to stop integration. <a href="output.html">Tone Mapping</a> meters the composed frame, adapts the exposure, compresses highlights, encodes the result and dithers it for display.</p>
 <p class="observation">If a reflection is blurry but the sky is sharp, check surface roughness and the prefiltered environment. If the sky and reflections both lose their sun, check the selected directional light first.</p>
 <nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>

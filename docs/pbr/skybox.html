@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-root="../" data-page="pbr/skybox.html" data-group="Graphics Plugins">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skybox · Omega Docs</title>
+<meta name="description" content="Move sideways and a nearby column slides across the horizon. Turn the camera and the horizon moves too. A skybox creates this sense of distance by sampling a cubemap using only the viewing direction."><link rel="canonical" href="https://oihan-az.github.io/ographics/pbr/skybox.html">
+<meta property="og:image" content="https://oihan-az.github.io/ographics/assets/omega.png">
+<link rel="icon" href="../assets/omega.png">
+<script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
+<link rel="stylesheet" href="../graphics/shared/documentation.css">
+<link rel="stylesheet" href="../assets/docs.css">
+<noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
+<script defer src="../assets/catalog.js"></script>
+<script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
+.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
+.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
+.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
+.plugin-page .inventory a:hover{border-color:var(--accent)}
+.plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
+.plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
+.plugin-page figure{margin:18px 0 32px}
+.plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
+.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
+.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
+.plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
+.plugin-page h3{margin-top:24px}
+.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
+.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
+.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+</style><style>
+#sky-demo canvas{display:block;width:100%;height:auto;border-radius:6px;margin-bottom:1em}
+#sky-demo label{display:grid;grid-template-columns:8em 1fr 5em;align-items:center;gap:.5em;margin:.5em 0}
+#sky-demo input{min-width:0;width:100%;accent-color:var(--accent)}
+#sky-demo output{text-align:right;font-variant-numeric:tabular-nums}
+#sky-demo button{font:inherit;color:var(--accent);border:1px solid var(--border);background:var(--panel);padding:.25em .7em;border-radius:5px;cursor:pointer}
+@media(max-width:540px){#sky-demo label{grid-template-columns:1fr auto}#sky-demo input{grid-row:2;grid-column:1/-1}}
+</style></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="bar">
+ <a class="brand" href="../index.html"><img width="34" height="34" src="../assets/omega.png" alt="">Omega <span>Docs</span></a>
+ <button class="searchbtn" aria-label="Search documentation"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><span>Search documentation</span><kbd>/</kbd></button>
+ <a class="port" href="https://oihan-az.github.io/">Portfolio <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+ <a class="git" href="https://github.com/oihan-az/ographics" aria-label="Omega on GitHub"><svg aria-hidden="true" class="i github" viewBox="0 0 24 24"><path d="M9 22v-4c0-1 .1-1.5.6-2-3.4-.4-6.8-1.7-6.8-7A6 6 0 0 1 4.5 5c-.2-1-.3-2 .2-3 1.5 0 3 .9 3.8 1.5a15 15 0 0 1 7 0C16.5 3 18 2 19.3 2c.5 1 .4 2 .2 3a6 6 0 0 1 1.7 4c0 5.3-3.4 6.6-6.8 7 .5.5.6 1.2.6 2v4M9 20c-5 1-4-3-7-3"/></svg><span>GitHub</span></a>
+ <button class="theme" aria-label="Toggle theme"><svg aria-hidden="true" class="i sun" viewBox="0 0 24 24"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg><svg aria-hidden="true" class="i moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button>
+ <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+ </div></header>
+<div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>Skybox</h1><p class="intro">Move sideways and a nearby column slides across the horizon. Turn the camera and the horizon moves too. A skybox creates this sense of distance by sampling a cubemap using only the viewing direction.</p>
+<div class="inventory" aria-label="Plugin contents"><span>Components · None</span><span>Materials · None</span><a href="#render-features">Render features</a></div>
+<p>The <a href="environment.html#environment-map-generation">Atmosphere</a> plugin generates a sky cubemap. The <a href="index.html#environment-and-lighting">PBR Pipeline</a> passes it to Skybox for the visible background and to <a href="ibl.html">Image-Based Lighting</a> for surface lighting. Another pipeline can supply a captured cubemap directly.</p>
+<h2 id="render-features">Render features</h2>
+<h3 id="skybox">Skybox</h3>
+<p>Imagine standing at the center of a cube. Each of its six faces holds a different view of the same environment. A ray from the center selects a point on one face. Making the cube follow the camera keeps that ray unchanged as you walk.</p>
+<figure class="interactive observation" id="sky-demo">
+<canvas width="840" height="360" role="img" aria-label="A sun above distant ridges seen between two columns at different distances"></canvas>
+<label>Move sideways <input type="range" min="-2" max="2" step=".05" value="0"><output>0.00 m</output></label>
+<label>Turn camera <input type="range" min="-30" max="30" value="0"><output>0°</output></label>
+<button type="button">Reset view</button>
+<figcaption>Interactive illustration. Move right and watch the nearer column cross the sky faster than the farther one. The sun stays at the same pixel until you turn. The controls affect only this illustration.</figcaption>
+</figure>
+<script>
+(() => {
+ const demo=document.getElementById('sky-demo'), c=demo.querySelector('canvas'), g=c.getContext('2d');
+ if(!g) return;
+ const [move,turn]=demo.querySelectorAll('input'), [m,t]=demo.querySelectorAll('output');
+ const f=525, mid=420, h=214;
+ function draw(){
+  const x=Number(move.value), yaw=Number(turn.value)*Math.PI/180;
+  m.value=x.toFixed(2)+' m'; t.value=turn.value+'°';
+  const sky=g.createLinearGradient(0,0,0,360);
+  ['#163556','#678fb0','#ffcb94','#e78969','#442e49'].forEach((v,i)=>sky.addColorStop(i/4,v));
+  g.fillStyle=sky; g.fillRect(0,0,840,360);
+  const sx=mid+f*Math.tan(.16-yaw), sy=h-98/Math.cos(.16-yaw);
+  const glow=g.createRadialGradient(sx,sy,15,sx,sy,115);
+  glow.addColorStop(0,'#ffecba');glow.addColorStop(1,'#ffb66600');
+  g.fillStyle=glow;g.fillRect(0,0,840,360);
+  g.fillStyle='#fffae1';g.beginPath();g.arc(sx,sy,17,0,Math.PI*2);g.fill();
+  ['#a16c71','#65506a','#343c56'].forEach((color,k)=>{
+   g.beginPath();g.moveTo(0,360);
+   for(let i=0;i<=840;i++){
+    const a=Math.atan((i-mid)/f), b=a+yaw+k*3;
+    const elevation=19*Math.sin(8*b)+12*Math.cos(23*b)+4*Math.sin(56*b)+2*Math.cos(124*b);
+    g.lineTo(i,h+(k*37-18-elevation)/Math.cos(a));
+   }
+   g.lineTo(840,360);g.fillStyle=color;g.fill();
+  });
+  function stone(pos,z,height,width){
+   const dx=pos-x, depth=z*Math.cos(yaw)+dx*Math.sin(yaw);
+   if(depth<=0) return;
+   const scale=f/depth, u=mid+(dx*Math.cos(yaw)-z*Math.sin(yaw))*scale;
+   const w=width*scale, y=h-height*scale;
+   g.fillStyle='#192334';g.fillRect(u-w/2,y,w,360);
+   g.fillStyle='#485064';g.fillRect(u-w/2,y,w*.23,360);
+   g.fillStyle='#111c30';g.fillRect(u-w*.67,y,w*1.34,w*.23);
+   g.fillStyle='#da9971';g.fillRect(u-w*.67,y,w*1.34,3);
+  }
+  stone(3,8,1.3,1);stone(-1.35,3.8,1.1,.64);
+ }
+ move.oninput=turn.oninput=draw;
+ demo.querySelector('button').onclick=()=>{move.value=turn.value='0';draw()};
+ draw();
+})();
+</script>
+<h3 id="view">Removing camera translation</h3>
+<p>Omega draws 36 vertices, two triangles per face. The vertex shader uses the vertex ID to look up each corner <i>p</i>. It passes that local position to the fragment shader as a direction. The CPU replaces the translation column of the view matrix with (0, 0, 0, 1), keeping the world-to-view rotation <i>R</i>.</p>
+<p class="equation">c = P · (R p, 1)</p>
+<p>Here <i>P</i> is the perspective projection and <i>c</i> is the clip-space position. Translating the camera leaves both matrices unchanged for a fixed lens and orientation. The cubemap itself can still change if Atmosphere regenerates it at a different observer altitude.</p>
+<p>For an orthographic camera, parallel view rays would all select the same sky direction. Omega gives the sky its own 90° perspective projection using the swapchain aspect ratio. Scene geometry keeps its orthographic projection.</p>
+<h3 id="depth">Keeping the foreground visible</h3>
+<p>The pass loads the existing color and depth attachments. Before rasterization the vertex shader sets <code>clip.z = clip.w</code>. After the perspective divide, every sky fragment lies at the far depth.</p>
+<p class="equation">z<sub>sky</sub> = c<sub>w</sub> / c<sub>w</sub> = 1</p>
+<p>With <code>LessOrEqual</code>, a column at depth 0.42 rejects the sky because 1 ≤ 0.42 is false. A pixel cleared to 1 accepts it because equality passes. Geometry exactly at depth 1 also passes this test. Depth writes stay disabled, so subsequent passes retain the original depth buffer.</p>
+<h3 id="radiance">Sampling the visible sky</h3>
+<p>The fragment shader normalizes the interpolated direction <i>d</i> and reads mip level zero with a linear sampler. This keeps fine details such as the solar disc visible.</p>
+<p class="equation">L<sub>sky</sub>(d) = SampleLevel(environment, d / ‖d‖, 0)</p>
+<p>A rough metal surface can show a broad reflection of the sun while the sky shows a small disc. IBL filters the reflection according to roughness. Skybox always reads the base level. The shader writes linear RGB with alpha 1 before fog and display conversion.</p>
+<h2 id="integration">Using the module</h2>
+<p>Link <code>omega_skybox::omega_skybox</code> and include <code>&lt;omega_skybox/skybox_feature.hpp&gt;</code>. Stage the shaders with <code>og_stage_module_shaders(target omega_skybox)</code>, substituting your executable target.</p>
+<p>Pass <code>SkyboxRenderFeatureDesc</code> the camera entity and type, camera and graphics systems, and image and view handles for the cubemap, color and depth. The current pass expects single-sample <code>RGBA16_FLOAT</code> color and <code>D32_FLOAT</code> depth at swapchain resolution. Add <code>SkyboxRenderFeature</code> after opaque geometry and forward camera switches through <code>set_camera</code>.</p>
+<nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
+<aside id="outline" aria-label="On this page"></aside></div>
+<dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>
+
+</body></html>
