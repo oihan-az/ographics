@@ -5,6 +5,7 @@
 #include <omega_editor/gizmos/transform_gizmo.hpp>
 #include <omega_editor/widgets/bar_separator.hpp>
 #include <omega_editor/widgets/icon_menu.hpp>
+#include <omega_editor/widgets/icon_button.hpp>
 #include <omega_editor/layout/viewport_overlay_settings.hpp>
 #include <omega_editor/rendering/selection_highlight_settings.hpp>
 #include <omega_editor/layout/viewport_snap_settings.hpp>
@@ -153,6 +154,72 @@ bool toolbar_icon_button(const char* id, const char* tooltip, ImVec2 size,
 
 namespace omega_editor
 {
+
+namespace
+{
+
+void draw_debug_picker(DebugVisualizationRegistry& registry)
+{
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Debug Visualizations");
+    ImGui::BeginDisabled(registry.active_id().empty());
+    if (widgets::reset_button_right("##ResetDebug", "Return to normal rendering"))
+        registry.select({});
+    ImGui::EndDisabled();
+    ImGui::Separator();
+
+    const auto& entries = registry.entries();
+    const float indent = ImGui::GetTreeNodeToLabelSpacing();
+    for (const auto& group : registry.groups())
+    {
+        ImGui::PushID(group.id.c_str());
+        const auto first = entries.begin() + group.first;
+        const auto last = first + group.count;
+        const bool active =
+            std::any_of(first, last, [&](const auto& entry) { return registry.active_id() == entry.id; });
+
+        if (active)
+            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
+        constexpr auto flags =
+            ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_FramePadding | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+        const bool open = ImGui::TreeNodeEx("##Group", flags, "%s", group.name.c_str());
+        if (active)
+            ImGui::PopStyleColor();
+        if (open)
+        {
+            ImGui::Indent(indent);
+            for (auto it = first; it != last; ++it)
+            {
+                ImGui::PushID(it->id.c_str());
+                const bool selected = registry.active_id() == it->id;
+                if (ImGui::Selectable(it->name.c_str(), selected, ImGuiSelectableFlags_NoAutoClosePopups))
+                    registry.select(selected ? std::string_view{} : std::string_view(it->id));
+                if (selected)
+                {
+                    const auto min = ImGui::GetItemRectMin();
+                    const auto max = ImGui::GetItemRectMax();
+                    const float radius = ImGui::GetFontSize() * 0.18f;
+                    ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(max.x - 3.0f * radius, (min.y + max.y) * 0.5f),
+                                                                radius, ImGui::GetColorU32(ImGuiCol_CheckMark));
+                }
+                ImGui::PopID();
+            }
+            ImGui::Unindent(indent);
+        }
+        ImGui::PopID();
+    }
+
+    if (const auto* selected = registry.active(); selected && selected->draw_settings)
+    {
+        ImGui::Spacing();
+        ImGui::SeparatorText(selected->name.c_str());
+        ImGui::PushID(selected->id.c_str());
+        selected->draw_settings();
+        ImGui::PopID();
+    }
+}
+
+} // namespace
 
 ViewportToolbar::ViewportToolbar(omega::ComponentSystem& components, const omega::Entity& editor_camera)
     : m_components(&components), m_editor_camera(editor_camera)
@@ -314,35 +381,16 @@ ViewportToolbarAction ViewportToolbar::render(const ViewportRect& available, Cam
             if (flat_picker_button("##DebugVisualization", debug_label))
                 ImGui::OpenPopup("##DebugVisualizationOptions");
 
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 10.0f));
-            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 5.0f));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 12.0f));
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 6.0f));
+            const float width = std::max(290.0f, ImGui::GetFontSize() * 16.0f);
+            ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0.0f),
+                                                ImVec2(width, ImGui::GetMainViewport()->WorkSize.y * 0.70f));
             if (ImGui::BeginPopup("##DebugVisualizationOptions"))
             {
-                if (ImGui::Selectable("None", visualizations->active_id().empty(),
-                                      ImGuiSelectableFlags_NoAutoClosePopups))
-                    visualizations->select({});
-
-                std::string_view category;
-                for (const auto& entry : visualizations->entries())
-                {
-                    if (entry.category != category)
-                    {
-                        ImGui::Separator();
-                        ImGui::TextDisabled("%s", entry.category.c_str());
-                        category = entry.category;
-                    }
-                    ImGui::PushID(entry.id.c_str());
-                    if (ImGui::Selectable(entry.name.c_str(), visualizations->active_id() == entry.id,
-                                          ImGuiSelectableFlags_NoAutoClosePopups))
-                        visualizations->select(entry.id);
-                    ImGui::PopID();
-                }
-                const auto* selected = visualizations->active();
-                if (selected && selected->draw_settings)
-                {
-                    ImGui::Separator();
-                    selected->draw_settings();
-                }
+                ImGui::PushID("DebugVisualizations");
+                draw_debug_picker(*visualizations);
+                ImGui::PopID();
                 ImGui::EndPopup();
             }
             ImGui::PopStyleVar(2);

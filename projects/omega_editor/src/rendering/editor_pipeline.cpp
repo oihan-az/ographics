@@ -56,6 +56,7 @@ void EditorPipeline::setup(EditorPipelineDesc& desc)
             { return omega::make_render_view(m_camera, m_camera_type, cameras); },
             [this, &transforms = desc.scene.transforms]()
             { return omega::make_render_view_pose(m_camera, transforms); });
+        m_debug_visualizations.finish_plugin(module.runtime.id, module.display_name);
     }
 
     // Scene pipelines without depth can still be displayed

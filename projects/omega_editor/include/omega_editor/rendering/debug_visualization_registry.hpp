@@ -1,6 +1,7 @@
 #ifndef OMEGA_EDITOR_DEBUG_VISUALIZATION_REGISTRY_HPP
 #define OMEGA_EDITOR_DEBUG_VISUALIZATION_REGISTRY_HPP
 
+#include <cstddef>
 #include <functional>
 #include <stdexcept>
 #include <string>
@@ -23,6 +24,25 @@ class DebugVisualizationRegistry
         std::function<void(bool)> set_enabled;
         std::function<void()> draw_settings;
     };
+
+    struct PluginGroup
+    {
+        std::string id;
+        std::string name;
+        std::size_t first;
+        std::size_t count;
+    };
+
+    // Module registration is synchronous. Store indices so later insertions cannot invalidate a group
+    void finish_plugin(std::string_view id, std::string_view name)
+    {
+        const auto first = m_groups.empty() ? 0u : m_groups.back().first + m_groups.back().count;
+        if (first < m_entries.size())
+            m_groups.push_back(
+                {std::string(id), std::string(name.empty() ? id : name), first, m_entries.size() - first});
+    }
+
+    const std::vector<PluginGroup>& groups() const { return m_groups; }
 
     void register_visualization(Entry entry)
     {
@@ -57,6 +77,7 @@ class DebugVisualizationRegistry
         return nullptr;
     }
 
+    std::vector<PluginGroup> m_groups;
     std::vector<Entry> m_entries;
     std::string m_active_id;
 };

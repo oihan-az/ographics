@@ -52,6 +52,7 @@ target_sources(omega_pbr_editor PRIVATE
     src/rendering/providers/pbr_opaque_preview_provider.cpp
     src/rendering/register_debug_visualizations.cpp
     src/rendering/register_preview_providers.cpp
+    src/rendering/atmosphere_visualization.cpp
     src/rendering/shadow_cascade_visualization.cpp
     src/rendering/static_light_data_feature.cpp
     src/scene_template/default_scene_environment.cpp

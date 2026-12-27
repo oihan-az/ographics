@@ -1,4 +1,5 @@
 #include <omega_pbr_editor/pbr_editor_module.hpp>
+#include <omega_pbr_editor/rendering/register_debug_visualizations.hpp>
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
 #include <omega_editor/render_feature_editor/render_feature_editor_registry.hpp>
 #include <omega_pbr_editor/render_feature_editor/editors/atmosphere_editor.hpp>
@@ -29,6 +30,7 @@ EditorModule atmosphere_editor_module()
     static constexpr std::string_view dependencies[] = {"omega.lights"};
     return {.runtime = {"omega.atmosphere", omega::register_atmosphere_runtime},
             .register_tools = register_atmosphere_tools,
+            .register_debug_visualizations = register_atmosphere_visualizations,
             .display_name = "Atmosphere",
             .dependencies = dependencies};
 }

@@ -47,6 +47,7 @@ class EnvironmentMapGen : public orenderer::IRenderFeature
     void build(orenderer::RenderFeatureContext& ctx) override;
 
     void set_camera(Entity camera);
+    Entity camera() const { return m_desc.camera; }
     const AtmosphereSettings& settings() const { return m_desc.atmosphere; }
     void set_settings(const AtmosphereSettings& settings) { m_desc.atmosphere = settings; }
     const Scene* scene() const { return m_desc.scene; }
