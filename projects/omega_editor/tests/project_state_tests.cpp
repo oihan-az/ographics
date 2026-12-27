@@ -2,7 +2,6 @@
 #include <omega_ecs/entity/entity_system.hpp>
 #include <omega_ecs/component/component_system.hpp>
 #include <omega_pbr/lighting/directional_light.hpp>
-#include <omega_pbr/atmosphere/atmosphere.hpp>
 #include <omega_pbr/shadows/directional_shadow.hpp>
 #include <omega_scene/transform/transform.hpp>
 
@@ -305,8 +304,7 @@ void test_default_scene_environment()
     const auto lights = components.entities_with<omega::DirectionalLight>();
     require(lights.size() == 1, "Default scene should have one directional light");
     const auto light = lights.front();
-    require(components.has<omega::Transform>(light) && components.has<omega::Atmosphere>(light) &&
-                components.has<omega::DirectionalShadow>(light),
+    require(components.has<omega::Transform>(light) && components.has<omega::DirectionalShadow>(light),
             "Default environment is missing components");
     require(components.get<omega::DirectionalLight>(light)->intensity == 2.0f, "Default sun intensity changed");
 }

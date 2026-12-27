@@ -21,6 +21,7 @@ class RenderPipeline;
 namespace omega
 {
 
+class Scene;
 class EntitySystem;
 class ComponentSystem;
 class EventSystem;
@@ -40,6 +41,7 @@ struct ScenePipelineDesc
     TransformSystem& transforms;
     CameraSystem& cameras;
     GraphicsSystem& graphics;
+    const Scene* scene = nullptr;
 };
 
 struct SceneFrameContext

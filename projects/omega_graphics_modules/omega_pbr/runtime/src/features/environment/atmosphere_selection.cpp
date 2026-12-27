@@ -1,6 +1,6 @@
 #include <omega_pbr/features/environment/atmosphere_selection.hpp>
 
-#include <omega_pbr/atmosphere/atmosphere.hpp>
+#include <omega_scene/scene/scene.hpp>
 #include <omega_pbr/lighting/directional_light.hpp>
 #include <omega_ecs/entity/entity_system.hpp>
 #include <omega_ecs/component/component_system.hpp>
@@ -8,24 +8,25 @@
 namespace omega
 {
 
-Entity select_atmosphere(const EntitySystem& entities, const ComponentSystem& components, Entity current)
+Entity resolve_atmosphere_sun(const EntitySystem& entities, const ComponentSystem& components, const Scene* scene,
+                              std::string_view sun_id)
 {
-    const auto valid = [&](Entity entity)
-    {
-        return entities.is_alive(entity) && components.has<Atmosphere>(entity) &&
-               components.has<DirectionalLight>(entity);
-    };
-
-    if (valid(current))
-        return current;
-
     Entity selected{};
-    for (const Entity entity : components.entities_with<Atmosphere>())
+    for (const Entity entity : components.entities_with<DirectionalLight>())
     {
-        if (valid(entity) && (!selected.is_valid() || entity.index < selected.index))
+        if (!entities.is_alive(entity))
+            continue;
+        if (scene)
+        {
+            const auto it = scene->entities().find(entity);
+            if (it == scene->entities().end())
+                continue;
+            if (!sun_id.empty() && it->second == sun_id)
+                return entity;
+        }
+        if (sun_id.empty() && (!selected.is_valid() || entity.index < selected.index))
             selected = entity;
     }
-
     return selected;
 }
 

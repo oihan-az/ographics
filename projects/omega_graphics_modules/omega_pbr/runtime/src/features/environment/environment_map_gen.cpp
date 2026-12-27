@@ -16,7 +16,7 @@
 #include <omega_scene/transform/transform_system.hpp>
 #include <omega_pbr/lighting/directional_light.hpp>
 #include <omega_pbr/resources/gpu_light_data.hpp>
-#include <omega_pbr/atmosphere/atmosphere.hpp>
+#include <omega_pbr/features/environment/atmosphere_selection.hpp>
 #include <omega_pbr/resources/gpu_atmosphere_data.hpp>
 
 #include <filesystem>
@@ -50,9 +50,9 @@ void EnvironmentMapGen::set_camera(Entity camera)
     m_desc.camera = camera;
 }
 
-void EnvironmentMapGen::set_atmosphere(Entity atmosphere)
+Entity EnvironmentMapGen::sun() const
 {
-    m_desc.atmosphere = atmosphere;
+    return resolve_atmosphere_sun(m_desc.entities, m_desc.components, m_desc.scene, m_desc.atmosphere.sun_id);
 }
 
 void EnvironmentMapGen::create_resources(orendergraph::RenderGraph& rg)
@@ -126,7 +126,7 @@ void EnvironmentMapGen::add_node(orendergraph::RenderGraph& rg)
             ogfx::InlineConstantRange constants_range{};
             constants_range.stages = ogfx::ShaderStageFlags::Compute;
             constants_range.offset = 0;
-            constants_range.size = sizeof(GpuComponentData<Atmosphere>);
+            constants_range.size = sizeof(GpuAtmosphereData);
 
             desc.inline_constants_ranges.push_back(constants_range);
 
@@ -170,19 +170,20 @@ void EnvironmentMapGen::add_node(orendergraph::RenderGraph& rg)
             cmd.bind_resource_set(bind_info);
 
             // Get sun data
-            const Atmosphere* atmosphere = m_desc.components.get<Atmosphere>(m_desc.atmosphere);
-            const DirectionalLight* sun = m_desc.components.get<DirectionalLight>(m_desc.atmosphere);
-            if (atmosphere && sun)
+            const auto& atmosphere = m_desc.atmosphere;
+            const Entity light = atmosphere.enabled ? this->sun() : Entity{};
+            const auto* sun = light.is_valid() ? m_desc.components.get<DirectionalLight>(light) : nullptr;
+            if (sun)
             {
                 // Convert component data into GPU constants
-                const GpuComponentData<Atmosphere> constants =
-                    gpu_component_data(*atmosphere, *sun, m_desc.atmosphere, m_desc.camera, m_desc.transforms);
+                const GpuAtmosphereData constants =
+                    gpu_atmosphere_data(atmosphere, *sun, light, m_desc.camera, m_desc.transforms);
 
                 ogfx::InlineConstantsInfo constants_info{};
                 constants_info.layout = ctx.pipeline_layout;
                 constants_info.stages = ogfx::ShaderStageFlags::Compute;
                 constants_info.offset = 0;
-                constants_info.size = sizeof(GpuComponentData<Atmosphere>);
+                constants_info.size = sizeof(GpuAtmosphereData);
                 constants_info.data = &constants;
 
                 cmd.set_inline_constants(constants_info);

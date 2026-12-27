@@ -8,7 +8,8 @@
 namespace omega_editor::widgets
 {
 
-ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon, bool force_open, bool removable)
+ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon, bool force_open, bool removable,
+                                       bool* enabled)
 {
     const fonts::ScopedFont font(fonts::semibold());
 
@@ -48,7 +49,10 @@ ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon, 
     const float height = ImGui::GetFrameHeight() + 4.0f;
     const float remove_width = removable ? std::min(height, available_width * 0.3f) : 0.0f;
     const float spacing = removable ? std::min(style.ItemInnerSpacing.x, available_width * 0.1f) : 0.0f;
-    const float header_width = available_width - remove_width - spacing;
+    // Reserve a separate hit target. The title clips before the checkbox
+    const float remaining = available_width - remove_width - spacing;
+    const bool show_toggle = enabled && remaining >= height + style.ItemInnerSpacing.x + 1.0f;
+    const float header_width = remaining - (show_toggle ? height + style.ItemInnerSpacing.x : 0.0f);
 
     const float icon_size = ImGui::GetFontSize() + 2.0f;
     const float disclosure_size = ImGui::GetFontSize();
@@ -97,6 +101,17 @@ ComponentHeaderResult component_header(const char* label, icons::DrawIcon icon, 
         draw_list->AddText(ImVec2(x, center_y - ImGui::GetTextLineHeight() * 0.5f), text_color, label);
 
         draw_list->PopClipRect();
+    }
+
+    if (show_toggle)
+    {
+        ImGui::SameLine(0.0f, style.ItemInnerSpacing.x);
+        // Match the taller header button without changing the layout of other rows
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(style.FramePadding.x, style.FramePadding.y + 2.0f));
+        ImGui::Checkbox("##Enabled", enabled);
+        ImGui::PopStyleVar();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+            ImGui::SetTooltip("%s %s", *enabled ? "Disable" : "Enable", label);
     }
 
     if (!removable)

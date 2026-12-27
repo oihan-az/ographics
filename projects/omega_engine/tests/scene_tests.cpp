@@ -10,7 +10,6 @@
 #include <omega_scene/name/name.hpp>
 #include <omega/core/uuid.hpp>
 
-#include <omega_pbr/atmosphere/atmosphere.hpp>
 #include <omega_graphics/camera/camera.hpp>
 #include <omega_pbr/lighting/point_light.hpp>
 #include <omega_pbr/lighting/spot_light.hpp>
@@ -160,7 +159,6 @@ void test_scene_round_trip()
     shadow.cascades.manual_splits = {10.0f, 30.0f};
     require(components.add(parent, DirectionalLight{{0.4f, 0.8f, 0.9f}, 2.0f}), "Could not add directional light");
     require(components.add(parent, shadow), "Could not add directional shadow");
-    require(components.add(parent, Atmosphere{.ground_offset = 4.0f}), "Could not add atmosphere");
 
     require(components.add(child, Transform{.position = {1.0f, 2.0f, 3.0f},
                                             .rotation = {0.5f, 0.5f, 0.5f, 0.5f},

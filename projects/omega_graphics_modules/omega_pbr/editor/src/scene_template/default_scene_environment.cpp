@@ -4,7 +4,6 @@
 #include <omega_ecs/component/component_system.hpp>
 #include <omega_scene/transform/transform.hpp>
 #include <omega_pbr/lighting/directional_light.hpp>
-#include <omega_pbr/atmosphere/atmosphere.hpp>
 #include <omega_pbr/shadows/directional_shadow.hpp>
 
 namespace omega_editor
@@ -23,7 +22,6 @@ omega::Entity create_default_scene_environment(omega::EntitySystem& entities, om
     light.intensity = 2.0f;
     components.add(entity, light);
 
-    components.add(entity, omega::Atmosphere{});
     components.add(entity, omega::DirectionalShadow{});
     return entity;
 }

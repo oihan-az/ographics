@@ -1,6 +1,7 @@
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_pipeline_configuration.hpp>
 #include <omega_pbr/shadows/atlas/shadow_atlas.hpp>
 
+#include <omega_pbr/atmosphere/atmosphere_serializer.hpp>
 #include <nlohmann/json.hpp>
 
 #include <array>
@@ -51,6 +52,8 @@ void read_medium(const Json& json, VolumetricMediumSettings& medium)
 PbrPipelineConfiguration decode_pbr_pipeline_configuration(const nlohmann::json& settings)
 {
     PbrPipelineConfiguration out;
+    if (const auto it = settings.find("atmosphere"); it != settings.end())
+        out.atmosphere = deserialize_atmosphere(*it);
     const auto fog = settings.value("volumetric_fog", Json::object());
     out.fog.grid = fog.value("grid", out.fog.grid);
     out.fog.sampling = fog.value("sampling", out.fog.sampling);
@@ -89,6 +92,7 @@ nlohmann::json encode_pbr_pipeline_configuration(const PbrPipelineConfiguration&
         shadow["page_budget"] = *settings.shadow_page_budget;
 
     return {
+        {"atmosphere", serialize_atmosphere(settings.atmosphere)},
         {"volumetric_fog",
          {{"grid", fog.grid},
           {"medium",

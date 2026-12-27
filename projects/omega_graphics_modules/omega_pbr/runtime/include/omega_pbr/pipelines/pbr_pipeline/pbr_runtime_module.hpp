@@ -23,7 +23,6 @@ void register_tone_mapping_runtime(ComponentSerializationRegistry&, AssetSeriali
 void register_volumetric_fog_runtime(ComponentSerializationRegistry&, AssetSerializationRegistry&, GraphicsSystem&);
 void register_lights_component_serializers(ComponentSerializationRegistry& registry);
 void register_shadows_component_serializers(ComponentSerializationRegistry& registry);
-void register_atmosphere_component_serializers(ComponentSerializationRegistry& registry);
 void register_pbr_surface_component_serializers(ComponentSerializationRegistry& registry);
 void register_pbr_component_serializers(ComponentSerializationRegistry& registry);
 

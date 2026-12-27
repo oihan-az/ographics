@@ -25,7 +25,10 @@ struct RenderFeatureEditor
     icons::DrawIcon icon = nullptr;
 
     std::function<void(orenderer::IRenderFeature&)> draw;
-    std::function<std::function<bool(bool)>(orenderer::IRenderFeature&)> edit_configuration;
+    using Replay = std::function<bool(bool)>;
+    std::function<Replay(orenderer::IRenderFeature&)> edit_configuration;
+    std::function<bool(const orenderer::IRenderFeature&)> is_enabled;
+    std::function<Replay(orenderer::IRenderFeature&, bool)> set_enabled;
 };
 
 } // namespace omega_editor

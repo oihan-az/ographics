@@ -3,14 +3,19 @@
 
 #include <omega/core/math/vector3.hpp>
 
-#include <omega_ecs/component/component_traits.hpp>
-#include <omega_pbr/lighting/directional_light.hpp>
+#include <string>
 
 namespace omega
 {
 
-struct Atmosphere
+struct AtmosphereSettings
 {
+    bool enabled = true;
+    // Empty selects a directional light automatically. Explicit UUIDs never fall back
+    std::string sun_id;
+    int view_samples = 12;
+    int sun_samples = 6;
+
     // Planet geometry (meters)
     float planet_radius = 6360000.0f;
     float atmosphere_radius = 6460000.0f;
@@ -28,11 +33,6 @@ struct Atmosphere
 
     // Camera height offset above the surface (meters)
     float ground_offset = 2.0f;
-};
-
-template <> struct ComponentTraits<Atmosphere>
-{
-    using Dependencies = TypeList<DirectionalLight>;
 };
 
 } // namespace omega

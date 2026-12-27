@@ -8,7 +8,6 @@ void register_pbr_runtime(ComponentSerializationRegistry& component_serializers,
 {
     register_lights_component_serializers(component_serializers);
     register_shadows_component_serializers(component_serializers);
-    register_atmosphere_component_serializers(component_serializers);
     register_pbr_surface_runtime(component_serializers, asset_serializers, graphics);
     register_pbr_pipeline_runtime(component_serializers, asset_serializers, graphics);
 }

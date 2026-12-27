@@ -6,12 +6,10 @@
 #include <orendergraph/resource_handle.hpp>
 
 #include <omega_ecs/entity/entity.hpp>
+#include <omega_pbr/atmosphere/atmosphere.hpp>
 
-namespace ogfx
-{
-class Image;
-class ImageView;
-} // namespace ogfx
+#include <ogfx/image.hpp>
+#include <ogfx/image_view.hpp>
 
 namespace orendergraph
 {
@@ -23,6 +21,8 @@ struct ComputeContext;
 namespace omega
 {
 
+class Scene;
+class EntitySystem;
 class ComponentSystem;
 class TransformSystem;
 class GraphicsSystem;
@@ -30,11 +30,13 @@ class GraphicsSystem;
 struct EnvironmentMapGenDesc
 {
     Entity camera;
-    Entity atmosphere;
+    AtmosphereSettings atmosphere;
+    const EntitySystem& entities;
 
     ComponentSystem& components;
     TransformSystem& transforms;
     GraphicsSystem& graphics;
+    const Scene* scene;
 };
 
 class EnvironmentMapGen : public orenderer::IRenderFeature
@@ -45,7 +47,11 @@ class EnvironmentMapGen : public orenderer::IRenderFeature
     void build(orenderer::RenderFeatureContext& ctx) override;
 
     void set_camera(Entity camera);
-    void set_atmosphere(Entity atmosphere);
+    const AtmosphereSettings& settings() const { return m_desc.atmosphere; }
+    void set_settings(const AtmosphereSettings& settings) { m_desc.atmosphere = settings; }
+    const Scene* scene() const { return m_desc.scene; }
+    const ComponentSystem& components() const { return m_desc.components; }
+    Entity sun() const;
 
     orendergraph::ResourceHandle<ogfx::Image> environment_map() const { return m_environment_map; }
 

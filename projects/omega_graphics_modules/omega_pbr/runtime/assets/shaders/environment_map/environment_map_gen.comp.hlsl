@@ -22,9 +22,6 @@ RWTexture2DArray<half4> environment_map;
 
 static const float PI = 3.14159265359f;
 
-static const uint VIEW_SAMPLES = 12;
-static const uint SUN_SAMPLES = 6;
-
 // Returns Rayleigh and Mie density relative to sea level
 float2 atmosphere_density(float3 position)
 {
@@ -50,6 +47,7 @@ float2 sun_optical_depth(float3 position, float3 sun_direction)
         return float2(0.0f, 0.0f);
     }
 
+    uint SUN_SAMPLES = uint(constants.settings.z);
     float step_size = t_far / float(SUN_SAMPLES);
     float2 optical_depth = 0.0f;
 
@@ -117,6 +115,7 @@ float3 evaluate_atmosphere(float3 origin, float3 direction)
     float phase_rayleigh = rayleigh_phase(mu);
     float phase_mie = mie_phase(mu, constants.settings.x);
 
+    uint VIEW_SAMPLES = uint(constants.settings.y);
     float step_size = (end_distance - start_distance) / float(VIEW_SAMPLES);
 
     float2 view_depth = 0.0f;

@@ -13,7 +13,7 @@ target_sources(omega_pbr_editor PRIVATE
     src/asset_authoring/authorers/pbr_opaque_material_authoring.cpp
     src/assimp/materials/opaque_material_reader.cpp
     src/assimp/materials/pbr_opaque_material_reader.cpp
-    src/component_editor/editors/atmosphere_editor.cpp
+    src/render_feature_editor/editors/atmosphere_editor.cpp
     src/component_editor/editors/directional_light_editor.cpp
     src/component_editor/editors/directional_shadow_editor.cpp
     src/component_editor/editors/pbr_opaque_renderable_editor.cpp
@@ -25,7 +25,6 @@ target_sources(omega_pbr_editor PRIVATE
     src/component_editor/register_lights_component_editors.cpp
     src/component_editor/register_shadows_component_editors.cpp
     src/component_editor/register_pbr_surface_component_editors.cpp
-    src/component_editor/register_atmosphere_component_editors.cpp
     src/component_highlight/highlights/directional_light_highlight.cpp
     src/component_highlight/highlights/point_light_highlight.cpp
     src/component_highlight/highlights/spot_light_highlight.cpp

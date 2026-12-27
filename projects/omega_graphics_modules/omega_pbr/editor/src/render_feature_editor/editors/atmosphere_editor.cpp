@@ -1,10 +1,14 @@
-#include <omega_pbr_editor/component_editor/editors/atmosphere_editor.hpp>
+#include <omega_pbr_editor/render_feature_editor/editors/atmosphere_editor.hpp>
 
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/scalar_editor.hpp>
 #include <omega_editor/widgets/vector_editor.hpp>
 
-#include <omega_pbr/atmosphere/atmosphere.hpp>
+#include <omega_pbr/features/environment/environment_map_gen.hpp>
+#include <omega_pbr/lighting/directional_light.hpp>
+#include <omega_scene/scene/scene.hpp>
+#include <omega_scene/name/entity_name.hpp>
+#include <omega_ecs/component/component_system.hpp>
 
 #include <imgui.h>
 
@@ -15,11 +19,55 @@
 namespace omega_editor
 {
 
-bool edit_atmosphere(omega::Atmosphere& atmosphere)
+bool edit_atmosphere(omega::EnvironmentMapGen& feature)
 {
     using namespace widgets;
 
+    auto atmosphere = feature.settings();
     bool changed = false;
+    const auto* scene = feature.scene();
+    const auto& components = feature.components();
+    const auto sun = feature.sun();
+    const auto label = [&](omega::Entity entity)
+    {
+        return omega::entity_display_name(entity, components) + " [" + std::to_string(entity.index) + "]";
+    };
+    const bool automatic = atmosphere.sun_id.empty();
+    std::string preview = automatic ? "Automatic" : "Missing directional light";
+    if (sun.is_valid())
+        preview = automatic ? "Automatic - " + label(sun) : label(sun);
+    if (ImGui::BeginCombo("Directional Light", preview.c_str()))
+    {
+        if (ImGui::Selectable("Automatic", automatic) && !automatic)
+        {
+            atmosphere.sun_id.clear();
+            changed = true;
+        }
+        if (scene)
+        {
+            for (const auto entity : components.entities_with<omega::DirectionalLight>())
+            {
+                const auto it = scene->entities().find(entity);
+                if (it == scene->entities().end())
+                    continue;
+                ImGui::PushID(it->second.c_str());
+                if (ImGui::Selectable(label(entity).c_str(), it->second == atmosphere.sun_id))
+                {
+                    atmosphere.sun_id = it->second;
+                    changed = true;
+                }
+                ImGui::PopID();
+            }
+        }
+        ImGui::EndCombo();
+    }
+    if (atmosphere.enabled && !sun.is_valid())
+        ImGui::TextWrapped("No matching directional light in this scene. The environment is cleared.");
+
+    ImGui::SeparatorText("Integration");
+    changed |= ImGui::SliderInt("View Samples", &atmosphere.view_samples, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp);
+    changed |= ImGui::SliderInt("Sun Samples", &atmosphere.sun_samples, 1, 32, "%d", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::SetItemTooltip("Sun samples are evaluated at every view sample.");
 
     constexpr float meters_to_kilometers = 0.001f;
     constexpr float coefficient_scale = 1.0e6f;
@@ -124,6 +172,8 @@ bool edit_atmosphere(omega::Atmosphere& atmosphere)
         ImGui::EndTable();
     }
 
+    if (changed)
+        feature.set_settings(atmosphere);
     return changed;
 }
 

@@ -4,14 +4,14 @@
 namespace omega
 {
 
-struct Atmosphere;
+class EnvironmentMapGen;
 
 } // namespace omega
 
 namespace omega_editor
 {
 
-bool edit_atmosphere(omega::Atmosphere& atmosphere);
+bool edit_atmosphere(omega::EnvironmentMapGen& feature);
 
 } // namespace omega_editor
 

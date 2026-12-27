@@ -129,7 +129,20 @@ void RenderFeaturesPanel::render()
 
         if (begin_property_section("RenderFeature"))
         {
-            const auto header = widgets::component_header(editor->name.c_str(), editor->icon, false, false);
+            const bool can_toggle = editor->is_enabled && editor->set_enabled;
+            const bool was_enabled = can_toggle && editor->is_enabled(*feature);
+            bool enabled = was_enabled;
+            const auto header = widgets::component_header(editor->name.c_str(), editor->icon, false, false,
+                                                          can_toggle ? &enabled : nullptr);
+            if (enabled != was_enabled)
+            {
+                if (auto replay = editor->set_enabled(*feature, enabled))
+                {
+                    m_document.record_applied_edit((enabled ? "Enable " : "Disable ") + editor->name, std::move(replay),
+                                                   SceneDocument::HistoryIcon::RenderFeature,
+                                                   SceneDocument::HistoryScope::Pipeline, 0, editor->type);
+                }
+            }
 
             if (header.opened)
             {

@@ -5,7 +5,6 @@
 #include <omega_graphics/graphics_system.hpp>
 #include <omega_pbr/features/geometry/pbr_opaque_feature.hpp>
 #include <omega_pbr/features/environment/environment_map_gen.hpp>
-#include <omega_pbr/features/environment/atmosphere_selection.hpp>
 #include <omega_pbr/features/environment/skybox_feature.hpp>
 #include <omega_pbr/features/post_processing/dithering_feature.hpp>
 #include <omega_pbr/features/environment/irradiance_map_gen.hpp>
@@ -41,6 +40,8 @@ void PbrPipeline::configure(const nlohmann::json& settings)
 nlohmann::json PbrPipeline::configuration() const
 {
     auto settings = m_configuration;
+    if (m_environment_map_gen)
+        settings.atmosphere = m_environment_map_gen->settings();
     if (m_shadow_map_gen)
     {
         settings.shadow_lod = m_shadow_map_gen->lod_settings();
@@ -59,13 +60,11 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
     m_camera = desc.camera;
     m_camera_type = desc.camera_type;
 
-    m_entities = &desc.entities;
-    m_components = &desc.components;
-    m_atmosphere = select_atmosphere(*m_entities, *m_components, m_atmosphere);
+    EnvironmentMapGenDesc environment_desc{
+        desc.camera, m_configuration.atmosphere, desc.entities, desc.components, desc.transforms, desc.graphics,
+        desc.scene};
 
-    EnvironmentMapGenDesc environment_desc{desc.camera, m_atmosphere, desc.components, desc.transforms, desc.graphics};
-
-    m_environment_map_gen = &pipeline.add_feature<EnvironmentMapGen>(environment_desc, "Env. Map Gen.");
+    m_environment_map_gen = &pipeline.add_feature<EnvironmentMapGen>(environment_desc, "Atmosphere");
 
     IrradianceMapGenDesc irradiance_map_gen_desc{m_environment_map_gen->environment_map(),
                                                  m_environment_map_gen->environment_map_view()};
@@ -220,9 +219,6 @@ void PbrPipeline::update(const SceneFrameContext& frame)
         m_skybox_feature->set_camera(m_camera, m_camera_type);
         m_volumetric_fog_feature->set_camera(m_camera, m_camera_type);
     }
-
-    m_atmosphere = select_atmosphere(*m_entities, *m_components, m_atmosphere);
-    m_environment_map_gen->set_atmosphere(m_atmosphere);
 
     m_auto_exposure_feature->set_delta_time(frame.delta_time);
 }

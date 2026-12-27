@@ -13,7 +13,6 @@
 
 #include <omega_scene/transform/transform.hpp>
 #include <omega_graphics/camera/camera.hpp>
-#include <omega_pbr/atmosphere/atmosphere.hpp>
 #include <omega_pbr/shadows/directional_shadow.hpp>
 #include <omega_pbr/shadows/point_shadow.hpp>
 #include <omega_pbr/shadows/spot_shadow.hpp>
@@ -119,7 +118,6 @@ int main(int argc, char** argv)
         directional_light.color = {0.2f, 1.0f, 0.2f};
         directional_light.intensity = 1.0f;
         engine.components().add(directional_light_entity, directional_light);
-        engine.components().add(directional_light_entity, omega::Atmosphere{});
         engine.components().add(directional_light_entity, omega::DirectionalShadow{});
     }
 

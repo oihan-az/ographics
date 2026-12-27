@@ -12,7 +12,7 @@
 namespace omega
 {
 
-template <> struct GpuComponentData<Atmosphere>
+struct GpuAtmosphereData
 {
     Vector4 camera_position{0.0f};
     Vector4 sun_direction{0.0f};
@@ -22,14 +22,13 @@ template <> struct GpuComponentData<Atmosphere>
     Vector4 settings{0.0f};
 };
 
-inline GpuComponentData<Atmosphere> gpu_component_data(const Atmosphere& atmosphere, const DirectionalLight& sun,
-                                                       Entity atmosphere_entity, Entity camera_entity,
-                                                       TransformSystem& transforms)
+inline GpuAtmosphereData gpu_atmosphere_data(const AtmosphereSettings& atmosphere, const DirectionalLight& sun,
+                                             Entity sun_entity, Entity camera_entity, TransformSystem& transforms)
 {
-    GpuComponentData<Atmosphere> result{};
+    GpuAtmosphereData result{};
 
     // Sun
-    const GpuComponentData<DirectionalLight> sun_data = gpu_component_data(sun, atmosphere_entity, transforms);
+    const GpuComponentData<DirectionalLight> sun_data = gpu_component_data(sun, sun_entity, transforms);
     result.sun_direction = -sun_data.direction;
     result.sun_radiance = Vector4(Vector3(sun_data.color_intensity) * sun_data.color_intensity.w, 0.0f);
 
@@ -54,7 +53,8 @@ inline GpuComponentData<Atmosphere> gpu_component_data(const Atmosphere& atmosph
 
     // Scattering
     result.scattering = Vector4(atmosphere.rayleigh_scattering, atmosphere.mie_scattering);
-    result.settings = Vector4(atmosphere.mie_anisotropy, 0.0f, 0.0f, 0.0f);
+    result.settings = Vector4(atmosphere.mie_anisotropy, static_cast<float>(atmosphere.view_samples),
+                              static_cast<float>(atmosphere.sun_samples), 0.0f);
 
     return result;
 }

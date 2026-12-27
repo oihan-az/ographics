@@ -1,17 +1,25 @@
 #include <omega_pbr_editor/pbr_editor_module.hpp>
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_runtime_module.hpp>
+#include <omega_editor/render_feature_editor/render_feature_editor_registry.hpp>
+#include <omega_pbr_editor/render_feature_editor/editors/atmosphere_editor.hpp>
+#include <omega_pbr/features/environment/environment_map_gen.hpp>
 
 namespace omega_editor
 {
-
-void register_atmosphere_component_editors(ComponentEditorRegistry& registry);
 
 namespace
 {
 
 void register_atmosphere_tools(omega::Engine&, const EditorRegistrationContext& context)
 {
-    register_atmosphere_component_editors(context.components);
+    context.features.register_configurable_feature<omega::EnvironmentMapGen>(
+        "Atmosphere", edit_atmosphere, [](const omega::EnvironmentMapGen& feature) { return feature.settings(); },
+        [](omega::EnvironmentMapGen& feature, const omega::AtmosphereSettings& settings)
+        {
+            feature.set_settings(settings);
+            return true;
+        },
+        icons::draw_atmosphere);
 }
 
 } // namespace

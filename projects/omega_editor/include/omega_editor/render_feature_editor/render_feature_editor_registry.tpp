@@ -4,6 +4,7 @@
 #include <orenderer/render_feature.hpp>
 
 #include <algorithm>
+#include <concepts>
 #include <type_traits>
 #include <utility>
 
@@ -43,6 +44,36 @@ void RenderFeatureEditorRegistry::register_configurable_feature(std::string name
     register_feature<T>(std::move(name), draw, icon);
     auto editor = std::find_if(m_editors.begin(), m_editors.end(),
                                [](const RenderFeatureEditor& current) { return current.type == typeid(T); });
+    // Only the feature's own flag belongs in the header, never a nested effect's flag
+    using Settings = std::remove_cvref_t<std::invoke_result_t<TRead&, T&>>;
+    if constexpr (requires(Settings& settings) {
+                      { settings.enabled } -> std::same_as<bool&>;
+                  })
+    {
+        editor->is_enabled = [read](const orenderer::IRenderFeature& feature)
+        {
+            return read(static_cast<const T&>(feature)).enabled;
+        };
+        editor->set_enabled = [read, apply](orenderer::IRenderFeature& feature,
+                                            bool enabled) -> RenderFeatureEditor::Replay
+        {
+            auto* typed = dynamic_cast<T*>(&feature);
+            if (!typed)
+                return {};
+            auto before = read(*typed);
+            if (before.enabled == enabled)
+                return {};
+            auto after = before;
+            after.enabled = enabled;
+            if (!apply(*typed, after))
+                return {};
+            return [typed, apply, before = std::move(before), after = std::move(after)](bool forward)
+            {
+                return apply(*typed, forward ? after : before);
+            };
+        };
+    }
+
     editor->edit_configuration = [draw = std::move(draw), read = std::move(read), apply = std::move(apply)](
                                      orenderer::IRenderFeature& feature) -> std::function<bool(bool)>
     {

@@ -16,7 +16,7 @@ target_sources(omega_pbr PRIVATE
     src/asset_serializer/serializers/opaque_material_serializer.cpp
     src/asset_serializer/serializers/pbr_opaque_material_asset_persistence.cpp
     src/asset_serializer/serializers/pbr_opaque_material_serializer.cpp
-    src/component_serializer/serializers/atmosphere_serializer.cpp
+    src/atmosphere/atmosphere_serializer.cpp
     src/component_serializer/serializers/directional_light_serializer.cpp
     src/component_serializer/serializers/directional_shadow_serializer.cpp
     src/component_serializer/serializers/pbr_opaque_renderable_serializer.cpp
