@@ -22,6 +22,11 @@ namespace orendergraph
 template <typename TContext> class RenderGraphNode;
 } // namespace orendergraph
 
+namespace omega
+{
+class ShadowMapGen;
+} // namespace omega
+
 namespace omega_editor
 {
 
@@ -34,6 +39,7 @@ struct ShadowCascadeVisualizationDesc
     omega::ComponentSystem& components;
     std::function<omega::RenderView()> view;
     std::function<omega::RenderViewPose()> pose;
+    const omega::ShadowMapGen* generator;
 };
 
 class ShadowCascadeVisualization : public orenderer::IRenderFeature
@@ -44,18 +50,38 @@ class ShadowCascadeVisualization : public orenderer::IRenderFeature
     void build(orenderer::RenderFeatureContext& ctx) override;
     void on_swapchain_recreated(orenderer::RenderFeatureContext& ctx) override;
 
-    void set_enabled(bool enabled) { m_enabled = enabled; }
+    enum class Mode : uint32_t
+    {
+        Off,
+        Cascades,
+        UV,
+        Depth,
+        Atlas
+    };
+    void select(Mode mode, bool enabled);
     void draw_settings();
 
   private:
     orendergraph::ResourceWriteDesc image_descriptors() const;
-    uint32_t light_index(uint32_t count) const;
+    struct Choice
+    {
+        omega::Entity entity;
+        uint32_t kind;
+    };
+    template <class Visit> bool visit_lights(const uint32_t* counts, Visit visit) const;
+    std::optional<Choice> resolve(const uint32_t* counts, uint32_t& index);
     void execute(ogfx::CommandBuffer& cmd, orendergraph::ComputeContext& context);
 
     ShadowCascadeVisualizationDesc m_desc;
     orendergraph::RenderGraphNode<orendergraph::ComputeContext>* m_node = nullptr;
-    bool m_enabled = false;
-    std::optional<omega::Entity> m_light;
+    Mode m_mode = Mode::Off;
+    std::optional<Choice> m_light;
+    int m_slice = 0;
+    float m_gain = 1.f;
+    bool m_linear = true;
+    bool m_whole_page = false;
+    uint32_t m_page = 0;
+    void depth_controls();
 };
 
 } // namespace omega_editor
