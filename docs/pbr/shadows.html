@@ -29,7 +29,22 @@
 .plugin-page .compare figure{min-width:0;margin:8px 0 22px}
 .plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
 @media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
-</style></head>
+</style><style id="shadow-doc-controls">
+.shadow-table{overflow:auto;margin:1.2rem 0}
+.shadow-table table{border-collapse:collapse;width:100%;font-size:.94rem}
+.shadow-table :is(td,th){padding:.55rem .7rem;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+.shadow-table td:nth-child(2){font-variant-numeric:tabular-nums;white-space:nowrap}
+#atlas-lab{padding:1rem;background:var(--panel);border:1px solid var(--border);border-radius:10px;margin:1.25rem 0}
+#atlas-lab .atlas-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:center;gap:1.2rem}
+#atlas-lab svg{display:block;width:100%;height:auto;border-radius:6px}
+#atlas-lab label{display:block;margin-bottom:.75rem;font-size:.92rem}
+#atlas-lab select{display:block;width:100%;font:inherit;background:var(--panel);color:inherit;border:1px solid var(--strong-border,var(--border));padding:.35rem;border-radius:.3rem}
+#atlas-lab output{display:block;font-variant-numeric:tabular-nums;font-weight:600;line-height:1.5}
+#atlas-lab p{margin:.75rem 0 0;font-size:.92rem}
+#atlas-lab input{accent-color:var(--accent)}
+@media(max-width:680px){#atlas-lab .atlas-layout{grid-template-columns:1fr}#atlas-lab svg{max-width:330px;margin:auto}}
+</style>
+</head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="bar">
  <a class="brand" href="../index.html"><img width="34" height="34" src="../assets/omega.png" alt="">Omega <span>Docs</span></a>
@@ -41,29 +56,144 @@
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
 <main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>Shadows</h1><p class="intro">A shadow map records the nearest visible depth from a light. Comparing a receiver with that depth estimates whether the light can reach it.</p>
-<div class="inventory" aria-label="Plugin contents"><a href="#components">Components</a><span>Materials · None</span><a href="#render-features">Render features</a><a href="#debug-visualizations">Debug visualizations</a></div>
+<div class="inventory" aria-label="Plugin contents"><a href="#components">Components</a><span>Materials · None</span><a href="#settings">Settings</a><a href="#render-features">Render features</a><a href="#debug-visualizations">Debug visualizations</a></div>
+<p>A single point light needs six shadow maps. A directional light with four cascades needs four more. Omega packs these views into square regions called <strong>tiles</strong>. Each <strong>page</strong> is a depth texture that can hold tiles from several lights. The distinction matters when tuning quality. A larger tile captures finer detail. A larger page gives the allocator more room.</p>
 <h2 id="components">Components</h2>
 <h3 id="shadow-caster">Shadow Caster</h3>
-<p>Marks geometry that can occlude light. An alpha mask removes fragments below the material cutoff so gaps in foliage remain open in the shadow.</p>
+<p>Mark geometry that can block light. During the depth pass, an alpha-masked material discards fragments below its cutoff. If foliage casts a solid rectangle, inspect the base color texture, alpha factor and cutoff on the <a href="opaque.html#opaque">Opaque material</a>.</p>
 <h3 id="directional-shadow">Directional Shadow</h3>
-<p>Splits the camera range into cascades. Each interval has an orthographic light view. A tighter near interval allocates more texels to nearby detail, while the last interval controls distant coverage.</p>
+<p>Add this component to a directional light. Each camera depth interval gets an orthographic light view. The default four cascades start at 2048 pixels and scale by 0.5, which requests 2048, 1024, 512 and 256 pixels per side with the default atlas. The component editor accepts base resolutions from 256 to 4096.</p>
+<p><strong>Max Shadow Distance</strong> limits how far the camera sees shadows. <strong>Max Occluder Distance</strong> extends the search toward the light so off-camera geometry can cast onto visible receivers. Both default to 200 world units. If a roof stops casting a shadow while the floor remains in range, check the occluder distance first.</p>
 <h3 id="point-shadow">Point Shadow</h3>
-<p>Six perspective views cover the directions around the light. The dominant axis of the light-to-receiver vector selects a face. Check face boundaries when a shadow appears to break as an object moves around the light.</p>
+<p>Six 90° perspective views cover the light. The largest absolute component of the vector from the light to the receiver selects the cube face. The default is 512 pixels per face, with an editor range of 128 to 2048. Six 512² tiles occupy 1,572,864 texels, or 6 MiB of D32 depth within the allocated pages.</p>
 <h3 id="spot-shadow">Spot Shadow</h3>
-<p>One perspective view follows the light cone. Widening the cone spreads a fixed number of shadow samples over a larger footprint, reducing detail at a given distance.</p>
+<p>One perspective view follows the outer cone. The default resolution is 1024, with an editor range of 128 to 1024. A wider cone spreads the same texels over a larger area. Both point and spot lights use a near plane of 0.1 by default and derive the far plane from the light range. Raising the near plane improves depth precision but clips nearby casters.</p>
+<h2 id="settings">Settings</h2>
+<h3 id="atlas-configuration">Atlas configuration</h3>
+<p>Open <strong>Shadow Map Generation → Atlas → Atlas Configuration</strong>. A warning icon marks controls that rebuild the pipeline and clear render feature undo history. These settings are saved under <code>shadow_maps.atlas</code>. Older projects retain the defaults.</p>
+<div class="shadow-table"><table><thead><tr><th>Setting</th><th>Default</th><th>Effect</th></tr></thead><tbody>
+<tr><td>Page Resolution</td><td>4096²</td><td>Each D32 page has this size. Choose a power of two from 512 to 8192 per side. Reducing the page size also lowers tile limits that no longer fit.</td></tr>
+<tr><td>Maximum Pages</td><td>4</td><td>Reserves descriptor capacity. The PBR pipeline leaves eight sampled images for materials and environment lighting. Raising capacity keeps the existing page budget.</td></tr>
+<tr><td>Minimum Tile Resolution</td><td>128²</td><td>Smallest physical tile. Raising this floor increases the cost of distant cascades and small local shadows.</td></tr>
+<tr><td>Maximum Tile Resolution</td><td>4096²</td><td>Largest physical tile. This cannot exceed the page size. The component editor ranges remain fixed.</td></tr>
+</tbody></table></div>
+<p>Under <strong>Page Allocation</strong>, adjust <strong>Page Budget</strong> live. This limits how many pages may be allocated. A reduction that would exclude an occupied page index is rejected. Lowering Maximum Pages clamps the saved budget to the new capacity on rebuild. If rebuilding fails, compare the active settings with the requested values, then retry or restore the active atlas.</p>
+<p class="equation">Depth memory in MiB ≈ page count × page width² × 4 / 1,048,576</p>
+<p>A 4096² page costs 64 MiB. An 8192² page costs 256 MiB. The budget estimate assumes every permitted page is allocated and excludes driver overhead and resources awaiting retirement.</p>
+<h3 id="atlas-example">How tiles fit on a page</h3>
+<p>Try a sun with four cascades, one point light and two spotlights. At 2048, the nearest cascade occupies a whole page. Switch to 4096 and compare the number of pages, memory cost and unused area. All twelve views keep the same resolution.</p>
+<div id="atlas-lab" class="interactive">
+<div class="atlas-layout">
+<svg viewBox="0 0 400 400" role="img" aria-label="Example shadow atlas packing"></svg>
+<div>
+<label>Page resolution<select data-key="size"><option>2048</option><option selected>4096</option><option>8192</option></select></label>
+<label>Page budget<select data-key="budget"><option>1</option><option>2</option><option>3</option><option selected>4</option></select></label>
+<label>Atlas page<select data-key="page"></select></label>
+<label><input type="checkbox" checked data-key="whole"> Whole atlas page</label>
+<label>Light<select data-key="light" disabled><option>Sun</option><option>Lamp</option><option>Spot A</option><option>Spot B</option></select></label>
+<output aria-live="polite"></output>
+</div></div>
+<p>Blue D tiles are sun cascades, amber P tiles are lamp faces and green S tiles are spotlights. Turn off Whole atlas page to isolate one light on this page.</p>
+<p>This diagram packs the largest requests first into initially empty pages. The live allocator can retain previous placements and retry pending requests. Actual layouts depend on allocation history.</p>
+</div>
+<script>
+(() => {
+ const root=document.getElementById('atlas-lab');
+ const control=k=>root.querySelector('[data-key="'+k+'"]');
+ const size=control('size'), budget=control('budget'), page=control('page');
+ const whole=control('whole'), light=control('light'), svg=root.querySelector('svg');
+ const jobs=[2048,1024,512,256].map((s,i)=>[s,'Sun','D'+i,'#408fee']);
+ ['+X','−X','+Y','−Y','+Z','−Z'].forEach(face=>jobs.push([512,'Lamp','P'+face,'#efaf35']));
+ ['A','B'].forEach(id=>jobs.push([1024,'Spot '+id,'S'+id,'#36be8e']));
+ jobs.sort((a,b)=>b[0]-a[0]);
+ function place(node,job){
+   if(node.job || job[0]>node.s) return false;
+   if(!node.parts && node.s===job[0]){node.job=job;return true;}
+   const s=node.s/2;
+   if(!node.parts)node.parts=[0,1,2,3].map(i=>({x:node.x+(i%2)*s,y:node.y+Math.floor(i/2)*s,s}));
+   return node.parts.some(child=>place(child,job));
+ }
+ function render(){
+   const width=Number(size.value), limit=Number(budget.value), pages=[];
+   let pending=0;
+   for(const job of jobs){
+     if(pages.some(p=>place(p,job))) continue;
+     if(pages.length===limit){pending++;continue;}
+     const p={x:0,y:0,s:width};pages.push(p);place(p,job);
+   }
+   const index=Math.min(Number(page.value)||0,pages.length-1);
+   if(page.options.length!==pages.length){
+     page.replaceChildren();
+     pages.forEach((p,i)=>page.add(new Option('Page '+i,String(i))));
+   }
+   page.value=String(index);light.disabled=whole.checked;
+   let area=0,shown=0;
+   const shapes=['<rect width="400" height="400" fill="#121c2c"/>'];
+   function draw(p){
+     if(p.parts){p.parts.forEach(draw);return;}
+     if(!p.job)return;
+     area+=p.s*p.s;
+     const [s,name,id,color]=p.job;
+     if(!whole.checked && light.value!==name)return;
+     shown++;
+     const k=400/width,w=s*k;
+     shapes.push('<g transform="translate('+p.x*k+' '+p.y*k+')"><title>'+name+' · '+id+' · '+s+' px</title>'+
+       '<rect x="1" y="1" width="'+(w-2)+'" height="'+(w-2)+'" fill="'+color+'" fill-opacity=".29" stroke="'+color+'"/>');
+     if(w>=23)shapes.push('<text x="'+w/2+'" y="'+(w/2+4)+'" fill="white" text-anchor="middle" font-size="'+Math.min(16,w/3)+'">'+id+'</text>');
+     shapes.push('</g>');
+   }
+   draw(pages[index]);
+   if(!shown)shapes.push('<text x="200" y="200" text-anchor="middle" fill="white">No tiles for this light on this page</text>');
+   svg.innerHTML=shapes.join('');
+   const mib=width*width*4/1048576;
+   root.querySelector('output').textContent=pages.length+' of '+limit+' pages · '+pages.length*mib+' MiB allocated · '+limit*mib+' MiB at budget · '+(100*area/(width*width)).toFixed(1)+'% of this page used · '+pending+' pending tiles';
+ }
+ root.addEventListener('change',render);
+ render();
+})();
+</script>
+<h3 id="shadow-lod">Adaptive resolution and culling</h3>
+<p><strong>Shadow LOD</strong> applies to point and spot lights. The renderer estimates the light’s projected screen extent <em>E</em> in pixels and multiplies it by Resolution Scale, initially 1.0. It rounds demand up to a power of two and clamps it between the effective minimum and the light’s maximum. The LOD minimum defaults to 128. Disabling adaptive resolution requests the configured maximum within atlas limits.</p>
+<p class="equation">Demand = E × scale<br>Target = clamp(nextPowerOfTwo(ceil(demand)), minimum, maximum)</p>
+<p>For a light currently requesting 512 pixels, the default upgrade threshold is 512 × 1.10 = 563.2 pixels. A demand of 550 still holds at 512. A demand of 570 can request 1024 if the light permits it. Downgrading requires demand at or below 256 × 0.75 = 192 pixels for 30 frames with the same lower target.</p>
+<p>With culling enabled, an active light at or below 16 pixels for 10 frames loses its shadow allocation. A culled light returns at 24 pixels. The gap prevents repeated allocation as the camera moves near the threshold. A newly evaluated light below the cutoff can start culled immediately.</p>
+<h3 id="comparison-filtering">Comparison and filtering</h3>
+<p>Start with <strong>Hard</strong> to inspect the depth comparison. Depth Bias defaults to 0.00001 and shifts the comparison depth. Normal Bias defaults to 0.03 and offsets the receiver along its normal. Increase bias in small steps to reduce self-shadowing. If a contact shadow lifts away from the caster, reduce the offset.</p>
+<div class="shadow-table"><table><thead><tr><th>Filter</th><th>Samples</th><th>What changes</th></tr></thead><tbody>
+<tr><td>Hard</td><td>1 comparison</td><td>Shows the basic shadow edge. Use it to isolate projection or bias artifacts.</td></tr>
+<tr><td>PCF</td><td>16 by default</td><td>Averages visibility over a disk. The default radius is 1.5 texels. Increasing samples reduces noise at a fixed radius.</td></tr>
+<tr><td>PCSS</td><td>16 + 16</td><td>Searches for blockers, estimates the penumbra, then filters visibility. Light Size defaults to 0.05 radians for directional lights or 0.05 world units for local lights. The default maximum radius is 16 texels.</td></tr>
+</tbody></table></div>
+<p>The shader limits each sample count to 64. Compare PCF and PCSS on a raised object above a floor. With PCSS, a larger gap between the blocker and receiver generally produces a wider penumbra.</p>
 <h2 id="render-features">Render features</h2>
 <h3 id="shadow-map-generation">Shadow map generation</h3>
-<p>The vertex stage projects each caster into the light view. The fragment stage applies the cutout test, and the depth test retains the nearest surface. The atlas packs views into rectangular tiles. Projected screen coverage guides the resolution of local lights. Separate upgrade and downgrade thresholds help prevent repeated changes near a boundary.</p>
+<p>Omega projects casters into each light view and keeps the nearest depth. The quadtree allocator splits square regions into four equal children. A tile request needs one contiguous square of the right size. Four isolated 512² holes have the area of a 1024² tile but cannot necessarily accommodate one.</p>
+<p>Use <strong>Capacity &amp; Usage</strong> to inspect pages and hover over tiles. Compare the desired and allocated resolutions in <strong>Pending Allocations</strong>. A pending upgrade can retain its previous tile. Check <strong>Culled Shadows</strong> separately before increasing the budget.</p>
+<p>For local coordinates <em>u</em>, tile origin <em>o</em>, tile width <em>s</em> and page width <em>P</em>, the atlas coordinate is</p>
+<p class="equation">u<sub>atlas</sub> = (o + s u) / P</p>
+<p>The sampler clamps coordinates half a texel inside the tile edges. A filtered visibility estimate averages depth comparisons across the sample disk, where <em>b</em> is the depth bias.</p>
 <p class="equation">V = (1 / N) Σ 𝟙[z<sub>receiver</sub> − b ≤ z<sub>map,i</sub>]</p>
-<p>This comparison model averages the fraction of visible samples. Bias b reduces self-shadowing. Excessive bias separates a shadow from the surface casting it. Filtering must stay within the usable tile to avoid sampling another light.</p>
+<p>See <a href="../graphics/render-features/shadow-map-generation.html">Shadow map generation</a> for the projection and allocation diagrams.</p>
+<h3 id="cascade-fitting">Cascade splits and overlap</h3>
+<p>In Practical mode, let <em>n</em> and <em>f</em> bound the covered camera range and let <em>p</em> be the split index divided by the cascade count. Split Lambda interpolates between linear and logarithmic spacing. The default is 0.5. Manual mode lets you position the internal splits directly.</p>
+<p class="equation">d(p) = (1 − λ) [n + p(f − n)] + λ n (f / n)<sup>p</sup></p>
+<p>The projection center snaps to the light’s texel grid to stabilize shadows during camera movement. Blend Fraction extends each cascade into the next interval. For a split at 20 units followed by a split at 60, the default 0.10 extends the first view to 24. At 22 units, each cascade contributes half the visibility.</p>
+<p class="equation">t = clamp((z − 20) / 4, 0, 1)<br>V = (1 − t) V<sub>near</sub> + t V<sub>far</sub></p>
 <h3 id="shadow-data-synchronization">Shadow data synchronization</h3>
-<p>The lighting passes need the light projection, tile coordinates and valid depth range for every shadow view. Synchronization associates each light with these views. A light without shadow coverage remains unoccluded. In a directional transition band the shader blends the visibility from two cascades.</p>
-<p class="equation">V = (1 − t) V<sub>near</sub> + t V<sub>far</sub></p>
-<p>Read <a href="../graphics/render-features/shadow-map-generation.html">Shadow map generation</a> for the atlas, cascade projections and filtering diagrams.</p>
+<p>For each frame, the shadow data feature links the current light indices to shadow records. Each record identifies its views, comparison settings and filter. Each view holds a projection, page index, normalized tile rectangle and physical resolution. Lighting uses these records to sample the matching depth page. Missing coverage leaves the light unoccluded.</p>
 <h2 id="debug-visualizations">Debug visualizations</h2>
+<p>Open <strong>Debug → Shadows</strong>. In the four views below, <strong>Light</strong> lists entities with a light and its matching shadow component. Automatic chooses the first eligible directional, point or spot light in that order. Cascade Selection accepts only directional lights. Gray indicates missing data or coverage.</p>
 <h3 id="cascade-selection">Cascade Selection</h3>
-<p>Select a directional light. Each color identifies a cascade. Mixed colors show a transition, gray marks missing coverage and the dark background represents empty sky. Inspect a continuous floor while moving the camera. A sudden change in shadow sharpness at a color boundary points to the split or transition settings.</p>
+<p>Each color identifies a directional cascade. Mixed colors show overlap and the dark background represents empty sky. Move slowly across a floor. If a change in sharpness tracks the color boundary, compare the cascade resolution scale, split distances and overlap width.</p>
 <figure data-media="media/cascades.webp"><div class="slot" role="img" aria-label="Cascade Selection placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Debug view placeholder</small><strong>Cascade Selection</strong></div><figcaption>Capture the same floor across at least two splits, including a transition band.</figcaption></figure>
+<h3 id="shadow-uv">Shadow UV</h3>
+<p>Red encodes horizontal position and green encodes vertical position within the primary tile. Coordinates restart at each cascade or cube face. A discontinuity at a face boundary is expected. A gray gap on a receiver inside the expected projection warrants a closer look at the near plane, light range or allocation.</p>
+<h3 id="shadow-map-depth">Shadow Map Depth</h3>
+<p>Inspect a single tile. Choose a zero-based cascade for a directional light or a face for a point light. A spotlight has one view. Near depths are bright, while far and clear depths are black. <strong>Linear depth</strong> remaps perspective depth for point and spot lights. Directional projections already have linear depth. Increase <strong>Contrast</strong> to reveal subtle changes near black.</p>
+<h3 id="light-atlas-footprint">Light Atlas Footprint</h3>
+<p>With <strong>Whole atlas page</strong> off, choose a light and a cascade or face. The view shows that light’s tiles on the page containing the chosen tile. Gold marks the selected tile. Other faces of the same point light may occupy another page.</p>
+<p>Turn on <strong>Whole atlas page</strong> to replace the light picker with <strong>Atlas page</strong>. The list contains allocated pages. Blue borders mark directional cascades, amber borders mark point faces and green borders mark spotlights. The view draws live tiles only. Unused regions stay blank even if depth from a previous allocation remains in the texture.</p>
+<p class="observation"><strong>When a shadow disappears</strong>, first check Culled Shadows and Pending Allocations. Then use Light Atlas Footprint to locate the tile, Shadow Map Depth to verify that the caster reached it, and Shadow UV to confirm the receiving surface projects inside it.</p>
 <h2 id="further-reading">Further reading</h2>
 <p><a href="../graphics/foundations/shadow-mapping.html">Shadow mapping</a> — Depth-based visibility, light projections and filtering.</p>
 <p><a href="../graphics/foundations/cascaded-shadow-maps.html">Cascaded shadow maps</a> — Frustum splits, overlap, resolution distribution and stable orthographic projection fitting.</p>

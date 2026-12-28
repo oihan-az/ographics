@@ -355,12 +355,36 @@ window.omegaDocs = [
         "Spot Shadow"
       ],
       [
+        "settings",
+        "Settings"
+      ],
+      [
+        "atlas-configuration",
+        "Atlas configuration"
+      ],
+      [
+        "atlas-example",
+        "How tiles fit on a page"
+      ],
+      [
+        "shadow-lod",
+        "Adaptive resolution and culling"
+      ],
+      [
+        "comparison-filtering",
+        "Comparison and filtering"
+      ],
+      [
         "render-features",
         "Render features"
       ],
       [
         "shadow-map-generation",
         "Shadow map generation"
+      ],
+      [
+        "cascade-fitting",
+        "Cascade splits and overlap"
       ],
       [
         "shadow-data-synchronization",
@@ -373,6 +397,18 @@ window.omegaDocs = [
       [
         "cascade-selection",
         "Cascade Selection"
+      ],
+      [
+        "shadow-uv",
+        "Shadow UV"
+      ],
+      [
+        "shadow-map-depth",
+        "Shadow Map Depth"
+      ],
+      [
+        "light-atlas-footprint",
+        "Light Atlas Footprint"
       ],
       [
         "further-reading",
