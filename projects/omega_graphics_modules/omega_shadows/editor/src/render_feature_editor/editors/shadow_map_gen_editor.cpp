@@ -6,6 +6,7 @@
 #include <omega_shadows/shadows/point_shadow.hpp>
 #include <omega_shadows/shadows/spot_shadow.hpp>
 
+#include <omega_editor/icons/icons.hpp>
 #include <omega_editor/widgets/inspector.hpp>
 #include <omega_editor/widgets/plot.hpp>
 #include <omega_editor/widgets/split_bar.hpp>
@@ -731,13 +732,77 @@ void render_atlas_page(omega::ShadowMapGen& shadows, const DebugAtlasPage& page)
     ImGui::PopID();
 }
 
+void atlas_property(const char* label)
+{
+    property(label);
+    const float size = ImGui::GetTextLineHeight();
+    ImGui::Dummy(ImVec2(size, ImGui::GetFrameHeight()));
+    if (ImGui::IsItemVisible())
+    {
+        auto pos = ImGui::GetItemRectMin();
+        pos.y += (ImGui::GetFrameHeight() - size) * 0.5f;
+        omega_editor::icons::draw_warning(ImGui::GetWindowDrawList(), pos, size, IM_COL32(216, 175, 104, 255));
+    }
+    ImGui::SetItemTooltip("Changing this setting rebuilds the pipeline and clears render feature undo history.");
+    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+    ImGui::SetNextItemWidth(-1.0f);
+}
+
+bool edit_atlas_configuration(omega::ShadowMapGen& shadows)
+{
+    auto atlas = shadows.requested_atlas_settings();
+    const auto& active = shadows.atlas_settings();
+    bool changed = false;
+    ImGui::SeparatorText("Atlas Configuration");
+    if (begin_properties("AtlasConfiguration"))
+    {
+        atlas_property("Page Resolution");
+        if (edit_resolution("##AtlasResolution", atlas.resolution, 512u, 8192u))
+        {
+            atlas.max_tile_resolution = std::min(atlas.max_tile_resolution, atlas.resolution);
+            atlas.min_tile_resolution = std::min(atlas.min_tile_resolution, atlas.max_tile_resolution);
+            changed = true;
+        }
+        ImGui::SetItemTooltip("Dimensions of each depth page. Smaller pages also limit tile size.");
+
+        atlas_property("Maximum Pages");
+        changed |= edit_count("##AtlasMaximum", atlas.max_atlases, 1u, shadows.atlas_page_limit());
+        ImGui::SetItemTooltip("Descriptor capacity. Page Budget controls allocation within this limit.");
+
+        atlas_property("Minimum Tile Resolution");
+        changed |= edit_resolution("##AtlasMinTile", atlas.min_tile_resolution, 128u, atlas.max_tile_resolution);
+        atlas_property("Maximum Tile Resolution");
+        changed |=
+            edit_resolution("##AtlasMaxTile", atlas.max_tile_resolution, atlas.min_tile_resolution, atlas.resolution);
+        ImGui::EndTable();
+    }
+
+    const uint32_t budget = std::min(shadows.requested_page_budget(), atlas.max_atlases);
+    const double mib = double(atlas.resolution) * atlas.resolution * 4.0 / (1024.0 * 1024.0);
+    ImGui::TextDisabled("D32 estimate: %.1f MiB/page, %.1f MiB at budget", mib, mib * budget);
+
+    if (changed)
+        return shadows.set_atlas_configuration(atlas, budget);
+    if (atlas != active)
+    {
+        ImGui::TextDisabled("Active: %u px, %u pages, tiles %u to %u px", active.resolution, active.max_atlases,
+                            active.min_tile_resolution, active.max_tile_resolution);
+        if (ImGui::Button("Retry pipeline rebuild"))
+            shadows.set_atlas_configuration(atlas, budget);
+        if (ImGui::Button("Use active atlas settings"))
+            return shadows.set_atlas_configuration(active, shadows.page_budget());
+    }
+    return false;
+}
+
 bool edit_shadow_atlas(omega::ShadowMapGen& shadows, omega::ComponentSystem& components)
 {
     if (!ImGui::TreeNodeEx("Atlas", section_flags))
         return false;
 
-    bool changed = false;
+    bool changed = edit_atlas_configuration(shadows);
     const uint32_t max_pages = shadows.atlas_settings().max_atlases;
+    ImGui::BeginDisabled(shadows.requested_atlas_settings() != shadows.atlas_settings());
     ImGui::SeparatorText("Page Allocation");
     if (begin_properties("AtlasProperties"))
     {
@@ -748,7 +813,7 @@ bool edit_shadow_atlas(omega::ShadowMapGen& shadows, omega::ComponentSystem& com
 
             if (edit_count("##PageBudget", budget, 1u, static_cast<uint32_t>(max_pages)))
             {
-                changed = shadows.set_page_budget(budget);
+                changed |= shadows.set_page_budget(budget);
             }
 
             ImGui::SetItemTooltip("Maximum number of physical atlas pages the allocator may create. "
@@ -765,6 +830,7 @@ bool edit_shadow_atlas(omega::ShadowMapGen& shadows, omega::ComponentSystem& com
     }
 
     ImGui::Spacing();
+    ImGui::EndDisabled();
     if (ImGui::TreeNodeEx("Capacity & Usage", section_flags | ImGuiTreeNodeFlags_DefaultOpen))
     {
         // Collect after applying the page budget; no stale placement data

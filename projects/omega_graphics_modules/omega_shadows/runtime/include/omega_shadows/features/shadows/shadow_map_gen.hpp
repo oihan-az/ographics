@@ -80,6 +80,7 @@ struct ShadowMapGenDesc
 
     ShadowAtlasSettings atlas_settings{};
     ShadowLodSettings lod_settings{};
+    uint32_t reserved_sampled_images = 0;
 };
 
 class ShadowMapGen : public orenderer::IRenderFeature
@@ -132,6 +133,14 @@ class ShadowMapGen : public orenderer::IRenderFeature
     const ShadowAtlasSettings& atlas_settings() const { return m_atlases.settings(); }
     uint32_t page_budget() const { return m_atlases.page_budget(); }
     bool set_page_budget(uint32_t budget);
+    const ShadowAtlasSettings& requested_atlas_settings() const { return m_desc.atlas_settings; }
+    uint32_t requested_page_budget() const
+    {
+        return requested_atlas_settings() == atlas_settings() ? page_budget() : m_pending_budget;
+    }
+    uint32_t atlas_page_limit() const { return m_page_limit; }
+    bool set_atlas_configuration(const ShadowAtlasSettings& atlas, uint32_t budget);
+    bool take_pipeline_rebuild_request() override;
 
     ShadowChangeBatch changes_since(uint64_t cursor) const { return m_change_journal.changes_since(cursor); }
     void prune_changes_through(uint64_t sequence) { m_change_journal.prune_through(sequence); }
@@ -191,6 +200,9 @@ class ShadowMapGen : public orenderer::IRenderFeature
 
     ShadowMapGenDesc m_desc;
     ShadowAtlasManager m_atlases;
+    uint32_t m_page_limit = 0;
+    uint32_t m_pending_budget = 0;
+    bool m_rebuild_requested = false;
     ShadowChangeJournal m_change_journal;
 
     FrameEventQueue<ComponentEvent<DirectionalShadow>> m_directional_shadow_events;

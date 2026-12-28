@@ -8,6 +8,7 @@
 #include <ogfx/commands/barrier_commands.hpp>
 #include <ogfx/commands/binding_commands.hpp>
 #include <ogfx/commands/render_pass_commands.hpp>
+#include <ogfx/device.hpp>
 #include <ogfx/image.hpp>
 #include <ogfx/image_view.hpp>
 
@@ -101,6 +102,11 @@ ShadowMapGen::ShadowMapGen(const ShadowMapGenDesc& desc)
 void ShadowMapGen::build(orenderer::RenderFeatureContext& ctx)
 {
     orendergraph::RenderGraph& rg = ctx.render_graph();
+    const auto& limits = rg.device().resource_limits();
+    const auto total = std::min(limits.max_per_stage_sampled_images, limits.max_resource_set_sampled_images);
+    m_page_limit = total > m_desc.reserved_sampled_images ? total - m_desc.reserved_sampled_images : 0u;
+    if (atlas_settings().max_atlases > m_page_limit)
+        throw std::runtime_error("Shadow atlas capacity exceeds the pipeline sampled-image limit");
     m_material_sampler = rg.get_resource(rg.create_resource<ogfx::Sampler>(ogfx::SamplerDesc{}));
     m_bindings = std::make_unique<MaterialBindingCache>(rg.device(), m_desc.graphics.resource_allocator());
 
@@ -178,6 +184,26 @@ std::vector<ShadowMapGen::AtlasPageInfo> ShadowMapGen::atlas_pages() const
     std::sort(result.begin(), result.end(),
               [](const AtlasPageInfo& a, const AtlasPageInfo& b) { return a.handle.index < b.handle.index; });
     return result;
+}
+
+bool ShadowMapGen::set_atlas_configuration(const ShadowAtlasSettings& atlas, uint32_t budget)
+{
+    if (!atlas.valid() || atlas.max_atlases > m_page_limit || !budget || budget > atlas.max_atlases)
+        return false;
+
+    const bool rebuild = atlas != atlas_settings();
+    // Never resize the active allocator or its descriptor set in place
+    if (!rebuild && budget != page_budget() && !set_page_budget(budget))
+        return false;
+    m_desc.atlas_settings = atlas;
+    m_pending_budget = budget;
+    m_rebuild_requested = rebuild;
+    return true;
+}
+
+bool ShadowMapGen::take_pipeline_rebuild_request()
+{
+    return std::exchange(m_rebuild_requested, false);
 }
 
 bool ShadowMapGen::set_page_budget(uint32_t budget)

@@ -45,7 +45,8 @@ nlohmann::json PbrPipeline::configuration() const
     if (m_shadow_map_gen)
     {
         settings.shadow_lod = m_shadow_map_gen->lod_settings();
-        settings.shadow_page_budget = m_shadow_map_gen->page_budget();
+        settings.shadow_atlas = m_shadow_map_gen->requested_atlas_settings();
+        settings.shadow_page_budget = m_shadow_map_gen->requested_page_budget();
     }
     if (m_volumetric_fog_feature)
         settings.fog = m_volumetric_fog_feature->settings();
@@ -73,6 +74,9 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
     ShadowMapGenDesc shadow_map_gen_desc{desc.camera,     desc.camera_type, desc.components, desc.events,
                                          desc.transforms, desc.cameras,     desc.graphics};
 
+    shadow_map_gen_desc.atlas_settings = m_configuration.shadow_atlas;
+    // The PBR opaque pass binds five material textures and three IBL textures
+    shadow_map_gen_desc.reserved_sampled_images = 8;
     shadow_map_gen_desc.lod_settings = m_configuration.shadow_lod;
     m_shadow_map_gen = &pipeline.add_feature<ShadowMapGen>(shadow_map_gen_desc, "Shadow Map Gen.");
 

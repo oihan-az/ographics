@@ -3,6 +3,7 @@
 
 #include <omega_volumetric_fog/features/volumetric/volumetric_fog_feature.hpp>
 #include <omega_atmosphere/atmosphere/atmosphere.hpp>
+#include <omega_shadows/shadows/atlas/shadow_atlas.hpp>
 #include <omega_shadows/shadows/shadow_lod.hpp>
 
 #include <nlohmann/json_fwd.hpp>
@@ -21,6 +22,7 @@ struct PbrPipelineConfiguration
     std::optional<uint32_t> shadow_page_budget;
     IblSettings ibl{};
     PbrSurfaceSettings surface{};
+    ShadowAtlasSettings shadow_atlas{};
 };
 
 PbrPipelineConfiguration decode_pbr_pipeline_configuration(const nlohmann::json& settings);
