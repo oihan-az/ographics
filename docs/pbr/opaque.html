@@ -29,6 +29,20 @@
 .plugin-page .compare figure{min-width:0;margin:8px 0 22px}
 .plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
 @media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+</style><style id="opaque-controls">
+.surface-table{overflow:auto;margin:1.2rem 0}
+.surface-table table{border-collapse:collapse;width:100%;font-size:.94rem}
+.surface-table :is(td,th){padding:.55rem .7rem;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+.surface-views dt{font-weight:650;margin-top:.85rem}
+.surface-views dd{margin:.12rem 0 .45rem}
+#surface-demo{background:var(--panel);border:1px solid var(--border);padding:1rem;border-radius:12px}
+#surface-demo .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
+#surface-demo canvas{display:block;width:100%;max-width:230px;height:auto;margin:0 auto}
+#surface-demo label{display:grid;grid-template-columns:12rem minmax(0,1fr) 4em;align-items:center;gap:.45rem;margin:.5rem 0}
+#surface-demo input{min-width:0;width:100%;accent-color:var(--accent)}
+#surface-demo output{font-variant-numeric:tabular-nums;color:var(--accent)}
+#surface-demo button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--border);padding:.25rem .75rem;border-radius:6px;cursor:pointer}
+@media(max-width:620px){#surface-demo label{grid-template-columns:1fr auto}#surface-demo input{grid-row:2;grid-column:1/-1}#surface-demo .pair{font-size:.85rem}}
 </style></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="bar">
@@ -41,29 +55,122 @@
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
 <main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>PBR Surfaces</h1><p class="intro">Surface shading combines the material response with direct light, incoming environment light and emission. Two material layers separate visible coverage from the optical response.</p>
-<div class="inventory" aria-label="Plugin contents"><a href="#components">Components</a><a href="#materials">Materials</a><a href="#render-features">Render features</a><span>Debug visualizations · None</span></div>
+<div class="inventory" aria-label="Plugin contents"><a href="#components">Components</a><a href="#materials">Materials</a><a href="#settings">Settings</a><a href="#render-features">Render features</a><a href="#debug-visualizations">Debug visualizations</a><a href="#pipelines">Editor previews</a></div>
+<p>Move the camera past a polished metal railing. A small highlight can flicker as different normal samples fall inside a pixel. To trace the cause, compare <a href="#surface-material">Authored Roughness</a> with <strong>Effective Roughness</strong>. The first shows the material input. The second shows how much the renderer has broadened the reflection.</p>
 <h2 id="components">Components</h2>
 <h3 id="pbr-opaque-renderable">PBR Opaque Renderable</h3>
-<p>Pairs a mesh with a PBR Opaque material. The object transform places the mesh in the world. Interpolated texture coordinates, normals and tangents carry the surface description into each shaded fragment.</p>
+<p>Assign a mesh and a PBR Opaque material to the renderable. The transform places the mesh in the world. The <a href="index.html">PBR Pipeline</a> gathers the visible draws and supplies the camera, lights, shadow data and environment maps.</p>
 <h2 id="materials">Materials</h2>
 <h3 id="opaque">Opaque</h3>
-<p>The base color factor multiplies the sampled color. With alpha masking enabled, the product of the alpha factor and texture alpha is compared with the cutoff. Surviving fragments write opaque depth. The material preview shows the color and texture used for coverage.</p>
+<p>The shared Opaque material controls color and coverage. The shader multiplies its base color factor by the sampled RGBA texture when present. Alpha masking discards fragments below the cutoff. Surviving fragments write opaque depth, so a cutout leaf can have holes without becoming translucent.</p>
 <figure data-media="media/opaque.webp"><div class="slot" role="img" aria-label="Opaque material placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Material preview placeholder</small><strong>Opaque material</strong></div><figcaption>Base color and cutout coverage under neutral viewing conditions.</figcaption></figure>
 <h3 id="pbr-opaque">PBR Opaque</h3>
-<p>Adds metallic response, roughness, normal detail and emission to the underlying Opaque material. Roughness comes from the green channel of the packed map and metallic from blue. Their scalar factors modulate the sampled values.</p>
+<p>Choose the underlying asset in <strong>Opaque Material</strong>. The PBR layer adds the following inputs. When a texture is absent, its factor applies alone.</p>
+<div class="surface-table"><table><thead><tr><th>Inspector input</th><th>Evaluation</th></tr></thead><tbody>
+<tr><td>Metallic</td><td>Multiply by the blue channel of Metallic Roughness Texture and clamp to [0, 1]. A metal takes its reflection color from base color.</td></tr>
+<tr><td>Roughness</td><td>Multiply by the green channel of the same texture. For example, 60% × 0.5 gives 0.30 before filtering.</td></tr>
+<tr><td>Normal Scale</td><td>Controls tangent-space detail from Normal Texture. Check the resulting world-space direction in World Normal.</td></tr>
+<tr><td>Occlusion Strength</td><td>The material stores a strength and an occlusion texture. The current opaque fragment shader does not sample that texture, so this control has no visible effect here.</td></tr>
+<tr><td>Emissive Factor</td><td>Multiply by the emissive texture RGB and add the result to outgoing radiance. A black factor keeps emission at zero even with a bright texture.</td></tr>
+</tbody></table></div>
 <figure data-media="media/pbr-opaque.webp"><div class="slot" role="img" aria-label="PBR Opaque material placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Material preview placeholder</small><strong>PBR Opaque material</strong></div><figcaption>A shaded sphere reveals highlight width, reflected color and normal detail.</figcaption></figure>
+<h2 id="settings">Settings</h2>
+<p>Open <strong>PBR Surface</strong> in the render feature inspector. These controls affect all opaque PBR draws in the pipeline. Changes apply live and are saved under <code>pbr_surface</code>. Existing scenes without this section use the defaults.</p>
+<div class="surface-table"><table><thead><tr><th>Setting</th><th>Default</th><th>Effect</th></tr></thead><tbody>
+<tr><td>Specular anti-aliasing</td><td>On</td><td>Turns both variance terms on or off. Disabling it retains the slider values and the 0.04 roughness floor.</td></tr>
+<tr><td>Normal variation</td><td>1.0</td><td>Scales screen-space variation of the final shading normal from 0 to 4. Normal maps can affect this term too.</td></tr>
+<tr><td>Normal map filtering</td><td>1.0</td><td>Scales the variance estimated from the filtered normal texture from 0 to 4. Without a normal texture this term is zero.</td></tr>
+</tbody></table></div>
 <h2 id="render-features">Render features</h2>
 <h3 id="material-channels">Opaque surface shading</h3>
-<p>The vertex shader transforms positions into camera clip space and passes the surface basis to the fragment shader. The fragment shader decodes the normal texture from the unit interval to signed components and transforms the normal from tangent space into world space.</p>
+<p>The vertex stage supplies world position, normal, tangent and UV coordinates. The fragment stage evaluates material channels, transforms tangent-space normal detail into world space and applies the coverage test. Both direct light and environment reflections use the same filtered roughness. The opaque pass produces HDR color and depth.</p>
 <h3 id="specular-anti-aliasing">Specular anti-aliasing</h3>
-<p>Unresolved normal variation can produce flickering highlights. Screen-space normal derivatives estimate geometric variance. Shorter filtered normal vectors indicate additional texture variance. Both broaden the reflection lobe.</p>
-<p class="equation">r<sub>effective</sub> = clamp(√(r² + σ²<sub>geometry</sub> + σ²<sub>normal map</sub>), 0.04, 1)</p>
+<p>Let <em>N</em> be the normalized shading normal. The shader measures how quickly it changes between adjacent pixels. For a sampled normal map value <em>t</em>, it also measures the length <em>L</em> of the decoded vector before normalization. Opposing directions can average to a short vector as texture filtering combines texels.</p>
+<p class="equation">v<sub>n</sub> = ½ (‖ddx(N)‖² + ‖ddy(N)‖²)<br>L = clamp(‖2t − 1‖, 0, 1)<br>v<sub>m</sub> = (1 − L) / max(L, 0.001)</p>
+<p>With roughness <em>r</em>, Normal variation <em>a</em> and Normal map filtering <em>b</em>, the shader adds the weighted variances in squared roughness space.</p>
+<p class="equation">r<sub>effective</sub> = clamp(√(r² + a v<sub>n</sub> + b v<sub>m</sub>), 0.04, 1)</p>
+<p>For example, start at 0.20 with normal variance 0.03 and a filtered vector of length 0.95. At the default weights, the effective roughness is about 0.35. The wider lobe reduces the peak intensity of a small reflection.</p>
+<div id="surface-demo" class="interactive">
+<div class="pair"><div><canvas width="240" height="240" aria-label="Unfiltered GGX lobe" role="img"></canvas>AA off <output></output></div><div><canvas width="240" height="240" aria-label="Filtered GGX lobe" role="img"></canvas>AA on <output></output></div></div>
+<p>These analytical spheres show GGX density under a fixed halfway direction. Both use the same display scale. Adjust the inputs to compare roughness and highlight width.</p>
+<label>Authored roughness<input type="range" min="0" max="1" value=".2" step=".01"><output></output></label>
+<label>Normal variance<input type="range" min="0" max=".2" value=".03" step=".001"><output></output></label>
+<label>Vector length<input type="range" min="0" max="1" value=".95" step=".001"><output></output></label>
+<label>Normal variation<input type="range" min="0" max="4" value="1" step=".05"><output></output></label>
+<label>Normal map filtering<input type="range" min="0" max="4" value="1" step=".05"><output></output></label>
+<button type="button">Reset example</button></div>
+<script>
+(() => {
+ const demo = document.getElementById('surface-demo');
+ const sliders = [...demo.querySelectorAll('input')], values = demo.querySelectorAll('output');
+ const spheres = demo.querySelectorAll('canvas');
+ function paint(canvas, roughness) {
+   const ctx = canvas.getContext('2d'), n = canvas.width, frame = ctx.createImageData(n,n);
+   const a2 = roughness ** 4;
+   for(let j=0;j<n;j++) for(let i=0;i<n;i++){
+     const x=(i+.5-n/2)/(n*.445), y=(n/2-j-.5)/(n*.445), z2=1-x*x-y*y;
+     if(z2<=0) continue;
+     const h=Math.max(0,-.24*x+.32*y+Math.sqrt(.84*z2));
+     const d=a2/(Math.PI*(1+h*h*(a2-1))**2);
+     const t=Math.sqrt(d/(d+2)), k=4*(j*n+i);
+     frame.data[k]=18+237*t; frame.data[k+1]=39+216*t; frame.data[k+2]=68+187*t; frame.data[k+3]=255;
+   }
+   ctx.putImageData(frame,0,0);
+ }
+ function update(){
+   const [r,v,l,a,b]=sliders.map((s,i)=>{
+     values[i+2].value=Number(s.value).toFixed(i===1||i===2?3:2);
+     return Number(s.value);
+   });
+   const filtered=Math.sqrt(r*r+a*v+b*(1-l)/Math.max(l,.001));
+   [Math.max(.04,r), Math.min(1,Math.max(.04,filtered))].forEach((q,i)=>{
+      values[i].value=q.toFixed(3);
+      paint(spheres[i],q);
+   });
+ }
+ demo.addEventListener('input',update);
+ demo.querySelector('button').onclick=()=>{sliders.forEach(s=>s.value=s.defaultValue);update();};
+ update();
+})();
+</script>
 <h3 id="direct-and-indirect-light">Direct and indirect light</h3>
-<p>For base color C and metallic fraction m, normal-incidence reflectance interpolates between a dielectric value of 4% and the material color. Schlick’s approximation increases the reflection toward grazing angles. Here v is the viewing direction and h is halfway between view and light.</p>
-<p class="equation">F₀ = (1 − m) 0.04 + m C  F = F₀ + (1 − F₀)(1 − v · h)⁵</p>
-<p>The GGX distribution D describes microfacet orientations. Smith visibility G accounts for masking and shadowing between facets. With n the surface normal and l the incident direction, the direct reflection model is</p>
-<p class="equation">f = (1 − F)(1 − m) C / π + D G F / [4(n · v)(n · l)]</p>
-<p>Each front-facing light contributes its radiance times this response, visibility and the incidence cosine. The shader adds diffuse and specular <a href="ibl.html">environment lighting</a> and emission. A fully metallic surface has no diffuse term.</p>
+<p>Let <em>C</em> be linear base color, <em>m</em> metalness, <em>V</em> the direction to the camera and <em>L</em> the direction to a light. The halfway vector is H = normalize(V + L). The shader interpolates reflectance at normal incidence and evaluates Schlick Fresnel for this light.</p>
+<p class="equation">F₀ = (1 − m) 0.04 + m C<br>F = F₀ + (1 − F₀)(1 − clamp(V · H, 0, 1))⁵</p>
+<p>The GGX distribution <em>D</em> measures the density of microfacets aligned with H. Smith geometry <em>G</em> accounts for masking and shadowing between microfacets. For positive N · V and N · L the direct BRDF is</p>
+<p class="equation">α = r<sub>effective</sub>²<br>D = α² / {π [1 + (N · H)² (α² − 1)]²}<br>f<sub>d</sub> = (1 − F)(1 − m) C / π<br>f<sub>s</sub> = D G F / max(4 (N · V)(N · L), 0.0001)</p>
+<p>Each light contributes (f<sub>d</sub> + f<sub>s</sub>) times incoming radiance, the incidence cosine and <a href="shadows.html">shadow visibility</a>. A fully metallic surface has zero diffuse response. The shader then adds <a href="ibl.html">diffuse irradiance and prefiltered specular reflections</a> plus emission. Environment Fresnel uses N · V and roughness to determine the diffuse energy share. The specular environment path uses the BRDF lookup and F₀.</p>
+<h2 id="debug-visualizations">Debug visualizations</h2>
+<p>Choose <strong>PBR Surfaces</strong> in the viewport debug menu. The editor replays the prepared opaque draws into separate color and depth targets and displays the selected result over the scene. The capture respects alpha masking and leaves the scene inputs to fog and automatic exposure unchanged. The targets stay allocated while inactive, but the capture skips drawing and the resolve skips dispatch.</p>
+<h3 id="surface-material">Material</h3>
+<dl class="surface-views">
+<dt>Base Color</dt><dd>Factor times texture RGB, converted from linear to sRGB for display. Check it before diagnosing lighting.</dd>
+<dt>Metalness</dt><dd>Black is dielectric and white is fully metallic. Check the blue channel if painted and bare areas look reversed.</dd>
+<dt>Authored Roughness</dt><dd>Factor times the green channel, clamped to [0, 1] before the roughness floor and AA.</dd>
+<dt>Effective Roughness</dt><dd>Final roughness used for lighting, including the floor and any filtering.</dd>
+<dt>Specular AA Delta</dt><dd>Positive difference between effective roughness and max(authored roughness, 0.04). Black means AA added no roughness.</dd>
+<dt>World Normal</dt><dd>World-space shading normal encoded as 0.5 N + 0.5. A surface facing +Z appears blue with red and green at half intensity.</dd>
+<dt>Normal Map Variance</dt><dd>Raw texture variance compressed as v<sub>m</sub> / (1 + v<sub>m</sub>). This can stay bright when AA is disabled.</dd>
+<dt>Emissive</dt><dd>Emission after factor and texture multiplication, isolated from lighting.</dd>
+</dl>
+<h3 id="surface-brdf">BRDF</h3>
+<p>For Direct Fresnel, GGX Distribution, Smith Geometry and Shadow Visibility, choose <strong>Light type</strong> and a zero-based <strong>Light index</strong> within that type. The index follows GPU light order. An absent light produces black. The three direct BRDF views omit light intensity and scene shadow attenuation.</p>
+<dl class="surface-views">
+<dt>Environment Fresnel</dt><dd>Roughness-aware Fresnel used for the diffuse IBL energy split. Orbit the camera and watch grazing angles.</dd>
+<dt>Direct Fresnel</dt><dd>RGB Schlick reflectance for the selected light and view direction.</dd>
+<dt>GGX Distribution</dt><dd>Microfacet density D. Peaks can exceed one. Lower preview exposure to inspect the center of a sharp highlight.</dd>
+<dt>Smith Geometry</dt><dd>Microfacet visibility G. Compare this with Shadow Visibility to distinguish grazing-angle masking from scene occlusion.</dd>
+</dl>
+<h3 id="surface-lighting">Lighting</h3>
+<dl class="surface-views">
+<dt>Direct Diffuse</dt><dd>Diffuse contribution summed across lights with shadow visibility applied.</dd>
+<dt>Direct Specular</dt><dd>Specular contribution summed across lights with shadow visibility applied.</dd>
+<dt>Indirect Diffuse</dt><dd>Diffuse response to the irradiance map, including the material energy split.</dd>
+<dt>Indirect Specular</dt><dd>Prefiltered environment reflection weighted by the BRDF lookup.</dd>
+<dt>Shadow Visibility</dt><dd>Selected light’s shadow factor. White means visible and black means blocked for a valid light. This view does not show the light’s brightness.</dd>
+</dl>
+<p class="observation"><strong>Preview exposure</strong> applies to Emissive, GGX Distribution and the four diffuse and specular contributions. Each preview multiplies by 2<sup>EV</sup>, compresses the result with x / (1 + x) and applies a 1/2.2 display power. Compare these views at equal EV. Adding their displayed colors cannot reconstruct the linear HDR sum.</p>
+<h3 id="surface-check">Tracing a flickering highlight</h3>
+<ol><li>Hold the camera still and compare Authored Roughness with Effective Roughness. Check Specular AA Delta to exclude the minimum roughness floor.</li><li>Set Normal map filtering to zero. Any remaining delta comes from changes in the shading normal. Restore the slider and isolate the texture term by setting Normal variation to zero.</li><li>Return both scales to 1. Move the camera slowly and compare Direct Specular with Indirect Specular. If the artifact appears only in the reflection, inspect the <a href="ibl.html#debug-visualizations">prefiltered environment</a> at the same roughness.</li></ol>
 <h2 id="pipelines">Editor previews</h2>
 <h3 id="material-and-prefab-previews">Material and prefab previews</h3>
 <p>The editor shades a sphere for a PBR material preview and uses the model geometry for a prefab. Constant diffuse and specular environments, a directional lighting setup and a reflection lookup make comparisons repeatable. This preview is separate from the selectable scene pipeline.</p>

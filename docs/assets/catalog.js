@@ -582,6 +582,10 @@ window.omegaDocs = [
         "PBR Opaque"
       ],
       [
+        "settings",
+        "Settings"
+      ],
+      [
         "render-features",
         "Render features"
       ],
@@ -596,6 +600,26 @@ window.omegaDocs = [
       [
         "direct-and-indirect-light",
         "Direct and indirect light"
+      ],
+      [
+        "debug-visualizations",
+        "Debug visualizations"
+      ],
+      [
+        "surface-material",
+        "Material"
+      ],
+      [
+        "surface-brdf",
+        "BRDF"
+      ],
+      [
+        "surface-lighting",
+        "Lighting"
+      ],
+      [
+        "surface-check",
+        "Tracing a flickering highlight"
       ],
       [
         "pipelines",
