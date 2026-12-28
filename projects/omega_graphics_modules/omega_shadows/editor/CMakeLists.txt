@@ -4,6 +4,9 @@ endif()
 if(NOT TARGET omega_opaque_material_editor)
     add_subdirectory("../../omega_opaque_material/editor" "omega_opaque_material")
 endif()
+if(NOT TARGET omega_lights_editor)
+    add_subdirectory("../../omega_lights/editor" "omega_lights")
+endif()
 og_resolve(omega_shadows "0.1.0")
 
 add_library(omega_shadows_editor STATIC)
@@ -11,6 +14,7 @@ add_library(omega_shadows_editor::omega_shadows_editor ALIAS omega_shadows_edito
 target_compile_features(omega_shadows_editor PUBLIC cxx_std_20)
 target_include_directories(omega_shadows_editor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include" PRIVATE "${omega_editor_SOURCE_DIR}/include")
 target_sources(omega_shadows_editor PRIVATE
+    src/icons.cpp
     src/component_editor/editors/directional_shadow_editor.cpp
     src/component_editor/editors/point_shadow_editor.cpp
     src/component_editor/editors/shadow_caster_editor.cpp
@@ -23,6 +27,7 @@ target_sources(omega_shadows_editor PRIVATE
     src/shadows_editor_module.cpp
 )
 target_link_libraries(omega_shadows_editor PUBLIC omega_shadows::omega_shadows PRIVATE
+    omega_lights_editor::omega_lights_editor
     omega_engine::omega_engine omega_importing::omega_importing omega_editor_ui omega_editor_preview glm::glm
 )
 og_stage_module_shaders(omega_editor omega_shadows)

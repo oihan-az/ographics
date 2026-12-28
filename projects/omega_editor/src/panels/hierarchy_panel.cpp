@@ -1,3 +1,4 @@
+#include <omega_editor/layout/action_icons.hpp>
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/panels/hierarchy_panel.hpp>
 #include <omega_editor/scene/scene_document.hpp>

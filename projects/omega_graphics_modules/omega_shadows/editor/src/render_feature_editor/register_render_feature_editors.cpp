@@ -1,3 +1,4 @@
+#include <omega_shadows_editor/icons.hpp>
 #include <omega_shadows_editor/render_feature_editor/register_render_feature_editors.hpp>
 #include <omega_editor/render_feature_editor/render_feature_editor_registry.hpp>
 

@@ -1,3 +1,4 @@
+#include <omega_editor/component_editor/component_icons.hpp>
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega_editor/component_editor/register_component_editors.hpp>
 

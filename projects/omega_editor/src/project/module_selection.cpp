@@ -1,3 +1,4 @@
+#include <omega_editor/project/project_icons.hpp>
 #include <omega_editor/project/module_selection.hpp>
 #include <omega_editor/project/project_modules.hpp>
 

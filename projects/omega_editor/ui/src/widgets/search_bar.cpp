@@ -1,10 +1,32 @@
 #include <omega_editor/icons/icons.hpp>
+#include <omega_editor/icons/icon_path.hpp>
 #include <omega_editor/widgets/search_bar.hpp>
 
 #include <imgui.h>
 #include <imgui_stdlib.h>
 
 #include <algorithm>
+
+namespace omega_editor::icons
+{
+
+namespace
+{
+
+void draw_search(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    draw_list->AddCircle(path.point(10.5f, 10.5f), 6.5f * path.scale, color, 24, path.thickness);
+
+    path.move(15.2f, 15.2f);
+    path.line(21.0f, 21.0f);
+    path.stroke();
+}
+
+} // namespace
+
+} // namespace omega_editor::icons
 
 namespace omega_editor::widgets
 {

@@ -1,3 +1,4 @@
+#include <omega_tone_mapping_editor/icons.hpp>
 #include <omega_tone_mapping_editor/editor_module.hpp>
 #include <omega_tone_mapping/runtime.hpp>
 

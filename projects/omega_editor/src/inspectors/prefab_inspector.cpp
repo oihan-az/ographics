@@ -1,3 +1,4 @@
+#include <omega_editor/layout/action_icons.hpp>
 #include <omega_editor/inspectors/prefab_inspector.hpp>
 
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>

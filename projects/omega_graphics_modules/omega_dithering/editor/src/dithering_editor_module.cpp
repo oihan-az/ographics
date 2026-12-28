@@ -1,3 +1,4 @@
+#include <omega_dithering_editor/icons.hpp>
 #include <omega_dithering_editor/editor_module.hpp>
 #include <omega_dithering/runtime.hpp>
 

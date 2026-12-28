@@ -1,3 +1,4 @@
+#include <omega_editor/layout/action_icons.hpp>
 #include <omega_editor/panels/asset_browser_panel.hpp>
 
 #include <omega/core/filesystem/atomic_file_writer.hpp>

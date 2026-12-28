@@ -1,6 +1,7 @@
 #ifndef OMEGA_EDITOR_ASSET_TOOLBAR_HPP
 #define OMEGA_EDITOR_ASSET_TOOLBAR_HPP
 
+#include <omega_editor/widgets/asset_icons.hpp>
 #include <omega_editor/icons/icons.hpp>
 
 #include <imgui.h>

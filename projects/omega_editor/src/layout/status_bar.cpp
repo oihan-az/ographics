@@ -1,3 +1,7 @@
+#include <omega_editor/component_editor/component_icons.hpp>
+#include <omega_editor/layout/action_icons.hpp>
+#include <omega_editor/layout/viewport_icons.hpp>
+#include <omega_editor/project/project_icons.hpp>
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/layout/status_bar.hpp>
 #include <omega_editor/scene/scene_document.hpp>

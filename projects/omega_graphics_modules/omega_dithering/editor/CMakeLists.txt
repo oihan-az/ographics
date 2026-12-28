@@ -8,6 +8,7 @@ add_library(omega_dithering_editor::omega_dithering_editor ALIAS omega_dithering
 target_compile_features(omega_dithering_editor PUBLIC cxx_std_20)
 target_include_directories(omega_dithering_editor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include" PRIVATE "${omega_editor_SOURCE_DIR}/include")
 target_sources(omega_dithering_editor PRIVATE
+    src/icons.cpp
     src/dithering_editor_module.cpp
     src/rendering/dithering_visualization.cpp
 )

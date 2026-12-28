@@ -1,3 +1,5 @@
+#include <omega_editor/layout/action_icons.hpp>
+#include <omega_editor/project/project_icons.hpp>
 #include <omega_editor/layout/main_menu_bar.hpp>
 
 #include <omega_editor/icons/icons.hpp>

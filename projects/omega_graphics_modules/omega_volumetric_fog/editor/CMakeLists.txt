@@ -8,6 +8,7 @@ add_library(omega_volumetric_fog_editor::omega_volumetric_fog_editor ALIAS omega
 target_compile_features(omega_volumetric_fog_editor PUBLIC cxx_std_20)
 target_include_directories(omega_volumetric_fog_editor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include" PRIVATE "${omega_editor_SOURCE_DIR}/include")
 target_sources(omega_volumetric_fog_editor PRIVATE
+    src/icons.cpp
     src/render_feature_editor/editors/volumetric_fog_editor.cpp
     src/render_feature_editor/register_render_feature_editors.cpp
     src/rendering/volumetric_fog_visualization.cpp

@@ -8,6 +8,7 @@ add_library(omega_lights_editor::omega_lights_editor ALIAS omega_lights_editor)
 target_compile_features(omega_lights_editor PUBLIC cxx_std_20)
 target_include_directories(omega_lights_editor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include" PRIVATE "${omega_editor_SOURCE_DIR}/include")
 target_sources(omega_lights_editor PRIVATE
+    src/icons.cpp
     src/component_editor/editors/directional_light_editor.cpp
     src/component_editor/editors/point_light_editor.cpp
     src/component_editor/editors/spot_light_editor.cpp

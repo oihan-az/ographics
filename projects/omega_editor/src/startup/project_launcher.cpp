@@ -1,3 +1,6 @@
+#include <omega_editor/layout/action_icons.hpp>
+#include <omega_editor/layout/window_icons.hpp>
+#include <omega_editor/project/project_icons.hpp>
 #include <omega_editor/startup/project_launcher.hpp>
 
 #include <omega/core/filesystem/path.hpp>

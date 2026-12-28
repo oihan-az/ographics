@@ -1,3 +1,5 @@
+#include <omega_editor/layout/action_icons.hpp>
+#include <omega_editor/layout/viewport_icons.hpp>
 #include <omega_editor/layout/camera_viewport.hpp>
 #include <omega_editor/layout/viewport_toolbar.hpp>
 #include <omega_editor/rendering/debug_visualization_registry.hpp>

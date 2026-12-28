@@ -1,3 +1,5 @@
+#include <omega_editor/layout/action_icons.hpp>
+#include <omega_editor/project/project_icons.hpp>
 #include <omega_editor/editor_application.hpp>
 
 #ifdef _WIN32

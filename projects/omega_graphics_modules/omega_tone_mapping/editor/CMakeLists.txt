@@ -8,6 +8,7 @@ add_library(omega_tone_mapping_editor::omega_tone_mapping_editor ALIAS omega_ton
 target_compile_features(omega_tone_mapping_editor PUBLIC cxx_std_20)
 target_include_directories(omega_tone_mapping_editor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include" PRIVATE "${omega_editor_SOURCE_DIR}/include")
 target_sources(omega_tone_mapping_editor PRIVATE
+    src/icons.cpp
     src/tone_mapping_editor_module.cpp
     src/rendering/tone_mapping_visualization.cpp
 )

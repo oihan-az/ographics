@@ -1,3 +1,4 @@
+#include <omega_editor/layout/window_icons.hpp>
 #include <omega_editor/icons/icons.hpp>
 #include <omega_editor/layout/title_bar.hpp>
 #include <omega_editor/ui/fonts.hpp>

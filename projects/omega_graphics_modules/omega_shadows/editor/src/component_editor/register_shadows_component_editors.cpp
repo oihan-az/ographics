@@ -1,3 +1,4 @@
+#include <omega_shadows_editor/icons.hpp>
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega_shadows_editor/component_editor/editors/directional_shadow_editor.hpp>
 #include <omega_shadows_editor/component_editor/editors/point_shadow_editor.hpp>

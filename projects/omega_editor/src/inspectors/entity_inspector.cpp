@@ -1,3 +1,4 @@
+#include <omega_editor/layout/action_icons.hpp>
 #include <omega_editor/inspectors/entity_inspector.hpp>
 #include <omega_editor/scene/scene_document.hpp>
 #include <omega_graphics/camera/camera.hpp>

@@ -13,6 +13,9 @@ if(TARGET omega_pbr_editor)
 
     add_executable(omega_project_launcher_tests
         project_launcher_tests.cpp
+        "${CMAKE_CURRENT_SOURCE_DIR}/../src/layout/window_icons.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../src/project/project_icons.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../src/layout/action_icons.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/../src/startup/project_launcher.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/../src/project/module_selection.cpp"
     )

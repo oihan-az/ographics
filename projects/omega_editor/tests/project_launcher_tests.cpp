@@ -1,3 +1,5 @@
+#include <omega_editor/layout/action_icons.hpp>
+#include <omega_editor/project/project_icons.hpp>
 #include <omega/core/filesystem/path.hpp>
 #include <omega/core/filesystem/temporary_directory.hpp>
 #include <omega_project/project_system.hpp>

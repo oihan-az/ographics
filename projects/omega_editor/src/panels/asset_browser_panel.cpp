@@ -1,3 +1,5 @@
+#include <omega_editor/layout/action_icons.hpp>
+#include <omega_editor/widgets/asset_icons.hpp>
 #include <omega_editor/panels/asset_browser_panel.hpp>
 
 #include <omega/core/filesystem/path.hpp>

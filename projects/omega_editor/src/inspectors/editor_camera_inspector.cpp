@@ -1,3 +1,5 @@
+#include <omega_editor/inspectors/camera_icons.hpp>
+#include <omega_editor/layout/action_icons.hpp>
 #include <omega_editor/inspectors/editor_camera_inspector.hpp>
 #include <omega_editor/inspectors/inspector_registry.hpp>
 #include <omega_editor/inspectors/scoped_inspector_id.hpp>

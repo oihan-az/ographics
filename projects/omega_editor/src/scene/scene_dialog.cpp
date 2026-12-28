@@ -1,3 +1,4 @@
+#include <omega_editor/layout/action_icons.hpp>
 #include <omega_editor/scene/scene_dialog.hpp>
 
 #include <omega/core/filesystem/path.hpp>

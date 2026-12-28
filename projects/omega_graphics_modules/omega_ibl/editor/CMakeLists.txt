@@ -8,6 +8,7 @@ add_library(omega_ibl_editor::omega_ibl_editor ALIAS omega_ibl_editor)
 target_compile_features(omega_ibl_editor PUBLIC cxx_std_20)
 target_include_directories(omega_ibl_editor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include" PRIVATE "${omega_editor_SOURCE_DIR}/include")
 target_sources(omega_ibl_editor PRIVATE
+    src/icons.cpp
     src/ibl_editor_module.cpp
     src/rendering/ibl_visualization.cpp
 )

@@ -1,3 +1,4 @@
+#include <omega_ibl_editor/icons.hpp>
 #include <omega_ibl_editor/editor_module.hpp>
 #include <omega_ibl_editor/rendering/register_debug_visualizations.hpp>
 #include <omega_ibl/ibl/ibl.hpp>

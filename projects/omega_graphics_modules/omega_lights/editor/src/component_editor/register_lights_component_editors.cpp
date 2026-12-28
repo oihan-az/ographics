@@ -1,3 +1,4 @@
+#include <omega_lights_editor/icons.hpp>
 #include <omega_editor/component_editor/component_editor_registry.hpp>
 #include <omega_lights_editor/component_editor/editors/directional_light_editor.hpp>
 #include <omega_lights_editor/component_editor/editors/point_light_editor.hpp>
