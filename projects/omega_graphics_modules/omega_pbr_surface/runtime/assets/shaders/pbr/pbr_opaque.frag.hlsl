@@ -113,8 +113,8 @@ struct FragmentConstants
 
     uint flags;
     float alpha_cutoff;
-    uint padding1;
-    uint padding2;
+    float normal_variance_scale;
+    float mip_variance_scale;
 
     float4 camera_position;
     float4 camera_forward;
@@ -158,7 +158,12 @@ PSOutput PSMain(PSInput input)
         metallic *= mr.b;
     }
     metallic = saturate(metallic);
-    roughness = filter_specular_roughness(roughness, geometric_variance + mip_variance);
+    if (constants.normal_variance_scale > 0.0f || constants.mip_variance_scale > 0.0f)
+    {
+        const float variance = geometric_variance * constants.normal_variance_scale
+                             + mip_variance * constants.mip_variance_scale;
+        roughness = filter_specular_roughness(roughness, variance);
+    }
     roughness = clamp(roughness, 0.04f, 1.0f);
 
     float3 emissive = constants.emissive.rgb;

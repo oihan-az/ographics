@@ -6,6 +6,7 @@
 #include <omega_shadows/shadows/shadow_lod.hpp>
 
 #include <nlohmann/json_fwd.hpp>
+#include <omega_pbr_surface/pbr_surface_settings.hpp>
 #include <omega_ibl/ibl/ibl_settings.hpp>
 #include <optional>
 
@@ -19,6 +20,7 @@ struct PbrPipelineConfiguration
     ShadowLodSettings shadow_lod;
     std::optional<uint32_t> shadow_page_budget;
     IblSettings ibl{};
+    PbrSurfaceSettings surface{};
 };
 
 PbrPipelineConfiguration decode_pbr_pipeline_configuration(const nlohmann::json& settings);

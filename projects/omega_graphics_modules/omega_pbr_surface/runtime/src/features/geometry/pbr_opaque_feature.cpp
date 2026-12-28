@@ -49,8 +49,8 @@ struct MaterialConstants
     Vector4 emissive;
     uint32_t flags = 0;
     float alpha_cutoff = 0.5f;
-    uint32_t padding1 = 0;
-    uint32_t padding2 = 0;
+    float normal_variance_scale = 1.f;
+    float mip_variance_scale = 1.f;
 };
 
 static_assert(sizeof(MaterialConstants) == 64);
@@ -81,7 +81,10 @@ void bind_set(ogfx::CommandBuffer& cmd, orendergraph::RasterContext& ctx, uint32
 
 } // namespace
 
-PbrOpaqueRenderFeature::PbrOpaqueRenderFeature(const PbrOpaqueRenderFeatureDesc& desc) : m_desc(desc) {}
+PbrOpaqueRenderFeature::PbrOpaqueRenderFeature(const PbrOpaqueRenderFeatureDesc& desc) : m_desc(desc)
+{
+    set_settings(desc.settings);
+}
 
 void PbrOpaqueRenderFeature::validate_shadow_limits(orendergraph::RenderGraph& rg)
 {
@@ -505,6 +508,9 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd)
         bind_set(cmd, ctx, 2, const_cast<ogfx::ResourceSet*>(pbr_set));
 
         MaterialConstants material_constants{};
+        const auto& aa = m_desc.settings;
+        material_constants.normal_variance_scale = aa.specular_aa ? aa.normal_variance_scale : 0.f;
+        material_constants.mip_variance_scale = aa.specular_aa ? aa.mip_variance_scale : 0.f;
         material_constants.base_color = opaque->base_color_factor;
         material_constants.alpha_cutoff = std::clamp(opaque->alpha_cutoff, 0.0f, 1.0f);
         material_constants.factors = Vector4(material->metallic_factor, material->roughness_factor,

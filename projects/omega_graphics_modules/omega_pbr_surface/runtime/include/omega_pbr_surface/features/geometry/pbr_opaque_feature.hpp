@@ -4,6 +4,7 @@
 #include <orenderer/render_feature.hpp>
 #include <orendergraph/node_context/raster_context.hpp>
 
+#include <omega_pbr_surface/pbr_surface_settings.hpp>
 #include <omega_pbr_surface/material/materials/pbr_opaque_material.hpp>
 
 #include <omega_graphics/render_extent.hpp>
@@ -64,6 +65,7 @@ struct PbrOpaqueRenderFeatureDesc
     std::function<void(std::vector<RenderItem<PbrOpaqueMaterial>>&)> render_items;
 
     Vector4 clear_color{0.0f, 0.0f, 0.0f, 1.0f};
+    PbrSurfaceSettings settings{};
 };
 
 class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
@@ -73,6 +75,9 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
 
     void build(orenderer::RenderFeatureContext& ctx) override;
     void on_swapchain_recreated(orenderer::RenderFeatureContext& ctx) override;
+
+    PbrSurfaceSettings settings() const { return m_desc.settings; }
+    void set_settings(PbrSurfaceSettings s) { m_desc.settings = validated_pbr_surface(s); }
 
     void prepare(AssetUsageContext&, AssetRequest request = {});
     size_t prepared_draw_count() const { return m_prepared.size(); }

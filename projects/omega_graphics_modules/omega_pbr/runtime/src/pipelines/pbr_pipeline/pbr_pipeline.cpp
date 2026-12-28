@@ -36,6 +36,8 @@ void PbrPipeline::configure(const nlohmann::json& settings)
 nlohmann::json PbrPipeline::configuration() const
 {
     auto settings = m_configuration;
+    if (m_pbr_opaque_feature)
+        settings.surface = m_pbr_opaque_feature->settings();
     if (m_ibl)
         settings.ibl = m_ibl->settings();
     if (m_environment_map_gen)
@@ -114,6 +116,7 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
 
         make_pbr_item_provider(desc.components, desc.transforms)};
 
+    pbr_opaque_desc.settings = m_configuration.surface;
     m_pbr_opaque_feature = &pipeline.add_feature<PbrOpaqueRenderFeature>(pbr_opaque_desc, "PBR Opaque");
 
     pipeline.render_graph().add_explicit_dependency(shadow_data_feature->node(), m_pbr_opaque_feature->node());
