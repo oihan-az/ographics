@@ -18,6 +18,7 @@ class PbrOpaqueRenderFeature;
 class SkyboxRenderFeature;
 class VolumetricFogFeature;
 class AutoExposureFeature;
+class ToneMappingFeature;
 class DitheringFeature;
 
 class PbrPipeline : public IScenePipeline
@@ -43,6 +44,7 @@ class PbrPipeline : public IScenePipeline
     SkyboxRenderFeature* m_skybox_feature = nullptr;
     VolumetricFogFeature* m_volumetric_fog_feature = nullptr;
     AutoExposureFeature* m_auto_exposure_feature = nullptr;
+    ToneMappingFeature* m_tone_mapping_feature = nullptr;
     DitheringFeature* m_dithering_feature = nullptr;
 };
 

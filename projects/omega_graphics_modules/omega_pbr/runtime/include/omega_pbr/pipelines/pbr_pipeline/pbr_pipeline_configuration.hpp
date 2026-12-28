@@ -1,6 +1,7 @@
 #ifndef OMEGA_PBR_PIPELINE_CONFIGURATION_HPP
 #define OMEGA_PBR_PIPELINE_CONFIGURATION_HPP
 
+#include <omega_tone_mapping/settings.hpp>
 #include <omega_volumetric_fog/features/volumetric/volumetric_fog_feature.hpp>
 #include <omega_atmosphere/atmosphere/atmosphere.hpp>
 #include <omega_shadows/shadows/atlas/shadow_atlas.hpp>
@@ -20,6 +21,8 @@ struct PbrPipelineConfiguration
     AtmosphereSettings atmosphere;
     ShadowLodSettings shadow_lod;
     std::optional<uint32_t> shadow_page_budget;
+    AutoExposureSettings auto_exposure{};
+    ToneMappingSettings tone_mapping{};
     IblSettings ibl{};
     PbrSurfaceSettings surface{};
     ShadowAtlasSettings shadow_atlas{};

@@ -1,16 +1,13 @@
 #ifndef OMEGA_TONE_MAPPING_FEATURE_HPP
 #define OMEGA_TONE_MAPPING_FEATURE_HPP
 
+#include <omega_tone_mapping/settings.hpp>
+#include <ogfx/buffer.hpp>
+#include <ogfx/image.hpp>
+#include <ogfx/image_view.hpp>
+#include <ogfx/sampler.hpp>
 #include <orenderer/render_feature.hpp>
 #include <orendergraph/resource_handle.hpp>
-
-namespace ogfx
-{
-class Image;
-class ImageView;
-class Sampler;
-class Buffer;
-} // namespace ogfx
 
 namespace orendergraph
 {
@@ -43,6 +40,13 @@ class ToneMappingFeature : public orenderer::IRenderFeature
 
     void build(orenderer::RenderFeatureContext& ctx) override;
     void on_swapchain_recreated(orenderer::RenderFeatureContext& ctx) override;
+
+    auto input_image() const { return m_desc.input_image; }
+    auto input_image_view() const { return m_desc.input_image_view; }
+    auto exposure_buffer() const { return m_desc.exposure_buffer; }
+    float exposure() const { return m_desc.exposure; }
+    ToneMappingSettings settings() const { return {std::log2(std::max(m_desc.exposure, 0x1p-16f))}; }
+    void set_settings(ToneMappingSettings s) { set_exposure(std::exp2(validate_tone_mapping(s).compensation_ev)); }
 
     void set_exposure(float exposure);
 

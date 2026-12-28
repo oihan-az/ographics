@@ -50,6 +50,10 @@ nlohmann::json PbrPipeline::configuration() const
     }
     if (m_volumetric_fog_feature)
         settings.fog = m_volumetric_fog_feature->settings();
+    if (m_auto_exposure_feature)
+        settings.auto_exposure = m_auto_exposure_feature->settings();
+    if (m_tone_mapping_feature)
+        settings.tone_mapping = m_tone_mapping_feature->settings();
     return encode_pbr_pipeline_configuration(settings);
 }
 
@@ -171,14 +175,17 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
     AutoExposureFeatureDesc auto_exposure_desc{m_volumetric_fog_feature->out_image(),
                                                m_volumetric_fog_feature->out_image_view()};
 
+    auto_exposure_desc.set_settings(m_configuration.auto_exposure);
     m_auto_exposure_feature = &pipeline.add_feature<AutoExposureFeature>(auto_exposure_desc, "Auto Exposure");
 
     ToneMappingFeatureDesc tone_mapping_desc{m_volumetric_fog_feature->out_image(),
                                              m_volumetric_fog_feature->out_image_view(),
                                              m_auto_exposure_feature->exposure_buffer(), desc.graphics};
 
+    tone_mapping_desc.exposure = std::exp2(m_configuration.tone_mapping.compensation_ev);
     auto* tone_mapping_feature = &pipeline.add_feature<ToneMappingFeature>(tone_mapping_desc, "Tone Mapping");
 
+    m_tone_mapping_feature = tone_mapping_feature;
     DitheringFeatureDesc dithering_desc{tone_mapping_feature->out_image(), tone_mapping_feature->out_image_view(),
                                         desc.graphics, true};
 

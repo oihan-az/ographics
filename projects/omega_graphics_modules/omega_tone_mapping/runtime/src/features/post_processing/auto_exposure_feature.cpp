@@ -57,7 +57,10 @@ struct ExposureConstants
 
 } // namespace
 
-AutoExposureFeature::AutoExposureFeature(const AutoExposureFeatureDesc& desc) : m_desc(desc) {}
+AutoExposureFeature::AutoExposureFeature(const AutoExposureFeatureDesc& desc) : m_desc(desc)
+{
+    set_settings(desc.settings());
+}
 
 void AutoExposureFeature::build(orenderer::RenderFeatureContext& ctx)
 {

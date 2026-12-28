@@ -42,7 +42,7 @@ void CSMain(uint3 dispatch_id : SV_DispatchThreadID)
 
     if (total_samples == 0)
     {
-        exposure_buffer[0] = 1.0f;
+        exposure_buffer[0] = clamp(1.0f, constants.min_exposure, constants.max_exposure);
         return;
     }
 
@@ -76,7 +76,7 @@ void CSMain(uint3 dispatch_id : SV_DispatchThreadID)
         cumulative = bin_end;
     }
 
-    float average_log_luminance = weighted_log_sum / max(weighted_count, 1.0f);
+    float average_log_luminance = weighted_log_sum / max(weighted_count, 1e-12f);
     float metered_luminance = exp2(average_log_luminance);
     
     float target_exposure = clamp(constants.middle_gray / max(metered_luminance, 1e-6f), constants.min_exposure, constants.max_exposure);
@@ -85,7 +85,7 @@ void CSMain(uint3 dispatch_id : SV_DispatchThreadID)
     float previous_exposure = target_exposure;
     if (constants.has_history != 0)
     {
-        previous_exposure = exposure_buffer[0];
+        previous_exposure = clamp(exposure_buffer[0], constants.min_exposure, constants.max_exposure);
     }
 
     // Decreasing exposure: adapting to a brighter scene.
@@ -94,7 +94,7 @@ void CSMain(uint3 dispatch_id : SV_DispatchThreadID)
     float adaptation = 1.0f - exp(-adaptation_speed * constants.delta_time);
 
     float exposure = lerp(previous_exposure, target_exposure, adaptation);
-    exposure_buffer[0] = exposure;
+    exposure_buffer[0] = clamp(exposure, constants.min_exposure, constants.max_exposure);
 }
 
 #endif // OMEGA_AUTO_EXPOSURE_COMP_HLSL

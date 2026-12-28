@@ -1,17 +1,14 @@
 #ifndef OMEGA_AUTO_EXPOSURE_FEATURE_HPP
 #define OMEGA_AUTO_EXPOSURE_FEATURE_HPP
 
+#include <omega_tone_mapping/settings.hpp>
+#include <ogfx/buffer.hpp>
+#include <ogfx/image.hpp>
+#include <ogfx/image_view.hpp>
 #include <orenderer/render_feature.hpp>
 #include <orendergraph/resource_handle.hpp>
 
 #include <cstdint>
-
-namespace ogfx
-{
-class Image;
-class ImageView;
-class Buffer;
-} // namespace ogfx
 
 namespace orendergraph
 {
@@ -41,6 +38,26 @@ struct AutoExposureFeatureDesc
 
     float speed_up = 1.5f;
     float speed_down = 0.5f;
+    AutoExposureSettings settings() const
+    {
+        return {min_log_luminance, max_log_luminance, low_percentile, high_percentile, highlight_weight,
+                middle_gray,       min_exposure,      max_exposure,   speed_up,        speed_down};
+    }
+
+    void set_settings(AutoExposureSettings value)
+    {
+        const auto s = validate_exposure(value);
+        min_log_luminance = s.min_log_luminance;
+        max_log_luminance = s.max_log_luminance;
+        low_percentile = s.low_percentile;
+        high_percentile = s.high_percentile;
+        highlight_weight = s.highlight_weight;
+        middle_gray = s.middle_gray;
+        min_exposure = s.min_exposure;
+        max_exposure = s.max_exposure;
+        speed_up = s.speed_up;
+        speed_down = s.speed_down;
+    }
 };
 
 class AutoExposureFeature : public orenderer::IRenderFeature
@@ -50,6 +67,9 @@ class AutoExposureFeature : public orenderer::IRenderFeature
 
     void build(orenderer::RenderFeatureContext& ctx) override;
     void on_swapchain_recreated(orenderer::RenderFeatureContext& ctx) override;
+
+    AutoExposureSettings settings() const { return m_desc.settings(); }
+    void set_settings(AutoExposureSettings settings) { m_desc.set_settings(settings); }
 
     void set_delta_time(float delta_time);
 
