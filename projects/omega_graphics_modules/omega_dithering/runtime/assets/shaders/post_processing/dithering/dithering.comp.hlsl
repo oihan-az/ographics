@@ -3,6 +3,13 @@
 
 #include "post_processing/dithering/dithering.hlsli"
 
+struct DitheringConstants
+{
+    uint enabled;
+};
+
+[[vk::push_constant]] ConstantBuffer<DitheringConstants> settings;
+
 [[vk::binding(0, 0)]]
 Texture2D<half4> input_image;
 
@@ -22,7 +29,8 @@ void CSMain(uint3 dispatch_id : SV_DispatchThreadID)
 
     float3 color = input_image.Load(int3(pixel, 0)).rgb;
     color = saturate(color);
-    color = dither_8bit(color, float2(pixel));
+    if (settings.enabled != 0u)
+        color = dither_8bit(color, float2(pixel));
 
     output_image[pixel] = float4(color, 1.0f);
 }

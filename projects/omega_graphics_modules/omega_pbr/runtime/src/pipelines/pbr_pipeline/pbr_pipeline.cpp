@@ -54,6 +54,8 @@ nlohmann::json PbrPipeline::configuration() const
         settings.auto_exposure = m_auto_exposure_feature->settings();
     if (m_tone_mapping_feature)
         settings.tone_mapping = m_tone_mapping_feature->settings();
+    if (m_dithering_feature)
+        settings.dithering = m_dithering_feature->settings();
     return encode_pbr_pipeline_configuration(settings);
 }
 
@@ -189,6 +191,7 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
     DitheringFeatureDesc dithering_desc{tone_mapping_feature->out_image(), tone_mapping_feature->out_image_view(),
                                         desc.graphics, true};
 
+    dithering_desc.settings = m_configuration.dithering;
     m_dithering_feature = &pipeline.add_feature<DitheringFeature>(dithering_desc, "Dithering");
 }
 

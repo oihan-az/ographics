@@ -11,6 +11,11 @@ namespace omega
 PbrPipelineConfiguration decode_pbr_pipeline_configuration(const nlohmann::json& settings)
 {
     PbrPipelineConfiguration out;
+    if (const auto it = settings.find("dithering"); it != settings.end() && it->is_object())
+    {
+        if (const auto flag = it->find("enabled"); flag != it->end() && flag->is_boolean())
+            out.dithering.enabled = flag->get<bool>();
+    }
     if (const auto it = settings.find("atmosphere"); it != settings.end())
         out.atmosphere = deserialize_atmosphere(*it);
     const auto read_float = [](const nlohmann::json& obj, const char* key, float& value)
@@ -84,6 +89,7 @@ nlohmann::json encode_pbr_pipeline_configuration(const PbrPipelineConfiguration&
           {"speed_up", ae.speed_up},
           {"speed_down", ae.speed_down}}},
         {"tone_mapping", {{"compensation_ev", validate_tone_mapping(settings.tone_mapping).compensation_ev}}},
+        {"dithering", {{"enabled", settings.dithering.enabled}}},
         {"ibl", encode_ibl(settings.ibl)},
         {"atmosphere", serialize_atmosphere(settings.atmosphere)},
         {"volumetric_fog", encode_fog(settings.fog)},

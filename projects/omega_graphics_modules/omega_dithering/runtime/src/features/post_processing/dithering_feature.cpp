@@ -131,6 +131,12 @@ void DitheringFeature::add_node(orendergraph::RenderGraph& rg)
 
             desc.resource_set_layouts_desc.push_back(set_layout_desc);
 
+            ogfx::InlineConstantRange range{};
+            range.stages = ogfx::ShaderStageFlags::Compute;
+            range.offset = 0;
+            range.size = sizeof(uint32_t);
+            desc.inline_constants_ranges.push_back(range);
+
             // Resource set
             orendergraph::ResourceSetDesc set_desc{};
             set_desc.resource_set_layout_idx = 0;
@@ -164,8 +170,8 @@ void DitheringFeature::add_node(orendergraph::RenderGraph& rg)
         });
 
     m_dithering_node->set_execute(
-        [](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
-           orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
+        [this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
+               orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
         {
             orendergraph::ComputeContext& ctx = node.context();
             const auto& desc = node.descriptor();
@@ -177,6 +183,15 @@ void DitheringFeature::add_node(orendergraph::RenderGraph& rg)
             bind_info.pipeline_type = ogfx::PipelineType::Compute;
 
             cmd.bind_resource_set(bind_info);
+
+            const uint32_t enabled = m_desc.settings.enabled ? 1u : 0u;
+            ogfx::InlineConstantsInfo push{};
+            push.layout = ctx.pipeline_layout;
+            push.stages = ogfx::ShaderStageFlags::Compute;
+            push.offset = 0;
+            push.size = sizeof(enabled);
+            push.data = &enabled;
+            cmd.set_inline_constants(push);
 
             cmd.dispatch({desc.group_count_x, desc.group_count_y, desc.group_count_z});
         });

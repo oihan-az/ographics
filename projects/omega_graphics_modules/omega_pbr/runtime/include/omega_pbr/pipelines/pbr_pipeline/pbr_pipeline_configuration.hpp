@@ -1,6 +1,7 @@
 #ifndef OMEGA_PBR_PIPELINE_CONFIGURATION_HPP
 #define OMEGA_PBR_PIPELINE_CONFIGURATION_HPP
 
+#include <omega_dithering/settings.hpp>
 #include <omega_tone_mapping/settings.hpp>
 #include <omega_volumetric_fog/features/volumetric/volumetric_fog_feature.hpp>
 #include <omega_atmosphere/atmosphere/atmosphere.hpp>
@@ -26,6 +27,7 @@ struct PbrPipelineConfiguration
     IblSettings ibl{};
     PbrSurfaceSettings surface{};
     ShadowAtlasSettings shadow_atlas{};
+    DitheringSettings dithering{};
 };
 
 PbrPipelineConfiguration decode_pbr_pipeline_configuration(const nlohmann::json& settings);

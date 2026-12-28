@@ -1,14 +1,15 @@
 #ifndef OMEGA_DITHERING_FEATURE_HPP
 #define OMEGA_DITHERING_FEATURE_HPP
 
+#include <omega_dithering/settings.hpp>
+#include <ogfx/image.hpp>
+#include <ogfx/image_view.hpp>
 #include <orenderer/render_feature.hpp>
 
 #include <orendergraph/resource_handle.hpp>
 
 namespace ogfx
 {
-class Image;
-class ImageView;
 class CommandBuffer;
 } // namespace ogfx
 
@@ -32,12 +33,19 @@ struct DitheringFeatureDesc
     GraphicsSystem& graphics;
 
     bool allow_color_attachment = false;
+    DitheringSettings settings{};
 };
 
 class DitheringFeature : public orenderer::IRenderFeature
 {
   public:
     explicit DitheringFeature(const DitheringFeatureDesc& desc);
+
+    DitheringSettings settings() const { return m_desc.settings; }
+    void set_settings(DitheringSettings settings) { m_desc.settings = settings; }
+
+    auto input_image() const { return m_desc.input_image; }
+    auto input_image_view() const { return m_desc.input_image_view; }
 
     void build(orenderer::RenderFeatureContext& ctx) override;
     void on_swapchain_recreated(orenderer::RenderFeatureContext& ctx) override;
