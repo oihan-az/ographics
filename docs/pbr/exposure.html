@@ -29,6 +29,22 @@
 .plugin-page .compare figure{min-width:0;margin:8px 0 22px}
 .plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
 @media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+</style><style id="tm-doc-controls">
+.tm-lab{padding:clamp(12px,3vw,24px);background:var(--panel);border:1px solid var(--border);border-radius:10px;margin:1.3rem 0;font-variant-numeric:tabular-nums}
+.tm-lab label,.tm-lab small,.tm-lab canvas{display:block;width:100%}
+.tm-lab output{float:right;color:var(--accent);font-weight:600}
+.tm-lab input{display:block;width:100%;margin:12px 0 16px;accent-color:var(--accent)}
+.tm-lab canvas{border-radius:5px;margin:5px 0 12px}
+.tm-lab .tm-axis{display:flex;justify-content:space-between;font-size:.82rem;color:var(--muted)}
+.tm-lab small{color:var(--muted);margin:8px 0}
+.tm-lab .tm-row{display:flex;gap:14px;flex-wrap:wrap}
+.tm-lab .tm-row>*{flex:1 1 11rem}
+.tm-lab .tm-row strong{display:block;font-size:1.12rem}
+.tm-lab svg{display:block;width:100%;height:auto;margin:8px 0}
+.tm-table{overflow:auto;margin:1rem 0}
+.tm-table table{border-collapse:collapse;font-size:.93rem;width:100%}
+.tm-table :is(th,td){text-align:left;padding:.65rem;border-bottom:1px solid var(--border);vertical-align:top}
+.tm-table td:nth-child(2){white-space:nowrap;font-variant-numeric:tabular-nums}
 </style></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="bar">
@@ -42,17 +58,70 @@
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
 <main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a> / <a href="output.html">Tone Mapping</a></div><h1>Automatic exposure</h1><p class="intro">A logarithmic meter treats a doubling of luminance as one stop, whether it occurs in a dim room or in direct sunlight.</p>
 <h2 id="meter-the-image">Meter the image</h2>
-<p>The shader computes luminance from nonnegative linear red, green and blue values. Green has the greatest influence on perceived brightness.</p>
+<p>The histogram pass samples every fourth pixel along each axis of the linear HDR image. That gives about one sample per 16 pixels. It clamps negative RGB components to zero and computes relative luminance.</p>
 <p class="equation">Y = 0.2126 R + 0.7152 G + 0.0722 B</p>
-<p>A histogram groups the samples by log₂ luminance. Lower and upper percentiles trim the extremes. If a percentile cuts through a bin, only the part inside the selected range contributes.</p>
+<p>Omega takes log₂(max(Y, 10<sup>−6</sup>)) and maps the configured interval into 256 equal bins. Samples outside the interval collect in the end bins. At the default limits of −12 and +12, each bin spans 24 / 256 = 0.09375 stops. Narrowing the interval improves precision inside it at the cost of grouping more extreme values together.</p>
 <h2 id="compute-the-target">Compute the target</h2>
-<p>Let ℓ be the logarithmic brightness of a bin, n its retained pixel count and k the highlight weighting. Positive k gives bright bins more influence. Exponentiating the weighted average returns a luminance in linear units.</p>
-<p class="equation">w = n 2<sup>k(ℓ − ℓmin)</sup>  Y<sub>metered</sub> = 2<sup>Σ(w ℓ) / Σw</sup></p>
-<p>Dividing the middle-gray level by the metered luminance gives a bounded target. Doubling the metered luminance halves the target exposure until it reaches a limit.</p>
+<p>Imagine 100 samples sorted from darkest to brightest. The default 40th and 98th percentiles retain the middle 58 samples after dropping the darkest 40 and brightest 2. A bin that straddles either boundary contributes only its overlap with this interval.</p>
+<p>For bin i, let ℓᵢ be its center in log₂ luminance, nᵢ its retained count and k the highlight weight. The shader averages in log space and then converts back to linear luminance.</p>
+<p class="equation">wᵢ = nᵢ × 2<sup>k(ℓᵢ − ℓ<sub>min</sub>)</sup><br>Y<sub>metered</sub> = 2<sup>Σ(wᵢ ℓᵢ) / Σwᵢ</sup></p>
+<p>At k = 0, each retained sample has equal influence. At k = 1, a sample one stop brighter carries twice the weight. Raising k can protect a bright window, but it can also darken the room around it.</p>
+<p class="equation">E<sub>target</sub> = clamp(G / max(Y<sub>metered</sub>, 10<sup>−6</sup>), E<sub>min</sub>, E<sub>max</sub>)</p>
+<p>With the default limits and middle gray, a metered luminance of 0.01 asks for 18× and receives 12×. A luminance of 10 asks for 0.018× and receives 0.03×. The <a href="output.html#exposure-limits">Exposure Limits</a> view illustrates these thresholds per pixel.</p>
 <h2 id="check-adaptation">Check adaptation</h2>
-<p>The first valid frame starts at the target. Each subsequent frame closes part of the gap according to the response speed s and elapsed time Δt.</p>
-<p class="equation">E<sub>new</sub> = E<sub>old</sub> + (E<sub>target</sub> − E<sub>old</sub>)(1 − exp(−s Δt))</p>
-<p>Move from an interior into sunlight, then back. Compare how quickly detail returns in each direction. The result feeds <a href="output.html">Tone Mapping</a>.</p>
+<p>The first valid frame uses its target directly. Later frames clamp the previous multiplier to the current bounds before interpolating. Tightening a bound therefore takes effect on the next evaluation even when adaptation is slow.</p>
+<p class="equation">E<sub>new</sub> = E<sub>old</sub> + (E<sub>target</sub> − E<sub>old</sub>)(1 − e<sup>−s Δt</sup>)</p>
+<p>The shader interpolates exposure multipliers in linear space. A brighter scene requires a lower multiplier and uses <strong>Brighter scene</strong>. A darker scene requires a higher one and uses <strong>Darker scene</strong>. At a constant target, half the gap closes in ln(2) / s seconds. With the defaults that takes about 0.46 s and 1.39 s respectively.</p>
+<div class="tm-lab interactive" id="tm-adapt">
+<div class="tm-row">
+<label>Brighter scene <output id="tm-br" for="tm-b"></output><input type="range" id="tm-b" min="0" max="20" step=".1" value="1.5"></label>
+<label>Darker scene <output id="tm-dr" for="tm-d"></output><input type="range" id="tm-d" min="0" max="20" step=".1" value=".5"></label>
+</div>
+<small>Exposure multiplier · Two independent changes in scene brightness</small>
+<svg viewBox="0 0 540 218" role="img" aria-label="Exposure following a brighter scene from four to one, and a darker scene from one to four, over six seconds">
+<g fill="none" stroke="currentColor" opacity=".2"><path d="M37 18H520M37 73H520M37 128H520M37 183H520"/></g>
+<g fill="currentColor" font-size="13"><text x="6" y="23">4×</text><text x="6" y="78">3×</text><text x="6" y="133">2×</text><text x="6" y="188">1×</text><text x="37" y="207">0 s</text><text x="198" y="207">2 s</text><text x="359" y="207">4 s</text><text x="500" y="207">6 s</text></g>
+<g fill="none" stroke-width="3"><path id="tm-bp" stroke="#159e97"/><path id="tm-dp" stroke="#da8425" stroke-dasharray="7 4"/></g>
+</svg>
+<div class="tm-row"><span style="border-top:3px solid #159e97">Brighter · 4× to 1×<strong id="tm-bv"></strong></span><span style="border-top:3px dashed #da8425">Darker · 1× to 4×<strong id="tm-dv"></strong></span></div>
+<small>Calculated response to a fixed target. Set either rate to zero to hold the previous exposure within its bounds.</small>
+</div>
+<script>
+(() => {
+ const el = id => document.getElementById('tm-'+id);
+ function draw(){
+   for(const id of ['b','d']){
+     const rate=+el(id).value;
+     el(id+'r').textContent=rate.toFixed(1)+' /s';
+     const exposure=t=>id==='b'?1+3*Math.exp(-rate*t):4-3*Math.exp(-rate*t);
+     let path='';
+     for(let i=0;i<=480;i++){
+       path+=(i?'L':'M')+(37+483*i/480)+' '+(183-55*(exposure(i/80)-1));
+     }
+     el(id+'p').setAttribute('d',path);
+     el(id+'v').textContent=exposure(1).toFixed(2)+'× after 1 s';
+   }
+ }
+ el('adapt').addEventListener('input',draw);
+ draw();
+})();
+</script>
+<h2 id="meter-controls">Auto Exposure inspector</h2>
+<div class="tm-table"><table><thead><tr><th>Control</th><th>Default</th><th>Effect</th></tr></thead><tbody>
+<tr><td>Minimum</td><td>0.03×</td><td>Lowest permitted multiplier. Lower it if outdoor scenes remain too bright.</td></tr>
+<tr><td>Maximum</td><td>12×</td><td>Highest permitted multiplier. Lower it to keep night scenes dark.</td></tr>
+<tr><td>Middle gray</td><td>0.18</td><td>Target linear level before compensation and ACES. It is not a display code value.</td></tr>
+<tr><td>Brighter scene</td><td>1.5 /s</td><td>Rate at which exposure falls after leaving a dark space.</td></tr>
+<tr><td>Darker scene</td><td>0.5 /s</td><td>Rate at which exposure rises after entering a dark space.</td></tr>
+</tbody></table></div>
+<h3 id="advanced-metering">Advanced metering</h3>
+<div class="tm-table"><table><thead><tr><th>Control</th><th>Default</th><th>Effect</th></tr></thead><tbody>
+<tr><td>Low percentile</td><td>40%</td><td>Raise to exclude more shadow samples.</td></tr>
+<tr><td>High percentile</td><td>98%</td><td>Lower to exclude more bright outliers.</td></tr>
+<tr><td>Highlight weight</td><td>1.0</td><td>Weights the brighter samples that survive percentile trimming.</td></tr>
+<tr><td>Min / Max log2 luminance</td><td>−12 / +12</td><td>Set the histogram endpoints in stops. These do not directly constrain the exposure multiplier.</td></tr>
+</tbody></table></div>
+<p class="observation">To isolate the meter, leave <a href="output.html#inspector">Compensation</a> at 0 EV. Walk from a dim interior into daylight, wait until the image settles and walk back. Tune limits and middle gray for the settled views before tuning the two response rates.</p>
 <nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>
 <dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>

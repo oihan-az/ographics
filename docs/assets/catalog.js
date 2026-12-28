@@ -992,6 +992,34 @@ window.omegaDocs = [
       [
         "tone-mapping",
         "Tone mapping"
+      ],
+      [
+        "compare-highlights",
+        "Compare highlights"
+      ],
+      [
+        "output-transfer",
+        "Output transfer"
+      ],
+      [
+        "inspector",
+        "Inspector"
+      ],
+      [
+        "debug-visualizations",
+        "Debug visualizations"
+      ],
+      [
+        "exposure-limits",
+        "Exposure Limits"
+      ],
+      [
+        "before-after-aces",
+        "Before / After ACES"
+      ],
+      [
+        "output-clipping",
+        "Output Clipping"
       ]
     ],
     "gaps": [],
@@ -1014,6 +1042,14 @@ window.omegaDocs = [
       [
         "check-adaptation",
         "Check adaptation"
+      ],
+      [
+        "meter-controls",
+        "Auto Exposure inspector"
+      ],
+      [
+        "advanced-metering",
+        "Advanced metering"
       ]
     ],
     "gaps": [],

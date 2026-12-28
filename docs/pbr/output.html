@@ -29,6 +29,22 @@
 .plugin-page .compare figure{min-width:0;margin:8px 0 22px}
 .plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
 @media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+</style><style id="tm-doc-controls">
+.tm-lab{padding:clamp(12px,3vw,24px);background:var(--panel);border:1px solid var(--border);border-radius:10px;margin:1.3rem 0;font-variant-numeric:tabular-nums}
+.tm-lab label,.tm-lab small,.tm-lab canvas{display:block;width:100%}
+.tm-lab output{float:right;color:var(--accent);font-weight:600}
+.tm-lab input{display:block;width:100%;margin:12px 0 16px;accent-color:var(--accent)}
+.tm-lab canvas{border-radius:5px;margin:5px 0 12px}
+.tm-lab .tm-axis{display:flex;justify-content:space-between;font-size:.82rem;color:var(--muted)}
+.tm-lab small{color:var(--muted);margin:8px 0}
+.tm-lab .tm-row{display:flex;gap:14px;flex-wrap:wrap}
+.tm-lab .tm-row>*{flex:1 1 11rem}
+.tm-lab .tm-row strong{display:block;font-size:1.12rem}
+.tm-lab svg{display:block;width:100%;height:auto;margin:8px 0}
+.tm-table{overflow:auto;margin:1rem 0}
+.tm-table table{border-collapse:collapse;font-size:.93rem;width:100%}
+.tm-table :is(th,td){text-align:left;padding:.65rem;border-bottom:1px solid var(--border);vertical-align:top}
+.tm-table td:nth-child(2){white-space:nowrap;font-variant-numeric:tabular-nums}
 </style></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="bar">
@@ -41,16 +57,73 @@
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
 <main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>Tone Mapping</h1><p class="intro">The display stage measures scene brightness, adapts the exposure and maps linear radiance into the limited range of the output image.</p>
-<div class="inventory" aria-label="Plugin contents"><span>Components · None</span><span>Materials · None</span><a href="#render-features">Render features</a><span>Debug visualizations · None</span></div>
+<div class="inventory" aria-label="Plugin contents"><span>Components · None</span><span>Materials · None</span><a href="#render-features">Render features</a><a href="#inspector">Inspector</a><a href="#debug-visualizations">Debug visualizations · 3</a></div>
 <h2 id="render-features">Render features</h2>
+<p>Imagine looking out of a dark room into a sunlit courtyard. Two bright surfaces in the courtyard might reach 2 and 4 in linear RGB. A hard cutoff displays both as white. Tone mapping can keep the difference visible while the camera adjusts to the room.</p>
 <h3 id="auto-exposure">Auto Exposure</h3>
-<p>A luminance histogram groups pixels by brightness in stops. The shader keeps a percentile range and computes a weighted average in logarithmic space. Middle gray divided by this metered luminance gives the target exposure, bounded by the allowed range.</p>
-<p class="equation">E<sub>target</sub> = clamp(G / Y<sub>metered</sub>, E<sub>min</sub>, E<sub>max</sub>)</p>
-<p>Exposure approaches the target over time. Different rates control the response to brighter and darker scenes. See <a href="exposure.html">Automatic exposure</a> for the histogram and adaptation mathematics.</p>
+<p>The PBR pipeline meters the HDR image after volumetric fog. A histogram estimates scene brightness and a second compute pass writes one exposure multiplier for the whole frame. The meter targets middle gray G and adapts over time.</p>
+<p class="equation">E<sub>target</sub> = clamp(G / max(Y<sub>metered</sub>, 10<sup>−6</sup>), E<sub>min</sub>, E<sub>max</sub>)</p>
+<p>For example, a metered luminance of 0.045 and a middle gray of 0.18 give a target of 4×. See <a href="exposure.html">Automatic exposure</a> for the histogram, controls and adaptation experiment.</p>
 <h3 id="tone-mapping">Tone mapping</h3>
-<p>Each linear color channel is scaled by the automatic and manual exposures. An ACES-derived transform converts linear sRGB into a working color space and applies a fitted curve. For a working-space channel x, the fit is approximately</p>
-<p class="equation">y = [x(x + 0.02458) − 0.000091] / [x(0.98373x + 0.43295) + 0.23808]</p>
-<p>The shader transforms back to linear sRGB, limits the result to the display range and applies the sRGB transfer curve. Highlight compression preserves differences that a simple hard cutoff would erase.</p>
+<p>The tone mapper multiplies every linear RGB sample by the adapted exposure and the compensation factor. Adding one stop doubles all three channels. The histogram still sees the original HDR image, so it cannot cancel the adjustment.</p>
+<p class="equation">C<sub>exposed</sub> = C<sub>HDR</sub> × E<sub>adapted</sub> × 2<sup>EV</sup></p>
+<p>Omega uses Stephen Hill’s fitted ACES transform. It clamps negative inputs to zero and transforms linear sRGB into an ACES-derived working space. Each working-space channel x passes through this curve.</p>
+<p class="equation">f(x) = [x(x + 0.0245786) − 0.000090537] / [x(0.983729x + 0.432951) + 0.238081]</p>
+<p>The inverse-direction color transform mixes the fitted channels back into linear sRGB. Omega clamps the result to [0, 1] and encodes each channel for display. Applying the curve directly to the original RGB channels would change the hue and saturation of colored highlights.</p>
+<h3 id="compare-highlights">Compare highlights</h3>
+<p>Follow the bright end of the two ramps as you increase compensation. The upper ramp loses all separation once a channel reaches 1. The lower ramp rolls off more gradually. Both rows use the same sRGB encoding.</p>
+<div class="tm-lab interactive" id="tm-compare">
+<label>Compensation <output id="tm-ev-value" for="tm-ev"></output><input id="tm-ev" type="range" min="-6" max="6" step=".25" value="0"></label>
+<small>Hard cutoff</small><canvas width="1024" height="74" id="tm-cut" aria-label="Exposed neutral ramp with a hard cutoff"></canvas>
+<small>Fitted ACES</small><canvas width="1024" height="74" id="tm-fit" aria-label="The same neutral ramp through the ACES fit"></canvas>
+<div class="tm-axis"><span>1/64</span><span>1/8</span><span>1</span><span>8</span><span>64</span></div>
+<small>Linear input, logarithmic spacing · Fixed automatic exposure of 1×</small>
+<div class="tm-row"><span>Input 2 after ACES<strong id="tm-two"></strong></span><span>Input 4 after ACES<strong id="tm-four"></strong></span></div>
+<small>Calculated neutral samples in 8-bit sRGB before dithering. The demo covers ±6 EV of the editor range.</small></div>
+<script>
+(() => {
+ const el = id => document.getElementById('tm-'+id);
+ const clamp = x => Math.min(1,Math.max(0,x));
+ const encode = x => Math.round(255*(x<=.0031308 ? 12.92*x : 1.055*x**(1/2.4)-.055));
+ const fit = x => (x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081);
+ const aces = x => {
+   const a=fit(x*(.59719+.35458+.04823)), b=fit(x*(.076+.90834+.01566)), c=fit(x*(.0284+.13383+.83777));
+   return [1.60475*a-.53108*b-.07367*c,-.10208*a+1.10813*b-.00605*c,-.00327*a-.07276*b+1.07602*c].map(clamp).map(encode);
+ };
+ function draw(){
+   const ev=+el('ev').value, scale=2**ev;
+   el('ev-value').textContent=(ev>0?'+':'')+ev.toFixed(2)+' EV';
+   for(const id of ['cut','fit']){
+     const canvas=el(id), ctx=canvas.getContext('2d');
+     for(let i=0;i<canvas.width;i++){
+       const x=scale*2**(12*i/(canvas.width-1)-6);
+       const rgb=id==='fit'?aces(x):Array(3).fill(encode(clamp(x)));
+       ctx.fillStyle='rgb('+rgb.join(',')+')';
+       ctx.fillRect(i,0,1,canvas.height);
+     }
+   }
+   el('two').textContent=aces(2*scale).join(' / ');
+   el('four').textContent=aces(4*scale).join(' / ');
+ }
+ el('ev').addEventListener('input',draw);
+ draw();
+})();
+</script>
+<h3 id="output-transfer">Output transfer</h3>
+<p>For a clamped linear channel c, Omega uses the piecewise sRGB transfer function. The linear segment near black avoids an infinite slope at zero.</p>
+<p class="equation">s(c) = 12.92c for c ≤ 0.0031308<br>s(c) = 1.055c<sup>1/2.4</sup> − 0.055 otherwise</p>
+<p>The compute pass stores encoded RGB in an RGBA16_FLOAT image and preserves input alpha. The separate dithering pass then prepares the 8-bit output. Applying another sRGB transfer to this intermediate would brighten the midtones twice.</p>
+<h2 id="inspector">Inspector</h2>
+<p>Use <strong>Auto Exposure</strong> to tune <a href="exposure.html#meter-controls">metering and adaptation</a>. Use <strong>Tone Mapping → Compensation</strong> to shift brightness after metering. The default is 0 EV and the range is −16 to +16 EV. The exposure limits bound the automatic multiplier alone. For a fixed 1× baseline, set both limits to 1 and adjust compensation.</p>
+<p>Inspector edits support undo, redo and reset. The PBR configuration stores the settings under <code>auto_exposure</code> and <code>tone_mapping.compensation_ev</code>. Projects without these entries use the defaults.</p>
+<h2 id="debug-visualizations">Debug visualizations</h2>
+<h3 id="exposure-limits">Exposure Limits</h3>
+<p>For each HDR pixel, ask which multiplier would bring its luminance Y to middle gray. <strong>Red</strong> means Y × minimum exceeds gray. <strong>Blue</strong> means Y × maximum falls short. Gray pixels are within reach. This is a per-pixel reference before compensation. The actual meter chooses one value for the entire frame.</p>
+<h3 id="before-after-aces">Before / After ACES</h3>
+<p>Drag <strong>Split</strong> across a window or a specular reflection. The left side shows exposed RGB clipped to display range and the right side shows the tone mapper’s actual output. If detail returns on the right, the hard cutoff hid it. Both sides share the same exposure.</p>
+<h3 id="output-clipping">Output Clipping</h3>
+<p>Red marks any encoded channel at 1, blue marks any channel at 0 and magenta marks both in one pixel. A saturated red surface can therefore appear magenta even when its luminance is moderate. This view checks the stored result before dithering.</p>
+<p class="observation">If the courtyard stays white, lower compensation while watching Output Clipping. If the brightness is right once the camera settles but changes too slowly, adjust the corresponding <a href="exposure.html#check-adaptation">adaptation rate</a>.</p>
 <nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>
 <dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>
