@@ -6,6 +6,7 @@
 struct FogCompositionConstants
 {
     FroxelCameraConstants camera;
+    uint enabled;
 };
 
 [[vk::push_constant]]
@@ -32,6 +33,12 @@ void CSMain(uint3 dispatch_id : SV_DispatchThreadID)
 
     const uint2 pixel = dispatch_id.xy;
     const float4 scene_color = scene_image.Load(int3(pixel, 0));
+    if (constants.enabled == 0u)
+    {
+        output_image[pixel] = scene_color;
+        return;
+    }
+
     const float scene_depth = depth_image.Load(int3(pixel, 0));
 
     const float2 uv = (float2(pixel) + 0.5f) / float2(width, height);

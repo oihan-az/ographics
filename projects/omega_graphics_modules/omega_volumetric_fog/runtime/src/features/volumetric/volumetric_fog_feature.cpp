@@ -50,6 +50,15 @@ struct FroxelCameraConstants
 
 static_assert(sizeof(FroxelCameraConstants) == 96);
 
+struct FogCompositionConstants
+{
+    FroxelCameraConstants camera;
+    uint32_t enabled;
+    uint32_t padding[3]{};
+};
+static_assert(offsetof(FogCompositionConstants, enabled) == 96);
+static_assert(sizeof(FogCompositionConstants) == 112);
+
 struct FroxelTemporalConstants
 {
     FroxelCameraConstants camera;
@@ -795,6 +804,9 @@ void VolumetricFogFeature::describe_injection_pipeline(orendergraph::RenderGraph
 
 void VolumetricFogFeature::execute_injection(ogfx::CommandBuffer& cmd)
 {
+    if (!m_desc.settings.enabled)
+        return;
+
     const uint32_t frame_index = m_desc.graphics.current_frame();
 
     const auto& ctx = m_injection_node->context();
@@ -887,6 +899,9 @@ void VolumetricFogFeature::describe_temporal_pipeline(orendergraph::RenderGraph&
 
 void VolumetricFogFeature::execute_temporal(orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd)
 {
+    if (!m_desc.settings.enabled)
+        return;
+
     const uint32_t frame_index = m_desc.graphics.current_frame();
 
     const auto& ctx = m_temporal_node->context();
@@ -959,6 +974,9 @@ void VolumetricFogFeature::describe_integration_pipeline(orendergraph::RenderGra
 
 void VolumetricFogFeature::execute_integration(ogfx::CommandBuffer& cmd)
 {
+    if (!m_desc.settings.enabled)
+        return;
+
     const auto& ctx = m_integration_node->context();
     const auto& desc = m_integration_node->descriptor();
 
@@ -1009,7 +1027,7 @@ void VolumetricFogFeature::describe_composition_pipeline(orendergraph::RenderGra
 
     desc.resource_set_layouts_desc.push_back(local);
 
-    describe_inline_constants(desc, sizeof(FroxelCameraConstants));
+    describe_inline_constants(desc, sizeof(FogCompositionConstants));
 
     orendergraph::ResourceSetDesc set{};
     set.resource_set_layout_idx = 0;
@@ -1030,7 +1048,10 @@ void VolumetricFogFeature::execute_composition(ogfx::CommandBuffer& cmd)
 
     bind_set(cmd, ctx, 0, ctx.resource_sets[0]);
 
-    const FroxelCameraConstants constants = make_camera_constants(m_desc);
+    FogCompositionConstants constants{};
+    constants.enabled = m_desc.settings.enabled ? 1u : 0u;
+    if (m_desc.settings.enabled)
+        constants.camera = make_camera_constants(m_desc);
 
     push_constants(cmd, ctx, constants);
 
@@ -1048,7 +1069,8 @@ void VolumetricFogFeature::add_composition_node(orendergraph::RenderGraph& rg)
                orendergraph::RenderGraphNode<orendergraph::ComputeContext>&)
         {
             execute_composition(cmd);
-            advance_history();
+            if (m_desc.settings.enabled)
+                advance_history();
         });
 }
 

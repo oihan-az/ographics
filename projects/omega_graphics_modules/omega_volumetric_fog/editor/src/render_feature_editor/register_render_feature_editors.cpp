@@ -11,6 +11,7 @@ namespace
 bool apply_fog_configuration(omega::VolumetricFogFeature& fog, const omega::VolumetricFogSettings& settings)
 {
     const auto current = fog.settings();
+    fog.set_enabled(settings.enabled);
     if (current.grid != settings.grid)
         fog.set_froxel_grid(settings.grid);
     if (current.medium != settings.medium)

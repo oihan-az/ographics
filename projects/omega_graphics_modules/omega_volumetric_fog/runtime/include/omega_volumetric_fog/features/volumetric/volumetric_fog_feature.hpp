@@ -143,6 +143,7 @@ struct VolumetricFogSettings
     VolumetricTemporalSettings temporal;
     VolumetricSpatialFilterSettings spatial_filter;
     VolumetricLightingSettings lighting;
+    bool enabled = true;
 };
 
 void validate_volumetric_fog_settings(const VolumetricFogSettings& settings);
@@ -208,6 +209,13 @@ class VolumetricFogFeature : public orenderer::IRenderFeature
     FroxelDepthRange camera_depth_range() const;
 
     const VolumetricFogSettings& settings() const { return m_desc.settings; }
+    void set_enabled(bool enabled)
+    {
+        if (m_desc.settings.enabled == enabled)
+            return;
+        m_desc.settings.enabled = enabled;
+        invalidate_history();
+    }
     const FroxelGridSize& grid_size() const { return m_grid_size; }
 
     const FroxelVolume& raw_scattering_volume() const { return m_raw_scattering_volume; }

@@ -40,6 +40,7 @@ void read_medium(const Json& json, VolumetricMediumSettings& medium)
 VolumetricFogSettings decode_fog(const Json& fog)
 {
     VolumetricFogSettings result{};
+    result.enabled = fog.value("enabled", result.enabled);
     result.grid = fog.value("grid", result.grid);
     result.sampling = fog.value("sampling", result.sampling);
     result.temporal = fog.value("temporal", result.temporal);
@@ -63,6 +64,7 @@ Json encode_fog(const VolumetricFogSettings& fog)
     const auto& medium = fog.medium;
     const auto& spatial = fog.spatial_filter;
     return {
+        {"enabled", fog.enabled},
         {"grid", fog.grid},
         {"medium",
          {{"extinction", medium.extinction},
