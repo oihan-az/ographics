@@ -1070,8 +1070,32 @@ window.omegaDocs = [
         "Dithering"
       ],
       [
+        "spatial-noise",
+        "Interleaved gradient noise"
+      ],
+      [
         "rounding",
         "How rounding changes"
+      ],
+      [
+        "compare-banding",
+        "Compare banding"
+      ],
+      [
+        "inspector",
+        "Inspector"
+      ],
+      [
+        "debug-visualizations",
+        "Debug visualizations"
+      ],
+      [
+        "noise-pattern",
+        "Noise Pattern"
+      ],
+      [
+        "dithering-compare",
+        "Dithering Off / On"
       ]
     ],
     "gaps": [],

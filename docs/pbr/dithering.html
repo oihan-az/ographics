@@ -29,6 +29,18 @@
 .plugin-page .compare figure{min-width:0;margin:8px 0 22px}
 .plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
 @media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+</style><style id="dither-controls">
+#d-lab{border:1px solid var(--border);background:var(--panel);border-radius:10px;padding:clamp(12px,3vw,22px);margin:1.3rem 0;font-variant-numeric:tabular-nums}
+#d-lab canvas{display:block;width:100%;image-rendering:pixelated;border-radius:5px}
+#d-lab label,#d-lab small{display:block;margin:.7rem 0}
+#d-lab small{color:var(--muted);line-height:1.5}
+#d-lab input{display:block;width:100%;margin-top:.6rem;accent-color:var(--accent)}
+#d-lab output{float:right;color:var(--accent);font-weight:600}
+#d-lab .axis{display:flex;justify-content:space-between;font-size:.82rem;color:var(--muted)}
+#d-lab .sample{display:grid;grid-template-columns:minmax(90px,130px) 1fr;align-items:center;gap:1rem;margin-top:1rem}
+#d-lab .sample b{display:block;font-size:1.05rem}
+#d-lab .sample small{margin:.25rem 0}
+@media(max-width:480px){#d-lab .sample{grid-template-columns:1fr}#d-patch{max-width:128px}}
 </style></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="bar">
@@ -41,16 +53,82 @@
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
 <main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>Dithering</h1><p class="intro">Dithering reduces visible bands in smooth gradients by adding a small spatial variation before conversion to 8-bit color.</p>
-<div class="inventory" aria-label="Plugin contents"><span>Components · None</span><span>Materials · None</span><a href="#render-features">Render features</a><span>Debug visualizations · None</span></div>
+<div class="inventory" aria-label="Plugin contents"><span>Components · None</span><span>Materials · None</span><a href="#render-features">Render features</a><a href="#inspector">Inspector</a><a href="#debug-visualizations">Debug visualizations · 2</a></div>
 <h2 id="render-features">Render features</h2>
 <h3 id="dithering">Dithering</h3>
-<p>Consider a sky gradient whose brightness changes by less than one 8-bit step over several pixels. Rounding each pixel to the nearest level creates wide strips of identical color. The eye sees a contour wherever the rounded value changes.</p>
-<p>The compute pass reads display-encoded RGB at each pixel and clamps it to [0, 1]. It evaluates interleaved gradient noise u at the integer pixel coordinates. All three channels receive the same offset, so neutral grays stay neutral.</p>
-<p class="equation">ΔC = (u − 0.5) / 255</p>
-<p>The offset ranges from −0.5 to just under +0.5 of an 8-bit step. The shader clamps the result again and writes it to an RGBA8 UNORM image with alpha set to one.</p>
+<p>Look at a clear sky near the horizon. Its brightness may change by less than one 8-bit step across dozens of pixels. Rounding those pixels to the same value produces broad bands. Dithering breaks up the edges of the bands by varying which neighboring pixels round up.</p>
+<p>In the <a href="index.html">PBR Pipeline</a>, <a href="output.html">Tone Mapping</a> supplies a floating-point image with sRGB-encoded color. Dithering runs at swapchain resolution, just before storage in RGBA8 UNORM. Each channel has 256 possible codes from 0 to 255, so adjacent levels are 1/255 apart in this encoded space.</p>
+<h3 id="spatial-noise">Interleaved gradient noise</h3>
+<p>At integer pixel coordinates (x, y), the shader evaluates a deterministic noise value u in [0, 1). The function frac keeps only the fractional part of a number.</p>
+<p class="equation">u = frac(52.9829189 × frac(0.06711056x + 0.00583715y))</p>
+<p>Subtracting 0.5 centers the noise around zero. Dividing by 255 converts the offset from code steps to normalized color. For a display-encoded RGB vector C, the value sent to the output image is</p>
+<p class="equation">Δ = (u − 0.5) / 255<br>C′ = clamp(clamp(C, 0, 1) + Δ, 0, 1)</p>
+<p>Each pixel receives the same offset in red, green and blue, so neutral grays stay neutral. The offset ranges from −0.5 to just below +0.5 of a code step. The pattern stays fixed in screen space because the function has no frame or time input.</p>
 <h3 id="rounding">How rounding changes</h3>
-<p>For a channel value of 100.25 / 255, ordinary rounding stores 100 everywhere. With dithering, pixels where u exceeds 0.75 round up to 101. Over a region with evenly distributed noise, roughly one quarter of the pixels round up, preserving the intended average.</p>
-<p>The pattern depends only on pixel coordinates, so it stays fixed across frames. The <a href="index.html">PBR Pipeline</a> supplies the floating-point output of <a href="output.html">Tone Mapping</a>. Any pipeline can supply a display-encoded image at swapchain resolution.</p>
+<p>Consider a flat patch at 100.25 / 255. Ordinary rounding stores code 100 throughout. With noise, the input to rounding is 100.25 + u − 0.5. It crosses the threshold of 100.5 when u exceeds 0.75. Roughly one quarter of the pixels then store 101.</p>
+<p class="equation">Average code ≈ 0.75 × 100 + 0.25 × 101 = 100.25</p>
+<p>More generally, a value n + f rounds up for approximately a fraction f of the pixels when the noise is evenly distributed. A small patch can depart from that ideal. The example below counts the actual samples in a 16 × 16 patch.</p>
+<h3 id="compare-banding">Compare banding</h3>
+<p>Move the split through the gradient and follow one vertical band. Above the split, each boundary runs straight down the image. Below it, adjacent codes mix around the boundary. The ramp uses the same dark gray range as the editor’s test gradient.</p>
+<div class="interactive" id="d-lab">
+<label>Split <output id="d-ratio" for="d-split"></output><input id="d-split" type="range" min="0" max="100" value="50"></label>
+<small>Above · Off &nbsp;&nbsp; Below · On</small>
+<canvas id="d-ramp" width="640" height="192" aria-label="Dark gray ramp with ordinary rounding above and dithering below"></canvas>
+<div class="axis"><span>24</span><span>28</span><span>32</span><span>36</span><span>40</span></div>
+<small>8-bit gray codes · Browser scaling can soften the pattern.</small>
+<label>Flat patch <output id="d-code" for="d-level"></output><input id="d-level" type="range" min="100" max="101" step="0.01" value="100.25"></label>
+<div class="sample"><canvas id="d-patch" width="16" height="16" aria-label="Magnified patch with code 100 in dark gray and 101 in white"></canvas>
+<div aria-live="polite"><b id="d-count"></b><small id="d-mean"></small><small>Dark pixels store 100. Light pixels store 101. Contrast is exaggerated only in this patch.</small></div></div>
+<small>Calculated examples using the shader’s noise formula. The browser uses round-to-nearest with ties going up. GPU precision and ties can change individual pixels.</small>
+</div>
+<script>
+(() => {
+ const el = key => document.getElementById('d-'+key);
+ const frac = x => x-Math.floor(x);
+ const noise = (x,y) => frac(52.9829189*frac(.06711056*x+.00583715*y));
+ function paint(key, sample) {
+   const canvas=el(key), ctx=canvas.getContext('2d'), w=canvas.width, h=canvas.height;
+   const image=ctx.createImageData(w,h);
+   for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+     const i=4*(y*w+x), gray=sample(x,y,w,h);
+     image.data[i]=image.data[i+1]=image.data[i+2]=gray;
+     image.data[i+3]=255;
+   }
+   ctx.putImageData(image,0,0);
+ }
+ function ramp(){
+   const split=+el('split').value;
+   el('ratio').textContent=split+'%';
+   paint('ramp',(x,y,w,h)=>Math.round(24+16*x/(w-1)+(y+.5>=h*split/100?noise(x,y)-.5:0)));
+ }
+ function patch(){
+   const value=+el('level').value;
+   let count=0;
+   paint('patch',(x,y)=>{
+     const high=Math.round(value+noise(x,y)-.5)===101;
+     if(high) count++;
+     return high?244:44;
+   });
+   el('code').textContent=value.toFixed(2);
+   el('count').textContent=count+' of 256 pixels store 101';
+   el('mean').textContent='Mean with dithering '+(100+count/256).toFixed(3)+' · Without '+Math.round(value);
+ }
+ el('split').addEventListener('input',ramp);
+ el('level').addEventListener('input',patch);
+ ramp();
+ patch();
+})();
+</script>
+<h2 id="inspector">Inspector</h2>
+<p>Use the <strong>Dithering</strong> header switch to toggle noise while looking at the normal viewport. It starts enabled. Turning it off sets the offset to zero. The compute pass still clamps RGB, writes RGBA8 UNORM and sets alpha to one.</p>
+<p>The switch updates live and supports undo, redo and reset. The PBR configuration saves it as <code>dithering.enabled</code>. Projects without this setting default to enabled. The noise scale stays tied to the 8-bit output format.</p>
+<h2 id="debug-visualizations">Debug visualizations</h2>
+<h3 id="noise-pattern">Noise Pattern</h3>
+<p>This view displays u directly in grayscale. Black represents an offset of −0.5 steps, mid-gray represents zero and white approaches +0.5 steps. The view expands the pattern to the full display range so you can inspect its spacing even when the Inspector switch is off.</p>
+<h3 id="dithering-compare">Dithering Off / On</h3>
+<p>Move <strong>Split</strong> to compare ordinary rounding above the boundary with dithering below it. The preview shows both paths independently of the Inspector switch and leaves the saved setting unchanged.</p>
+<p>Enable <strong>Test gradient</strong> to replace the scene in this preview with a horizontal gray ramp from code 24 to 40. At 1,920 pixels wide, each interior code occupies roughly 120 pixels before dithering. Inspect the transition at native resolution, then disable the gradient to check the same effect on fog or sky.</p>
+<p class="observation">If the test gradient looks smooth with dithering enabled but a contour remains in the scene, inspect the input in <a href="output.html#before-after-aces">Before / After ACES</a>. Dithering cannot recover detail that an earlier pass has already clipped.</p>
 <nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>
 <dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>
