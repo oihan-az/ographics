@@ -1481,4 +1481,73 @@ void draw_volumetric_fog(ImDrawList* draw_list, ImVec2 position, float size, ImU
     }
 }
 
+void draw_auto_exposure(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Exposure compensation dial
+    draw_list->AddCircle(path.point(12, 12), 10 * path.scale, color, 32, path.thickness);
+    path.move(5, 19);
+    path.line(19, 5);
+    path.stroke();
+
+    path.move(5.5f, 8);
+    path.line(10.5f, 8);
+    path.stroke();
+    path.move(8, 5.5f);
+    path.line(8, 10.5f);
+    path.stroke();
+
+    path.move(13.5f, 16);
+    path.line(18.5f, 16);
+    path.stroke();
+}
+
+void draw_tone_mapping(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    path.move(3, 3);
+    path.line(3, 21);
+    path.line(21, 21);
+    path.stroke();
+
+    // Filmic curve with a soft toe and shoulder
+    path.move(6, 17);
+    path.bezier(14, 17, 10, 5, 21, 5);
+    path.stroke();
+}
+
+void draw_ibl(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    IconPath path(draw_list, position, size, color);
+
+    // Reflective sphere with a curved horizon and sky highlight
+    draw_list->AddCircle(path.point(12, 12), 10 * path.scale, color, 32, path.thickness);
+    path.move(2, 12);
+    path.bezier(7, 16, 17, 16, 22, 12);
+    path.stroke();
+
+    path.move(6.5f, 10);
+    path.bezier(7, 8, 8, 7, 10, 6.5f);
+    path.stroke();
+}
+
+void draw_dithering(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color)
+{
+    const IconPath path(draw_list, position, size, color);
+
+    // Staggered samples grow denser from left to right
+    for (int column = 0; column < 5; ++column)
+    {
+        const float x = 4.0f + 4.0f * column;
+        const float radius = 0.9f + 0.2f * column;
+        for (int row = column % 2; row < 9; row += 2)
+        {
+            const float y = 4.0f + 2.0f * row;
+            draw_list->AddRectFilled(path.point(x - radius, y - radius), path.point(x + radius, y + radius), color);
+        }
+    }
+}
+
 } // namespace omega_editor::icons

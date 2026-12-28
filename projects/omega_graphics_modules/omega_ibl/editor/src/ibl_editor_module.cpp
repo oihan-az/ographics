@@ -36,7 +36,7 @@ void register_ibl_tools(omega::Engine&, const EditorRegistrationContext& context
             f.set_settings(s);
             return true;
         },
-        icons::draw_atmosphere);
+        icons::draw_ibl);
 }
 } // namespace
 

@@ -80,6 +80,10 @@ void draw_atmosphere(ImDrawList* draw_list, ImVec2 position, float size, ImU32 c
 // Render features icons
 void draw_shadow_map_generation(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 void draw_volumetric_fog(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_auto_exposure(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_tone_mapping(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_ibl(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
+void draw_dithering(ImDrawList* draw_list, ImVec2 position, float size, ImU32 color);
 
 } // namespace omega_editor::icons
 

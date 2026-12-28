@@ -76,9 +76,9 @@ void register_tools(omega::Engine&, const EditorRegistrationContext& context)
         return true;
     };
     context.features.register_configurable_feature<omega::AutoExposureFeature>("Auto Exposure", edit_meter, read, apply,
-                                                                               icons::draw_atmosphere);
+                                                                               icons::draw_auto_exposure);
     context.features.register_configurable_feature<omega::ToneMappingFeature>("Tone Mapping", edit_tone, read, apply,
-                                                                              icons::draw_atmosphere);
+                                                                              icons::draw_tone_mapping);
 }
 } // namespace
 

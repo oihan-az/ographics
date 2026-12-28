@@ -26,7 +26,7 @@ void register_dithering_tools(omega::Engine&, const EditorRegistrationContext& c
             feature.set_settings(settings);
             return true;
         },
-        icons::draw_grid);
+        icons::draw_dithering);
 }
 } // namespace
 
