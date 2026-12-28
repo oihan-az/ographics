@@ -130,10 +130,14 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
     void describe_resource_layouts(orendergraph::RasterContext::Desc& desc);
     void describe_resource_sets(orendergraph::RasterContext::Desc& desc);
 
-    void execute(ogfx::CommandBuffer& cmd);
+  protected:
+    static PbrOpaqueRenderFeatureDesc pass_desc(const PbrOpaqueRenderFeature& source) { return source.m_desc; }
+    virtual const char* pass_name() const { return "PBR Opaque"; }
+    virtual const char* fragment_shader() const;
+    virtual void execute(ogfx::CommandBuffer& cmd);
     void bind_frame_sets(ogfx::CommandBuffer& cmd);
-    void push_frame_constants(ogfx::CommandBuffer& cmd);
-    void draw_renderables(ogfx::CommandBuffer& cmd);
+    void push_frame_constants(ogfx::CommandBuffer& cmd, const PbrOpaqueRenderFeature& source);
+    void draw_renderables(ogfx::CommandBuffer& cmd, const PbrOpaqueRenderFeature& source);
 };
 
 } // namespace omega

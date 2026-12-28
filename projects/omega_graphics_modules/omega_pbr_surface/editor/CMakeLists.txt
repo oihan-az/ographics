@@ -19,6 +19,7 @@ target_sources(omega_pbr_surface_editor PRIVATE
     src/material_editor/register_material_editors.cpp
     src/model/materials/pbr_opaque_model_material.cpp
     src/pbr_surface_editor_module.cpp
+    src/rendering/surface_visualization.cpp
     src/rendering/constant_cubemap_feature.cpp
     src/rendering/create_preview_pipeline.cpp
     src/rendering/empty_shadow_data_feature.cpp
@@ -32,6 +33,14 @@ target_link_libraries(omega_pbr_surface_editor PUBLIC omega_pbr_surface::omega_p
     omega_engine::omega_engine omega_importing::omega_importing omega_editor_ui omega_editor_preview glm::glm
 )
 og_stage_module_shaders(omega_editor omega_pbr_surface)
+set(_surface_shader_dirs)
+foreach(_module IN ITEMS omega_pbr_surface omega_opaque_material omega_lights omega_shadows omega_ibl)
+    get_target_property(_dir ${_module}::${_module} OG_SHADER_SOURCE_DIR)
+    list(APPEND _surface_shader_dirs "${_dir}")
+endforeach()
+og_compile_shaders(omega_pbr_surface_editor BACKEND "${OMEGA_EDITOR_GRAPHICS_BACKEND}"
+                   INCLUDE_DIRS ${_surface_shader_dirs})
+og_stage_module_shaders(omega_editor omega_pbr_surface_editor)
 
 add_library(omega_pbr_surface_plugin MODULE "${omega_editor_SOURCE_DIR}/src/editor_plugin_entry.cpp")
 target_compile_definitions(omega_pbr_surface_plugin PRIVATE OMEGA_PLUGIN_FACTORY=pbr_surface_editor_module)

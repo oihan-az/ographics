@@ -7,7 +7,17 @@
 #include "pbr/geometry.hlsli"
 #include "pbr/energy.hlsli"
 
-float3 evaluate_pbr_brdf(PbrSurface surface, float3 light_direction, float3 radiance)
+struct PbrBrdfTerms
+{
+    float3 diffuse;
+    float3 specular;
+    float3 fresnel;
+    float distribution;
+    float geometry;
+    float NdotL;
+};
+
+PbrBrdfTerms evaluate_pbr_terms(PbrSurface surface, float3 light_direction)
 {
     float3 N = normalize(surface.normal);
     float3 V = normalize(surface.view_direction);
@@ -15,7 +25,7 @@ float3 evaluate_pbr_brdf(PbrSurface surface, float3 light_direction, float3 radi
     float NdotL = saturate(dot(N, L));
     float NdotV = saturate(dot(N, V));
     if (NdotL <= 0.0f || NdotV <= 0.0f)
-        return float3(0.0f, 0.0f, 0.0f);
+        return (PbrBrdfTerms)0;
     
     float3 H = normalize(V + L);
     float NdotH = saturate(dot(N, H));
@@ -37,8 +47,20 @@ float3 evaluate_pbr_brdf(PbrSurface surface, float3 light_direction, float3 radi
     float3 kD = energy_conservation(F, surface.metallic);
     float3 diffuse = kD * surface.base_color / PBR_PI;
 
-    // Outgoing reflected radiance
-    return (diffuse + specular) * radiance * NdotL;
+    PbrBrdfTerms terms;
+    terms.diffuse = diffuse;
+    terms.specular = specular;
+    terms.fresnel = F;
+    terms.distribution = NDF;
+    terms.geometry = G;
+    terms.NdotL = NdotL;
+    return terms;
+}
+
+float3 evaluate_pbr_brdf(PbrSurface surface, float3 light_direction, float3 radiance)
+{
+    const PbrBrdfTerms terms = evaluate_pbr_terms(surface, light_direction);
+    return (terms.diffuse + terms.specular) * radiance * terms.NdotL;
 }
 
 #endif // OMEGA_PBR_BRDF_HLSLI

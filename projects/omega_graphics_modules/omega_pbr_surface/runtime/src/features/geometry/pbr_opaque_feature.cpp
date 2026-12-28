@@ -321,6 +321,11 @@ void PbrOpaqueRenderFeature::describe_resource_sets(orendergraph::RasterContext:
     }
 }
 
+const char* PbrOpaqueRenderFeature::fragment_shader() const
+{
+    return "pbr/pbr_opaque.frag." OGRAPHICS_SHADER_FORMAT;
+}
+
 void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, orendergraph::RasterContext::Desc& desc)
 {
     rg.read(m_desc.irradiance_map, ogfx::ImageState::ShaderRead);
@@ -364,7 +369,7 @@ void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     ogfx::ShaderDesc fragment{};
     fragment.stage = ogfx::ShaderStage::Fragment;
     fragment.entry_point = "PSMain";
-    fragment.bytecode = load_shader(shader_dir / ("pbr/pbr_opaque.frag." OGRAPHICS_SHADER_FORMAT));
+    fragment.bytecode = load_shader(shader_dir / fragment_shader());
     desc.fragment_shader_desc = fragment;
 
     desc.viewport.dynamic_viewport = false;
@@ -420,7 +425,7 @@ void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
 void PbrOpaqueRenderFeature::add_node(orendergraph::RenderGraph& rg)
 {
     m_pbr_node = rg.add_node<orendergraph::RasterContext>(
-        "PBR Opaque", [this](orendergraph::RenderGraph& graph, orendergraph::RasterContext::Desc& desc)
+        pass_name(), [this](orendergraph::RenderGraph& graph, orendergraph::RasterContext::Desc& desc)
         { describe_pipeline(graph, desc); });
 
     m_pbr_node->set_execute([this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
@@ -439,7 +444,7 @@ void PbrOpaqueRenderFeature::bind_frame_sets(ogfx::CommandBuffer& cmd)
     bind_set(cmd, ctx, 5, m_desc.shadows.atlas_set(frame_index));
 }
 
-void PbrOpaqueRenderFeature::push_frame_constants(ogfx::CommandBuffer& cmd)
+void PbrOpaqueRenderFeature::push_frame_constants(ogfx::CommandBuffer& cmd, const PbrOpaqueRenderFeature& source)
 {
     auto& ctx = m_pbr_node->context();
 
@@ -455,19 +460,19 @@ void PbrOpaqueRenderFeature::push_frame_constants(ogfx::CommandBuffer& cmd)
     cmd.set_inline_constants(push);
 
     CameraConstants camera{};
-    camera.position = Vector4(m_desc.view_pose().position, 1.0f);
-    camera.forward = Vector4(m_desc.view_pose().forward, 0.0f);
+    camera.position = Vector4(source.m_desc.view_pose().position, 1.0f);
+    camera.forward = Vector4(source.m_desc.view_pose().forward, 0.0f);
     push.offset = sizeof(DrawConstants) + sizeof(GpuLightCounts) + sizeof(MaterialConstants);
     push.size = sizeof(camera);
     push.data = &camera;
     cmd.set_inline_constants(push);
 }
 
-void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd)
+void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd, const PbrOpaqueRenderFeature& source)
 {
     auto& ctx = m_pbr_node->context();
 
-    for (const auto& item : m_prepared)
+    for (const auto& item : source.m_prepared)
     {
         const auto& draw = item.mesh;
         const auto* material = &item.material;
@@ -495,7 +500,7 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd)
 
         DrawConstants draw_constants{};
         draw_constants.model = item.model;
-        draw_constants.view_projection = m_desc.view().view_projection;
+        draw_constants.view_projection = source.m_desc.view().view_projection;
         ogfx::InlineConstantsInfo push{};
         push.layout = ctx.pipeline_layout;
         push.stages = ogfx::ShaderStageFlags::Vertex;
@@ -508,7 +513,7 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd)
         bind_set(cmd, ctx, 2, const_cast<ogfx::ResourceSet*>(pbr_set));
 
         MaterialConstants material_constants{};
-        const auto& aa = m_desc.settings;
+        const auto& aa = source.m_desc.settings;
         material_constants.normal_variance_scale = aa.specular_aa ? aa.normal_variance_scale : 0.f;
         material_constants.mip_variance_scale = aa.specular_aa ? aa.mip_variance_scale : 0.f;
         material_constants.base_color = opaque->base_color_factor;
@@ -590,9 +595,9 @@ void PbrOpaqueRenderFeature::prepare(AssetUsageContext& usage, AssetRequest requ
 
 void PbrOpaqueRenderFeature::execute(ogfx::CommandBuffer& cmd)
 {
-    push_frame_constants(cmd);
+    push_frame_constants(cmd, *this);
     bind_frame_sets(cmd);
-    draw_renderables(cmd);
+    draw_renderables(cmd, *this);
 }
 
 } // namespace omega

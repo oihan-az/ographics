@@ -1,3 +1,4 @@
+#include <omega_pbr_surface_editor/rendering/register_debug_visualizations.hpp>
 #include <omega_pbr_surface_editor/editor_module.hpp>
 
 #include <omega/engine/engine.hpp>
@@ -83,6 +84,7 @@ EditorModule pbr_surface_editor_module()
             .register_tools = register_tools,
             .create_preview_pipeline = create_preview_pipeline,
             .register_previews = register_previews,
+            .register_debug_visualizations = register_surface_visualizations,
             .display_name = "PBR Surfaces",
             .dependencies = dependencies};
 }
