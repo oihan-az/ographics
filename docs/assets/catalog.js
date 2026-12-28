@@ -679,6 +679,26 @@ window.omegaDocs = [
         "Medium and sampling"
       ],
       [
+        "distance-example",
+        "Light over distance"
+      ],
+      [
+        "settings",
+        "Settings"
+      ],
+      [
+        "grid",
+        "Froxel grid"
+      ],
+      [
+        "optical-properties",
+        "Optical properties and lighting"
+      ],
+      [
+        "reconstruction-settings",
+        "Sampling and reconstruction"
+      ],
+      [
         "render-features",
         "Render features"
       ],
@@ -701,6 +721,38 @@ window.omegaDocs = [
       [
         "depth-composition",
         "Depth composition"
+      ],
+      [
+        "debug-visualizations",
+        "Debug visualizations"
+      ],
+      [
+        "extinction",
+        "Extinction"
+      ],
+      [
+        "injected-scattering",
+        "Injected Scattering"
+      ],
+      [
+        "temporal-scattering",
+        "Temporal Scattering"
+      ],
+      [
+        "temporal-difference",
+        "Temporal Difference"
+      ],
+      [
+        "spatially-filtered-scattering",
+        "Spatially Filtered Scattering"
+      ],
+      [
+        "integrated-scattering",
+        "Integrated Scattering"
+      ],
+      [
+        "transmittance",
+        "Transmittance"
       ],
       [
         "further-reading",

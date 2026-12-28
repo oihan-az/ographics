@@ -29,7 +29,24 @@
 .plugin-page .compare figure{min-width:0;margin:8px 0 22px}
 .plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
 @media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
-</style></head>
+</style><style id="fog-doc-controls">
+.fog-table{overflow:auto;margin:1.2rem 0}
+.fog-table table{border-collapse:collapse;width:100%;font-size:.94rem}
+.fog-table :is(td,th){padding:.55rem .7rem;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+.fog-table td:nth-child(2){font-variant-numeric:tabular-nums}
+#fog-lab{padding:1rem;background:var(--panel);border:1px solid var(--border);border-radius:10px;margin:1.25rem 0;font-size:.92rem;font-variant-numeric:tabular-nums}
+#fog-lab :is(.fog-controls,.fog-values){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+#fog-lab input{display:block;width:100%;accent-color:var(--accent)}
+#fog-lab output{float:right;font-weight:600}
+#fog-lab svg{display:block;width:100%;height:auto;margin:.5rem auto;max-width:680px}
+#fog-lab span{border-top:3px solid var(--muted);padding-top:.4rem}
+#fog-lab span:first-child{border-color:#28a89e}
+#fog-lab span:nth-child(2){border-top:3px dashed #e38b35}
+#fog-lab b{display:block;font-size:1.2rem}
+#fog-lab p{font-size:.91rem;margin:1rem 0 0}
+@media(max-width:640px){#fog-lab :is(.fog-controls,.fog-values){grid-template-columns:1fr;gap:.45rem}#fog-lab b{float:right;font-size:1rem}}
+</style>
+</head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="bar">
  <a class="brand" href="../index.html"><img width="34" height="34" src="../assets/omega.png" alt="">Omega <span>Docs</span></a>
@@ -41,26 +58,125 @@
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
 <main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>Volumetric Fog</h1><p class="intro">A camera-aligned grid divides the air into small volumes called froxels. Each stores the light scattered toward the camera and the rate at which light is removed.</p>
-<div class="inventory" aria-label="Plugin contents"><span>Components · None</span><span>Materials · None</span><a href="#render-features">Render features</a><span>Debug visualizations · None</span></div>
+<div class="inventory" aria-label="Plugin contents"><span>Components · None</span><span>Materials · None</span><a href="#settings">Settings</a><a href="#render-features">Render features</a><a href="#debug-visualizations">Debug visualizations</a></div>
+<p>Look through a sunlit archway. The stone in the distance loses contrast as light leaves the viewing ray. The beam in the opening becomes visible as airborne particles redirect sunlight toward the camera. Omega computes these two effects separately, then combines them at the depth of the visible surface.</p>
 <h2 id="medium-and-sampling">Medium and sampling</h2>
-<p>Extinction σₜ controls how quickly a beam fades. Scattering albedo ω determines the fraction of extinction redirected as light rather than absorbed. The density stays constant below base height h₀ and decreases above it with falloff k.</p>
-<p class="equation">σₜ(h) = σ₀ exp[−k max(h − h₀, 0)]  σₛ = ω σₜ</p>
-<p>Smaller screen tiles preserve narrower light shafts. More depth slices resolve changes along a ray. Increasing the maximum distance without adding slices reduces depth detail.</p>
+<p><strong>Extinction</strong> σₜ measures the local rate at which absorption and scattering remove light from a ray. <strong>Scattering albedo</strong> ω gives the fraction of that loss redirected into other directions in each color channel. Below the base height h₀, extinction stays at σ₀. Above it, density falls exponentially with world height h.</p>
+<p class="equation">σₜ(h) = σ₀ exp[−k max(h − h₀, 0)]<br>σₛ = ω σₜ &nbsp; · &nbsp; σₐ = (1 − ω) σₜ</p>
+<p><strong>Transmittance</strong> T is the fraction of the original light that survives the whole path. For constant extinction, doubling the distance squares T. At σₜ = 0.02, a surface 50 units away retains 36.8% of its light. At 100 units it retains 13.5%.</p>
+<h3 id="distance-example">Light over distance</h3>
+<p>Move the surface farther away, then decrease extinction. Watch how the two contributions change. Set albedo to zero to isolate absorption while keeping transmittance fixed.</p>
+<section class="interactive" id="fog-lab" aria-label="Homogeneous fog calculator">
+<div class="fog-controls">
+<label>Distance <output id="fd"></output><input type="range" min="0" max="100" step="1" value="50" id="fog-d"></label>
+<label>Extinction <output id="fe"></output><input type="range" min="0" max="0.1" step="0.001" value="0.02" id="fog-e"></label>
+<label>Albedo <output id="fa"></output><input type="range" min="0" max="1" step="0.01" value="0.9" id="fog-a"></label>
+</div>
+<svg viewBox="0 0 540 238" role="img" aria-label="Transmittance and integrated scattering over 100 units of distance">
+<g stroke="currentColor" opacity=".18"><path d="M46 20H516 M46 105H516 M46 190H516 M46 20V190 M281 20V190 M516 20V190"/></g>
+<g fill="currentColor" font-size="15" text-anchor="end"><text x="37" y="25">1.0</text><text x="37" y="110">0.5</text><text x="37" y="195">0</text></g>
+<g fill="currentColor" font-size="15" text-anchor="middle"><text x="46" y="215">0</text><text x="281" y="215">50</text><text x="516" y="215">100</text></g>
+<path id="fog-t" fill="none" stroke="#28a89e" stroke-width="3"/>
+<path id="fog-s" fill="none" stroke="#e38b35" stroke-width="3" stroke-dasharray="8 4"/>
+<path id="fog-marker" stroke="currentColor" stroke-dasharray="3 4"/>
+<circle id="fog-t-dot" r="5" fill="#28a89e"/><circle id="fog-s-dot" r="5" fill="#e38b35"/>
+</svg>
+<div class="fog-values"><span>Transmittance <b id="fog-tv"></b></span><span>Integrated scattering <b id="fog-sv"></b></span><span>Camera radiance <b id="fog-cv"></b></span></div>
+<p>Illustrative single-channel model with uniform density, surface radiance 0.2 and constant unit illumination after phase weighting. The solid curve shows T and the dashed curve shows ω(1 − T). Camera radiance is 0.2T + ω(1 − T).</p>
+</section>
+<script>
+(() => {
+ const root = document.getElementById('fog-lab');
+ const el = id => root.querySelector('#' + id);
+ function draw() {
+   const d = +el('fog-d').value, e = +el('fog-e').value, a = +el('fog-a').value;
+   el('fd').textContent = d;
+   el('fe').textContent = e.toFixed(3);
+   el('fa').textContent = a.toFixed(2);
+   const t = x => Math.exp(-e*x), s = x => a*(-Math.expm1(-e*x));
+   const X = x => 46 + 4.7*x, Y = v => 190 - 170*v;
+   for (const [id, f] of [['fog-t', t], ['fog-s', s]]) {
+     let path = '';
+     for (let x=0; x<=100; x++) path += (x ? 'L' : 'M') + X(x) + ' ' + Y(f(x));
+     el(id).setAttribute('d', path);
+     el(id+'-dot').setAttribute('cx', X(d));
+     el(id+'-dot').setAttribute('cy', Y(f(d)));
+     el(id+'v').textContent = f(d).toFixed(3);
+   }
+   el('fog-marker').setAttribute('d', 'M'+X(d)+' 20V190');
+   el('fog-cv').textContent = (0.2*t(d)+s(d)).toFixed(3);
+ }
+ root.addEventListener('input', draw);
+ draw();
+})();
+</script>
+<h2 id="settings">Settings</h2>
+<p>Use the <strong>Volumetric Fog</strong> header toggle to compare the scene with and without fog. Fog starts enabled. Switching it off skips injection, temporal reconstruction and integration. Composition copies the incoming scene color. Toggling the feature invalidates history and retains the configured settings.</p>
+<h3 id="grid">Froxel grid</h3>
+<div class="fog-table"><table><thead><tr><th>Control</th><th>Default</th><th>What changes</th></tr></thead><tbody>
+<tr><td>Tile Size</td><td>8 px</td><td>One column covers an 8 × 8 pixel tile. Halving the tile width roughly quadruples the column count and resolves narrower shafts.</td></tr>
+<tr><td>Depth Slices</td><td>128</td><td>More layers improve depth detail. Doubling the count doubles volume storage.</td></tr>
+<tr><td>Maximum Distance</td><td>100</td><td>Limits the grid along the camera forward axis. Extending it spreads the same slices over a longer interval.</td></tr>
+<tr><td>Depth Distribution</td><td>0.6</td><td>Zero gives uniform spacing. Increasing the value concentrates slices near the camera.</td></tr>
+</tbody></table></div>
+<p>At 1920 × 1080 the default grid contains 240 × 135 × 128 froxels. Each RGBA16F texel uses eight bytes. The raw volume, two alternating temporal volumes and the integrated volume together use about <strong>126.6 MiB</strong>. The editor’s Volume Memory estimate excludes texture padding, history buffers and the full-resolution output.</p>
+<h3 id="optical-properties">Optical properties and lighting</h3>
+<div class="fog-table"><table><thead><tr><th>Control</th><th>Default</th><th>What changes</th></tr></thead><tbody>
+<tr><td>Extinction</td><td>0.02</td><td>Higher values shorten visibility and raise the scattering coefficient at fixed albedo.</td></tr>
+<tr><td>Scattering Albedo</td><td>0.9 per channel</td><td>Controls the amount and tint of redirected light at fixed extinction.</td></tr>
+<tr><td>Base Height / Height Falloff</td><td>0 / 0.1</td><td>At ten units above the base, local extinction falls to about 37% of its base value. Zero falloff gives uniform density.</td></tr>
+<tr><td>Anisotropy</td><td>0.6</td><td>Positive values favor forward scattering. Look toward the light to see the effect. Zero gives isotropic scattering.</td></tr>
+<tr><td>Attenuation Scale</td><td>1</td><td>Scales the footprint used to soften bright peaks close to point and spot lights.</td></tr>
+<tr><td>Cone Filter Scale / Filter Transition</td><td>2 / 0.5–2</td><td>Adjust the footprint and transition for smoothing spot cone edges.</td></tr>
+<tr><td>Axial / Angular Samples</td><td>3 / 2</td><td>More samples refine cone coverage at extra cost during injection.</td></tr>
+</tbody></table></div>
+<h3 id="reconstruction-settings">Sampling and reconstruction</h3>
+<div class="fog-table"><table><thead><tr><th>Control</th><th>Default</th><th>What changes</th></tr></thead><tbody>
+<tr><td>Jitter Strength</td><td>100%</td><td>Zero samples the froxel center. Full strength uses the complete sub-froxel sequence.</td></tr>
+<tr><td>Temporal accumulation / Blend Factor</td><td>On / 10%</td><td>The blend factor weights the current frame. Increase it for faster response or decrease it to smooth noise.</td></tr>
+<tr><td>Variance Clipping / Tolerance</td><td>On / 1.5</td><td>Lower tolerance constrains stale lighting more aggressively and can expose jitter.</td></tr>
+<tr><td>Absolute / Relative Floor</td><td>0.00001 / 0.05</td><td>Keep the clipping range from collapsing in nearly uniform neighborhoods.</td></tr>
+<tr><td>Filter Strength / Axis Scale</td><td>50% / (1, 1, 1)</td><td>Reduce Z to preserve changes along the ray. Reduce X and Y to sharpen beam edges across the screen.</td></tr>
+</tbody></table></div>
 <h2 id="render-features">Render features</h2>
 <h3 id="volumetric-fog">Volumetric Fog</h3>
-<p>The feature evaluates the medium in four stages. The first two estimate local lighting. The last two integrate the result along camera rays and combine it with the visible scene.</p>
+<p>The feature runs four stages. The first two volumes store local in-scattered radiance per unit distance in RGB and extinction in alpha. Integration changes the meaning of both channels. RGB then holds accumulated radiance and alpha holds transmittance.</p>
 <h3 id="light-injection">Light injection</h3>
-<p>A jittered sample inside each froxel receives shadowed illumination from directional, point and spot lights. The phase function redistributes this light according to scattering angle. Positive anisotropy favors forward scattering. Filtering a nearby light over a finite footprint reduces unstable bright spikes near its center and cone edge.</p>
+<p>At a jittered position inside each froxel, Omega evaluates the height density and gathers directional, point and spot lighting. Each light contributes its incident radiance Lᵢ weighted by shadow visibility Vᵢ and the phase function p for the angle between incoming and outgoing light.</p>
+<p class="equation">j = σₛ Σᵢ Lᵢ Vᵢ p(θᵢ)</p>
+<p>A shadow can make j zero even in dense air. The same air still attenuates the surface behind it. Compare Injected Scattering and Extinction to distinguish a shadow from a gap in the medium.</p>
 <h3 id="temporal-reconstruction">Temporal reconstruction</h3>
-<p>Reprojection finds the same world location in the previous grid. Samples outside the previous volume cannot contribute. Neighborhood statistics constrain outlying history before blending, reducing the bright trails left by moving lights. More history smooths noise but slows the response to change.</p>
+<p>Omega reprojects the current froxel center into the previous grid. Invalid history, out-of-bounds reprojection or a nonfinite sample falls back to the current value. Variance clipping uses neighboring RGB samples to limit outlying history. Extinction blends separately without RGB clipping.</p>
+<p class="equation">j<sub>resolved</sub> = (1 − α) j<sub>corrected history</sub> + α j<sub>current</sub></p>
+<p>With the default α = 0.1, a valid, unclipped history sample retains 90% of its weight after one update and about 35% after ten. Use Reset History to inspect the first fresh sample.</p>
 <h3 id="spatial-filtering-and-integration">Spatial filtering and integration</h3>
-<p>A binomial filter softens residual noise across the grid. For each segment of length Δs, the shader approximates the medium as constant. If j is the radiance added per unit distance, the segment contributes</p>
-<p class="equation">T<sub>segment</sub> = exp(−σₜ Δs)  ΔL = j (1 − T<sub>segment</sub>) / σₜ</p>
-<p>As extinction approaches zero, the factor multiplying j approaches Δs. Front-to-back accumulation weights each segment by the transmission of all nearer segments.</p>
+<p>During integration a 3D binomial filter smooths the resolved values. The shader walks each column front to back. For a segment of physical length Δs, it treats filtered extinction and lighting as constant.</p>
+<p class="equation">T<sub>seg</sub> = exp(−σₜ Δs)<br>ΔL = j (1 − T<sub>seg</sub>) / σₜ</p>
+<p>At small optical depths the shader uses a series expansion to avoid precision loss. The limiting contribution is j Δs. Starting with L = 0 and T = 1, the shader adds the segment’s light through the nearer fog, then updates transmittance.</p>
+<p class="equation">L ← L + T ΔL<br>T ← T T<sub>seg</sub></p>
+<p>Each slice stores the result at its far boundary. Even if a distant froxel is dark, its integrated value can include a bright foreground shaft.</p>
 <h3 id="depth-composition">Depth composition</h3>
-<p>Scene depth locates the end of the visible air column. The shader reads accumulated scattering and transmission at that distance. A foreground object therefore blocks the fog behind it.</p>
-<p class="equation">L<sub>camera</sub> = T L<sub>scene</sub> + L<sub>scattered</sub></p>
-<p>See the <a href="../graphics/render-features/volumetric-fog.html">volumetric fog study</a> for sampling, filtering and temporal reconstruction diagrams.</p>
+<p>Scene depth determines the end of the visible ray. Omega interpolates the integrated volume at this depth, starting with zero scattering and full transmission at the near boundary. Sky pixels and surfaces beyond the grid use the far boundary.</p>
+<p class="equation">L<sub>camera</sub> = T L<sub>scene</sub> + L<sub>integrated</sub></p>
+<p>See <a href="../graphics/render-features/volumetric-fog.html">Fog integration and reconstruction</a> for detailed sampling and filtering diagrams.</p>
+<h2 id="debug-visualizations">Debug visualizations</h2>
+<p>Open <strong>Debug → Volumetric Fog</strong> with the feature enabled. <strong>Scene depth</strong> follows visible geometry. Local views show the containing froxel, while the two integrated views interpolate at the surface. <strong>Fixed slice</strong> shows one layer across the screen, including cells behind objects. Slice 0 is nearest the camera. A slice index represents a layer in the depth distribution, so equal steps can cover different distances.</p>
+<p>Use the same <strong>Preview exposure</strong> when comparing scattering views. This control only affects the preview. The grayscale views use their own scales.</p>
+<h3 id="extinction">Extinction</h3>
+<p>Shows the raw local extinction coefficient. Black means zero and white corresponds to the configured base extinction. Raising the base value can leave this normalized image unchanged. Check Transmittance for the change in visibility.</p>
+<h3 id="injected-scattering">Injected Scattering</h3>
+<p>Shows current-frame lighting before reconstruction. Inspect a fixed slice through a spotlight to find jitter, cone aliasing or a misplaced shadow. A black cell contributes no light of its own.</p>
+<h3 id="temporal-scattering">Temporal Scattering</h3>
+<p>Shows the resolved local lighting. Move a light, stop it and look for a trail. Increase Blend Factor if old lighting persists too long. With temporal accumulation disabled this view follows injection.</p>
+<h3 id="temporal-difference">Temporal Difference</h3>
+<p>Displays |j<sub>resolved</sub> − j<sub>current</sub>| per color channel before preview mapping. Black means agreement. Bright pixels show where reconstruction changed the sample. Jitter alone can produce a difference, so compare the resolved view before diagnosing ghosting.</p>
+<h3 id="spatially-filtered-scattering">Spatially Filtered Scattering</h3>
+<p>Evaluates the same spatial kernel used by integration on the resolved volume. Compare it with Temporal Scattering on the same slice. If a narrow beam widens here, reduce Filter Strength or the relevant axis scale.</p>
+<h3 id="integrated-scattering">Integrated Scattering</h3>
+<p>Isolates the RGB light added by the fog along the ray. In Fixed slice mode the path ends at the far boundary of the selected layer. Step through the layers to locate the first contribution from a beam.</p>
+<h3 id="transmittance">Transmittance</h3>
+<p>Shows the remaining fraction of scene light. White means clear, black means opaque and mid-gray means roughly half the light survives. Along a fixed ray, moving to a farther slice can only maintain or reduce this value.</p>
+<p class="observation"><strong>Try a controlled comparison.</strong> Set Height Falloff to zero and Extinction to 0.02. Pick a fixed slice and move a light. Injected Scattering should change while Extinction and Transmittance remain stable. Now double Extinction. At the same path length, transmittance falls from T to T².</p>
 <h2 id="further-reading">Further reading</h2>
 <p><a href="../graphics/foundations/participating-media.html">Participating media</a> — Optical coefficients, height density, transmittance and scattering.</p>
 <p><a href="../graphics/foundations/froxel-grids.html">Froxel grids</a> — Camera-aligned volume geometry and nonuniform depth slicing.</p>
