@@ -9,26 +9,16 @@
 <script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
 <link rel="stylesheet" href="../graphics/shared/documentation.css">
 <link rel="stylesheet" href="../assets/docs.css">
-<noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
+<noscript><style>.interactive,.searchbtn,.theme,.menubtn,.om-reset-old{display:none!important}.static-fallback{display:block}</style></noscript>
 <script defer src="../assets/catalog.js"></script>
 <script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
-.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
-.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
-.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
-.plugin-page .inventory a:hover{border-color:var(--accent)}
 .plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
 .plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
 .plugin-page figure{margin:18px 0 32px}
 .plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
-.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
-.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
 .plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
 .plugin-page h3{margin-top:24px}
-.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
-.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
-.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
-@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+
 </style><style id="fog-doc-controls">
 .fog-table{overflow:auto;margin:1.2rem 0}
 .fog-table table{border-collapse:collapse;width:100%;font-size:.94rem}
@@ -57,8 +47,17 @@
  <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
-<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>Volumetric Fog</h1><p class="intro">A camera-aligned grid divides the air into small volumes called froxels. Each stores the light scattered toward the camera and the rate at which light is removed.</p>
-<div class="inventory" aria-label="Plugin contents"><span>Components · None</span><span>Materials · None</span><a href="#settings">Settings</a><a href="#render-features">Render features</a><a href="#debug-visualizations">Debug visualizations</a></div>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a> / <a href="../rendering/modules.html#modules">Modules</a></div><h1>Volumetric Fog</h1><p class="intro">A camera-aligned grid divides the air into small volumes called froxels. Each stores the light scattered toward the camera and the rate at which light is removed.</p>
+<figure class="om-shot om-hero" id="shot-fog-overview" data-media="media/fog/overview.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Sponza · Light through an arch</b><p>Frame an illuminated shaft crossing a shaded arch. Keep a foreground silhouette, middle-distance stonework and the far wall visible in the lit image.</p><code>docs/media/fog/overview.webp</code></div>
+<figcaption>Sponza · Light through an arch</figcaption></figure>
+<nav class="om-links" aria-label="In this article"><a href="#medium-and-sampling">Medium</a>
+<a href="#grid">Grid</a>
+<a href="#reconstruction-settings">Reconstruction</a>
+<a href="#render-features">Features</a>
+<a href="#further-reading">Theory</a></nav>
+
+
 <p>Look through a sunlit archway. The stone in the distance loses contrast as light leaves the viewing ray. The beam in the opening becomes visible as airborne particles redirect sunlight toward the camera. Omega computes these two effects separately, then combines them at the depth of the visible surface.</p>
 <h2 id="medium-and-sampling">Medium and sampling</h2>
 <p><strong>Extinction</strong> σₜ measures the local rate at which absorption and scattering remove light from a ray. <strong>Scattering albedo</strong> ω gives the fraction of that loss redirected into other directions in each color channel. Below the base height h₀, extinction stays at σ₀. Above it, density falls exponentially with world height h.</p>
@@ -84,6 +83,7 @@
 <div class="fog-values"><span>Transmittance <b id="fog-tv"></b></span><span>Integrated scattering <b id="fog-sv"></b></span><span>Camera radiance <b id="fog-cv"></b></span></div>
 <p>Illustrative single-channel model with uniform density, surface radiance 0.2 and constant unit illumination after phase weighting. The solid curve shows T and the dashed curve shows ω(1 − T). Camera radiance is 0.2T + ω(1 − T).</p>
 </section>
+<button type="button" class="om-reset om-reset-old">Reset example</button>
 <script>
 (() => {
  const root = document.getElementById('fog-lab');
@@ -130,6 +130,24 @@
 <tr><td>Cone Filter Scale / Filter Transition</td><td>2 / 0.5–2</td><td>Adjust the footprint and transition for smoothing spot cone edges.</td></tr>
 <tr><td>Axial / Angular Samples</td><td>3 / 2</td><td>More samples refine cone coverage at extra cost during injection.</td></tr>
 </tbody></table></div>
+<div class="om-pair">
+<figure class="om-shot" id="shot-fog-clear" data-media="media/fog/clear.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Fog disabled</b><p>Use the same Sponza arch as the opening with Volumetric Fog disabled. Keep the sun direction and exposure fixed and frame the distant stonework.</p><code>docs/media/fog/clear.webp</code></div>
+<figcaption>Fog disabled</figcaption></figure>
+<figure class="om-shot" id="shot-fog-medium" data-media="media/fog/medium.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Homogeneous fog · Extinction 0.02</b><p>Enable fog at extinction 0.02 and zero Height Falloff. Wait for history to settle and hold the same camera. Compare the distant stonework with the near arch.</p><code>docs/media/fog/medium.webp</code></div>
+<figcaption>Homogeneous fog · Extinction 0.02</figcaption></figure>
+</div>
+<span id="debug-visualizations"></span>
+<p>Open <strong>Debug → Volumetric Fog</strong> with the feature enabled. <strong>Scene depth</strong> follows visible geometry. Local views show the containing froxel, while the two integrated views interpolate at the surface. <strong>Fixed slice</strong> shows one layer across the screen, including cells behind objects. Slice 0 is nearest the camera. A slice index represents a layer in the depth distribution, so equal steps can cover different distances.</p>
+<p>Use the same <strong>Preview exposure</strong> when comparing scattering views. This control only affects the preview. The grayscale views use their own scales.</p>
+<h4 id="extinction">Where is the medium dense?</h4>
+
+<p>Shows the raw local extinction coefficient. Black means zero and white corresponds to the configured base extinction. Raising the base value can leave this normalized image unchanged. Check Transmittance for the change in visibility.</p>
+<figure class="om-shot" id="shot-fog-height" data-media="media/fog/height.webp" data-kind="Debug view" data-view="fog.extinction" data-view-label="Extinction">
+<div class="om-slot"><span>Debug view placeholder</span><b>Extinction</b><p>Apply nonzero Height Falloff. Select a fixed slice across the arch. Show the vertical gradient and record Base Height, Height Falloff and the slice index.</p><code>docs/media/fog/height.webp</code></div>
+<figcaption>Extinction</figcaption></figure>
+
 <h3 id="reconstruction-settings">Sampling and reconstruction</h3>
 <div class="fog-table"><table><thead><tr><th>Control</th><th>Default</th><th>What changes</th></tr></thead><tbody>
 <tr><td>Jitter Strength</td><td>100%</td><td>Zero samples the froxel center. Full strength uses the complete sub-froxel sequence.</td></tr>
@@ -141,42 +159,73 @@
 <h2 id="render-features">Render features</h2>
 <h3 id="volumetric-fog">Volumetric Fog</h3>
 <p>The feature runs four stages. The first two volumes store local in-scattered radiance per unit distance in RGB and extinction in alpha. Integration changes the meaning of both channels. RGB then holds accumulated radiance and alpha holds transmittance.</p>
+<div class="om-route"><b>Volumetric Fog</b><ol><li>Opaque depth, HDR color, lights and shadow data</li><li>Inject, reconstruct and integrate across the grid</li><li>Composed HDR color for exposure and tone mapping</li></ol></div>
+
 <h3 id="light-injection">Light injection</h3>
 <p>At a jittered position inside each froxel, Omega evaluates the height density and gathers directional, point and spot lighting. Each light contributes its incident radiance Lᵢ weighted by shadow visibility Vᵢ and the phase function p for the angle between incoming and outgoing light.</p>
 <p class="equation">j = σₛ Σᵢ Lᵢ Vᵢ p(θᵢ)</p>
 <p>A shadow can make j zero even in dense air. The same air still attenuates the surface behind it. Compare Injected Scattering and Extinction to distinguish a shadow from a gap in the medium.</p>
+<h4 id="injected-scattering">Which cells received light?</h4>
+
+<p>Shows current-frame lighting before reconstruction. Inspect a fixed slice through a spotlight to find jitter, cone aliasing or a misplaced shadow. A black cell contributes no light of its own.</p>
+<figure class="om-shot" id="shot-fog-injected" data-media="media/fog/injected.webp" data-kind="Debug view" data-view="fog.injected" data-view-label="Injected Scattering">
+<div class="om-slot"><span>Debug view placeholder</span><b>Injected Scattering</b><p>Use one fixed slice crossing a shadowed shaft. Keep the pillar, slice number and preview EV as the reference for the next two stages.</p><code>docs/media/fog/injected.webp</code></div>
+<figcaption>Injected Scattering</figcaption></figure>
+
 <h3 id="temporal-reconstruction">Temporal reconstruction</h3>
 <p>Omega reprojects the current froxel center into the previous grid. Invalid history, out-of-bounds reprojection or a nonfinite sample falls back to the current value. Variance clipping uses neighboring RGB samples to limit outlying history. Extinction blends separately without RGB clipping.</p>
 <p class="equation">j<sub>resolved</sub> = (1 − α) j<sub>corrected history</sub> + α j<sub>current</sub></p>
 <p>With the default α = 0.1, a valid, unclipped history sample retains 90% of its weight after one update and about 35% after ten. Use Reset History to inspect the first fresh sample.</p>
+<h4 id="temporal-scattering">What survived from the previous frame?</h4>
+
+<p>Shows the resolved local lighting. Move a light, stop it and look for a trail. Increase Blend Factor if old lighting persists too long. With temporal accumulation disabled this view follows injection.</p>
+<h4 id="temporal-difference">Where did history change the result?</h4>
+
+<p>Displays |j<sub>resolved</sub> − j<sub>current</sub>| per color channel before preview mapping. Black means agreement. Bright pixels show where reconstruction changed the sample. Jitter alone can produce a difference, so compare the resolved view before diagnosing ghosting.</p>
+<div class="om-pair">
+<figure class="om-shot" id="shot-fog-temporal" data-media="media/fog/temporal.webp" data-kind="Debug view" data-view="fog.temporal" data-view-label="Temporal Scattering">
+<div class="om-slot"><span>Debug view placeholder</span><b>Temporal Scattering</b><p>Reproduce the injection view with temporal accumulation enabled. Keep the same depth slice and EV, and show the resolved edge.</p><code>docs/media/fog/temporal.webp</code></div>
+<figcaption>Temporal Scattering</figcaption></figure>
+<figure class="om-shot" id="shot-fog-difference" data-media="media/fog/difference.webp" data-kind="Debug view" data-view="fog.difference" data-view-label="Temporal Difference">
+<div class="om-slot"><span>Debug view placeholder</span><b>Temporal Difference</b><p>At the same point in the light movement, capture the absolute difference on the same slice. Show the region behind the moving cone.</p><code>docs/media/fog/difference.webp</code></div>
+<figcaption>Temporal Difference</figcaption></figure>
+</div>
+<p>Compare the <a href="../graphics/render-features/volumetric-fog.html#43-variance-clipping">two recorded trajectories</a> to judge the length of the trail in motion.</p>
+
 <h3 id="spatial-filtering-and-integration">Spatial filtering and integration</h3>
 <p>During integration a 3D binomial filter smooths the resolved values. The shader walks each column front to back. For a segment of physical length Δs, it treats filtered extinction and lighting as constant.</p>
 <p class="equation">T<sub>seg</sub> = exp(−σₜ Δs)<br>ΔL = j (1 − T<sub>seg</sub>) / σₜ</p>
 <p>At small optical depths the shader uses a series expansion to avoid precision loss. The limiting contribution is j Δs. Starting with L = 0 and T = 1, the shader adds the segment’s light through the nearer fog, then updates transmittance.</p>
 <p class="equation">L ← L + T ΔL<br>T ← T T<sub>seg</sub></p>
 <p>Each slice stores the result at its far boundary. Even if a distant froxel is dark, its integrated value can include a bright foreground shaft.</p>
+<h4 id="spatially-filtered-scattering">Did the filter widen the beam?</h4>
+
+<p>Evaluates the same spatial kernel used by integration on the resolved volume. Compare it with Temporal Scattering on the same slice. If a narrow beam widens here, reduce Filter Strength or the relevant axis scale.</p>
+<figure class="om-shot" id="shot-fog-filtered" data-media="media/fog/filtered.webp" data-kind="Debug view" data-view="fog.filtered" data-view-label="Spatially Filtered Scattering">
+<div class="om-slot"><span>Debug view placeholder</span><b>Spatially Filtered Scattering</b><p>Use the previous slice and EV at Filter Strength 50% and unit axis scales. Retain the same narrow beam edge.</p><code>docs/media/fog/filtered.webp</code></div>
+<figcaption>Spatially Filtered Scattering</figcaption></figure>
+<h4 id="integrated-scattering">How much light accumulated?</h4>
+
+<p>Isolates the RGB light added by the fog along the ray. In Fixed slice mode the path ends at the far boundary of the selected layer. Step through the layers to locate the first contribution from a beam.</p>
+<figure class="om-shot" id="shot-fog-integrated" data-media="media/fog/integrated.webp" data-kind="Debug view" data-view="fog.integrated" data-view-label="Integrated Scattering">
+<div class="om-slot"><span>Debug view placeholder</span><b>Integrated Scattering</b><p>Switch to Scene depth. Frame the bright arch and the near pillar to show integrated light up to the visible surface.</p><code>docs/media/fog/integrated.webp</code></div>
+<figcaption>Integrated Scattering</figcaption></figure>
+
 <h3 id="depth-composition">Depth composition</h3>
 <p>Scene depth determines the end of the visible ray. Omega interpolates the integrated volume at this depth, starting with zero scattering and full transmission at the near boundary. Sky pixels and surfaces beyond the grid use the far boundary.</p>
 <p class="equation">L<sub>camera</sub> = T L<sub>scene</sub> + L<sub>integrated</sub></p>
 <p>See <a href="../graphics/render-features/volumetric-fog.html">Fog integration and reconstruction</a> for detailed sampling and filtering diagrams.</p>
-<h2 id="debug-visualizations">Debug visualizations</h2>
-<p>Open <strong>Debug → Volumetric Fog</strong> with the feature enabled. <strong>Scene depth</strong> follows visible geometry. Local views show the containing froxel, while the two integrated views interpolate at the surface. <strong>Fixed slice</strong> shows one layer across the screen, including cells behind objects. Slice 0 is nearest the camera. A slice index represents a layer in the depth distribution, so equal steps can cover different distances.</p>
-<p>Use the same <strong>Preview exposure</strong> when comparing scattering views. This control only affects the preview. The grayscale views use their own scales.</p>
-<h3 id="extinction">Extinction</h3>
-<p>Shows the raw local extinction coefficient. Black means zero and white corresponds to the configured base extinction. Raising the base value can leave this normalized image unchanged. Check Transmittance for the change in visibility.</p>
-<h3 id="injected-scattering">Injected Scattering</h3>
-<p>Shows current-frame lighting before reconstruction. Inspect a fixed slice through a spotlight to find jitter, cone aliasing or a misplaced shadow. A black cell contributes no light of its own.</p>
-<h3 id="temporal-scattering">Temporal Scattering</h3>
-<p>Shows the resolved local lighting. Move a light, stop it and look for a trail. Increase Blend Factor if old lighting persists too long. With temporal accumulation disabled this view follows injection.</p>
-<h3 id="temporal-difference">Temporal Difference</h3>
-<p>Displays |j<sub>resolved</sub> − j<sub>current</sub>| per color channel before preview mapping. Black means agreement. Bright pixels show where reconstruction changed the sample. Jitter alone can produce a difference, so compare the resolved view before diagnosing ghosting.</p>
-<h3 id="spatially-filtered-scattering">Spatially Filtered Scattering</h3>
-<p>Evaluates the same spatial kernel used by integration on the resolved volume. Compare it with Temporal Scattering on the same slice. If a narrow beam widens here, reduce Filter Strength or the relevant axis scale.</p>
-<h3 id="integrated-scattering">Integrated Scattering</h3>
-<p>Isolates the RGB light added by the fog along the ray. In Fixed slice mode the path ends at the far boundary of the selected layer. Step through the layers to locate the first contribution from a beam.</p>
-<h3 id="transmittance">Transmittance</h3>
+<h4 id="transmittance">How much of the background survives?</h4>
+
 <p>Shows the remaining fraction of scene light. White means clear, black means opaque and mid-gray means roughly half the light survives. Along a fixed ray, moving to a farther slice can only maintain or reduce this value.</p>
+<figure class="om-shot" id="shot-fog-transmittance" data-media="media/fog/transmittance.webp" data-kind="Debug view" data-view="fog.transmittance" data-view-label="Transmittance">
+<div class="om-slot"><span>Debug view placeholder</span><b>Transmittance</b><p>Keep Scene depth and the previous archway pose. Capture near stone and distant walls side by side. White means clear and black means opaque.</p><code>docs/media/fog/transmittance.webp</code></div>
+<figcaption>Transmittance</figcaption></figure>
 <p class="observation"><strong>Try a controlled comparison.</strong> Set Height Falloff to zero and Extinction to 0.02. Pick a fixed slice and move a light. Injected Scattering should change while Extinction and Transmittance remain stable. Now double Extinction. At the same path length, transmittance falls from T to T².</p>
+<figure class="om-shot" id="shot-fog-walk" data-media="media/fog/walk.mp4" data-kind="Video">
+<div class="om-slot"><span>Video placeholder</span><b>Crossing a shaft of sunlight</b><p>Use Camera timeline for a slow move from the dark side of the pillar into the shaft. Keep the sun still, lock exposure and hold the final pose for two seconds to reveal settling.</p><code>docs/media/fog/walk.mp4</code></div>
+<figcaption>Crossing a shaft of sunlight</figcaption></figure>
+
 <h2 id="further-reading">Further reading</h2>
 <p><a href="../graphics/foundations/participating-media.html">Participating media</a> — Optical coefficients, height density, transmittance and scattering.</p>
 <p><a href="../graphics/foundations/froxel-grids.html">Froxel grids</a> — Camera-aligned volume geometry and nonuniform depth slicing.</p>

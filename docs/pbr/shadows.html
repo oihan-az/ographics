@@ -9,26 +9,16 @@
 <script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
 <link rel="stylesheet" href="../graphics/shared/documentation.css">
 <link rel="stylesheet" href="../assets/docs.css">
-<noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
+<noscript><style>.interactive,.searchbtn,.theme,.menubtn,.om-reset-old{display:none!important}.static-fallback{display:block}</style></noscript>
 <script defer src="../assets/catalog.js"></script>
 <script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
-.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
-.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
-.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
-.plugin-page .inventory a:hover{border-color:var(--accent)}
 .plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
 .plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
 .plugin-page figure{margin:18px 0 32px}
 .plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
-.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
-.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
 .plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
 .plugin-page h3{margin-top:24px}
-.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
-.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
-.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
-@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+
 </style><style id="shadow-doc-controls">
 .shadow-table{overflow:auto;margin:1.2rem 0}
 .shadow-table table{border-collapse:collapse;width:100%;font-size:.94rem}
@@ -55,19 +45,83 @@
  <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
-<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>Shadows</h1><p class="intro">A shadow map records the nearest visible depth from a light. Comparing a receiver with that depth estimates whether the light can reach it.</p>
-<div class="inventory" aria-label="Plugin contents"><a href="#components">Components</a><span>Materials · None</span><a href="#settings">Settings</a><a href="#render-features">Render features</a><a href="#debug-visualizations">Debug visualizations</a></div>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a> / <a href="../rendering/modules.html#modules">Modules</a></div><h1>Shadows</h1><p class="intro">A shadow map records the nearest visible depth from a light. Comparing a receiver with that depth estimates whether the light can reach it.</p>
+<figure class="om-shot om-hero" id="shot-shadows-overview" data-media="media/shadows/overview.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Sponza · Contact and distant shadows</b><p>In the final lit frame, show a column base, its long shadow on the paving and a second cast shadow from a local source. Preserve light shafts and reflected fill.</p><code>docs/media/shadows/overview.webp</code></div>
+<figcaption>Sponza · Contact and distant shadows</figcaption></figure>
+<nav class="om-links" aria-label="In this article"><a href="#components">Casters and lights</a>
+<a href="#shadow-fields">Controls</a>
+<a href="#settings">Atlas and LOD</a>
+<a href="#comparison-filtering">Filters</a>
+<a href="#render-features">Features</a></nav>
+
+
 <p>A single point light needs six shadow maps. A directional light with four cascades needs four more. Omega packs these views into square regions called <strong>tiles</strong>. Each <strong>page</strong> is a depth texture that can hold tiles from several lights. The distinction matters when tuning quality. A larger tile captures finer detail. A larger page gives the allocator more room.</p>
 <h2 id="components">Components</h2>
 <h3 id="shadow-caster">Shadow Caster</h3>
 <p>Mark geometry that can block light. During the depth pass, an alpha-masked material discards fragments below its cutoff. If foliage casts a solid rectangle, inspect the base color texture, alpha factor and cutoff on the <a href="opaque.html#opaque">Opaque material</a>.</p>
+<p>Shadow Caster is a tag with no editable fields. It requires a renderable derived from Opaque Renderable. Toggle the component by adding or removing it. Leave the mesh visible in both cases.</p>
+<div class="om-pair">
+<figure class="om-shot" id="shot-shadows-caster-absent" data-media="media/shadows/caster-absent.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Without Shadow Caster</b><p>Frame one planter under a sunlit arch. Remove Shadow Caster from the planter only and include the ground underneath.</p><code>docs/media/shadows/caster-absent.webp</code></div>
+<figcaption>Without Shadow Caster</figcaption></figure>
+<figure class="om-shot" id="shot-shadows-caster-present" data-media="media/shadows/caster-present.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>With Shadow Caster</b><p>Restore the tag on the same planter. Compare its projected edge on the paving with all other casters unchanged.</p><code>docs/media/shadows/caster-present.webp</code></div>
+<figcaption>With Shadow Caster</figcaption></figure>
+</div>
+
 <h3 id="directional-shadow">Directional Shadow</h3>
 <p>Add this component to a directional light. Each camera depth interval gets an orthographic light view. The default four cascades start at 2048 pixels and scale by 0.5, which requests 2048, 1024, 512 and 256 pixels per side with the default atlas. The component editor accepts base resolutions from 256 to 4096.</p>
 <p><strong>Max Shadow Distance</strong> limits how far the camera sees shadows. <strong>Max Occluder Distance</strong> extends the search toward the light so off-camera geometry can cast onto visible receivers. Both default to 200 world units. If a roof stops casting a shadow while the floor remains in range, check the occluder distance first.</p>
+<div class="om-table"><table><thead><tr><th scope="col">Control</th><th scope="col">Default</th><th scope="col">How to use it</th></tr></thead><tbody><tr><th scope="row">Cascade Count</th><td>4</td><td>More splits give shorter intervals and require more light views.</td></tr><tr><th scope="row">Resolution Scale</th><td>50%</td><td>Scale each successive request relative to the preceding cascade. The editor accepts 1–100%.</td></tr><tr><th scope="row">Split Mode</th><td>Practical</td><td>Choose Manual to position the internal splits in camera-space distance. Check the corrected preview when the camera range changes.</td></tr><tr><th scope="row">Split Lambda</th><td>0.5</td><td>Practical mode only. Zero spaces splits linearly. One distributes them logarithmically.</td></tr><tr><th scope="row">Blend Fraction</th><td>10%</td><td>Overlap consecutive views to soften changes in texel density. Inspect the transition on a flat receiver.</td></tr></tbody></table></div>
+<figure class="om-shot" id="shot-shadows-splits" data-media="media/shadows/splits.webp" data-kind="Editor view">
+<div class="om-slot"><span>Editor view placeholder</span><b>Directional Shadow · Split distribution</b><p>Select the sun with four cascades. Show the Inspector distribution preview, distances, 50% scale and 10% blend. Keep the affected floor in the viewport.</p><code>docs/media/shadows/splits.webp</code></div>
+<figcaption>Directional Shadow · Split distribution</figcaption></figure>
+<span id="debug-visualizations"></span>
+<p>Open <strong>Debug → Shadows</strong>. In the shadow views, <strong>Light</strong> lists entities with a light and its matching shadow component. Automatic chooses the first eligible directional, point or spot light in that order. Cascade Selection accepts only directional lights. Gray indicates missing data or coverage.</p>
+<h4 id="cascade-selection">Where does the next cascade take over?</h4>
+
+<p>Each color identifies a directional cascade. Mixed colors show overlap and the dark background represents empty sky. Move slowly across a floor. If a change in sharpness tracks the color boundary, compare the cascade resolution scale, split distances and overlap width.</p>
+
+<figure class="om-shot" id="shot-cascades" data-media="media/cascades.webp" data-kind="Debug view" data-view="shadow_cascades" data-view-label="Cascade Selection">
+<div class="om-slot"><span>Debug view placeholder</span><b>Cascade Selection</b><p>Select the Sponza sun. Show the paving across at least two splits, including a mixed-color band and a shaded column base.</p><code>docs/media/cascades.webp</code></div>
+<figcaption>Cascade Selection</figcaption></figure>
+
 <h3 id="point-shadow">Point Shadow</h3>
 <p>Six 90° perspective views cover the light. The largest absolute component of the vector from the light to the receiver selects the cube face. The default is 512 pixels per face, with an editor range of 128 to 2048. Six 512² tiles occupy 1,572,864 texels, or 6 MiB of D32 depth within the allocated pages.</p>
+<p>Attach Point Shadow to the same entity as <a href="lights.html#point-light">Point Light</a>. A close light fixture can intersect the near plane. Keep the face and bias fixed when testing it.</p>
+<div class="om-pair">
+<figure class="om-shot" id="shot-shadows-brazier-010" data-media="media/shadows/brazier-010.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Brazier · Near Plane 0.1</b><p>Show a Sponza brazier with the light close to its metal rim. Include the nearby projected shadow at the default near distance.</p><code>docs/media/shadows/brazier-010.webp</code></div>
+<figcaption>Brazier · Near Plane 0.1</figcaption></figure>
+<figure class="om-shot" id="shot-shadows-brazier-002" data-media="media/shadows/brazier-002.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Brazier · Near Plane 0.02</b><p>Use the same point light and face with Near Plane 0.02. Inspect the rim shadow and any depth artifacts. This is a scene override.</p><code>docs/media/shadows/brazier-002.webp</code></div>
+<figcaption>Brazier · Near Plane 0.02</figcaption></figure>
+</div>
+<h4 id="shadow-map-depth">Did the caster reach the depth map?</h4>
+
+<p>Inspect a single tile. Choose a zero-based cascade for a directional light or a face for a point light. A spotlight has one view. Near depths are bright, while far and clear depths are black. <strong>Linear depth</strong> remaps perspective depth for point and spot lights. Directional projections already have linear depth. Increase <strong>Contrast</strong> to reveal subtle changes near black.</p>
+<figure class="om-shot" id="shot-shadows-face" data-media="media/shadows/face.webp" data-kind="Debug view" data-view="shadow_tile_depth" data-view-label="Shadow Map Depth">
+<div class="om-slot"><span>Debug view placeholder</span><b>Shadow Map Depth</b><p>Select the brazier light and the face looking at the rim. Enable Linear depth. Include the face name and contrast value.</p><code>docs/media/shadows/face.webp</code></div>
+<figcaption>Shadow Map Depth</figcaption></figure>
+
 <h3 id="spot-shadow">Spot Shadow</h3>
 <p>One perspective view follows the outer cone. The default resolution is 1024, with an editor range of 128 to 1024. A wider cone spreads the same texels over a larger area. Both point and spot lights use a near plane of 0.1 by default and derive the far plane from the light range. Raising the near plane improves depth precision but clips nearby casters.</p>
+<p>Add Spot Shadow to a <a href="lights.html#spot-light">Spot Light</a>. Its projection follows the light cone. The cone selection draw belongs to the light. Check the shadow projection on the receiver itself.</p>
+<div class="om-pair">
+<figure class="om-shot" id="shot-shadows-spot-setup" data-media="media/shadows/spot-setup.webp" data-kind="Editor view">
+<div class="om-slot"><span>Editor view placeholder</span><b>Spot Shadow · Projection setup</b><p>Select the Bistro spotlight. Show its light cone, the Spot Shadow Inspector and the raised object that should cast onto the wall.</p><code>docs/media/shadows/spot-setup.webp</code></div>
+<figcaption>Spot Shadow · Projection setup</figcaption></figure>
+<figure class="om-shot" id="shot-shadows-spot-uv" data-media="media/shadows/spot-uv.webp" data-kind="Debug view" data-view="shadow_tile_uv" data-view-label="Shadow UV">
+<div class="om-slot"><span>Debug view placeholder</span><b>Shadow UV</b><p>Select the same spotlight. Capture the wall with the red and green tile coordinates and the coverage boundary in view.</p><code>docs/media/shadows/spot-uv.webp</code></div>
+<figcaption>Shadow UV</figcaption></figure>
+</div>
+<h4 id="shadow-uv">How does the receiver map into a tile?</h4>
+
+<p>Red encodes horizontal position and green encodes vertical position within the primary tile. Coordinates restart at each cascade or cube face. A discontinuity at a face boundary is expected. A gray gap on a receiver inside the expected projection warrants a closer look at the near plane, light range or allocation.</p>
+<h3 id="shadow-fields">Projection and sampling controls</h3>
+<div class="om-table"><table><thead><tr><th scope="col">Control</th><th scope="col">Default</th><th scope="col">How to use it</th></tr></thead><tbody><tr><th scope="row">Resolution</th><td>Per light</td><td>Requested tile width in texels. The atlas and adaptive policy can change the allocation.</td></tr><tr><th scope="row">Near Plane</th><td>0.1 · Point and Spot</td><td>0.001–100 world units. Keep this below the light range and closer than the nearest required caster.</td></tr><tr><th scope="row">Depth Bias</th><td>0.00001</td><td>0–0.1 in comparison depth. Increase in small steps to suppress acne.</td></tr><tr><th scope="row">Normal Bias</th><td>0.03</td><td>0–1. Move the receiver along its normal. Too much offset separates the shadow from the object.</td></tr><tr><th scope="row">Filter Mode</th><td>PCF</td><td>Hard, PCF or PCSS. See the <a href="#comparison-filtering">filtering example</a>.</td></tr><tr><th scope="row">Filter Radius</th><td>1.5 texels</td><td>PCF and PCSS. Spread visibility samples over 0–32 texels.</td></tr><tr><th scope="row">Filter Samples</th><td>16</td><td>PCF and PCSS. Use 1–64 visibility samples to trade noise for cost.</td></tr><tr><th scope="row">Light Size</th><td>0.05</td><td>PCSS only. Radius in radians for the sun and world units for local sources. Increase it to broaden penumbrae.</td></tr><tr><th scope="row">Maximum Radius</th><td>16 texels</td><td>PCSS only. Limit the estimated radius from the base radius to 64 texels.</td></tr><tr><th scope="row">Blocker Samples</th><td>16</td><td>PCSS only. Use 1–64 depth samples to estimate the distance to occluders.</td></tr></tbody></table></div>
+
 <h2 id="settings">Settings</h2>
 <h3 id="atlas-configuration">Atlas configuration</h3>
 <p>Open <strong>Shadow Map Generation → Atlas → Atlas Configuration</strong>. A warning icon marks controls that rebuild the pipeline and clear render feature undo history. These settings are saved under <code>shadow_maps.atlas</code>. Older projects retain the defaults.</p>
@@ -96,6 +150,7 @@
 <p>Blue D tiles are sun cascades, amber P tiles are lamp faces and green S tiles are spotlights. Turn off Whole atlas page to isolate one light on this page.</p>
 <p>This diagram packs the largest requests first into initially empty pages. The live allocator can retain previous placements and retry pending requests. Actual layouts depend on allocation history.</p>
 </div>
+<button type="button" class="om-reset om-reset-old">Reset example</button>
 <script>
 (() => {
  const root=document.getElementById('atlas-lab');
@@ -152,11 +207,23 @@
  render();
 })();
 </script>
+<h4 id="light-atlas-footprint">Where are the faces allocated?</h4>
+
+<p>With <strong>Whole atlas page</strong> off, choose a light and a cascade or face. The view shows that light’s tiles on the page containing the chosen tile. Gold marks the selected tile. Other faces of the same point light may occupy another page.</p>
+<p>Turn on <strong>Whole atlas page</strong> to replace the light picker with <strong>Atlas page</strong>. The list contains allocated pages. Blue borders mark directional cascades, amber borders mark point faces and green borders mark spotlights. The view draws live tiles only. Unused regions stay blank even if depth from a previous allocation remains in the texture.</p>
+<figure class="om-shot" id="shot-shadows-footprint" data-media="media/shadows/footprint.webp" data-kind="Debug view" data-view="shadow_atlas_footprint" data-view-label="Light Atlas Footprint">
+<div class="om-slot"><span>Debug view placeholder</span><b>Light Atlas Footprint</b><p>Select a point light and a cube face. Show the chosen gold tile and its sibling tiles on the same page. Include the page index and face.</p><code>docs/media/shadows/footprint.webp</code></div>
+<figcaption>Light Atlas Footprint</figcaption></figure>
+
 <h3 id="shadow-lod">Adaptive resolution and culling</h3>
 <p><strong>Shadow LOD</strong> applies to point and spot lights. The renderer estimates the light’s projected screen extent <em>E</em> in pixels and multiplies it by Resolution Scale, initially 1.0. It rounds demand up to a power of two and clamps it between the effective minimum and the light’s maximum. The LOD minimum defaults to 128. Disabling adaptive resolution requests the configured maximum within atlas limits.</p>
 <p class="equation">Demand = E × scale<br>Target = clamp(nextPowerOfTwo(ceil(demand)), minimum, maximum)</p>
 <p>For a light currently requesting 512 pixels, the default upgrade threshold is 512 × 1.10 = 563.2 pixels. A demand of 550 still holds at 512. A demand of 570 can request 1024 if the light permits it. Downgrading requires demand at or below 256 × 0.75 = 192 pixels for 30 frames with the same lower target.</p>
 <p>With culling enabled, an active light at or below 16 pixels for 10 frames loses its shadow allocation. A culled light returns at 24 pixels. The gap prevents repeated allocation as the camera moves near the threshold. A newly evaluated light below the cutoff can start culled immediately.</p>
+<figure class="om-shot" id="shot-shadows-lod-state" data-media="media/shadows/lod-state.webp" data-kind="Editor view">
+<div class="om-slot"><span>Editor view placeholder</span><b>Adaptive resolution · Requested and allocated sizes</b><p>Show the Shadow LOD Inspector with the same local light near an upgrade threshold. Include its projected extent, desired size and actual allocation.</p><code>docs/media/shadows/lod-state.webp</code></div>
+<figcaption>Adaptive resolution · Requested and allocated sizes</figcaption></figure>
+
 <h3 id="comparison-filtering">Comparison and filtering</h3>
 <p>Start with <strong>Hard</strong> to inspect the depth comparison. Depth Bias defaults to 0.00001 and shifts the comparison depth. Normal Bias defaults to 0.03 and offsets the receiver along its normal. Increase bias in small steps to reduce self-shadowing. If a contact shadow lifts away from the caster, reduce the offset.</p>
 <div class="shadow-table"><table><thead><tr><th>Filter</th><th>Samples</th><th>What changes</th></tr></thead><tbody>
@@ -174,6 +241,9 @@
 <p>The sampler clamps coordinates half a texel inside the tile edges. A filtered visibility estimate averages depth comparisons across the sample disk, where <em>b</em> is the depth bias.</p>
 <p class="equation">V = (1 / N) Σ 𝟙[z<sub>receiver</sub> − b ≤ z<sub>map,i</sub>]</p>
 <p>See <a href="../graphics/render-features/shadow-map-generation.html">Shadow map generation</a> for the projection and allocation diagrams.</p>
+<div class="om-route"><b>Shadow Map Gen.</b><ol><li>Caster geometry and light views</li><li>Render nearest depth into allocated tiles</li><li>Atlas for opaque shading and fog</li></ol></div>
+<p>Compare the <a href="../graphics/render-features/shadow-map-generation.html#sampling">three filters on the same edge</a>. The comparison keeps bias and resolution fixed.</p>
+
 <h3 id="cascade-fitting">Cascade splits and overlap</h3>
 <p>In Practical mode, let <em>n</em> and <em>f</em> bound the covered camera range and let <em>p</em> be the split index divided by the cascade count. Split Lambda interpolates between linear and logarithmic spacing. The default is 0.5. Manual mode lets you position the internal splits directly.</p>
 <p class="equation">d(p) = (1 − λ) [n + p(f − n)] + λ n (f / n)<sup>p</sup></p>
@@ -181,19 +251,10 @@
 <p class="equation">t = clamp((z − 20) / 4, 0, 1)<br>V = (1 − t) V<sub>near</sub> + t V<sub>far</sub></p>
 <h3 id="shadow-data-synchronization">Shadow data synchronization</h3>
 <p>For each frame, the shadow data feature links the current light indices to shadow records. Each record identifies its views, comparison settings and filter. Each view holds a projection, page index, normalized tile rectangle and physical resolution. Lighting uses these records to sample the matching depth page. Missing coverage leaves the light unoccluded.</p>
-<h2 id="debug-visualizations">Debug visualizations</h2>
-<p>Open <strong>Debug → Shadows</strong>. In the four views below, <strong>Light</strong> lists entities with a light and its matching shadow component. Automatic chooses the first eligible directional, point or spot light in that order. Cascade Selection accepts only directional lights. Gray indicates missing data or coverage.</p>
-<h3 id="cascade-selection">Cascade Selection</h3>
-<p>Each color identifies a directional cascade. Mixed colors show overlap and the dark background represents empty sky. Move slowly across a floor. If a change in sharpness tracks the color boundary, compare the cascade resolution scale, split distances and overlap width.</p>
-<figure data-media="media/cascades.webp"><div class="slot" role="img" aria-label="Cascade Selection placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Debug view placeholder</small><strong>Cascade Selection</strong></div><figcaption>Capture the same floor across at least two splits, including a transition band.</figcaption></figure>
-<h3 id="shadow-uv">Shadow UV</h3>
-<p>Red encodes horizontal position and green encodes vertical position within the primary tile. Coordinates restart at each cascade or cube face. A discontinuity at a face boundary is expected. A gray gap on a receiver inside the expected projection warrants a closer look at the near plane, light range or allocation.</p>
-<h3 id="shadow-map-depth">Shadow Map Depth</h3>
-<p>Inspect a single tile. Choose a zero-based cascade for a directional light or a face for a point light. A spotlight has one view. Near depths are bright, while far and clear depths are black. <strong>Linear depth</strong> remaps perspective depth for point and spot lights. Directional projections already have linear depth. Increase <strong>Contrast</strong> to reveal subtle changes near black.</p>
-<h3 id="light-atlas-footprint">Light Atlas Footprint</h3>
-<p>With <strong>Whole atlas page</strong> off, choose a light and a cascade or face. The view shows that light’s tiles on the page containing the chosen tile. Gold marks the selected tile. Other faces of the same point light may occupy another page.</p>
-<p>Turn on <strong>Whole atlas page</strong> to replace the light picker with <strong>Atlas page</strong>. The list contains allocated pages. Blue borders mark directional cascades, amber borders mark point faces and green borders mark spotlights. The view draws live tiles only. Unused regions stay blank even if depth from a previous allocation remains in the texture.</p>
+<div class="om-route"><b>Shadow Data Sync</b><ol><li>Light indices and allocated views</li><li>Update shadow headers and per-view lookups</li><li>Tile addresses for lighting and fog</li></ol></div>
+<p>Follow the same light from <a href="#light-atlas-footprint">its allocation</a> to <a href="opaque.html#surface-lighting">visibility on the receiver</a>. One identifies the stored tile. The other shows its contribution to shading.</p>
 <p class="observation"><strong>When a shadow disappears</strong>, first check Culled Shadows and Pending Allocations. Then use Light Atlas Footprint to locate the tile, Shadow Map Depth to verify that the caster reached it, and Shadow UV to confirm the receiving surface projects inside it.</p>
+
 <h2 id="further-reading">Further reading</h2>
 <p><a href="../graphics/foundations/shadow-mapping.html">Shadow mapping</a> — Depth-based visibility, light projections and filtering.</p>
 <p><a href="../graphics/foundations/cascaded-shadow-maps.html">Cascaded shadow maps</a> — Frustum splits, overlap, resolution distribution and stable orthographic projection fitting.</p>

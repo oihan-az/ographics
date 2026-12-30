@@ -9,26 +9,16 @@
 <script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
 <link rel="stylesheet" href="../graphics/shared/documentation.css">
 <link rel="stylesheet" href="../assets/docs.css">
-<noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
+<noscript><style>.interactive,.searchbtn,.theme,.menubtn,.om-reset-old{display:none!important}.static-fallback{display:block}</style></noscript>
 <script defer src="../assets/catalog.js"></script>
 <script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
-.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
-.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
-.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
-.plugin-page .inventory a:hover{border-color:var(--accent)}
 .plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
 .plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
 .plugin-page figure{margin:18px 0 32px}
 .plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
-.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
-.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
 .plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
 .plugin-page h3{margin-top:24px}
-.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
-.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
-.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
-@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+
 </style><style id="opaque-controls">
 .surface-table{overflow:auto;margin:1.2rem 0}
 .surface-table table{border-collapse:collapse;width:100%;font-size:.94rem}
@@ -54,26 +44,42 @@
  <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
-<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>PBR Surfaces</h1><p class="intro">Surface shading combines the material response with direct light, incoming environment light and emission. Two material layers separate visible coverage from the optical response.</p>
-<div class="inventory" aria-label="Plugin contents"><a href="#components">Components</a><a href="#materials">Materials</a><a href="#settings">Settings</a><a href="#render-features">Render features</a><a href="#debug-visualizations">Debug visualizations</a><a href="#pipelines">Editor previews</a></div>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a> / <a href="../rendering/modules.html#modules">Modules</a></div><h1>PBR Surfaces</h1><p class="intro">Surface shading combines the material response with direct light, incoming environment light and emission. Two material layers separate visible coverage from the optical response.</p>
+<figure class="om-shot om-hero" id="shot-surfaces-overview" data-media="media/surfaces/overview.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Sponza · Light on metal and stone</b><p>Frame a polished railing against rough masonry. Keep direct highlights, reflected sky and a shadow edge visible in the complete lit frame.</p><code>docs/media/surfaces/overview.webp</code></div>
+<figcaption>Sponza · Light on metal and stone</figcaption></figure>
+<nav class="om-links" aria-label="In this article"><a href="#pbr-opaque-renderable">Renderable</a>
+<a href="#materials">Materials</a>
+<a href="#settings">Settings</a>
+<a href="#specular-anti-aliasing">Specular AA</a>
+<a href="#surface-lighting">Lighting</a></nav>
+
+
 <p>Move the camera past a polished metal railing. A small highlight can flicker as different normal samples fall inside a pixel. To trace the cause, compare <a href="#surface-material">Authored Roughness</a> with <strong>Effective Roughness</strong>. The first shows the material input. The second shows how much the renderer has broadened the reflection.</p>
 <h2 id="components">Components</h2>
 <h3 id="pbr-opaque-renderable">PBR Opaque Renderable</h3>
 <p>Assign a mesh and a PBR Opaque material to the renderable. The transform places the mesh in the world. The <a href="index.html">PBR Pipeline</a> gathers the visible draws and supplies the camera, lights, shadow data and environment maps.</p>
+<div class="om-table"><table><thead><tr><th scope="col">Control</th><th scope="col">Default</th><th scope="col">How to use it</th></tr></thead><tbody><tr><th scope="row">Geometry · Mesh</th><td>Unassigned</td><td>Choose geometry with the standard vertex layout. UVs address the textures. Tangents orient mapped normals.</td></tr><tr><th scope="row">Material</th><td>Unassigned</td><td>Assign a PBR Opaque asset. Its Opaque reference supplies color and coverage.</td></tr></tbody></table></div>
+<div class="om-pair">
+<figure class="om-shot" id="shot-surfaces-renderable" data-media="media/surfaces/renderable.webp" data-kind="Editor view">
+<div class="om-slot"><span>Editor view placeholder</span><b>Selected PBR Opaque Renderable</b><p>Select the railing test object in Sponza. Show the Geometry and Material references in the Inspector beside the object. Keep the viewport readable.</p><code>docs/media/surfaces/renderable.webp</code></div>
+<figcaption>Selected PBR Opaque Renderable</figcaption></figure>
+<figure class="om-shot" id="shot-surfaces-renderable-lit" data-media="media/surfaces/renderable-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Assigned material in context</b><p>Frame that same railing without editor controls. Show the UV pattern and a highlight that crosses a bend.</p><code>docs/media/surfaces/renderable-lit.webp</code></div>
+<figcaption>Assigned material in context</figcaption></figure>
+</div>
+<p>Swap the mesh while keeping the material fixed to test UVs and tangents. Then keep the mesh and swap the material to check its response. The transform supplies the pose. Use the actual shaded object to inspect these references.</p>
+
 <h2 id="materials">Materials</h2>
 <h3 id="opaque">Opaque</h3>
-<p>The shared Opaque material controls color and coverage. The shader multiplies its base color factor by the sampled RGBA texture when present. Alpha masking discards fragments below the cutoff. Surviving fragments write opaque depth, so a cutout leaf can have holes without becoming translucent.</p>
-<figure data-media="media/opaque.webp"><div class="slot" role="img" aria-label="Opaque material placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Material preview placeholder</small><strong>Opaque material</strong></div><figcaption>Base color and cutout coverage under neutral viewing conditions.</figcaption></figure>
+<p>The <a href="opaque-material.html">Opaque material</a> sets the base color and decides which fragments survive alpha masking. A leaf’s outline can affect both the visible image and the depth rendered from a light.</p>
 <h3 id="pbr-opaque">PBR Opaque</h3>
-<p>Choose the underlying asset in <strong>Opaque Material</strong>. The PBR layer adds the following inputs. When a texture is absent, its factor applies alone.</p>
-<div class="surface-table"><table><thead><tr><th>Inspector input</th><th>Evaluation</th></tr></thead><tbody>
-<tr><td>Metallic</td><td>Multiply by the blue channel of Metallic Roughness Texture and clamp to [0, 1]. A metal takes its reflection color from base color.</td></tr>
-<tr><td>Roughness</td><td>Multiply by the green channel of the same texture. For example, 60% × 0.5 gives 0.30 before filtering.</td></tr>
-<tr><td>Normal Scale</td><td>Controls tangent-space detail from Normal Texture. Check the resulting world-space direction in World Normal.</td></tr>
-<tr><td>Occlusion Strength</td><td>The material stores a strength and an occlusion texture. The current opaque fragment shader does not sample that texture, so this control has no visible effect here.</td></tr>
-<tr><td>Emissive Factor</td><td>Multiply by the emissive texture RGB and add the result to outgoing radiance. A black factor keeps emission at zero even with a bright texture.</td></tr>
-</tbody></table></div>
-<figure data-media="media/pbr-opaque.webp"><div class="slot" role="img" aria-label="PBR Opaque material placeholder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="10" r="2"/><path d="m3 18 5-4 3 2 5-6 6 7"/></svg><small>Material preview placeholder</small><strong>PBR Opaque material</strong></div><figcaption>A shaded sphere reveals highlight width, reflected color and normal detail.</figcaption></figure>
+<p>The <a href="pbr-opaque.html">PBR Opaque material</a> references that base and adds metallic, roughness, normal detail and emission. Open a comparison to see how one input affects the preview and the same asset in a lit scene.</p>
+<nav class="om-links" aria-label="Material inputs"><a href="pbr-opaque.html#metallic">Metallic</a>
+<a href="pbr-opaque.html#roughness">Roughness</a>
+<a href="pbr-opaque.html#normal-scale">Normal</a>
+<a href="pbr-opaque.html#occlusion-strength">Occlusion</a>
+<a href="pbr-opaque.html#emissive-factor">Emission</a></nav>
 <h2 id="settings">Settings</h2>
 <p>Open <strong>PBR Surface</strong> in the render feature inspector. These controls affect all opaque PBR draws in the pipeline. Changes apply live and are saved under <code>pbr_surface</code>. Existing scenes without this section use the defaults.</p>
 <div class="surface-table"><table><thead><tr><th>Setting</th><th>Default</th><th>Effect</th></tr></thead><tbody>
@@ -84,6 +90,11 @@
 <h2 id="render-features">Render features</h2>
 <h3 id="material-channels">Opaque surface shading</h3>
 <p>The vertex stage supplies world position, normal, tangent and UV coordinates. The fragment stage evaluates material channels, transforms tangent-space normal detail into world space and applies the coverage test. Both direct light and environment reflections use the same filtered roughness. The opaque pass produces HDR color and depth.</p>
+<div class="om-route"><b>PBR Opaque</b><ol><li>Visible draws, lights, shadow lookups and IBL</li><li>Evaluate surviving fragments in linear space</li><li>HDR color and depth for the sky and fog</li></ol></div>
+<span id="debug-visualizations"></span><span id="surface-material"></span>
+<p>Choose <strong>PBR Surfaces</strong> in the viewport debug menu. The editor replays the prepared opaque draws into separate color and depth targets and displays the selected result over the scene. The capture respects alpha masking and leaves the scene inputs to fog and automatic exposure unchanged. The targets stay allocated while inactive, but the capture skips drawing and the resolve skips dispatch.</p>
+<p>Read <a href="pbr-opaque.html#roughness">Authored Roughness</a> before changing the pipeline. If a surface already looks rough there, inspect its factor and the green channel. If only the effective value rises, the next step explains why.</p>
+
 <h3 id="specular-anti-aliasing">Specular anti-aliasing</h3>
 <p>Let <em>N</em> be the normalized shading normal. The shader measures how quickly it changes between adjacent pixels. For a sampled normal map value <em>t</em>, it also measures the length <em>L</em> of the decoded vector before normalization. Opposing directions can average to a short vector as texture filtering combines texels.</p>
 <p class="equation">v<sub>n</sub> = ½ (‖ddx(N)‖² + ‖ddy(N)‖²)<br>L = clamp(‖2t − 1‖, 0, 1)<br>v<sub>m</sub> = (1 − L) / max(L, 0.001)</p>
@@ -99,6 +110,7 @@
 <label>Normal variation<input type="range" min="0" max="4" value="1" step=".05"><output></output></label>
 <label>Normal map filtering<input type="range" min="0" max="4" value="1" step=".05"><output></output></label>
 <button type="button">Reset example</button></div>
+<button type="button" class="om-reset om-reset-old">Reset example</button>
 <script>
 (() => {
  const demo = document.getElementById('surface-demo');
@@ -133,47 +145,83 @@
  update();
 })();
 </script>
+<p>The normal-map term is visible as <strong>Normal Map Variance</strong>, remapped to v<sub>m</sub> / (1 + v<sub>m</sub>). This input can remain bright with AA off. <strong>Specular AA Delta</strong> isolates the positive increase above max(authored roughness, 0.04). Black means the filter added nothing.</p>
+<div class="om-pair">
+<figure class="om-shot" id="shot-surfaces-variance" data-media="media/surfaces/variance.webp" data-kind="Debug view" data-view="pbr_surface.normal_map_variance" data-view-label="Normal Map Variance">
+<div class="om-slot"><span>Debug view placeholder</span><b>Normal Map Variance</b><p>Frame the textured Sponza rail at a shallow angle. Include the transition from fine grooves to the distant mip.</p><code>docs/media/surfaces/variance.webp</code></div>
+<figcaption>Normal Map Variance</figcaption></figure>
+<figure class="om-shot" id="shot-surfaces-delta" data-media="media/surfaces/delta.webp" data-kind="Debug view" data-view="pbr_surface.specular_aa_delta" data-view-label="Specular AA Delta">
+<div class="om-slot"><span>Debug view placeholder</span><b>Specular AA Delta</b><p>Use the same rail and pose with both filtering scales at 1. Include a smooth patch as the black reference.</p><code>docs/media/surfaces/delta.webp</code></div>
+<figcaption>Specular AA Delta</figcaption></figure>
+</div>
+<h4 id="surface-check">Tracing a flickering highlight</h4>
+
+<ol><li>Hold the camera still and compare Authored Roughness with Effective Roughness. Check Specular AA Delta to exclude the minimum roughness floor.</li><li>Set Normal map filtering to zero. Any remaining delta comes from changes in the shading normal. Restore the slider and isolate the texture term by setting Normal variation to zero.</li><li>Return both scales to 1. Move the camera slowly and compare Direct Specular with Indirect Specular. If the artifact appears only in the reflection, inspect the <a href="ibl.html#debug-prefilter">prefiltered environment</a> at the same roughness.</li></ol>
+<div class="om-pair">
+<figure class="om-shot" id="shot-surfaces-aa-off" data-media="media/surfaces/aa-off.mp4" data-kind="Video">
+<div class="om-slot"><span>Video placeholder</span><b>Specular anti-aliasing off</b><p>Use a six-second lateral camera track across a glossy rail. Disable Specular anti-aliasing and keep exposure and the normal map fixed.</p><code>docs/media/surfaces/aa-off.mp4</code></div>
+<figcaption>Specular anti-aliasing off</figcaption></figure>
+<figure class="om-shot" id="shot-surfaces-aa-on" data-media="media/surfaces/aa-on.mp4" data-kind="Video">
+<div class="om-slot"><span>Video placeholder</span><b>Specular anti-aliasing on</b><p>Replay the same track and warm-up with both variance scales at 1. Center the same small highlight so its temporal stability can be compared.</p><code>docs/media/surfaces/aa-on.mp4</code></div>
+<figcaption>Specular anti-aliasing on</figcaption></figure>
+</div>
+
 <h3 id="direct-and-indirect-light">Direct and indirect light</h3>
 <p>Let <em>C</em> be linear base color, <em>m</em> metalness, <em>V</em> the direction to the camera and <em>L</em> the direction to a light. The halfway vector is H = normalize(V + L). The shader interpolates reflectance at normal incidence and evaluates Schlick Fresnel for this light.</p>
 <p class="equation">F₀ = (1 − m) 0.04 + m C<br>F = F₀ + (1 − F₀)(1 − clamp(V · H, 0, 1))⁵</p>
 <p>The GGX distribution <em>D</em> measures the density of microfacets aligned with H. Smith geometry <em>G</em> accounts for masking and shadowing between microfacets. For positive N · V and N · L the direct BRDF is</p>
 <p class="equation">α = r<sub>effective</sub>²<br>D = α² / {π [1 + (N · H)² (α² − 1)]²}<br>f<sub>d</sub> = (1 − F)(1 − m) C / π<br>f<sub>s</sub> = D G F / max(4 (N · V)(N · L), 0.0001)</p>
 <p>Each light contributes (f<sub>d</sub> + f<sub>s</sub>) times incoming radiance, the incidence cosine and <a href="shadows.html">shadow visibility</a>. A fully metallic surface has zero diffuse response. The shader then adds <a href="ibl.html">diffuse irradiance and prefiltered specular reflections</a> plus emission. Environment Fresnel uses N · V and roughness to determine the diffuse energy share. The specular environment path uses the BRDF lookup and F₀.</p>
-<h2 id="debug-visualizations">Debug visualizations</h2>
-<p>Choose <strong>PBR Surfaces</strong> in the viewport debug menu. The editor replays the prepared opaque draws into separate color and depth targets and displays the selected result over the scene. The capture respects alpha masking and leaves the scene inputs to fog and automatic exposure unchanged. The targets stay allocated while inactive, but the capture skips drawing and the resolve skips dispatch.</p>
-<h3 id="surface-material">Material</h3>
-<dl class="surface-views">
-<dt>Base Color</dt><dd>Factor times texture RGB, converted from linear to sRGB for display. Check it before diagnosing lighting.</dd>
-<dt>Metalness</dt><dd>Black is dielectric and white is fully metallic. Check the blue channel if painted and bare areas look reversed.</dd>
-<dt>Authored Roughness</dt><dd>Factor times the green channel, clamped to [0, 1] before the roughness floor and AA.</dd>
-<dt>Effective Roughness</dt><dd>Final roughness used for lighting, including the floor and any filtering.</dd>
-<dt>Specular AA Delta</dt><dd>Positive difference between effective roughness and max(authored roughness, 0.04). Black means AA added no roughness.</dd>
-<dt>World Normal</dt><dd>World-space shading normal encoded as 0.5 N + 0.5. A surface facing +Z appears blue with red and green at half intensity.</dd>
-<dt>Normal Map Variance</dt><dd>Raw texture variance compressed as v<sub>m</sub> / (1 + v<sub>m</sub>). This can stay bright when AA is disabled.</dd>
-<dt>Emissive</dt><dd>Emission after factor and texture multiplication, isolated from lighting.</dd>
-</dl>
-<h3 id="surface-brdf">BRDF</h3>
-<p>For Direct Fresnel, GGX Distribution, Smith Geometry and Shadow Visibility, choose <strong>Light type</strong> and a zero-based <strong>Light index</strong> within that type. The index follows GPU light order. An absent light produces black. The three direct BRDF views omit light intensity and scene shadow attenuation.</p>
-<dl class="surface-views">
-<dt>Environment Fresnel</dt><dd>Roughness-aware Fresnel used for the diffuse IBL energy split. Orbit the camera and watch grazing angles.</dd>
-<dt>Direct Fresnel</dt><dd>RGB Schlick reflectance for the selected light and view direction.</dd>
-<dt>GGX Distribution</dt><dd>Microfacet density D. Peaks can exceed one. Lower preview exposure to inspect the center of a sharp highlight.</dd>
-<dt>Smith Geometry</dt><dd>Microfacet visibility G. Compare this with Shadow Visibility to distinguish grazing-angle masking from scene occlusion.</dd>
-</dl>
-<h3 id="surface-lighting">Lighting</h3>
-<dl class="surface-views">
-<dt>Direct Diffuse</dt><dd>Diffuse contribution summed across lights with shadow visibility applied.</dd>
-<dt>Direct Specular</dt><dd>Specular contribution summed across lights with shadow visibility applied.</dd>
-<dt>Indirect Diffuse</dt><dd>Diffuse response to the irradiance map, including the material energy split.</dd>
-<dt>Indirect Specular</dt><dd>Prefiltered environment reflection weighted by the BRDF lookup.</dd>
-<dt>Shadow Visibility</dt><dd>Selected light’s shadow factor. White means visible and black means blocked for a valid light. This view does not show the light’s brightness.</dd>
-</dl>
+<h4 id="surface-brdf">Which part of the reflection changes?</h4>
+<p>For the direct terms, choose the same light in the viewport’s <strong>Light</strong> selector. These views isolate the BRDF before light brightness and cast shadows. Fresnel controls how much light reflects, GGX describes the density of aligned microfacets and Smith accounts for masking and self-shadowing at the microfacet scale.</p>
+<div class="om-pair">
+<figure class="om-shot" id="shot-surfaces-fresnel-direct" data-media="media/surfaces/fresnel-direct.webp" data-kind="Debug view" data-view="pbr_surface.direct_fresnel" data-view-label="Direct Fresnel">
+<div class="om-slot"><span>Debug view placeholder</span><b>Direct Fresnel</b><p>Choose the directional light and frame the edge and center of a curved metal fitting. Hold the camera angle for the next view.</p><code>docs/media/surfaces/fresnel-direct.webp</code></div>
+<figcaption>Direct Fresnel</figcaption></figure>
+<figure class="om-shot" id="shot-surfaces-fresnel-sky" data-media="media/surfaces/fresnel-sky.webp" data-kind="Debug view" data-view="pbr_surface.environment_fresnel" data-view-label="Environment Fresnel">
+<div class="om-slot"><span>Debug view placeholder</span><b>Environment Fresnel</b><p>Use the same curved fitting. Show the roughness-aware grazing term used for the diffuse IBL energy split.</p><code>docs/media/surfaces/fresnel-sky.webp</code></div>
+<figcaption>Environment Fresnel</figcaption></figure>
+<figure class="om-shot" id="shot-surfaces-ggx" data-media="media/surfaces/ggx.webp" data-kind="Debug view" data-view="pbr_surface.ggx_distribution" data-view-label="GGX Distribution">
+<div class="om-slot"><span>Debug view placeholder</span><b>GGX Distribution</b><p>Lock the light and choose a low preview EV so the center of the density peak remains readable. Record that EV.</p><code>docs/media/surfaces/ggx.webp</code></div>
+<figcaption>GGX Distribution</figcaption></figure>
+<figure class="om-shot" id="shot-surfaces-smith" data-media="media/surfaces/smith.webp" data-kind="Debug view" data-view="pbr_surface.smith_geometry" data-view-label="Smith Geometry">
+<div class="om-slot"><span>Debug view placeholder</span><b>Smith Geometry</b><p>Keep the same light. Include a grazing patch on the fitting and a face-on patch to separate masking from scene shadows.</p><code>docs/media/surfaces/smith.webp</code></div>
+<figcaption>Smith Geometry</figcaption></figure>
+</div>
+<h4 id="surface-lighting">Which source lights the surface?</h4>
+<p>Direct Diffuse and Direct Specular sum the lights with shadow visibility applied. Indirect Diffuse follows the irradiance map, while Indirect Specular uses the prefiltered environment and BRDF lookup. Compare the same object in shade and in sunlight. A reflection can survive even where the direct terms disappear.</p>
 <p class="observation"><strong>Preview exposure</strong> applies to Emissive, GGX Distribution and the four diffuse and specular contributions. Each preview multiplies by 2<sup>EV</sup>, compresses the result with x / (1 + x) and applies a 1/2.2 display power. Compare these views at equal EV. Adding their displayed colors cannot reconstruct the linear HDR sum.</p>
-<h3 id="surface-check">Tracing a flickering highlight</h3>
-<ol><li>Hold the camera still and compare Authored Roughness with Effective Roughness. Check Specular AA Delta to exclude the minimum roughness floor.</li><li>Set Normal map filtering to zero. Any remaining delta comes from changes in the shading normal. Restore the slider and isolate the texture term by setting Normal variation to zero.</li><li>Return both scales to 1. Move the camera slowly and compare Direct Specular with Indirect Specular. If the artifact appears only in the reflection, inspect the <a href="ibl.html#debug-visualizations">prefiltered environment</a> at the same roughness.</li></ol>
+<div class="om-sequence" data-label="Light contribution">
+<div class="om-step" data-option="Direct"><strong class="om-choice">Direct</strong><div class="om-pair">
+<figure class="om-shot" id="shot-surfaces-direct-diffuse" data-media="media/surfaces/direct-diffuse.webp" data-kind="Debug view" data-view="pbr_surface.direct_diffuse" data-view-label="Direct Diffuse">
+<div class="om-slot"><span>Debug view placeholder</span><b>Direct Diffuse</b><p>Keep both lit and shaded stone in the frame with a metal fitting. Isolate the direct diffuse contribution at the shared preview EV.</p><code>docs/media/surfaces/direct-diffuse.webp</code></div>
+<figcaption>Direct Diffuse</figcaption></figure>
+<figure class="om-shot" id="shot-surfaces-direct-specular" data-media="media/surfaces/direct-specular.webp" data-kind="Debug view" data-view="pbr_surface.direct_specular" data-view-label="Direct Specular">
+<div class="om-slot"><span>Debug view placeholder</span><b>Direct Specular</b><p>Show the matching specular contribution using the same view and EV. Keep the highlight on the metal fitting visible.</p><code>docs/media/surfaces/direct-specular.webp</code></div>
+<figcaption>Direct Specular</figcaption></figure>
+</div>
+</div>
+<div class="om-step" data-option="Indirect"><strong class="om-choice">Indirect</strong><div class="om-pair">
+<figure class="om-shot" id="shot-surfaces-indirect-diffuse" data-media="media/surfaces/indirect-diffuse.webp" data-kind="Debug view" data-view="pbr_surface.indirect_diffuse" data-view-label="Indirect Diffuse">
+<div class="om-slot"><span>Debug view placeholder</span><b>Indirect Diffuse</b><p>Keep both lit and shaded stone in the frame with a metal fitting. Isolate the indirect diffuse contribution at the shared preview EV.</p><code>docs/media/surfaces/indirect-diffuse.webp</code></div>
+<figcaption>Indirect Diffuse</figcaption></figure>
+<figure class="om-shot" id="shot-surfaces-indirect-specular" data-media="media/surfaces/indirect-specular.webp" data-kind="Debug view" data-view="pbr_surface.indirect_specular" data-view-label="Indirect Specular">
+<div class="om-slot"><span>Debug view placeholder</span><b>Indirect Specular</b><p>Show the matching specular contribution using the same view and EV. Keep the highlight on the metal fitting visible.</p><code>docs/media/surfaces/indirect-specular.webp</code></div>
+<figcaption>Indirect Specular</figcaption></figure>
+</div>
+</div>
+</div>
+<p>To distinguish a blocked light from a weak reflection, select a light that has a shadow component. <strong>Shadow Visibility</strong> reports its visibility factor from black (blocked) to white (visible). Compare with the <a href="shadows.html#shadow-map-depth">depth recorded by that light</a>.</p>
+<figure class="om-shot" id="shot-surfaces-visibility" data-media="media/surfaces/visibility.webp" data-kind="Debug view" data-view="pbr_surface.shadow_visibility" data-view-label="Shadow Visibility">
+<div class="om-slot"><span>Debug view placeholder</span><b>Shadow Visibility</b><p>Select the sun in Sponza and show the directional shadow cutting across the same paving and railing. Include both fully lit and fully blocked receivers.</p><code>docs/media/surfaces/visibility.webp</code></div>
+<figcaption>Shadow Visibility</figcaption></figure>
+
 <h2 id="pipelines">Editor previews</h2>
 <h3 id="material-and-prefab-previews">Material and prefab previews</h3>
 <p>The editor shades a sphere for a PBR material preview and uses the model geometry for a prefab. Constant diffuse and specular environments, a directional lighting setup and a reflection lookup make comparisons repeatable. This preview is separate from the selectable scene pipeline.</p>
+<figure class="om-shot" id="shot-surfaces-preview-rig" data-media="media/surfaces/preview-rig.webp" data-kind="Editor view">
+<div class="om-slot"><span>Editor view placeholder</span><b>Material and prefab previews</b><p>Open the same PBR material and its prefab in the editor. Show the sphere preview beside the prefab’s own geometry using the built-in preview lighting.</p><code>docs/media/surfaces/preview-rig.webp</code></div>
+<figcaption>Material and prefab previews</figcaption></figure>
 <nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>
 <dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>

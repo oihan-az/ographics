@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-root="../" data-page="pbr/index.html" data-group="Graphics Pipelines">
+<html lang="en" data-theme="dark" data-root="../" data-page="pbr/index.html" data-group="Graphics Plugins">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PBR Pipeline · Omega Docs</title>
@@ -9,26 +9,16 @@
 <script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
 <link rel="stylesheet" href="../graphics/shared/documentation.css">
 <link rel="stylesheet" href="../assets/docs.css">
-<noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
+<noscript><style>.interactive,.searchbtn,.theme,.menubtn,.om-reset-old{display:none!important}.static-fallback{display:block}</style></noscript>
 <script defer src="../assets/catalog.js"></script>
 <script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
-.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
-.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
-.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
-.plugin-page .inventory a:hover{border-color:var(--accent)}
 .plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
 .plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
 .plugin-page figure{margin:18px 0 32px}
 .plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
-.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
-.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
 .plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
 .plugin-page h3{margin-top:24px}
-.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
-.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
-.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
-@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+
 </style></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="bar">
@@ -40,21 +30,49 @@
  <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
-<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../graphics/index.html#pipelines">Graphics Pipelines</a></div><span id="runtime-registration"></span><span id="frame-composition"></span><span id="pbr"></span><h1>PBR Pipeline</h1><p class="intro">Follow a frame from incoming light to a display-ready image. The pipeline chooses which environment illuminates the scene and which environment appears behind it.</p>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a> / <a href="../rendering/modules.html#pipelines">Pipelines</a></div><span id="runtime-registration"></span><span id="frame-composition"></span><span id="pbr"></span><h1>PBR Pipeline</h1><p class="intro">Follow a frame from incoming light to a display-ready image. The pipeline chooses which environment illuminates the scene and which environment appears behind it.</p>
+<figure class="om-shot om-hero" id="shot-pipeline-sponza" data-media="media/pipeline/sponza.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Sponza · Complete PBR frame</b><p>Render a wide view down the atrium. Keep the sky opening, lit stone, a reflective surface, a cast shadow and a shaft of light in the same frame. Use the complete PBR pipeline and hide editor overlays.</p><code>docs/media/pipeline/sponza.webp</code></div>
+<figcaption>Sponza · Complete PBR frame</figcaption></figure>
+
+<nav class="om-links" aria-label="Find a detail"><a href="ibl.html">Reflection</a>
+<a href="opaque.html">Surface</a>
+<a href="shadows.html">Shadow edge</a>
+<a href="fog.html">Light shaft</a>
+<a href="exposure.html">Brightness</a></nav>
+
 <h2 id="pipelines">PBR frame</h2>
 <p>A camera defines a view and projection. The pipeline builds the lighting inputs, shades the nearest visible surfaces in linear high dynamic range, then integrates the air between those surfaces and the camera. Display conversion comes last so bright lights can contribute their full energy to the scene.</p>
-<span id="features"></span><h2 id="plugin-composition">Plugin composition</h2>
+<p>Start with the <strong>Sponza</strong> scene template. Its project enables <code>omega.pbr_pipeline</code> and selects the <code>pbr</code> scene pipeline. Keep a directional light, a shadow caster and a local light in view. Enable volumetric fog and let the exposure settle. Follow a patch of sunlit stone as the camera enters the shade.</p>
+<figure class="om-shot" id="shot-pipeline-atrium" data-media="media/pipeline/atrium.mp4" data-kind="Video">
+<div class="om-slot"><span>Video placeholder</span><b>From the arcade into sunlight</b><p>Use Camera timeline for one 10-second take. Begin in the shade, move past a column, tilt toward the sky and hold on the lit floor long enough for exposure to settle. Keep the final color output visible.</p><code>docs/media/pipeline/atrium.mp4</code></div>
+<figcaption>From the arcade into sunlight</figcaption></figure>
+
+<h2 id="plugin-composition">Plugin composition</h2>
 <p>A frame has two environment consumers. The skybox needs a sharp background, while reflective surfaces need lighting integrated over directions. The pipeline shares the input radiance between these consumers. The shadow maps and filtered environment can be prepared independently before surface shading.</p>
 <h3 id="environment-and-lighting">Environment and lighting</h3>
 <p><a href="environment.html">Atmosphere</a> produces a sky cubemap. The pipeline routes that same image to <a href="skybox.html">Skybox</a> and to <a href="ibl.html">Image-Based Lighting</a>. Only the pipeline makes this choice. A different pipeline can supply a captured environment to the lighting stage without requiring a simulated atmosphere.</p>
+<div class="om-pair">
+<figure class="om-shot" id="shot-pipeline-sky" data-media="media/pipeline/sky.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Visible environment</b><p>Crop the clear sky and column edge from the courtyard camera. Keep the sun at the right of the opening.</p><code>docs/media/pipeline/sky.webp</code></div>
+<figcaption>Visible environment</figcaption></figure>
+<figure class="om-shot" id="shot-pipeline-reflection" data-media="media/pipeline/reflection.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Reflected environment</b><p>Frame a smooth test sphere under that same sky. Include the sun reflection and a rougher adjacent surface so the change in sharpness is visible.</p><code>docs/media/pipeline/reflection.webp</code></div>
+<figcaption>Reflected environment</figcaption></figure>
+</div>
+
 <h3 id="visibility-and-surfaces">Visibility and surfaces</h3>
 <p><a href="lights.html">Lights</a> supplies incident radiance. <a href="shadows.html">Shadows</a> supplies visibility for each source. <a href="opaque.html">PBR Surfaces</a> combines direct reflection, indirect reflection and emission while writing the depth of the nearest surviving fragment.</p>
 <p class="equation">L<sub>surface</sub> = L<sub>direct</sub> + L<sub>diffuse env</sub> + L<sub>specular env</sub> + L<sub>emission</sub></p>
-<span id="skybox"></span><h3 id="air-and-display">
-<p>After opaque shading, <a href="skybox.html#depth">Skybox</a> fills the background using the existing depth buffer. Fog then receives the combined HDR color and the original scene depth.</p>
-Air and display</h3>
+<span id="skybox"></span><p>After opaque shading, <a href="skybox.html#depth">Skybox</a> fills the background using the existing depth buffer. Fog then receives the combined HDR color and the original scene depth.</p>
+<p>A cutout can change all three stages. The <a href="opaque-material.html">Opaque material</a> decides which fragments survive. That decision affects the depth used by the sky and fog as well as the silhouette in the shadow map.</p>
+
+<h3 id="air-and-display">Air and display</h3>
 <p><a href="fog.html">Volumetric Fog</a> uses the visible depth to stop integration. <a href="output.html">Tone Mapping</a> meters the composed frame, adapts the exposure, compresses highlights and encodes the result in sRGB. <a href="dithering.html">Dithering</a> adds a small noise offset before storing the image at 8 bits per channel.</p>
 <p class="observation">If a reflection is blurry but the sky is sharp, check surface roughness and the prefiltered environment. If the sky and reflections both lose their sun, check the selected directional light first.</p>
+<h2 id="features">Follow a resource</h2>
+<p>Select a feature to inspect its inputs and its result. The table groups related work by dependency. Independent branches can prepare their resources before opaque shading. The final depth comes from PBR Opaque even though Dithering writes the final color.</p>
+<div class="om-table" id="frame-resources"><table><thead><tr><th scope="col">Render feature</th><th scope="col">Reads</th><th scope="col">Produces</th></tr></thead><tbody><tr><th scope="row"><a href="environment.html#environment-map-generation">Atmosphere</a></th><td>Sun and observer</td><td>Sky cubemap for IBL and Skybox</td></tr><tr><th scope="row"><a href="ibl.html#diffuse-irradiance">Irradiance Map Gen.</a></th><td>Sky cubemap</td><td>Diffuse lighting by normal</td></tr><tr><th scope="row"><a href="ibl.html#specular-prefilter">Env. Prefilter</a></th><td>Sky cubemap</td><td>Roughness-dependent reflections</td></tr><tr><th scope="row"><a href="ibl.html#brdf-lookup">BRDF LUT Gen.</a></th><td>View angle and roughness domain</td><td>Scale and bias for specular IBL</td></tr><tr><th scope="row"><a href="lights.html#light-synchronization">Light Data Sync</a></th><td>Entity transforms and light fields</td><td>GPU light data for surfaces and fog</td></tr><tr><th scope="row"><a href="shadows.html#shadow-map-generation">Shadow Map Gen.</a></th><td>Camera, lights and casters</td><td>Atlas depth tiles</td></tr><tr><th scope="row"><a href="shadows.html#shadow-data-synchronization">Shadow Data Sync</a></th><td>Allocated views and light order</td><td>Shadow lookups for surfaces and fog</td></tr><tr><th scope="row"><a href="opaque.html#material-channels">PBR Opaque</a></th><td>Materials, lighting and visibility</td><td>Linear HDR color and scene depth</td></tr><tr><th scope="row"><a href="skybox.html#depth">Skybox</a></th><td>Sky, opaque color and depth</td><td>Background in the same HDR target</td></tr><tr><th scope="row"><a href="fog.html#light-injection">Volumetric Fog</a></th><td>HDR, depth, lights and shadow data</td><td>Composed HDR color</td></tr><tr><th scope="row"><a href="exposure.html">Auto Exposure</a></th><td>Composed HDR and previous exposure</td><td>Adapted multiplier</td></tr><tr><th scope="row"><a href="output.html#tone-mapping">Tone Mapping</a></th><td>HDR, adapted exposure and compensation</td><td>sRGB-encoded floating-point color</td></tr><tr><th scope="row"><a href="dithering.html#dithering">Dithering</a></th><td>Encoded color</td><td>RGBA8 UNORM scene output</td></tr></tbody></table></div>
 <nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>
 <dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>

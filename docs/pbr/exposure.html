@@ -9,26 +9,16 @@
 <script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
 <link rel="stylesheet" href="../graphics/shared/documentation.css">
 <link rel="stylesheet" href="../assets/docs.css">
-<noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
+<noscript><style>.interactive,.searchbtn,.theme,.menubtn,.om-reset-old{display:none!important}.static-fallback{display:block}</style></noscript>
 <script defer src="../assets/catalog.js"></script>
 <script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
-.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
-.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
-.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
-.plugin-page .inventory a:hover{border-color:var(--accent)}
 .plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
 .plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
 .plugin-page figure{margin:18px 0 32px}
 .plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
-.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
-.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
 .plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
 .plugin-page h3{margin-top:24px}
-.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
-.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
-.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
-@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+
 </style><style id="tm-doc-controls">
 .tm-lab{padding:clamp(12px,3vw,24px);background:var(--panel);border:1px solid var(--border);border-radius:10px;margin:1.3rem 0;font-variant-numeric:tabular-nums}
 .tm-lab label,.tm-lab small,.tm-lab canvas{display:block;width:100%}
@@ -56,11 +46,17 @@
  <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
-<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a> / <a href="output.html">Tone Mapping</a></div><h1>Automatic exposure</h1><p class="intro">A logarithmic meter treats a doubling of luminance as one stop, whether it occurs in a dim room or in direct sunlight.</p>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a> / <a href="../rendering/modules.html#modules">Modules</a> / <a href="output.html">Tone Mapping</a></div><h1>Automatic exposure</h1><p class="intro">A logarithmic meter treats a doubling of luminance as one stop, whether it occurs in a dim room or in direct sunlight.</p>
+<figure class="om-shot om-hero" id="shot-display-doorway" data-media="media/display/doorway.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Metering a high-contrast frame</b><p>Capture the final frame just as the Bistro doorway enters view. Keep the bright opening and dark foreground visible. Record seconds from the start of the move and exposure limits.</p><code>docs/media/display/doorway.webp</code></div>
+<figcaption>Metering a high-contrast frame</figcaption></figure>
+
 <h2 id="meter-the-image">Meter the image</h2>
 <p>The histogram pass samples every fourth pixel along each axis of the linear HDR image. That gives about one sample per 16 pixels. It clamps negative RGB components to zero and computes relative luminance.</p>
 <p class="equation">Y = 0.2126 R + 0.7152 G + 0.0722 B</p>
 <p>Omega takes log₂(max(Y, 10<sup>−6</sup>)) and maps the configured interval into 256 equal bins. Samples outside the interval collect in the end bins. At the default limits of −12 and +12, each bin spans 24 / 256 = 0.09375 stops. Narrowing the interval improves precision inside it at the cost of grouping more extreme values together.</p>
+<p>The <a href="output.html#exposure-limits">Exposure Limits view</a> shows which parts of the image would need a multiplier outside the range. The histogram combines samples across the frame into a single target.</p>
+
 <h2 id="compute-the-target">Compute the target</h2>
 <p>Imagine 100 samples sorted from darkest to brightest. The default 40th and 98th percentiles retain the middle 58 samples after dropping the darkest 40 and brightest 2. A bin that straddles either boundary contributes only its overlap with this interval.</p>
 <p>For bin i, let ℓᵢ be its center in log₂ luminance, nᵢ its retained count and k the highlight weight. The shader averages in log space and then converts back to linear luminance.</p>
@@ -86,6 +82,7 @@
 <div class="tm-row"><span style="border-top:3px solid #159e97">Brighter · 4× to 1×<strong id="tm-bv"></strong></span><span style="border-top:3px dashed #da8425">Darker · 1× to 4×<strong id="tm-dv"></strong></span></div>
 <small>Calculated response to a fixed target. Set either rate to zero to hold the previous exposure within its bounds.</small>
 </div>
+<button type="button" class="om-reset om-reset-old">Reset example</button>
 <script>
 (() => {
  const el = id => document.getElementById('tm-'+id);
@@ -106,6 +103,15 @@
  draw();
 })();
 </script>
+<div class="om-pair">
+<figure class="om-shot" id="shot-display-adapt-default" data-media="media/display/adapt-default.mp4" data-kind="Video">
+<div class="om-slot"><span>Video placeholder</span><b>Adaptation · Default rates</b><p>Replay an eight-second camera track from the Bistro interior toward the bright doorway and back. Hold at both ends. Use default adaptation speeds and record the same pre-roll.</p><code>docs/media/display/adapt-default.mp4</code></div>
+<figcaption>Adaptation · Default rates</figcaption></figure>
+<figure class="om-shot" id="shot-display-adapt-slow" data-media="media/display/adapt-slow.mp4" data-kind="Video">
+<div class="om-slot"><span>Video placeholder</span><b>Adaptation · Slower response</b><p>Repeat the track and pre-roll at identical frame rate with both adaptation rates at 0.25. Leave percentiles, compensation and exposure limits fixed.</p><code>docs/media/display/adapt-slow.mp4</code></div>
+<figcaption>Adaptation · Slower response</figcaption></figure>
+</div>
+
 <h2 id="meter-controls">Auto Exposure inspector</h2>
 <div class="tm-table"><table><thead><tr><th>Control</th><th>Default</th><th>Effect</th></tr></thead><tbody>
 <tr><td>Minimum</td><td>0.03×</td><td>Lowest permitted multiplier. Lower it if outdoor scenes remain too bright.</td></tr>

@@ -9,26 +9,16 @@
 <script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
 <link rel="stylesheet" href="../graphics/shared/documentation.css">
 <link rel="stylesheet" href="../assets/docs.css">
-<noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
+<noscript><style>.interactive,.searchbtn,.theme,.menubtn,.om-reset-old{display:none!important}.static-fallback{display:block}</style></noscript>
 <script defer src="../assets/catalog.js"></script>
 <script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
-.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
-.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
-.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
-.plugin-page .inventory a:hover{border-color:var(--accent)}
 .plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
 .plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
 .plugin-page figure{margin:18px 0 32px}
 .plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
-.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
-.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
 .plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
 .plugin-page h3{margin-top:24px}
-.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
-.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
-.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
-@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+
 </style><style id="ibl-controls">
 .plugin-page .ibl-table{overflow:auto;margin:1.2rem 0}
 .plugin-page .ibl-table table{border-collapse:collapse;width:100%;font-size:.94rem}
@@ -50,8 +40,16 @@
  <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
-<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>Image-Based Lighting</h1><p class="intro">A high dynamic range cubemap describes incoming light from every direction. Three independent calculations turn it into diffuse illumination and view-dependent reflections.</p>
-<div class="inventory" aria-label="Plugin contents"><span>Components · None</span><span>Materials · None</span><a href="#settings">Settings</a><a href="#render-features">Render features</a><a href="#debug-visualizations">Debug visualizations</a></div>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a> / <a href="../rendering/modules.html#modules">Modules</a></div><h1>Image-Based Lighting</h1><p class="intro">A high dynamic range cubemap describes incoming light from every direction. Three independent calculations turn it into diffuse illumination and view-dependent reflections.</p>
+<figure class="om-shot om-hero" id="shot-ibl-overview" data-media="media/ibl/overview.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Bistro Exterior · Same sky, different surfaces</b><p>Place a matte dielectric and polished metal sphere beneath a shaded awning. Keep the bright street and sky visible to relate the reflected environment to the scene.</p><code>docs/media/ibl/overview.webp</code></div>
+<figcaption>Bistro Exterior · Same sky, different surfaces</figcaption></figure>
+<nav class="om-links" aria-label="In this article"><a href="#settings">Settings</a>
+<a href="#diffuse-irradiance">Diffuse</a>
+<a href="#specular-prefilter">Specular</a>
+<a href="#brdf-lookup">BRDF lookup</a></nav>
+
+
 <p>Put a matte white ball and a chrome ball under the same sky. The matte ball shows a broad gradient from sky to ground. The chrome ball shows the horizon, and its reflection moves as you move. Image-based lighting (IBL) produces both responses from one map of incoming radiance.</p>
 <p>The input is a linear HDR cubemap with a complete mip chain. The <a href="index.html#environment-and-lighting">PBR Pipeline</a> selects the source. It currently uses <a href="environment.html#environment-map-generation">Atmosphere</a>. The same lighting calculation works with any compatible environment.</p>
 <h2 id="settings">Settings</h2>
@@ -64,7 +62,13 @@
 <tr><td>Specular samples</td><td>128</td><td>1–1,024</td><td>Sets the sampling budget per filtered texel. The sharpest level reads the source directly.</td></tr>
 </tbody></table></div>
 <p>Use the reset control in the Image-Based Lighting header to restore the defaults. For comparisons, hold the camera and exposure fixed. Automatic exposure can brighten a darker frame and hide part of the change.</p>
-<div class="compare"><figure data-media="media/ibl/isolation-1.webp"><div class="slot" role="img" aria-label="Diffuse intensity · 0 placeholder"><small>Comparison placeholder</small><strong>Diffuse intensity · 0</strong></div><figcaption><b>Diffuse intensity · 0.</b> Inspect the shadowed side of a matte surface with specular intensity fixed at 1.</figcaption></figure><figure data-media="media/ibl/isolation-2.webp"><div class="slot" role="img" aria-label="Diffuse intensity · 1 placeholder"><small>Comparison placeholder</small><strong>Diffuse intensity · 1</strong></div><figcaption><b>Diffuse intensity · 1.</b> Compare the fill light on the same surface. Keep direct lighting fixed.</figcaption></figure></div>
+<div class="om-pair"><figure class="om-shot" id="shot-ibl-isolation-1" data-media="media/ibl/isolation-1.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Diffuse intensity · 0</b><p>Frame a matte sphere under the Bistro awning. Diffuse intensity · 0. Inspect the shadowed side of a matte surface with specular intensity fixed at 1.</p><code>docs/media/ibl/isolation-1.webp</code></div>
+<figcaption>Diffuse intensity · 0. Inspect the shadowed side of a matte surface with specular intensity fixed at 1.</figcaption></figure>
+<figure class="om-shot" id="shot-ibl-isolation-2" data-media="media/ibl/isolation-2.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Diffuse intensity · 1</b><p>Frame a matte sphere under the Bistro awning. Diffuse intensity · 1. Compare the fill light on the same surface. Keep direct lighting fixed.</p><code>docs/media/ibl/isolation-2.webp</code></div>
+<figcaption>Diffuse intensity · 1. Compare the fill light on the same surface. Keep direct lighting fixed.</figcaption></figure>
+</div>
 <h2 id="render-features">Render features</h2>
 <p>For a surface normal <i>n</i> and a direction <i>v</i> toward the viewer, each incoming direction <i>l</i> contributes radiance <i>Lᵢ</i> according to the material’s bidirectional reflectance distribution function (BRDF), <i>fᵣ</i>.</p>
 <p class="equation">L<sub>o</sub>(v) = ∫<sub>Ω⁺</sub> L<sub>i</sub>(l) f<sub>r</sub>(l, v) max(n · l, 0) dω</p>
@@ -77,7 +81,23 @@
 <p>A uniform environment of radiance 2 therefore produces 2 in every direction. Dividing by π again would incorrectly darken the result to about 0.64. The final diffuse term multiplies the map by base color, the nonmetallic fraction and the energy left after Fresnel reflection.</p>
 <p class="equation">L<sub>diffuse</sub> = I<sub>d</sub> D(n) C<sub>base</sub> (1 − metallic) (1 − F)</p>
 <p>Here <i>I<sub>d</sub></i> is diffuse intensity and <i>F</i> is the roughness-adjusted Fresnel reflectance. A fully metallic surface has no diffuse term. A black diffuse result on a metal can therefore be correct even when the map is bright.</p>
-<div class="compare"><figure data-media="media/ibl/diffuse-1.webp"><div class="slot" role="img" aria-label="16 diffuse samples placeholder"><small>Comparison placeholder</small><strong>16 diffuse samples</strong></div><figcaption><b>16 diffuse samples.</b> Look for uneven bands in the irradiance cubemap under a bright sky.</figcaption></figure><figure data-media="media/ibl/diffuse-2.webp"><div class="slot" role="img" aria-label="256 diffuse samples placeholder"><small>Comparison placeholder</small><strong>256 diffuse samples</strong></div><figcaption><b>256 diffuse samples.</b> Check the same gradient and the transition across the horizon.</figcaption></figure></div>
+<div class="om-pair"><figure class="om-shot" id="shot-ibl-diffuse-1" data-media="media/ibl/diffuse-1.webp" data-kind="Debug view" data-view="ibl.irradiance" data-view-label="Diffuse Irradiance">
+<div class="om-slot"><span>Debug view placeholder · Diffuse Irradiance</span><b>16 diffuse samples</b><p>Use the cubemap projection and hold the bright sky fixed. 16 diffuse samples. Look for uneven bands in the irradiance cubemap under a bright sky.</p><code>docs/media/ibl/diffuse-1.webp</code></div>
+<figcaption>Diffuse Irradiance · 16 diffuse samples. Look for uneven bands in the irradiance cubemap under a bright sky.</figcaption></figure>
+<figure class="om-shot" id="shot-ibl-diffuse-2" data-media="media/ibl/diffuse-2.webp" data-kind="Debug view" data-view="ibl.irradiance" data-view-label="Diffuse Irradiance">
+<div class="om-slot"><span>Debug view placeholder · Diffuse Irradiance</span><b>256 diffuse samples</b><p>Use the cubemap projection and hold the bright sky fixed. 256 diffuse samples. Check the same gradient and the transition across the horizon.</p><code>docs/media/ibl/diffuse-2.webp</code></div>
+<figcaption>Diffuse Irradiance · 256 diffuse samples. Check the same gradient and the transition across the horizon.</figcaption></figure>
+</div>
+<div class="om-route"><b>Irradiance Map Gen.</b><ol><li>Environment cubemap</li><li>Integrate directions around each normal</li><li>Diffuse map used by PBR Opaque</li></ol></div>
+<span id="debug-visualizations"></span>
+<p>Open the viewport’s <strong>IBL</strong> group. The two cubemap views follow the camera orientation. Their shared exposure adjustment spans −14 to +14 EV and affects only the preview. A change of +1 EV doubles radiance before display mapping.</p>
+<h4 id="debug-irradiance">Which side receives the most fill light?</h4>
+
+<p><strong>Cubemap</strong> shows the incident light averaged around each normal. <strong>Sphere</strong> applies the diffuse response of a rough white dielectric. Rotate the camera and check that the bright side of the sphere follows the brightest region of the environment.</p>
+<figure class="om-shot" id="shot-ibl-matte-sphere" data-media="media/ibl/matte-sphere.webp" data-kind="Debug view" data-view="ibl.irradiance" data-view-label="Diffuse Irradiance">
+<div class="om-slot"><span>Debug view placeholder</span><b>Diffuse Irradiance</b><p>Select Sphere with diffuse intensity 1 and show a white dielectric under the same sky as the opening shot. Keep the bright side in frame.</p><code>docs/media/ibl/matte-sphere.webp</code></div>
+<figcaption>Diffuse Irradiance</figcaption></figure>
+
 <h3 id="specular-prefilter">Specular prefilter</h3>
 <p>A smooth mirror looks up the environment along the reflection direction <i>R = 2(n · v)n − v</i>. A rough surface contains microscopic facets with different orientations. More directions can reflect light toward the viewer, broadening highlights.</p>
 <p>For each output direction the prefilter assumes <i>v = n</i>. It samples GGX microfacet normals <i>h</i> with width parameter <i>α = r²</i>, where <i>r</i> is perceptual roughness. Reflecting about each <i>h</i> gives an incoming direction <i>l = 2(v · h)h − v</i>. Only directions above the surface contribute.</p>
@@ -85,14 +105,33 @@
 <p>The denominator keeps a constant environment constant. The prefilter uses the source face width and builds a full mip chain. Each output level represents one roughness. At shading time the reflection direction selects a location and roughness selects the level.</p>
 <p class="equation">r<sub>m</sub> = m / (M − 1) &nbsp; · &nbsp; LOD<sub>output</sub> = r (M − 1)</p>
 <p>A 512-pixel face has ten levels, from 512 to 1. At <i>r = 0.5</i>, level 4.5 blends the 32-pixel and 16-pixel faces equally. Assuming <i>v = n</i> allows a single cubemap per roughness, but loses some stretching of reflections at grazing angles.</p>
-<div class="compare"><figure data-media="media/ibl/roughness-1.webp"><div class="slot" role="img" aria-label="Roughness · 0.10 placeholder"><small>Comparison placeholder</small><strong>Roughness · 0.10</strong></div><figcaption><b>Roughness · 0.10.</b> Use the white metal sphere and locate a sharp, bright reflection.</figcaption></figure><figure data-media="media/ibl/roughness-2.webp"><div class="slot" role="img" aria-label="Roughness · 0.75 placeholder"><small>Comparison placeholder</small><strong>Roughness · 0.75</strong></div><figcaption><b>Roughness · 0.75.</b> Keep the view fixed and compare the width and peak brightness of that reflection.</figcaption></figure></div>
+<div class="om-pair"><figure class="om-shot" id="shot-ibl-roughness-1" data-media="media/ibl/roughness-1.webp" data-kind="Debug view" data-view="ibl.prefilter" data-view-label="Prefiltered Environment">
+<div class="om-slot"><span>Debug view placeholder · Prefiltered Environment</span><b>Roughness · 0.10</b><p>Select Sphere and keep the same view and preview exposure. Roughness · 0.10. Use the white metal sphere and locate a sharp, bright reflection.</p><code>docs/media/ibl/roughness-1.webp</code></div>
+<figcaption>Prefiltered Environment · Roughness · 0.10. Use the white metal sphere and locate a sharp, bright reflection.</figcaption></figure>
+<figure class="om-shot" id="shot-ibl-roughness-2" data-media="media/ibl/roughness-2.webp" data-kind="Debug view" data-view="ibl.prefilter" data-view-label="Prefiltered Environment">
+<div class="om-slot"><span>Debug view placeholder · Prefiltered Environment</span><b>Roughness · 0.75</b><p>Select Sphere and keep the same view and preview exposure. Roughness · 0.75. Keep the view fixed and compare the width and peak brightness of that reflection.</p><code>docs/media/ibl/roughness-2.webp</code></div>
+<figcaption>Prefiltered Environment · Roughness · 0.75. Keep the view fixed and compare the width and peak brightness of that reflection.</figcaption></figure>
+</div>
+<div class="om-route"><b>Env. Prefilter</b><ol><li>Environment radiance</li><li>Filter each roughness level</li><li>Specular mip chain</li></ol></div>
+<h4 id="debug-prefilter">How does roughness choose a reflection?</h4>
+
+<p><strong>Cubemap</strong> shows the filtered radiance at the selected roughness. <strong>Sphere</strong> shows its reflection on a white metal, including the BRDF lookup. Sweep roughness from 0 to 1. The fractional mip readout should move continuously as bright details spread out.</p>
+<div class="om-lab" data-calc="mip"><b>Pick a reflection level</b><p>Use the output map’s level count. The browser marks the two levels sampled by a fractional LOD.</p>
+<div class="om-fields"><label>Roughness <output>0.5</output><input type="range" min="0" max="1" value="0.5" step="0.01" data-unit="" aria-label="Roughness"></label><label>Mip levels <output>10</output><input type="range" min="2" max="14" value="10" step="1" data-unit="" aria-label="Mip levels"></label></div><div class="om-plot"></div><p class="om-answer" aria-live="polite">At 0.50 with ten levels, LOD 4.5 blends levels 4 and 5 equally.</p><button type="button" class="om-reset">Reset</button><small>Calculated example · The scene stays unchanged.</small></div>
+
 <h3 id="sample-footprint">Choosing the source mip</h3>
 <p>The output mip describes the material. The <em>source</em> mip describes how much of the environment one integration sample represents. For <i>S</i> samples, direction density <i>p(l)</i> and source face width <i>W</i>, the approximate solid angles are</p>
 <p class="equation">Ω<sub>sample</sub> ≈ 1 / (S p(l)) &nbsp; · &nbsp; Ω<sub>texel</sub> ≈ 4π / (6W²)</p>
 <p class="equation">LOD<sub>source</sub> = ½ log₂(Ω<sub>sample</sub> / Ω<sub>texel</sub>)</p>
 <p>Each mip step covers roughly four times the area. A footprint of 16 base texels therefore selects level 2. Both integrations clamp the result to available levels. Cosine sampling supplies the diffuse density. For specular sampling the GGX normal density converts to a direction density through <i>p(l) = D<sub>GGX</sub>(h) (n · h) / (4 |v · h|)</i>.</p>
 <p>Both filters use a Hammersley sequence to distribute samples. Increasing the count gives small, bright regions more opportunities to contribute and usually reduces visible patterns. It also increases GPU work. Doubling a sample count doubles the loop iterations for the affected texels.</p>
-<div class="compare"><figure data-media="media/ibl/specular-1.webp"><div class="slot" role="img" aria-label="16 specular samples placeholder"><small>Comparison placeholder</small><strong>16 specular samples</strong></div><figcaption><b>16 specular samples.</b> Inspect the filtered environment at roughness 0.45 near a small bright source.</figcaption></figure><figure data-media="media/ibl/specular-2.webp"><div class="slot" role="img" aria-label="128 specular samples placeholder"><small>Comparison placeholder</small><strong>128 specular samples</strong></div><figcaption><b>128 specular samples.</b> Compare the same region for residual streaks and isolated bright spots.</figcaption></figure></div>
+<div class="om-pair"><figure class="om-shot" id="shot-ibl-specular-1" data-media="media/ibl/specular-1.webp" data-kind="Debug view" data-view="ibl.prefilter" data-view-label="Prefiltered Environment">
+<div class="om-slot"><span>Debug view placeholder · Prefiltered Environment</span><b>16 specular samples</b><p>Select Cubemap and use roughness 0.45 with the same bright sky. 16 specular samples. Inspect the filtered environment at roughness 0.45 near a small bright source.</p><code>docs/media/ibl/specular-1.webp</code></div>
+<figcaption>Prefiltered Environment · 16 specular samples. Inspect the filtered environment at roughness 0.45 near a small bright source.</figcaption></figure>
+<figure class="om-shot" id="shot-ibl-specular-2" data-media="media/ibl/specular-2.webp" data-kind="Debug view" data-view="ibl.prefilter" data-view-label="Prefiltered Environment">
+<div class="om-slot"><span>Debug view placeholder · Prefiltered Environment</span><b>128 specular samples</b><p>Select Cubemap and use roughness 0.45 with the same bright sky. 128 specular samples. Compare the same region for residual streaks and isolated bright spots.</p><code>docs/media/ibl/specular-2.webp</code></div>
+<figcaption>Prefiltered Environment · 128 specular samples. Compare the same region for residual streaks and isolated bright spots.</figcaption></figure>
+</div>
 <h3 id="brdf-lookup">BRDF integration lookup</h3>
 <p>The filtered environment supplies incoming light. How much reaches the viewer also depends on Fresnel reflection and on facets masking or shadowing one another. The split-sum approximation separates these factors so different materials can share the same environment.</p>
 <p class="equation">L<sub>specular</sub> ≈ I<sub>s</sub> P(R, r) [F₀ A(μ, r) + B(μ, r)] &nbsp; · &nbsp; μ = max(n · v, 0)</p>
@@ -110,6 +149,7 @@
 <p aria-live="polite"></p></div>
 <p>With a perfectly smooth surface viewed head-on, A approaches 1 and B approaches 0. A dielectric with F₀ = 0.04 then reflects about 4% of the incoming radiance.</p>
 </div>
+<button type="button" class="om-reset om-reset-old">Reset example</button>
 <script>
 (() => {
   const box = document.querySelector('#ibl-example .ibl-inputs');
@@ -140,15 +180,17 @@
   box.hidden=false;
 })();
 </script>
-<h2 id="debug-visualizations">Debug visualizations</h2>
-<p>Open the viewport’s <strong>IBL</strong> group. The two cubemap views follow the camera orientation. Their shared exposure adjustment spans −14 to +14 EV and affects only the preview. A change of +1 EV doubles radiance before display mapping.</p>
-<h3 id="debug-irradiance">Diffuse Irradiance</h3>
-<p><strong>Cubemap</strong> shows the incident light averaged around each normal. <strong>Sphere</strong> applies the diffuse response of a rough white dielectric. Rotate the camera and check that the bright side of the sphere follows the brightest region of the environment.</p>
-<h3 id="debug-prefilter">Prefiltered Environment</h3>
-<p><strong>Cubemap</strong> shows the filtered radiance at the selected roughness. <strong>Sphere</strong> shows its reflection on a white metal, including the BRDF lookup. Sweep roughness from 0 to 1. The fractional mip readout should move continuously as bright details spread out.</p>
-<h3 id="debug-brdf">BRDF Integration LUT</h3>
+<div class="om-route"><b>BRDF LUT Gen.</b><ol><li>Angle and roughness domain</li><li>Integrate the BRDF response</li><li>Scale and bias read by PBR Opaque</li></ol></div>
+<h4 id="debug-brdf">Where do scale and bias come from?</h4>
+
 <p>Read the table from grazing to face-on across the horizontal axis and from smooth to rough down the vertical axis. Switch between <strong>Scale (A)</strong> and <strong>Bias (B)</strong>. Black represents 0 and white represents 1. The bias is easiest to see near the smooth, grazing corner.</p>
-<div class="compare"><figure data-media="media/ibl/lut-1.webp"><div class="slot" role="img" aria-label="Scale · A placeholder"><small>Comparison placeholder</small><strong>Scale · A</strong></div><figcaption><b>Scale · A.</b> The smooth, face-on corner approaches white.</figcaption></figure><figure data-media="media/ibl/lut-2.webp"><div class="slot" role="img" aria-label="Bias · B placeholder"><small>Comparison placeholder</small><strong>Bias · B</strong></div><figcaption><b>Bias · B.</b> Compare the grazing edge with the face-on edge at low roughness.</figcaption></figure></div>
+<div class="om-pair"><figure class="om-shot" id="shot-ibl-lut-1" data-media="media/ibl/lut-1.webp" data-kind="Debug view" data-view="ibl.brdf_lut" data-view-label="BRDF Integration LUT">
+<div class="om-slot"><span>Debug view placeholder · BRDF Integration LUT</span><b>Scale · A</b><p>Capture the full LUT with the requested channel selected and both axes visible. Scale · A. The smooth, face-on corner approaches white.</p><code>docs/media/ibl/lut-1.webp</code></div>
+<figcaption>BRDF Integration LUT · Scale · A. The smooth, face-on corner approaches white.</figcaption></figure>
+<figure class="om-shot" id="shot-ibl-lut-2" data-media="media/ibl/lut-2.webp" data-kind="Debug view" data-view="ibl.brdf_lut" data-view-label="BRDF Integration LUT">
+<div class="om-slot"><span>Debug view placeholder · BRDF Integration LUT</span><b>Bias · B</b><p>Capture the full LUT with the requested channel selected and both axes visible. Bias · B. Compare the grazing edge with the face-on edge at low roughness.</p><code>docs/media/ibl/lut-2.webp</code></div>
+<figcaption>BRDF Integration LUT · Bias · B. Compare the grazing edge with the face-on edge at low roughness.</figcaption></figure>
+</div>
 <p class="observation"><strong>If both maps are black</strong>, check that IBL is enabled, both intensities are positive and the source cubemap contains light. The lookup table can remain visible with IBL disabled because it depends only on the reflectance model.</p>
 <nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>

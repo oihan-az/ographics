@@ -1,116 +1,231 @@
-"""Refresh the static search and navigation index, missing captures and sitemap after editing docs."""
-from pathlib import Path
-import re, json, html
+"""Rebuild Omega navigation and the shot list. Add --apply-media to publish available shots."""
+import argparse
+import html
+import json
+import os
+import re
 from html.parser import HTMLParser
-from urllib.parse import urlsplit,unquote
-from xml.sax.saxutils import escape
+from pathlib import Path
+from urllib.parse import urlsplit, unquote
 
-root=Path(__file__).resolve().parent/'docs'
-base='https://oihan-az.github.io/ographics/'
-order='''index start engine/index editor/index rendering/index rendering/ogfx rendering/orendergraph rendering/orenderer rendering/modules
-pbr/index pbr/environment pbr/ibl pbr/lights graphics/render-features/shadow-map-generation pbr/opaque
-graphics/render-features/volumetric-fog pbr/exposure pbr/output graphics/index graphics/systems/graphics-asset-management'''.split()
+ROOT = Path(__file__).resolve().parent / 'docs'
+SITE = 'https://oihan-az.github.io/ographics/'
+# Each entry is (path, nested menu labels, optional short title).
+MENU = [
+    ('index.html', [], ''),
+    ('start.html', [], ''),
+    ('engine/index.html', [], ''),
+    ('editor/index.html', [], ''),
+    ('rendering/index.html', [], ''),
+    ('rendering/ogfx.html', [], ''),
+    ('rendering/orendergraph.html', [], ''),
+    ('rendering/orenderer.html', [], ''),
+    ('rendering/modules.html', [], ''),
+    ('pbr/index.html', ['Pipelines'], ''),
+    ('pbr/environment.html', ['Modules'], ''),
+    ('pbr/ibl.html', ['Modules'], ''),
+    ('pbr/skybox.html', ['Modules'], ''),
+    ('pbr/lights.html', ['Modules'], ''),
+    ('pbr/shadows.html', ['Modules', 'Shadows'], ''),
+    ('graphics/render-features/shadow-map-generation.html', ['Modules', 'Shadows'], ''),
+    ('graphics/foundations/shadow-mapping.html', ['Modules', 'Shadows'], ''),
+    ('graphics/foundations/cascaded-shadow-maps.html', ['Modules', 'Shadows'], ''),
+    ('graphics/foundations/projected-light-bounds.html', ['Modules', 'Shadows'], ''),
+    ('pbr/opaque-material.html', ['Modules'], ''),
+    ('pbr/opaque.html', ['Modules', 'PBR Surfaces'], ''),
+    ('pbr/pbr-opaque.html', ['Modules', 'PBR Surfaces'], ''),
+    ('pbr/fog.html', ['Modules', 'Volumetric Fog'], ''),
+    ('graphics/render-features/volumetric-fog.html', ['Modules', 'Volumetric Fog'], 'Fog integration and reconstruction'),
+    ('graphics/foundations/participating-media.html', ['Modules', 'Volumetric Fog'], ''),
+    ('graphics/foundations/froxel-grids.html', ['Modules', 'Volumetric Fog'], ''),
+    ('graphics/foundations/punctual-light-filtering.html', ['Modules', 'Volumetric Fog'], ''),
+    ('graphics/foundations/spatial-filtering.html', ['Modules', 'Volumetric Fog'], ''),
+    ('graphics/foundations/temporal-accumulation.html', ['Modules', 'Volumetric Fog'], ''),
+    ('graphics/foundations/history-rectification.html', ['Modules', 'Volumetric Fog'], ''),
+    ('pbr/output.html', ['Modules', 'Tone Mapping'], ''),
+    ('pbr/exposure.html', ['Modules', 'Tone Mapping'], ''),
+    ('pbr/dithering.html', ['Modules'], ''),
+    ('graphics/index.html', [], ''),
+    ('graphics/systems/graphics-asset-management.html', [], ''),
+    ('graphics/math/circle-intersection.html', [], ''),
+    ('graphics/math/gauss-legendre.html', [], ''),
+    ('graphics/math/quadtree-allocation.html', [], ''),
+    ('graphics/math/spatiotemporal-sampling.html', [], ''),
+]
+
+def text(s):
+    return ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', s)).split())
 
 class Page(HTMLParser):
-    def __init__(self,path):
+    def __init__(self, path, source):
         super().__init__()
-        self.path=path
-        self.group=self.title=self.intro=''
-        self.headings=[]
-        self.gaps=[]
-        self.ids=set()
-        self.links=[]
-        self.active=''
-        self.gap=''
-        self.feed((root/path).read_text(encoding='utf-8'))
-    def handle_starttag(self,tag,attrs):
-        a=dict(attrs)
-        ident=a.get('id')
-        if ident:self.ids.add(ident)
-        if tag=='html':self.group=a.get('data-group','')
-        if tag in ('a','img','script','link','video'):
-            self.links.extend(a[k] for k in ('src','href','poster') if a.get(k))
-        if a.get('class') in ('pending','unfinished'):
-            self.gap=ident
-            if not ident:raise ValueError('Provide an id for each pending or unfinished item in '+self.path)
-        if (tag=='h1' or (tag=='h2' and ident) or a.get('class')=='intro' or
-            (tag in ('summary','strong') and self.gap)):
-            self.active=tag
-            self.anchor=ident
-            self.text=''
-    def handle_data(self,d):
-        if self.active:self.text+=d
-    def handle_endtag(self,tag):
-        if tag!=self.active:return
-        s=' '.join(self.text.split())
-        if tag=='h1':self.title=s
-        elif tag=='p':self.intro=s
-        elif tag=='h2':self.headings.append([self.anchor,s])
+        self.path = path
+        self.ids, self.links, self.sections, self.gaps = set(), [], [], []
+        self.views = {}
+        self.title = self.group = self.intro = self.active = self.anchor = ''
+        self.feed(source)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        ident = a.get('id', '')
+        if ident:
+            self.ids.add(ident)
+            if tag == 'figure' and a.get('data-view-label'):
+                self.views.setdefault(a['data-view-label'], ident)
+        if tag == 'html':
+            self.group = a.get('data-group', '')
+        if tag in ('a', 'img', 'script', 'link', 'video', 'source', 'audio'):
+            self.links.extend(a[k] for k in ('src', 'href', 'poster') if a.get(k))
+            if a.get('srcset'):
+                self.links.extend(x.strip().split()[0] for x in a['srcset'].split(',') if x.strip())
+        if tag == 'h1' or (tag in ('h2', 'h3', 'h4') and ident) or (tag == 'p' and a.get('class') == 'intro'):
+            self.active, self.anchor, self.words = tag, ident, []
+
+    def handle_data(self, data):
+        if self.active:
+            self.words.append(data)
+
+    def handle_endtag(self, tag):
+        if tag != self.active:
+            return
+        value = ' '.join(''.join(self.words).split())
+        if tag == 'h1':
+            self.title = value
+        elif tag == 'p':
+            self.intro = value
         else:
-            self.gaps.append([self.gap,s])
-            self.gap=''
-        self.active=''
-def key(p):
-    stem=p[:-5]
-    return (order.index(stem) if stem in order else len(order),p)
-paths=sorted([p.relative_to(root).as_posix() for p in root.rglob('*.html')],key=key)
-# Capture paths are relative to docs. Replace a placeholder only if every file in its set is present.
-import os,sys
-report=['# Omega capture checklist','','Each path starts in `docs/`. Open the linked article for the original settings and shot description.','']
-technical=[]
-def clean(s):
-    return ' '.join(html.unescape(re.sub('<[^>]*>',' ',s)).split())
-def capture(m):
-    block=m.group()
-    files=re.search('data-media="([^"]+)"',block).group(1).split()
-    anchor=re.search('id="([^"]+)"',block).group(1)
-    label=clean(re.search('<summary>(.*?)</summary>',block,re.S).group(1)).split(' · ')[-1]
-    instructions=[clean(p) for p in re.findall('<p>(.*?)</p>',block,re.S) if not clean(p).startswith(('Path:', 'Paths:', 'File in docs'))]
-    found=[root/item for item in files]
-    if any(not f.resolve().is_relative_to(root.resolve()) for f in found):
-        raise SystemExit('Invalid media path in '+str(file))
-    if '--apply-media' in sys.argv and all(f.is_file() and f.stat().st_size>0 for f in found):
-        images=[]
-        for f in found:
-            url=html.escape(Path(os.path.relpath(f,file.parent)).as_posix(),quote=True)
-            desc=next((x[4:].strip() for x in instructions if x.startswith('Alt:')),label)
-            if len(found)>1:desc+=' — '+f.stem.replace('-',' ')
-            if f.suffix=='.webm':
-                images.append(f'<video controls playsinline preload="metadata" aria-label="{html.escape(desc)}" src="{url}"></video>')
-            elif f.suffix=='.webp':
-                images.append(f'<a href="{url}"><img loading="lazy" src="{url}" alt="{html.escape(desc)}"></a>')
-            else:raise SystemExit('Unrecognized media format '+url)
-        print('Filled',label)
-        return f'<figure class="capture" id="{anchor}">'+''.join(images)+f'<figcaption>{html.escape(label)}</figcaption></figure>'
-    report.append(f'## [{label}](docs/{path}#{anchor})')
-    report.extend(['',*['- `'+name+'`' for name in files],'',*instructions,''])
-    return block
-for path in paths:
-    file=root/path
-    content=file.read_text(encoding='utf-8')
-    updated=re.sub(r'<details class="pending"[^>]*data-media="[^"]+"[^>]*>.*?</details>',capture,content,flags=re.S)
-    for m in re.finditer(r'<aside class="unfinished" id="([^"]+)">(.*?)</aside>',content,re.S):
-        technical.append('- ['+clean(m[2].split('</strong>')[0])+'](docs/'+path+'#'+m[1]+') '+clean(m[2].split('</strong>')[1]))
-    if updated!=content:file.write_text(updated,encoding='utf-8')
-report.extend(['## Technical follow-up','',*technical,''])
-(root.parent/'CAPTURES.md').write_text('\n'.join(report),encoding='utf-8')
-pages={p:Page(p) for p in paths}
-errors=[]
-data=[]
-for path,p in pages.items():
-    for url in p.links:
-        link=urlsplit(url)
-        if link.scheme or link.netloc:continue
-        f=root/path
-        if link.path:f=f.parent/unquote(link.path)
-        if f.is_dir():f=f/'index.html'
-        if not f.is_file():errors.append((path,url,'file missing'))
-        elif link.fragment and f.suffix=='.html':
-            target=pages[f.resolve().relative_to(root.resolve()).as_posix()]
-            if unquote(link.fragment) not in target.ids:errors.append((path,url,'section missing'))
-    if p.group:
-        data.append(dict(path=path,group=p.group,title=p.title,intro=p.intro,sections=p.headings,gaps=p.gaps))
-if errors:raise SystemExit('\n'.join(map(str,errors)))
-(root/'assets/catalog.js').write_text('window.omegaDocs = '+json.dumps(data,ensure_ascii=False,indent=2)+';\n',encoding='utf-8')
-(root/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join('  <url><loc>'+escape(base+('' if p['path']=='index.html' else p['path']))+'</loc></url>\n' for p in data)+'</urlset>\n',encoding='utf-8')
-print(len(data),'pages,',sum(len(p['gaps']) for p in data),'open documentation items. Local paths and links OK.')
+            self.sections.append([self.anchor, value])
+        self.active = ''
+
+def attr(s, key):
+    match = re.search(r'\s'+re.escape(key)+r'="([^"]*)"', s)
+    return html.unescape(match[1]) if match else ''
+
+def media_file(target):
+    path = (ROOT / target).resolve()
+    if not path.is_relative_to(ROOT) or len(target.split()) != 1:
+        raise ValueError('Expected one local media path per slot: '+target)
+    return path
+
+def media_tag(file, path, label):
+    url = html.escape(Path(os.path.relpath(file, (ROOT / path).parent)).as_posix(), quote=True)
+    name = html.escape(label, quote=True)
+    if file.suffix.lower() in ('.webm', '.mp4'):
+        return f'<video controls playsinline preload="metadata" aria-label="{name}" src="{url}"></video>'
+    if file.suffix.lower() in ('.webp', '.png', '.jpg', '.jpeg', '.avif', '.svg'):
+        return f'<a href="{url}"><img loading="lazy" decoding="async" src="{url}" alt="{name}"></a>'
+    raise ValueError('Unsupported capture extension: '+url)
+
+SLOT = re.compile(r'<figure\b[^>]*\bdata-media="[^"]+"[^>]*>.*?</figure>|<details class="pending"[^>]*data-media="[^"]+"[^>]*>.*?</details>',re.S)
+
+def process(path, source, apply, report, seen):
+    gaps = []
+    def visit(m):
+        block = m[0]
+        head = block.split('>', 1)[0]
+        name, ident = attr(head,'data-media'), attr(head,'id')
+        if not ident:
+            raise ValueError('Missing capture ID in '+path)
+        if name in seen:
+            raise ValueError('Duplicate capture target '+name+' in '+path+' and '+seen[name])
+        seen[name] = path
+        file = media_file(name)
+        legacy = head.startswith('<details')
+        if legacy:
+            title = text(re.search(r'<summary>(.*?)</summary>',block,re.S)[1])
+            label = title.split(' · ',1)[-1]
+            instructions = ' '.join(text(s) for s in re.findall(r'<p>(.*?)</p>',block,re.S) if not text(s).startswith(('Path:', 'File in docs')))
+        else:
+            if 'class="om-slot"' not in block:
+                return block
+            caption = re.search(r'<figcaption>.*?</figcaption>',block,re.S)[0]
+            label = text(caption)
+            title = attr(head,'data-kind')+' · '+label
+            instructions = text(re.search(r'<p>(.*?)</p>',block,re.S)[1])
+        if apply and file.is_file() and file.stat().st_size:
+            media = media_tag(file,path,label)
+            if legacy:
+                return f'<figure id="{html.escape(ident,quote=True)}" class="capture">{media}<figcaption>{html.escape(label)}</figcaption></figure>'
+            return head+'>'+media+caption+'</figure>'
+        gaps.append([ident,title])
+        report.extend([f'### [{title}](docs/{path}#{ident})','',f'`docs/{name}`','',instructions,''])
+        return block
+    updated = SLOT.sub(visit,source)
+    for m in re.finditer(r'<aside class="unfinished" id="([^"]+)">(.*?)</aside>',source,re.S):
+        gaps.append([m[1],text(m[2])])
+    return updated, gaps
+
+def refresh(apply=False):
+    pages, changes, seen = {}, {}, {}
+    report = ['# Omega graphics captures', '',
+              'Use **Camera timeline** for final scene motion and **Editor walkthrough** for Inspector controls, highlights and debug views. Keep camera, exposure, crop and history fixed within a comparison. Use lossless captures for pixel-level tests.', '',
+              'Add each file at the listed path. Run `py refresh_docs.py --apply-media` to fill available slots. Review alt text and captions against the actual captures. This checklist is regenerated from the articles.', '']
+    later = []
+    graphics_count = 0
+    for file in sorted(ROOT.rglob('*.html')):
+        path = file.relative_to(ROOT).as_posix()
+        source = file.read_text(encoding='utf-8-sig')
+        entries = []
+        updated, gaps = process(path,source,apply,entries,seen)
+        graphics = path.startswith(('pbr/','graphics/'))
+        if graphics:
+            graphics_count += len(gaps)
+        if entries:
+            (report if graphics else later).extend(['## '+path,'',*entries])
+        if updated != source:
+            changes[file] = updated
+        page = pages[path] = Page(path, updated)
+        page.gaps = gaps
+    errors = []
+    for path, page in pages.items():
+        for ref in page.links:
+            u = urlsplit(ref)
+            if u.scheme or u.netloc:
+                continue
+            target = ROOT/path
+            if u.path:
+                target = target.parent/unquote(u.path)
+            if target.is_dir():
+                target = target/'index.html'
+            target = target.resolve()
+            if not target.is_relative_to(ROOT) or not target.is_file():
+                errors.append(f'{path} → missing file {ref}')
+            elif u.fragment and target.suffix == '.html':
+                dest = pages[target.relative_to(ROOT).as_posix()]
+                if unquote(u.fragment) not in dest.ids:
+                    errors.append(f'{path} → missing anchor {ref}')
+    data = []
+    for path, trail, short in MENU:
+        if path not in pages:
+            errors.append('Missing menu page '+path)
+            continue
+        page = pages[path]
+        entry = dict(path=path,group=page.group,title=short or page.title,intro=page.intro,
+                     sections=page.sections,gaps=page.gaps)
+        if page.views:
+            entry['sections'] += [[ident, name + ' · Debug view'] for name, ident in page.views.items()]
+        if trail:
+            entry['trail'] = trail
+            entry['owner'] = trail[-1]
+        data.append(entry)
+    if errors:
+        raise SystemExit('\n'.join(errors))
+    if not graphics_count:
+        report.extend(['All graphics slots have been filled.', ''])
+    if later:
+        report.extend(['# Other pending pages', '', 'These older entries are outside the graphics update.', '', *later])
+    changes[ROOT.parent/'CAPTURES.md'] = '\n'.join(report)+'\n'
+    changes[ROOT/'assets/catalog.js'] = 'window.omegaDocs = '+json.dumps(data,ensure_ascii=False,indent=2)+';\n'
+    urls = [SITE+('' if row['path']=='index.html' else row['path']) for row in data]
+    changes[ROOT/'sitemap.xml'] = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join('  <url><loc>'+html.escape(url)+'</loc></url>\n' for url in urls)+'</urlset>\n'
+    for f, data in changes.items():
+        if not f.exists() or f.read_text(encoding='utf-8-sig') != data:
+            f.write_bytes(data.encode('utf-8'))
+    print(f'{len(pages)} HTML files checked. {graphics_count} graphics captures remaining. Local links OK.')
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--apply-media',action='store_true',help='Replace each available placeholder independently.')
+    refresh(parser.parse_args().apply_media)
+

@@ -9,26 +9,16 @@
 <script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
 <link rel="stylesheet" href="../graphics/shared/documentation.css">
 <link rel="stylesheet" href="../assets/docs.css">
-<noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
+<noscript><style>.interactive,.searchbtn,.theme,.menubtn,.om-reset-old{display:none!important}.static-fallback{display:block}</style></noscript>
 <script defer src="../assets/catalog.js"></script>
 <script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
-.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
-.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
-.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
-.plugin-page .inventory a:hover{border-color:var(--accent)}
 .plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
 .plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
 .plugin-page figure{margin:18px 0 32px}
 .plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
-.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
-.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
 .plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
 .plugin-page h3{margin-top:24px}
-.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
-.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
-.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
-@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+
 </style></head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="bar">
@@ -40,24 +30,82 @@
  <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
-<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><span id="resolve-a-shadow"></span><span id="consumers"></span><h1>Lights</h1><p class="intro">Each light supplies a direction and incident radiance at a shading point. Distance and cone angle determine how much of a local source reaches that point.</p>
-<div class="inventory" aria-label="Plugin contents"><a href="#components">Components</a><span>Materials · None</span><a href="#render-features">Render features</a><span>Debug visualizations · None</span></div>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a> / <a href="../rendering/modules.html#modules">Modules</a></div><span id="resolve-a-shadow"></span><span id="consumers"></span><h1>Lights</h1><p class="intro">Each light supplies a direction and incident radiance at a shading point. Distance and cone angle determine how much of a local source reaches that point.</p>
+<figure class="om-shot om-hero" id="shot-lights-overview" data-media="media/lights/overview.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Bistro Interior · Punctual lighting</b><p>Frame a table under a pendant with a warm local light, a cooler window contribution and a visible falloff against the wall. Keep the room in context.</p><code>docs/media/lights/overview.webp</code></div>
+<figcaption>Bistro Interior · Punctual lighting</figcaption></figure>
+<nav class="om-links" aria-label="In this article"><a href="#directional-light">Directional Light</a>
+<a href="#point-light">Point Light</a>
+<a href="#spot-light">Spot Light</a>
+<a href="#light-synchronization">Light Data Sync</a></nav>
+
+
 <h2 id="components">Components</h2>
+<p>Add a light component to an entity with a <strong>Transform</strong>. Select the entity in the viewport to inspect its highlight. Color and Intensity scale incident light together. Only local lights have a finite range. A separate <a href="shadows.html#components">shadow component</a> enables occlusion for that light.</p>
+<div class="om-table"><table><thead><tr><th scope="col">Control</th><th scope="col">Default</th><th scope="col">How to use it</th></tr></thead><tbody><tr><th scope="row">Color</th><td>White RGB</td><td>Tint the emitted light. Compare on a neutral wall under fixed exposure.</td></tr><tr><th scope="row">Intensity</th><td>1 · ≥ 0</td><td>Scale the contribution. Zero removes illumination from this light while keeping its geometry.</td></tr><tr><th scope="row">Range</th><td>10 world units · ≥ 0</td><td>Point and Spot only. Contribution reaches zero at this distance. Keep the receiver inside the boundary.</td></tr></tbody></table></div>
+
 <h3 id="directional-light">Directional Light</h3>
 <p>All points receive parallel rays of the same intensity. Rotation sets the direction. Translation has no lighting effect. Color multiplied by intensity gives the incident radiance before visibility and surface orientation are considered.</p>
+<div class="om-pair">
+<figure class="om-shot" id="shot-lights-sun" data-media="media/lights/sun.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Directional · Sunlit courtyard</b><p>Keep one sun in Sponza and frame a column that casts a long shadow across a stone wall.</p><code>docs/media/lights/sun.webp</code></div>
+<figcaption>Directional · Sunlit courtyard</figcaption></figure>
+<figure class="om-shot" id="shot-lights-sun-selected" data-media="media/lights/sun-selected.webp" data-kind="Editor view">
+<div class="om-slot"><span>Editor view placeholder</span><b>Directional Light · Selection draw</b><p>Select the sun. Capture its direction arrow and sun symbol against the same column, with the rotation visible in the Inspector.</p><code>docs/media/lights/sun-selected.webp</code></div>
+<figcaption>Directional Light · Selection draw</figcaption></figure>
+</div>
+<p>Rotate the light to move the boundary across the wall. The arrow shows the light direction. Its on-screen size says nothing about light range. If Atmosphere uses this light as the sun, rotation also changes the environment.</p>
+
 <h3 id="point-light">Point Light</h3>
 <p>A point source radiates around its position. At distance d inside range R, intensity falls approximately with inverse distance squared. A smooth range window brings it to zero at the boundary. The denominator is bounded near the source.</p>
 <p class="equation">w(d) = max(0, 1 − (d/R)²)² / max(d² + a², 0.0001)</p>
-<p>The optional radius a regularizes the peak. With negligible radius and well inside the range, doubling the distance reduces the contribution to about one quarter.</p>
+<p>The surface path uses <em>a</em> = 0. The fog shader can regularize the peak using a froxel-dependent radius. That radius belongs to <a href="fog.html#optical-properties">volumetric lighting</a>. With negligible radius and well inside the range, doubling the distance reduces the contribution to about one quarter.</p>
+<div class="om-pair">
+<figure class="om-shot" id="shot-lights-point" data-media="media/lights/point.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Point · Light across a table</b><p>Place a point light above a Bistro table. Include a nearby place setting and a distant wall outside the chosen range.</p><code>docs/media/lights/point.webp</code></div>
+<figcaption>Point · Light across a table</figcaption></figure>
+<figure class="om-shot" id="shot-lights-point-selected" data-media="media/lights/point-selected.webp" data-kind="Editor view">
+<div class="om-slot"><span>Editor view placeholder</span><b>Point Light · Range sphere</b><p>Select the same point light. Show the sphere intersecting the table and stopping short of the far wall. Include the Range value.</p><code>docs/media/lights/point-selected.webp</code></div>
+<figcaption>Point Light · Range sphere</figcaption></figure>
+</div>
+<div class="om-lab" data-calc="point"><b>How quickly does the light fade?</b><p>Move the receiver toward the range boundary. The curve shows the range window. The combined weight below also includes inverse-square falloff for a unit light with no occlusion.</p>
+<div class="om-fields"><label>Range <output>10 units</output><input type="range" min="1" max="30" value="10" step="0.5" data-unit=" units" aria-label="Range"></label><label>Distance <output>5 units</output><input type="range" min="0.1" max="30" value="5" step="0.1" data-unit=" units" aria-label="Distance"></label></div><div class="om-plot"></div><p class="om-answer" aria-live="polite">At distance 5 and range 10 the weight is 0.0225.</p><button type="button" class="om-reset">Reset</button><small>Calculated example · The scene stays unchanged.</small></div>
+
 <h3 id="spot-light">Spot Light</h3>
 <p>A spot adds an angular weight to the point light. Let c be the cosine between the forward axis and the light-to-surface direction. The inner cone receives full light and the outer cone marks the cutoff.</p>
-<p class="equation">w<sub>cone</sub> = clamp[(c − cos θ<sub>outer</sub>) / (cos θ<sub>inner</sub> − cos θ<sub>outer</sub>), 0, 1]</p>
-<p>A wider gap between the two cones softens the transition without changing the distance falloff.</p>
+<p>Position the entity at the source and aim its forward axis at the receiver. The Inspector shows full angles in degrees. The stored values are radians. Both the selection draw and GPU data use half-angles measured from the axis.</p>
+<div class="om-table"><table><thead><tr><th scope="col">Control</th><th scope="col">Default</th><th scope="col">How to use it</th></tr></thead><tbody><tr><th scope="row">Inner</th><td>20°</td><td>Full intensity inside half this angle. Increasing Inner narrows the transition.</td></tr><tr><th scope="row">Outer</th><td>30°</td><td>No angular contribution outside half this angle. Increasing Outer widens the pool of light.</td></tr></tbody></table></div>
+<p>The editor allows 0° to 179° with a minimum gap of 0.1°. At the default settings the fully lit region reaches 10° from the axis. The cutoff is at 15°.</p>
+<p class="equation">w<sub>cone</sub> = clamp((c − cos(Outer / 2)) / max(cos(Inner / 2) − cos(Outer / 2), 0.0001), 0, 1)</p>
+<div class="om-lab" data-calc="spot"><b>Where does the cone fade?</b><p>Move the ray from the inner cone to the outer edge. The weight omits range, surface orientation and shadowing.</p>
+<div class="om-fields"><label>Inner <output>20°</output><input type="range" min="0" max="178.9" value="20" step="0.1" data-unit="°" aria-label="Inner"></label><label>Outer <output>30°</output><input type="range" min="0.1" max="179" value="30" step="0.1" data-unit="°" aria-label="Outer"></label><label>Direction from axis <output>12.5°</output><input type="range" min="0" max="90" value="12.5" step="0.1" data-unit="°" aria-label="Direction from axis"></label></div><div class="om-plot"></div><p class="om-answer" aria-live="polite">At 12.5° from the axis the angular weight is about 0.549.</p><button type="button" class="om-reset">Reset</button><small>Calculated example · The scene stays unchanged.</small></div>
+<div class="om-pair">
+<figure class="om-shot" id="shot-lights-spot" data-media="media/lights/spot.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Spot · Pool of light</b><p>Aim a spot at a matte Bistro wall. Use Inner 20° and Outer 30°. Include the bright center, transition and unlit wall.</p><code>docs/media/lights/spot.webp</code></div>
+<figcaption>Spot · Pool of light</figcaption></figure>
+<figure class="om-shot" id="shot-lights-spot-selected" data-media="media/lights/spot-selected.webp" data-kind="Editor view">
+<div class="om-slot"><span>Editor view placeholder</span><b>Spot Light · Cone and axis</b><p>Select the same light. From a side view capture the bright outer boundary, fainter inner cone, central axis and range endpoint. Keep the wall in view.</p><code>docs/media/lights/spot-selected.webp</code></div>
+<figcaption>Spot Light · Cone and axis</figcaption></figure>
+</div>
+<figure class="om-shot" id="shot-lights-cone-edit" data-media="media/lights/cone-edit.mp4" data-kind="Video">
+<div class="om-slot"><span>Video placeholder</span><b>Widen the outer cone</b><p>Record an Editor walkthrough with the selected light and wall visible. Hold Inner at 20° and widen Outer from 30° to 50°. Pause at both endpoints.</p><code>docs/media/lights/cone-edit.mp4</code></div>
+<figcaption>Widen the outer cone</figcaption></figure>
 <h2 id="render-features">Render features</h2>
 <h3 id="light-synchronization">Light data synchronization</h3>
 <p>The lighting stage gathers world-space positions, directions, colors, intensities and ranges by light type. This preparation runs before shading. The surface and fog shaders then evaluate the same source at different positions.</p>
+<div class="om-route"><b>Light Data Sync</b><ol><li>Light components and transforms</li><li>Update the per-type GPU buffers</li><li>PBR Opaque and fog injection</li></ol></div>
+
 <h3 id="incident-light-and-visibility">Incident light and visibility</h3>
 <p>The surface shader multiplies incident radiance by a visibility fraction and the positive cosine between the light direction and the surface normal. Fog instead weights the incoming light by a scattering phase function. <a href="shadows.html">Shadows</a> supplies the visibility information separately.</p>
+<p>Isolate one spot and aim it across a foggy room. The beam reveals scattering in the air. Its footprint on the wall comes from the surface response. Move the light and check that both follow the same pose.</p>
+<div class="om-pair">
+<figure class="om-shot" id="shot-lights-spot-diffuse" data-media="media/lights/spot-diffuse.webp" data-kind="Debug view" data-view="pbr_surface.direct_diffuse" data-view-label="Direct Diffuse">
+<div class="om-slot"><span>Debug view placeholder</span><b>Direct Diffuse</b><p>Leave one spot active. Show its diffuse footprint on the wall, with other direct lights disabled.</p><code>docs/media/lights/spot-diffuse.webp</code></div>
+<figcaption>Direct Diffuse</figcaption></figure>
+<figure class="om-shot" id="shot-lights-spot-injection" data-media="media/lights/spot-injection.webp" data-kind="Debug view" data-view="fog.injected" data-view-label="Injected Scattering">
+<div class="om-slot"><span>Debug view placeholder</span><b>Injected Scattering</b><p>Use that same spotlight and camera with fog enabled. Inspect a fixed slice through the cone and record its index and preview EV.</p><code>docs/media/lights/spot-injection.webp</code></div>
+<figcaption>Injected Scattering</figcaption></figure>
+</div>
 <nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>
 <dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>

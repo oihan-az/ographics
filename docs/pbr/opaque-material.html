@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-root="../" data-page="pbr/opaque-material.html" data-group="Graphics Plugins">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opaque Material · Omega Docs</title>
+<meta name="description" content="A leaf can have a rectangular mesh and a detailed silhouette. The Opaque material controls which parts contribute color, depth and shadow."><link rel="canonical" href="https://oihan-az.github.io/ographics/pbr/opaque-material.html">
+<meta property="og:image" content="https://oihan-az.github.io/ographics/assets/omega.png">
+<link rel="icon" href="../assets/omega.png">
+<script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
+<link rel="stylesheet" href="../graphics/shared/documentation.css">
+<link rel="stylesheet" href="../assets/docs.css">
+<noscript><style>.interactive,.searchbtn,.theme,.menubtn,.om-reset-old{display:none!important}.static-fallback{display:block}</style></noscript>
+<script defer src="../assets/catalog.js"></script>
+<script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
+.plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
+.plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
+.plugin-page figure{margin:18px 0 32px}
+.plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
+.plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
+.plugin-page h3{margin-top:24px}
+
+</style></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="bar">
+ <a class="brand" href="../index.html"><img width="34" height="34" src="../assets/omega.png" alt="">Omega <span>Docs</span></a>
+ <button class="searchbtn" aria-label="Search documentation"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><span>Search documentation</span><kbd>/</kbd></button>
+ <a class="port" href="https://oihan-az.github.io/">Portfolio <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+ <a class="git" href="https://github.com/oihan-az/ographics" aria-label="Omega on GitHub"><svg aria-hidden="true" class="i github" viewBox="0 0 24 24"><path d="M9 22v-4c0-1 .1-1.5.6-2-3.4-.4-6.8-1.7-6.8-7A6 6 0 0 1 4.5 5c-.2-1-.3-2 .2-3 1.5 0 3 .9 3.8 1.5a15 15 0 0 1 7 0C16.5 3 18 2 19.3 2c.5 1 .4 2 .2 3a6 6 0 0 1 1.7 4c0 5.3-3.4 6.6-6.8 7 .5.5.6 1.2.6 2v4M9 20c-5 1-4-3-7-3"/></svg><span>GitHub</span></a>
+ <button class="theme" aria-label="Toggle theme"><svg aria-hidden="true" class="i sun" viewBox="0 0 24 24"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg><svg aria-hidden="true" class="i moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button>
+ <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+ </div></header>
+<div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a> / <a href="../rendering/modules.html#modules">Modules</a></div><h1>Opaque Material</h1>
+<p class="intro">A leaf can have a rectangular mesh and a detailed silhouette. The Opaque material controls which parts contribute color, depth and shadow.</p>
+<figure class="om-shot om-hero" id="shot-opaque-material-overview" data-media="media/opaque-material/overview.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>San Miguel · Cutout foliage</b><p>Show a backlit branch, open sky through the leaves and its projected shadow on a pale wall. Keep the rest of the PBR pipeline active.</p><code>docs/media/opaque-material/overview.webp</code></div>
+<figcaption>San Miguel · Cutout foliage</figcaption></figure>
+<nav class="om-links" aria-label="In this article"><a href="#color-factor">Color</a>
+<a href="#base-color-texture">Texture</a>
+<a href="#alpha-mask">Mask</a>
+<a href="#alpha-cutoff">Cutoff</a></nav>
+
+<h2 id="opaque">One color, two silhouettes</h2>
+<p>Create an <strong>Opaque</strong> asset and reference it from <a href="pbr-opaque.html">PBR Opaque</a>. Assign the PBR material to a <a href="opaque.html#pbr-opaque-renderable">PBR Opaque Renderable</a>. Add <a href="shadows.html#shadow-caster">Shadow Caster</a> to inspect coverage from the light. The shared layer supplies both the color used by the surface and the alpha test used by the depth pass.</p>
+<figure class="om-shot" id="shot-opaque" data-media="media/opaque.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Opaque · Controlled cutout preview</b><p>Render a textured leaf card through a fixed PBR Opaque consumer against neutral gray. Show the leaf edge and a gap in the middle. Leave lighting, roughness and metallic fixed.</p><code>docs/media/opaque.webp</code></div>
+<figcaption>Opaque · Controlled cutout preview</figcaption></figure>
+<p>For these previews, place a plane or leaf card against neutral gray in a small test scene. Keep the PBR layer fixed. Compare each value on the card and the same asset in sunlight. In the viewport, <strong>PBR Surfaces → Base Color</strong> shows the evaluated RGB before illumination, converted to sRGB for display. Inspect opacity through the silhouette and its cast shadow.</p>
+<h2 id="color-factor">Color Factor</h2>
+<p class="om-default">RGBA · Default (1, 1, 1, 1)</p><p>The factor multiplies sampled RGBA channel by channel. White preserves the texture. A smaller blue channel warms the result. Alpha affects coverage only when Alpha Mask is on. The values below are linear factors.</p>
+<div class="om-sequence" data-label="Color Factor">
+<div class="om-step" data-option="White"><strong class="om-choice">White</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-color-factor-white-preview" data-media="media/materials/color-factor/white-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Color Factor · White · Preview</b><p>Use the fixed plane preview. Set the factor to (1, 1, 1, 1) with a neutral texture. Keep the light, angle and framing identical.</p><code>docs/media/materials/color-factor/white-preview.webp</code></div>
+<figcaption>Color Factor · White · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-color-factor-white-lit" data-media="media/materials/color-factor/white-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Color Factor · White · In scene</b><p>Frame a tangent-mapped stone panel beside a column under raking sunlight. Set the factor to (1, 1, 1, 1) with a neutral texture. Keep the same camera and exposure.</p><code>docs/media/materials/color-factor/white-lit.webp</code></div>
+<figcaption>Color Factor · White · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-color-factor-white-base-color" data-media="media/materials/color-factor/white-base-color.webp" data-kind="Debug view" data-view="pbr_surface.base_color" data-view-label="Base Color">
+<div class="om-slot"><span>Debug view placeholder</span><b>Base Color · White</b><p>Reopen the matching scene at Color Factor = White. Inspect Base Color on the same object and crop. Set the factor to (1, 1, 1, 1) with a neutral texture.</p><code>docs/media/materials/color-factor/white-base-color.webp</code></div>
+<figcaption>Base Color · White</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="Warm"><strong class="om-choice">Warm</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-color-factor-warm-preview" data-media="media/materials/color-factor/warm-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Color Factor · Warm · Preview</b><p>Use the fixed plane preview. Use (1, 0.6, 0.25, 1) with the same texture. Keep the light, angle and framing identical.</p><code>docs/media/materials/color-factor/warm-preview.webp</code></div>
+<figcaption>Color Factor · Warm · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-color-factor-warm-lit" data-media="media/materials/color-factor/warm-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Color Factor · Warm · In scene</b><p>Frame a tangent-mapped stone panel beside a column under raking sunlight. Use (1, 0.6, 0.25, 1) with the same texture. Keep the same camera and exposure.</p><code>docs/media/materials/color-factor/warm-lit.webp</code></div>
+<figcaption>Color Factor · Warm · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-color-factor-warm-base-color" data-media="media/materials/color-factor/warm-base-color.webp" data-kind="Debug view" data-view="pbr_surface.base_color" data-view-label="Base Color">
+<div class="om-slot"><span>Debug view placeholder</span><b>Base Color · Warm</b><p>Reopen the matching scene at Color Factor = Warm. Inspect Base Color on the same object and crop. Use (1, 0.6, 0.25, 1) with the same texture.</p><code>docs/media/materials/color-factor/warm-base-color.webp</code></div>
+<figcaption>Base Color · Warm</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="Half RGB"><strong class="om-choice">Half RGB</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-color-factor-gray-preview" data-media="media/materials/color-factor/gray-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Color Factor · Half RGB · Preview</b><p>Use the fixed plane preview. Use (0.5, 0.5, 0.5, 1). Compare the unlit color at the center. Keep the light, angle and framing identical.</p><code>docs/media/materials/color-factor/gray-preview.webp</code></div>
+<figcaption>Color Factor · Half RGB · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-color-factor-gray-lit" data-media="media/materials/color-factor/gray-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Color Factor · Half RGB · In scene</b><p>Frame a tangent-mapped stone panel beside a column under raking sunlight. Use (0.5, 0.5, 0.5, 1). Compare the unlit color at the center. Keep the same camera and exposure.</p><code>docs/media/materials/color-factor/gray-lit.webp</code></div>
+<figcaption>Color Factor · Half RGB · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-color-factor-gray-base-color" data-media="media/materials/color-factor/gray-base-color.webp" data-kind="Debug view" data-view="pbr_surface.base_color" data-view-label="Base Color">
+<div class="om-slot"><span>Debug view placeholder</span><b>Base Color · Half RGB</b><p>Reopen the matching scene at Color Factor = Half RGB. Inspect Base Color on the same object and crop. Use (0.5, 0.5, 0.5, 1). Compare the unlit color at the center.</p><code>docs/media/materials/color-factor/gray-base-color.webp</code></div>
+<figcaption>Base Color · Half RGB</figcaption></figure>
+</div></div>
+</div>
+<h2 id="base-color-texture">Base Color Texture</h2>
+<p class="om-default">Texture reference · Unassigned</p><p>With no texture, only Color Factor contributes. With a texture, UVs select a texel. Keep the factor white and masking off to check the RGB channels. A dark patch that appears in Base Color originates before lighting.</p>
+<div class="om-sequence" data-label="Base Color Texture">
+<div class="om-step" data-option="None"><strong class="om-choice">None</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-base-color-texture-none-preview" data-media="media/materials/base-color-texture/none-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Base Color Texture · None · Preview</b><p>Use the fixed plane preview. Clear the texture and set Color Factor to white. Keep the light, angle and framing identical.</p><code>docs/media/materials/base-color-texture/none-preview.webp</code></div>
+<figcaption>Base Color Texture · None · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-base-color-texture-none-lit" data-media="media/materials/base-color-texture/none-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Base Color Texture · None · In scene</b><p>Frame a tangent-mapped stone panel beside a column under raking sunlight. Clear the texture and set Color Factor to white. Keep the same camera and exposure.</p><code>docs/media/materials/base-color-texture/none-lit.webp</code></div>
+<figcaption>Base Color Texture · None · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-base-color-texture-none-base-color" data-media="media/materials/base-color-texture/none-base-color.webp" data-kind="Debug view" data-view="pbr_surface.base_color" data-view-label="Base Color">
+<div class="om-slot"><span>Debug view placeholder</span><b>Base Color · None</b><p>Reopen the matching scene at Base Color Texture = None. Inspect Base Color on the same object and crop. Clear the texture and set Color Factor to white.</p><code>docs/media/materials/base-color-texture/none-base-color.webp</code></div>
+<figcaption>Base Color · None</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="Color chart"><strong class="om-choice">Color chart</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-base-color-texture-pattern-preview" data-media="media/materials/base-color-texture/pattern-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Base Color Texture · Color chart · Preview</b><p>Use the fixed plane preview. Assign a labeled, asymmetric RGB chart to reveal UV orientation. Keep the light, angle and framing identical.</p><code>docs/media/materials/base-color-texture/pattern-preview.webp</code></div>
+<figcaption>Base Color Texture · Color chart · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-base-color-texture-pattern-lit" data-media="media/materials/base-color-texture/pattern-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Base Color Texture · Color chart · In scene</b><p>Frame a tangent-mapped stone panel beside a column under raking sunlight. Assign a labeled, asymmetric RGB chart to reveal UV orientation. Keep the same camera and exposure.</p><code>docs/media/materials/base-color-texture/pattern-lit.webp</code></div>
+<figcaption>Base Color Texture · Color chart · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-base-color-texture-pattern-base-color" data-media="media/materials/base-color-texture/pattern-base-color.webp" data-kind="Debug view" data-view="pbr_surface.base_color" data-view-label="Base Color">
+<div class="om-slot"><span>Debug view placeholder</span><b>Base Color · Color chart</b><p>Reopen the matching scene at Base Color Texture = Color chart. Inspect Base Color on the same object and crop. Assign a labeled, asymmetric RGB chart to reveal UV orientation.</p><code>docs/media/materials/base-color-texture/pattern-base-color.webp</code></div>
+<figcaption>Base Color · Color chart</figcaption></figure>
+</div></div>
+</div>
+<h2 id="alpha-mask">Alpha Mask</h2>
+<p class="om-default">Boolean · Off</p><p>Switching on the mask discards fragments whose evaluated alpha is below Alpha Cutoff. Surviving fragments write opaque depth. The mask creates holes without blending the surviving surface with its background.</p>
+<div class="om-sequence" data-label="Alpha Mask">
+<div class="om-step" data-option="Off"><strong class="om-choice">Off</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-alpha-mask-off-preview" data-media="media/materials/alpha-mask/off-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Alpha Mask · Off · Preview</b><p>Use the fixed leaf card preview. Use the same RGBA leaf with Alpha Mask off. Keep the full card in frame. Keep the light, angle and framing identical.</p><code>docs/media/materials/alpha-mask/off-preview.webp</code></div>
+<figcaption>Alpha Mask · Off · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-alpha-mask-off-lit" data-media="media/materials/alpha-mask/off-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Alpha Mask · Off · In scene</b><p>Frame a leaf against the San Miguel courtyard wall with the leaf shadow on the stone. Use the same RGBA leaf with Alpha Mask off. Keep the full card in frame. Keep the same camera and exposure.</p><code>docs/media/materials/alpha-mask/off-lit.webp</code></div>
+<figcaption>Alpha Mask · Off · In scene</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="On"><strong class="om-choice">On</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-alpha-mask-on-preview" data-media="media/materials/alpha-mask/on-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Alpha Mask · On · Preview</b><p>Use the fixed leaf card preview. Enable Alpha Mask at 50% cutoff. Include a gap between two leaf tips. Keep the light, angle and framing identical.</p><code>docs/media/materials/alpha-mask/on-preview.webp</code></div>
+<figcaption>Alpha Mask · On · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-alpha-mask-on-lit" data-media="media/materials/alpha-mask/on-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Alpha Mask · On · In scene</b><p>Frame a leaf against the San Miguel courtyard wall with the leaf shadow on the stone. Enable Alpha Mask at 50% cutoff. Include a gap between two leaf tips. Keep the same camera and exposure.</p><code>docs/media/materials/alpha-mask/on-lit.webp</code></div>
+<figcaption>Alpha Mask · On · In scene</figcaption></figure>
+</div></div>
+</div>
+<h2 id="alpha-cutoff">Alpha Cutoff</h2>
+<p class="om-default">0–100% · Default 50% · Active when Alpha Mask is on</p><p>Raise the cutoff to remove progressively more of the partially covered edge. Use a texture with a continuous alpha ramp. A binary mask may appear unchanged over most of the slider. At sampled alpha 0.6 and factor alpha 0.8 the product is 0.48, so the fragment fails a 50% cutoff.</p>
+<p class="equation">α = α<sub>factor</sub> × α<sub>texture</sub> &nbsp; · &nbsp; Keep the fragment if α ≥ cutoff</p>
+<div class="om-lab" data-calc="alpha"><b>Will this fragment survive?</b><p>Change either alpha input, then move the threshold. Equality passes.</p>
+<div class="om-fields"><label>Texture alpha <output>60%</output><input type="range" min="0" max="100" value="60" step="1" data-unit="%" aria-label="Texture alpha"></label><label>Factor alpha <output>80%</output><input type="range" min="0" max="100" value="80" step="1" data-unit="%" aria-label="Factor alpha"></label><label>Cutoff <output>50%</output><input type="range" min="0" max="100" value="50" step="1" data-unit="%" aria-label="Cutoff"></label></div><div class="om-plot"></div><p class="om-answer" aria-live="polite">48% coverage input · Discarded at 50%</p><button type="button" class="om-reset">Reset</button><small>Calculated example · The scene stays unchanged.</small></div>
+<div class="om-sequence" data-label="Alpha Cutoff">
+<div class="om-step" data-option="20%"><strong class="om-choice">20%</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-alpha-cutoff-20-preview" data-media="media/materials/alpha-cutoff/20-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Alpha Cutoff · 20% · Preview</b><p>Use the fixed leaf card preview. Enable the mask at 20%. Use white RGBA and include thin stems and the cast silhouette. Keep the light, angle and framing identical.</p><code>docs/media/materials/alpha-cutoff/20-preview.webp</code></div>
+<figcaption>Alpha Cutoff · 20% · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-alpha-cutoff-20-lit" data-media="media/materials/alpha-cutoff/20-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Alpha Cutoff · 20% · In scene</b><p>Frame a leaf against the San Miguel courtyard wall with the leaf shadow on the stone. Enable the mask at 20%. Use white RGBA and include thin stems and the cast silhouette. Keep the same camera and exposure.</p><code>docs/media/materials/alpha-cutoff/20-lit.webp</code></div>
+<figcaption>Alpha Cutoff · 20% · In scene</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="50%"><strong class="om-choice">50%</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-alpha-cutoff-50-preview" data-media="media/materials/alpha-cutoff/50-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Alpha Cutoff · 50% · Preview</b><p>Use the fixed leaf card preview. Enable the mask at 50%. Use white RGBA and include thin stems and the cast silhouette. Keep the light, angle and framing identical.</p><code>docs/media/materials/alpha-cutoff/50-preview.webp</code></div>
+<figcaption>Alpha Cutoff · 50% · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-alpha-cutoff-50-lit" data-media="media/materials/alpha-cutoff/50-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Alpha Cutoff · 50% · In scene</b><p>Frame a leaf against the San Miguel courtyard wall with the leaf shadow on the stone. Enable the mask at 50%. Use white RGBA and include thin stems and the cast silhouette. Keep the same camera and exposure.</p><code>docs/media/materials/alpha-cutoff/50-lit.webp</code></div>
+<figcaption>Alpha Cutoff · 50% · In scene</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="80%"><strong class="om-choice">80%</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-alpha-cutoff-80-preview" data-media="media/materials/alpha-cutoff/80-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Alpha Cutoff · 80% · Preview</b><p>Use the fixed leaf card preview. Enable the mask at 80%. Use white RGBA and include thin stems and the cast silhouette. Keep the light, angle and framing identical.</p><code>docs/media/materials/alpha-cutoff/80-preview.webp</code></div>
+<figcaption>Alpha Cutoff · 80% · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-alpha-cutoff-80-lit" data-media="media/materials/alpha-cutoff/80-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Alpha Cutoff · 80% · In scene</b><p>Frame a leaf against the San Miguel courtyard wall with the leaf shadow on the stone. Enable the mask at 80%. Use white RGBA and include thin stems and the cast silhouette. Keep the same camera and exposure.</p><code>docs/media/materials/alpha-cutoff/80-lit.webp</code></div>
+<figcaption>Alpha Cutoff · 80% · In scene</figcaption></figure>
+</div></div>
+</div>
+<div class="om-pair">
+<figure class="om-shot" id="shot-opaque-material-cutout-depth" data-media="media/opaque-material/cutout-depth.webp" data-kind="Debug view" data-view="shadow_tile_depth" data-view-label="Shadow Map Depth">
+<div class="om-slot"><span>Debug view placeholder</span><b>Shadow Map Depth</b><p>Choose the light facing the leaf. At 50% cutoff, frame the caster in its depth tile with the holes visible. Record the selected cascade or face and the depth display settings.</p><code>docs/media/opaque-material/cutout-depth.webp</code></div>
+<figcaption>Shadow Map Depth</figcaption></figure>
+<figure class="om-shot" id="shot-opaque-material-cutout-shadow" data-media="media/opaque-material/cutout-shadow.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Shadow on the receiver</b><p>At the same 50% cutoff, show the gaps projected onto the stone. Keep the camera close enough to separate masking from filter softness.</p><code>docs/media/opaque-material/cutout-shadow.webp</code></div>
+<figcaption>Shadow on the receiver</figcaption></figure>
+</div>
+<p>If the color image has holes but the shadow is solid, check the material reference on the caster, then the <a href="shadows.html#shadow-map-depth">selected depth tile</a>. A low-resolution tile can also lose narrow holes.</p>
+<nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
+<aside id="outline" aria-label="On this page"></aside></div>
+<dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>
+
+</body></html>

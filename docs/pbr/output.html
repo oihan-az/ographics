@@ -9,26 +9,16 @@
 <script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
 <link rel="stylesheet" href="../graphics/shared/documentation.css">
 <link rel="stylesheet" href="../assets/docs.css">
-<noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
+<noscript><style>.interactive,.searchbtn,.theme,.menubtn,.om-reset-old{display:none!important}.static-fallback{display:block}</style></noscript>
 <script defer src="../assets/catalog.js"></script>
 <script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
-.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
-.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
-.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
-.plugin-page .inventory a:hover{border-color:var(--accent)}
 .plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
 .plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
 .plugin-page figure{margin:18px 0 32px}
 .plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
-.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
-.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
 .plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
 .plugin-page h3{margin-top:24px}
-.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
-.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
-.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
-@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+
 </style><style id="tm-doc-controls">
 .tm-lab{padding:clamp(12px,3vw,24px);background:var(--panel);border:1px solid var(--border);border-radius:10px;margin:1.3rem 0;font-variant-numeric:tabular-nums}
 .tm-lab label,.tm-lab small,.tm-lab canvas{display:block;width:100%}
@@ -56,14 +46,31 @@
  <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
-<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>Tone Mapping</h1><p class="intro">The display stage measures scene brightness, adapts the exposure and maps linear radiance into the limited range of the output image.</p>
-<div class="inventory" aria-label="Plugin contents"><span>Components · None</span><span>Materials · None</span><a href="#render-features">Render features</a><a href="#inspector">Inspector</a><a href="#debug-visualizations">Debug visualizations · 3</a></div>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a> / <a href="../rendering/modules.html#modules">Modules</a></div><h1>Tone Mapping</h1><p class="intro">The display stage measures scene brightness, adapts the exposure and maps linear radiance into the limited range of the output image.</p>
+<figure class="om-shot om-hero" id="shot-display-overview" data-media="media/display/overview.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Bistro Interior · Window and shadow detail</b><p>Keep the bright exterior, a colored highlight and a dark table in one final frame. Let the meter settle at 0 EV compensation.</p><code>docs/media/display/overview.webp</code></div>
+<figcaption>Bistro Interior · Window and shadow detail</figcaption></figure>
+<nav class="om-links" aria-label="In this article"><a href="exposure.html">Automatic exposure</a>
+<a href="#tone-mapping">Tone mapping</a>
+<a href="#compare-highlights">Highlights</a>
+<a href="#inspector">Controls</a></nav>
+
+
 <h2 id="render-features">Render features</h2>
 <p>Imagine looking out of a dark room into a sunlit courtyard. Two bright surfaces in the courtyard might reach 2 and 4 in linear RGB. A hard cutoff displays both as white. Tone mapping can keep the difference visible while the camera adjusts to the room.</p>
 <h3 id="auto-exposure">Auto Exposure</h3>
 <p>The PBR pipeline meters the HDR image after volumetric fog. A histogram estimates scene brightness and a second compute pass writes one exposure multiplier for the whole frame. The meter targets middle gray G and adapts over time.</p>
 <p class="equation">E<sub>target</sub> = clamp(G / max(Y<sub>metered</sub>, 10<sup>−6</sup>), E<sub>min</sub>, E<sub>max</sub>)</p>
 <p>For example, a metered luminance of 0.045 and a middle gray of 0.18 give a target of 4×. See <a href="exposure.html">Automatic exposure</a> for the histogram, controls and adaptation experiment.</p>
+<div class="om-route"><b>Auto Exposure</b><ol><li>Fogged HDR color and exposure history</li><li>Reduce a luminance histogram and adapt over time</li><li>Exposure multiplier for the current frame</li></ol></div>
+<span id="debug-visualizations"></span>
+<h4 id="exposure-limits">Can the meter reach middle gray?</h4>
+
+<p>For each HDR pixel, ask which multiplier would bring its luminance Y to middle gray. <strong>Red</strong> means Y × minimum exceeds gray. <strong>Blue</strong> means Y × maximum falls short. Gray pixels are within reach. This is a per-pixel reference before compensation. The actual meter chooses one value for the entire frame.</p>
+<figure class="om-shot" id="shot-display-limits" data-media="media/display/limits.webp" data-kind="Debug view" data-view="tone_mapping.limits" data-view-label="Exposure Limits">
+<div class="om-slot"><span>Debug view placeholder</span><b>Exposure Limits</b><p>Show the bright Bistro window and dark furniture. Keep the current min and max visible in the Inspector and retain a region inside the configured limits.</p><code>docs/media/display/limits.webp</code></div>
+<figcaption>Exposure Limits</figcaption></figure>
+
 <h3 id="tone-mapping">Tone mapping</h3>
 <p>The tone mapper multiplies every linear RGB sample by the adapted exposure and the compensation factor. Adding one stop doubles all three channels. The histogram still sees the original HDR image, so it cannot cancel the adjustment.</p>
 <p class="equation">C<sub>exposed</sub> = C<sub>HDR</sub> × E<sub>adapted</sub> × 2<sup>EV</sup></p>
@@ -80,6 +87,7 @@
 <small>Linear input, logarithmic spacing · Fixed automatic exposure of 1×</small>
 <div class="tm-row"><span>Input 2 after ACES<strong id="tm-two"></strong></span><span>Input 4 after ACES<strong id="tm-four"></strong></span></div>
 <small>Calculated neutral samples in 8-bit sRGB before dithering. The demo covers ±6 EV of the editor range.</small></div>
+<button type="button" class="om-reset om-reset-old">Reset example</button>
 <script>
 (() => {
  const el = id => document.getElementById('tm-'+id);
@@ -109,20 +117,42 @@
  draw();
 })();
 </script>
+<h4 id="before-after-aces">What happened to the bright window?</h4>
+
+<p>Drag <strong>Split</strong> across a window or a specular reflection. The left side shows exposed RGB clipped to display range and the right side shows the tone mapper’s actual output. If detail returns on the right, the hard cutoff hid it. Both sides share the same exposure.</p>
+<figure class="om-shot" id="shot-display-aces" data-media="media/display/aces.webp" data-kind="Debug view" data-view="tone_mapping.compare" data-view-label="Before / After ACES">
+<div class="om-slot"><span>Debug view placeholder</span><b>Before / After ACES</b><p>Place the split across a bright window frame so the same detail spans both halves. Use 0 EV compensation. The left side shows exposed RGB clipped to display range.</p><code>docs/media/display/aces.webp</code></div>
+<figcaption>Before / After ACES</figcaption></figure>
+
 <h3 id="output-transfer">Output transfer</h3>
 <p>For a clamped linear channel c, Omega uses the piecewise sRGB transfer function. The linear segment near black avoids an infinite slope at zero.</p>
 <p class="equation">s(c) = 12.92c for c ≤ 0.0031308<br>s(c) = 1.055c<sup>1/2.4</sup> − 0.055 otherwise</p>
 <p>The compute pass stores encoded RGB in an RGBA16_FLOAT image and preserves input alpha. The separate dithering pass then prepares the 8-bit output. Applying another sRGB transfer to this intermediate would brighten the midtones twice.</p>
+<div class="om-route"><b>Tone Mapping</b><ol><li>Linear HDR and adapted exposure</li><li>Apply compensation, fitted ACES and sRGB transfer</li><li>Floating-point display color for Dithering</li></ol></div>
+<h4 id="output-clipping">Which channels reached a display limit?</h4>
+
+<p>Red marks any encoded channel at 1, blue marks any channel at 0 and magenta marks both in one pixel. A saturated red surface can therefore appear magenta even when its luminance is moderate. This view checks the stored result before dithering.</p>
+<figure class="om-shot" id="shot-display-clipped" data-media="media/display/clipped.webp" data-kind="Debug view" data-view="tone_mapping.clipping" data-view-label="Output Clipping">
+<div class="om-slot"><span>Debug view placeholder</span><b>Output Clipping</b><p>Use the same lit interior. Include a bright outdoor edge, dark furnishings and a colored object. Preserve the clipping legend and note compensation.</p><code>docs/media/display/clipped.webp</code></div>
+<figcaption>Output Clipping</figcaption></figure>
+
 <h2 id="inspector">Inspector</h2>
 <p>Use <strong>Auto Exposure</strong> to tune <a href="exposure.html#meter-controls">metering and adaptation</a>. Use <strong>Tone Mapping → Compensation</strong> to shift brightness after metering. The default is 0 EV and the range is −16 to +16 EV. The exposure limits bound the automatic multiplier alone. For a fixed 1× baseline, set both limits to 1 and adjust compensation.</p>
 <p>Inspector edits support undo, redo and reset. The PBR configuration stores the settings under <code>auto_exposure</code> and <code>tone_mapping.compensation_ev</code>. Projects without these entries use the defaults.</p>
-<h2 id="debug-visualizations">Debug visualizations</h2>
-<h3 id="exposure-limits">Exposure Limits</h3>
-<p>For each HDR pixel, ask which multiplier would bring its luminance Y to middle gray. <strong>Red</strong> means Y × minimum exceeds gray. <strong>Blue</strong> means Y × maximum falls short. Gray pixels are within reach. This is a per-pixel reference before compensation. The actual meter chooses one value for the entire frame.</p>
-<h3 id="before-after-aces">Before / After ACES</h3>
-<p>Drag <strong>Split</strong> across a window or a specular reflection. The left side shows exposed RGB clipped to display range and the right side shows the tone mapper’s actual output. If detail returns on the right, the hard cutoff hid it. Both sides share the same exposure.</p>
-<h3 id="output-clipping">Output Clipping</h3>
-<p>Red marks any encoded channel at 1, blue marks any channel at 0 and magenta marks both in one pixel. A saturated red surface can therefore appear magenta even when its luminance is moderate. This view checks the stored result before dithering.</p>
+<div class="om-sequence" data-label="Compensation">
+<div class="om-step" data-option="−1 EV"><strong class="om-choice">−1 EV</strong><figure class="om-shot" id="shot-display-minus-one" data-media="media/display/minus-one.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>−1 EV compensation</b><p>Use the Bistro doorway with the meter settled and identical exposure limits. Change only Compensation to −1 EV. Compare the window trim and the shadows below the table.</p><code>docs/media/display/minus-one.webp</code></div>
+<figcaption>−1 EV compensation</figcaption></figure>
+</div>
+<div class="om-step" data-option="0 EV"><strong class="om-choice">0 EV</strong><figure class="om-shot" id="shot-display-zero" data-media="media/display/zero.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>0 EV compensation</b><p>Use the Bistro doorway with the meter settled and identical exposure limits. Change only Compensation to 0 EV. Compare the window trim and the shadows below the table.</p><code>docs/media/display/zero.webp</code></div>
+<figcaption>0 EV compensation</figcaption></figure>
+</div>
+<div class="om-step" data-option="+1 EV"><strong class="om-choice">+1 EV</strong><figure class="om-shot" id="shot-display-plus-one" data-media="media/display/plus-one.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>+1 EV compensation</b><p>Use the Bistro doorway with the meter settled and identical exposure limits. Change only Compensation to +1 EV. Compare the window trim and the shadows below the table.</p><code>docs/media/display/plus-one.webp</code></div>
+<figcaption>+1 EV compensation</figcaption></figure>
+</div>
+</div>
 <p class="observation">If the courtyard stays white, lower compensation while watching Output Clipping. If the brightness is right once the camera settles but changes too slowly, adjust the corresponding <a href="exposure.html#check-adaptation">adaptation rate</a>.</p>
 <nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>

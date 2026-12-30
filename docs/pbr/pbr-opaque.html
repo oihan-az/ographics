@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-root="../" data-page="pbr/pbr-opaque.html" data-group="Graphics Plugins">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PBR Opaque · Omega Docs</title>
+<meta name="description" content="A metallic-roughness material combines an Opaque base with surface response, normal detail and emission."><link rel="canonical" href="https://oihan-az.github.io/ographics/pbr/pbr-opaque.html">
+<meta property="og:image" content="https://oihan-az.github.io/ographics/assets/omega.png">
+<link rel="icon" href="../assets/omega.png">
+<script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
+<link rel="stylesheet" href="../graphics/shared/documentation.css">
+<link rel="stylesheet" href="../assets/docs.css">
+<noscript><style>.interactive,.searchbtn,.theme,.menubtn,.om-reset-old{display:none!important}.static-fallback{display:block}</style></noscript>
+<script defer src="../assets/catalog.js"></script>
+<script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
+.plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
+.plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
+.plugin-page figure{margin:18px 0 32px}
+.plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
+.plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
+.plugin-page h3{margin-top:24px}
+
+</style></head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="bar">
+ <a class="brand" href="../index.html"><img width="34" height="34" src="../assets/omega.png" alt="">Omega <span>Docs</span></a>
+ <button class="searchbtn" aria-label="Search documentation"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><span>Search documentation</span><kbd>/</kbd></button>
+ <a class="port" href="https://oihan-az.github.io/">Portfolio <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+ <a class="git" href="https://github.com/oihan-az/ographics" aria-label="Omega on GitHub"><svg aria-hidden="true" class="i github" viewBox="0 0 24 24"><path d="M9 22v-4c0-1 .1-1.5.6-2-3.4-.4-6.8-1.7-6.8-7A6 6 0 0 1 4.5 5c-.2-1-.3-2 .2-3 1.5 0 3 .9 3.8 1.5a15 15 0 0 1 7 0C16.5 3 18 2 19.3 2c.5 1 .4 2 .2 3a6 6 0 0 1 1.7 4c0 5.3-3.4 6.6-6.8 7 .5.5.6 1.2.6 2v4M9 20c-5 1-4-3-7-3"/></svg><span>GitHub</span></a>
+ <button class="theme" aria-label="Toggle theme"><svg aria-hidden="true" class="i sun" viewBox="0 0 24 24"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg><svg aria-hidden="true" class="i moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg></button>
+ <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
+ </div></header>
+<div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a> / <a href="../rendering/modules.html#modules">Modules</a> / <a href="opaque.html">PBR Surfaces</a></div><h1>PBR Opaque</h1>
+<p class="intro">A metallic-roughness material combines an Opaque base with surface response, normal detail and emission.</p>
+<figure class="om-shot om-hero" id="shot-pbr-opaque" data-media="media/pbr-opaque.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>PBR Opaque · Reference sphere</b><p>Use the material preview in the editor. Show a smooth, warm metal sphere at 30% roughness with the reflected light in view. Keep the neutral background and crop out unrelated panels.</p><code>docs/media/pbr-opaque.webp</code></div>
+<figcaption>PBR Opaque · Reference sphere</figcaption></figure>
+<nav class="om-links" aria-label="In this article"><a href="#opaque-material">Base</a>
+<a href="#metallic">Surface</a>
+<a href="#normal-scale">Normal</a>
+<a href="#occlusion-strength">Occlusion</a>
+<a href="#emissive-factor">Emissive</a></nav>
+
+<p>Create a <strong>PBR Opaque</strong> material, choose an Opaque asset and assign it to the <a href="opaque.html#pbr-opaque-renderable">renderable</a>. The editor preview uses a sphere, fixed lights and fallback environments. The lit scene uses the actual pipeline. Match the shape of the response first. The two lighting rigs can give different brightness values.</p>
+<p>Select a sample to change all the views together. Each comparison holds the other settings fixed. Percentages are stored as fractions. For the material views, select <strong>PBR Surfaces</strong> in the viewport debug menu.</p>
+<h2 id="opaque-material">Opaque Material</h2>
+<p class="om-default">Asset reference · Initially unassigned</p><p>The referenced <a href="opaque-material.html">Opaque material</a> provides base color and coverage. Two PBR assets can share that layer and still have different reflections. Compare the same shape using two valid references.</p>
+<div class="om-sequence" data-label="Opaque Material">
+<div class="om-step" data-option="Gray"><strong class="om-choice">Gray</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-opaque-material-stone-preview" data-media="media/materials/opaque-material/stone-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Opaque Material · Gray · Preview</b><p>Use the fixed sphere preview. Choose an Opaque asset with RGB (0.5, 0.5, 0.5). Keep metallic at zero. Keep the light, angle and framing identical.</p><code>docs/media/materials/opaque-material/stone-preview.webp</code></div>
+<figcaption>Opaque Material · Gray · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-opaque-material-stone-lit" data-media="media/materials/opaque-material/stone-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Opaque Material · Gray · In scene</b><p>Frame the test object beside the Sponza railing with a strong grazing reflection. Choose an Opaque asset with RGB (0.5, 0.5, 0.5). Keep metallic at zero. Keep the same camera and exposure.</p><code>docs/media/materials/opaque-material/stone-lit.webp</code></div>
+<figcaption>Opaque Material · Gray · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-opaque-material-stone-base-color" data-media="media/materials/opaque-material/stone-base-color.webp" data-kind="Debug view" data-view="pbr_surface.base_color" data-view-label="Base Color">
+<div class="om-slot"><span>Debug view placeholder</span><b>Base Color · Gray</b><p>Reopen the matching scene at Opaque Material = Gray. Inspect Base Color on the same object and crop. Choose an Opaque asset with RGB (0.5, 0.5, 0.5). Keep metallic at zero.</p><code>docs/media/materials/opaque-material/stone-base-color.webp</code></div>
+<figcaption>Base Color · Gray</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="Clay"><strong class="om-choice">Clay</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-opaque-material-clay-preview" data-media="media/materials/opaque-material/clay-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Opaque Material · Clay · Preview</b><p>Use the fixed sphere preview. Change only the reference to an otherwise identical asset with RGB (0.7, 0.2, 0.1). Keep the light, angle and framing identical.</p><code>docs/media/materials/opaque-material/clay-preview.webp</code></div>
+<figcaption>Opaque Material · Clay · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-opaque-material-clay-lit" data-media="media/materials/opaque-material/clay-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Opaque Material · Clay · In scene</b><p>Frame the test object beside the Sponza railing with a strong grazing reflection. Change only the reference to an otherwise identical asset with RGB (0.7, 0.2, 0.1). Keep the same camera and exposure.</p><code>docs/media/materials/opaque-material/clay-lit.webp</code></div>
+<figcaption>Opaque Material · Clay · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-opaque-material-clay-base-color" data-media="media/materials/opaque-material/clay-base-color.webp" data-kind="Debug view" data-view="pbr_surface.base_color" data-view-label="Base Color">
+<div class="om-slot"><span>Debug view placeholder</span><b>Base Color · Clay</b><p>Reopen the matching scene at Opaque Material = Clay. Inspect Base Color on the same object and crop. Change only the reference to an otherwise identical asset with RGB (0.7, 0.2, 0.1).</p><code>docs/media/materials/opaque-material/clay-base-color.webp</code></div>
+<figcaption>Base Color · Clay</figcaption></figure>
+</div></div>
+</div>
+<h2 id="metallic">Metallic</h2>
+<p class="om-default">0–100% · Default 100%</p><p>At zero the base color primarily tints diffuse reflection. At one the base color tints specular reflection and diffuse response vanishes. The <strong>Metalness</strong> view shows the evaluated value from black to white. The midpoint illustrates the transition. A uniform dielectric such as stone normally uses zero.</p>
+<div class="om-sequence" data-label="Metallic">
+<div class="om-step" data-option="0%"><strong class="om-choice">0%</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-metallic-0-preview" data-media="media/materials/metallic/0-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Metallic · 0% · Preview</b><p>Use the fixed sphere preview. Set Metallic to 0%, use a warm base color, roughness 30% and no packed map. Compare the reflected light color. Keep the light, angle and framing identical.</p><code>docs/media/materials/metallic/0-preview.webp</code></div>
+<figcaption>Metallic · 0% · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-metallic-0-lit" data-media="media/materials/metallic/0-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Metallic · 0% · In scene</b><p>Frame the test object beside the Sponza railing with a strong grazing reflection. Set Metallic to 0%, use a warm base color, roughness 30% and no packed map. Compare the reflected light color. Keep the same camera and exposure.</p><code>docs/media/materials/metallic/0-lit.webp</code></div>
+<figcaption>Metallic · 0% · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-metallic-0-metalness" data-media="media/materials/metallic/0-metalness.webp" data-kind="Debug view" data-view="pbr_surface.metalness" data-view-label="Metalness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Metalness · 0%</b><p>Reopen the matching scene at Metallic = 0%. Inspect Metalness on the same object and crop. Set Metallic to 0%, use a warm base color, roughness 30% and no packed map. Compare the reflected light color.</p><code>docs/media/materials/metallic/0-metalness.webp</code></div>
+<figcaption>Metalness · 0%</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="50%"><strong class="om-choice">50%</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-metallic-50-preview" data-media="media/materials/metallic/50-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Metallic · 50% · Preview</b><p>Use the fixed sphere preview. Set Metallic to 50%, use a warm base color, roughness 30% and no packed map. Compare the reflected light color. Keep the light, angle and framing identical.</p><code>docs/media/materials/metallic/50-preview.webp</code></div>
+<figcaption>Metallic · 50% · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-metallic-50-lit" data-media="media/materials/metallic/50-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Metallic · 50% · In scene</b><p>Frame the test object beside the Sponza railing with a strong grazing reflection. Set Metallic to 50%, use a warm base color, roughness 30% and no packed map. Compare the reflected light color. Keep the same camera and exposure.</p><code>docs/media/materials/metallic/50-lit.webp</code></div>
+<figcaption>Metallic · 50% · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-metallic-50-metalness" data-media="media/materials/metallic/50-metalness.webp" data-kind="Debug view" data-view="pbr_surface.metalness" data-view-label="Metalness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Metalness · 50%</b><p>Reopen the matching scene at Metallic = 50%. Inspect Metalness on the same object and crop. Set Metallic to 50%, use a warm base color, roughness 30% and no packed map. Compare the reflected light color.</p><code>docs/media/materials/metallic/50-metalness.webp</code></div>
+<figcaption>Metalness · 50%</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="100%"><strong class="om-choice">100%</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-metallic-100-preview" data-media="media/materials/metallic/100-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Metallic · 100% · Preview</b><p>Use the fixed sphere preview. Set Metallic to 100%, use a warm base color, roughness 30% and no packed map. Compare the reflected light color. Keep the light, angle and framing identical.</p><code>docs/media/materials/metallic/100-preview.webp</code></div>
+<figcaption>Metallic · 100% · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-metallic-100-lit" data-media="media/materials/metallic/100-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Metallic · 100% · In scene</b><p>Frame the test object beside the Sponza railing with a strong grazing reflection. Set Metallic to 100%, use a warm base color, roughness 30% and no packed map. Compare the reflected light color. Keep the same camera and exposure.</p><code>docs/media/materials/metallic/100-lit.webp</code></div>
+<figcaption>Metallic · 100% · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-metallic-100-metalness" data-media="media/materials/metallic/100-metalness.webp" data-kind="Debug view" data-view="pbr_surface.metalness" data-view-label="Metalness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Metalness · 100%</b><p>Reopen the matching scene at Metallic = 100%. Inspect Metalness on the same object and crop. Set Metallic to 100%, use a warm base color, roughness 30% and no packed map. Compare the reflected light color.</p><code>docs/media/materials/metallic/100-metalness.webp</code></div>
+<figcaption>Metalness · 100%</figcaption></figure>
+</div></div>
+</div>
+<h2 id="roughness">Roughness</h2>
+<p class="om-default">0–100% · Default 100%</p><p>Lower values concentrate the highlight. Increasing the value spreads it. <strong>Authored Roughness</strong> includes the packed green channel. <strong>Effective Roughness</strong> includes the 0.04 minimum and any specular anti-aliasing. A filtered normal map can therefore widen a reflection even when the asset stays fixed.</p>
+<p class="equation">r<sub>auth</sub> = clamp(f × g, 0, 1)<br>r<sub>eff</sub> = clamp(√(r<sub>auth</sub>² + v), 0.04, 1)</p>
+<p>Here <em>f</em> is the factor, <em>g</em> is the green sample or 1 without a texture, and <em>v</em> is the weighted variance from <a href="opaque.html#specular-anti-aliasing">specular filtering</a>. The variance is computed by the shader.</p>
+<div class="om-lab" data-calc="rough"><b>From the slider to the shader</b><p>Set variance to zero, then try zero roughness. The 0.04 floor remains.</p>
+<div class="om-fields"><label>Roughness <output>60%</output><input type="range" min="0" max="100" value="60" step="1" data-unit="%" aria-label="Roughness"></label><label>Green sample <output>0.5</output><input type="range" min="0" max="1" value="0.5" step="0.01" data-unit="" aria-label="Green sample"></label><label>Weighted variance <output>0.07</output><input type="range" min="0" max="0.4" value="0.07" step="0.001" data-unit="" aria-label="Weighted variance"></label></div><div class="om-plot"></div><p class="om-answer" aria-live="polite">Authored 0.300 · Effective 0.400 · AA delta 0.100</p><button type="button" class="om-reset">Reset</button><small>Calculated example · The scene stays unchanged.</small></div>
+<div class="om-sequence" data-label="Roughness">
+<div class="om-step" data-option="10%"><strong class="om-choice">10%</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-roughness-10-preview" data-media="media/materials/roughness/10-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Roughness · 10% · Preview</b><p>Use the fixed sphere preview. Set Roughness to 10%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge. Keep the light, angle and framing identical.</p><code>docs/media/materials/roughness/10-preview.webp</code></div>
+<figcaption>Roughness · 10% · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-roughness-10-lit" data-media="media/materials/roughness/10-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Roughness · 10% · In scene</b><p>Frame the test object beside the Sponza railing with a strong grazing reflection. Set Roughness to 10%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge. Keep the same camera and exposure.</p><code>docs/media/materials/roughness/10-lit.webp</code></div>
+<figcaption>Roughness · 10% · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><div class="om-pair">
+<figure class="om-shot" id="shot-materials-roughness-10-authored-roughness" data-media="media/materials/roughness/10-authored-roughness.webp" data-kind="Debug view" data-view="pbr_surface.authored_roughness" data-view-label="Authored Roughness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Authored Roughness · 10%</b><p>Reopen the matching scene at Roughness = 10%. Inspect Authored Roughness on the same object and crop. Set Roughness to 10%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge.</p><code>docs/media/materials/roughness/10-authored-roughness.webp</code></div>
+<figcaption>Authored Roughness · 10%</figcaption></figure>
+<figure class="om-shot" id="shot-materials-roughness-10-effective-roughness" data-media="media/materials/roughness/10-effective-roughness.webp" data-kind="Debug view" data-view="pbr_surface.effective_roughness" data-view-label="Effective Roughness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Effective Roughness · 10%</b><p>Reopen the matching scene at Roughness = 10%. Inspect Effective Roughness on the same object and crop. Set Roughness to 10%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge.</p><code>docs/media/materials/roughness/10-effective-roughness.webp</code></div>
+<figcaption>Effective Roughness · 10%</figcaption></figure>
+</div>
+</div></div>
+<div class="om-step" data-option="40%"><strong class="om-choice">40%</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-roughness-40-preview" data-media="media/materials/roughness/40-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Roughness · 40% · Preview</b><p>Use the fixed sphere preview. Set Roughness to 40%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge. Keep the light, angle and framing identical.</p><code>docs/media/materials/roughness/40-preview.webp</code></div>
+<figcaption>Roughness · 40% · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-roughness-40-lit" data-media="media/materials/roughness/40-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Roughness · 40% · In scene</b><p>Frame the test object beside the Sponza railing with a strong grazing reflection. Set Roughness to 40%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge. Keep the same camera and exposure.</p><code>docs/media/materials/roughness/40-lit.webp</code></div>
+<figcaption>Roughness · 40% · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><div class="om-pair">
+<figure class="om-shot" id="shot-materials-roughness-40-authored-roughness" data-media="media/materials/roughness/40-authored-roughness.webp" data-kind="Debug view" data-view="pbr_surface.authored_roughness" data-view-label="Authored Roughness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Authored Roughness · 40%</b><p>Reopen the matching scene at Roughness = 40%. Inspect Authored Roughness on the same object and crop. Set Roughness to 40%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge.</p><code>docs/media/materials/roughness/40-authored-roughness.webp</code></div>
+<figcaption>Authored Roughness · 40%</figcaption></figure>
+<figure class="om-shot" id="shot-materials-roughness-40-effective-roughness" data-media="media/materials/roughness/40-effective-roughness.webp" data-kind="Debug view" data-view="pbr_surface.effective_roughness" data-view-label="Effective Roughness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Effective Roughness · 40%</b><p>Reopen the matching scene at Roughness = 40%. Inspect Effective Roughness on the same object and crop. Set Roughness to 40%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge.</p><code>docs/media/materials/roughness/40-effective-roughness.webp</code></div>
+<figcaption>Effective Roughness · 40%</figcaption></figure>
+</div>
+</div></div>
+<div class="om-step" data-option="80%"><strong class="om-choice">80%</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-roughness-80-preview" data-media="media/materials/roughness/80-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Roughness · 80% · Preview</b><p>Use the fixed sphere preview. Set Roughness to 80%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge. Keep the light, angle and framing identical.</p><code>docs/media/materials/roughness/80-preview.webp</code></div>
+<figcaption>Roughness · 80% · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-roughness-80-lit" data-media="media/materials/roughness/80-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Roughness · 80% · In scene</b><p>Frame the test object beside the Sponza railing with a strong grazing reflection. Set Roughness to 80%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge. Keep the same camera and exposure.</p><code>docs/media/materials/roughness/80-lit.webp</code></div>
+<figcaption>Roughness · 80% · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><div class="om-pair">
+<figure class="om-shot" id="shot-materials-roughness-80-authored-roughness" data-media="media/materials/roughness/80-authored-roughness.webp" data-kind="Debug view" data-view="pbr_surface.authored_roughness" data-view-label="Authored Roughness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Authored Roughness · 80%</b><p>Reopen the matching scene at Roughness = 80%. Inspect Authored Roughness on the same object and crop. Set Roughness to 80%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge.</p><code>docs/media/materials/roughness/80-authored-roughness.webp</code></div>
+<figcaption>Authored Roughness · 80%</figcaption></figure>
+<figure class="om-shot" id="shot-materials-roughness-80-effective-roughness" data-media="media/materials/roughness/80-effective-roughness.webp" data-kind="Debug view" data-view="pbr_surface.effective_roughness" data-view-label="Effective Roughness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Effective Roughness · 80%</b><p>Reopen the matching scene at Roughness = 80%. Inspect Effective Roughness on the same object and crop. Set Roughness to 80%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge.</p><code>docs/media/materials/roughness/80-effective-roughness.webp</code></div>
+<figcaption>Effective Roughness · 80%</figcaption></figure>
+</div>
+</div></div>
+<div class="om-step" data-option="100%"><strong class="om-choice">100%</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-roughness-100-preview" data-media="media/materials/roughness/100-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Roughness · 100% · Preview</b><p>Use the fixed sphere preview. Set Roughness to 100%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge. Keep the light, angle and framing identical.</p><code>docs/media/materials/roughness/100-preview.webp</code></div>
+<figcaption>Roughness · 100% · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-roughness-100-lit" data-media="media/materials/roughness/100-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Roughness · 100% · In scene</b><p>Frame the test object beside the Sponza railing with a strong grazing reflection. Set Roughness to 100%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge. Keep the same camera and exposure.</p><code>docs/media/materials/roughness/100-lit.webp</code></div>
+<figcaption>Roughness · 100% · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><div class="om-pair">
+<figure class="om-shot" id="shot-materials-roughness-100-authored-roughness" data-media="media/materials/roughness/100-authored-roughness.webp" data-kind="Debug view" data-view="pbr_surface.authored_roughness" data-view-label="Authored Roughness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Authored Roughness · 100%</b><p>Reopen the matching scene at Roughness = 100%. Inspect Authored Roughness on the same object and crop. Set Roughness to 100%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge.</p><code>docs/media/materials/roughness/100-authored-roughness.webp</code></div>
+<figcaption>Authored Roughness · 100%</figcaption></figure>
+<figure class="om-shot" id="shot-materials-roughness-100-effective-roughness" data-media="media/materials/roughness/100-effective-roughness.webp" data-kind="Debug view" data-view="pbr_surface.effective_roughness" data-view-label="Effective Roughness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Effective Roughness · 100%</b><p>Reopen the matching scene at Roughness = 100%. Inspect Effective Roughness on the same object and crop. Set Roughness to 100%. Clear the packed texture, keep the same fine normal map and metallic at 100%. Inspect the reflected column edge.</p><code>docs/media/materials/roughness/100-effective-roughness.webp</code></div>
+<figcaption>Effective Roughness · 100%</figcaption></figure>
+</div>
+</div></div>
+</div>
+<h2 id="metallic-roughness-texture">Metallic Roughness Texture</h2>
+<p class="om-default">Texture reference · Unassigned</p><p>Green multiplies Roughness and blue multiplies Metallic. Both factors apply on their own when the texture is missing. In the two ramps, isolate one channel and keep both factors at 100%. Red does not enter this calculation.</p>
+<div class="om-sequence" data-label="Metallic Roughness Texture">
+<div class="om-step" data-option="None"><strong class="om-choice">None</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-metallic-roughness-texture-none-preview" data-media="media/materials/metallic-roughness-texture/none-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Metallic Roughness Texture · None · Preview</b><p>Use the fixed sphere preview. Remove the texture. Check the uniform reference. Keep the light, angle and framing identical.</p><code>docs/media/materials/metallic-roughness-texture/none-preview.webp</code></div>
+<figcaption>Metallic Roughness Texture · None · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-metallic-roughness-texture-none-lit" data-media="media/materials/metallic-roughness-texture/none-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Metallic Roughness Texture · None · In scene</b><p>Frame the test object beside the Sponza railing with a strong grazing reflection. Remove the texture. Check the uniform reference. Keep the same camera and exposure.</p><code>docs/media/materials/metallic-roughness-texture/none-lit.webp</code></div>
+<figcaption>Metallic Roughness Texture · None · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><div class="om-pair">
+<figure class="om-shot" id="shot-materials-metallic-roughness-texture-none-authored-roughness" data-media="media/materials/metallic-roughness-texture/none-authored-roughness.webp" data-kind="Debug view" data-view="pbr_surface.authored_roughness" data-view-label="Authored Roughness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Authored Roughness · None</b><p>Reopen the matching scene at Metallic Roughness Texture = None. Inspect Authored Roughness on the same object and crop. Remove the texture. Check the uniform reference.</p><code>docs/media/materials/metallic-roughness-texture/none-authored-roughness.webp</code></div>
+<figcaption>Authored Roughness · None</figcaption></figure>
+<figure class="om-shot" id="shot-materials-metallic-roughness-texture-none-metalness" data-media="media/materials/metallic-roughness-texture/none-metalness.webp" data-kind="Debug view" data-view="pbr_surface.metalness" data-view-label="Metalness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Metalness · None</b><p>Reopen the matching scene at Metallic Roughness Texture = None. Inspect Metalness on the same object and crop. Remove the texture. Check the uniform reference.</p><code>docs/media/materials/metallic-roughness-texture/none-metalness.webp</code></div>
+<figcaption>Metalness · None</figcaption></figure>
+</div>
+</div></div>
+<div class="om-step" data-option="Green ramp"><strong class="om-choice">Green ramp</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-metallic-roughness-texture-green-preview" data-media="media/materials/metallic-roughness-texture/green-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Metallic Roughness Texture · Green ramp · Preview</b><p>Use the fixed sphere preview. Use a horizontal green ramp from 0 to 1 with blue fixed at 1. Keep the light, angle and framing identical.</p><code>docs/media/materials/metallic-roughness-texture/green-preview.webp</code></div>
+<figcaption>Metallic Roughness Texture · Green ramp · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-metallic-roughness-texture-green-lit" data-media="media/materials/metallic-roughness-texture/green-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Metallic Roughness Texture · Green ramp · In scene</b><p>Frame the test object beside the Sponza railing with a strong grazing reflection. Use a horizontal green ramp from 0 to 1 with blue fixed at 1. Keep the same camera and exposure.</p><code>docs/media/materials/metallic-roughness-texture/green-lit.webp</code></div>
+<figcaption>Metallic Roughness Texture · Green ramp · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><div class="om-pair">
+<figure class="om-shot" id="shot-materials-metallic-roughness-texture-green-authored-roughness" data-media="media/materials/metallic-roughness-texture/green-authored-roughness.webp" data-kind="Debug view" data-view="pbr_surface.authored_roughness" data-view-label="Authored Roughness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Authored Roughness · Green ramp</b><p>Reopen the matching scene at Metallic Roughness Texture = Green ramp. Inspect Authored Roughness on the same object and crop. Use a horizontal green ramp from 0 to 1 with blue fixed at 1.</p><code>docs/media/materials/metallic-roughness-texture/green-authored-roughness.webp</code></div>
+<figcaption>Authored Roughness · Green ramp</figcaption></figure>
+<figure class="om-shot" id="shot-materials-metallic-roughness-texture-green-metalness" data-media="media/materials/metallic-roughness-texture/green-metalness.webp" data-kind="Debug view" data-view="pbr_surface.metalness" data-view-label="Metalness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Metalness · Green ramp</b><p>Reopen the matching scene at Metallic Roughness Texture = Green ramp. Inspect Metalness on the same object and crop. Use a horizontal green ramp from 0 to 1 with blue fixed at 1.</p><code>docs/media/materials/metallic-roughness-texture/green-metalness.webp</code></div>
+<figcaption>Metalness · Green ramp</figcaption></figure>
+</div>
+</div></div>
+<div class="om-step" data-option="Blue ramp"><strong class="om-choice">Blue ramp</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-metallic-roughness-texture-blue-preview" data-media="media/materials/metallic-roughness-texture/blue-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Metallic Roughness Texture · Blue ramp · Preview</b><p>Use the fixed sphere preview. Use a horizontal blue ramp from 0 to 1 with green fixed at 1. Keep the light, angle and framing identical.</p><code>docs/media/materials/metallic-roughness-texture/blue-preview.webp</code></div>
+<figcaption>Metallic Roughness Texture · Blue ramp · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-metallic-roughness-texture-blue-lit" data-media="media/materials/metallic-roughness-texture/blue-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Metallic Roughness Texture · Blue ramp · In scene</b><p>Frame the test object beside the Sponza railing with a strong grazing reflection. Use a horizontal blue ramp from 0 to 1 with green fixed at 1. Keep the same camera and exposure.</p><code>docs/media/materials/metallic-roughness-texture/blue-lit.webp</code></div>
+<figcaption>Metallic Roughness Texture · Blue ramp · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><div class="om-pair">
+<figure class="om-shot" id="shot-materials-metallic-roughness-texture-blue-authored-roughness" data-media="media/materials/metallic-roughness-texture/blue-authored-roughness.webp" data-kind="Debug view" data-view="pbr_surface.authored_roughness" data-view-label="Authored Roughness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Authored Roughness · Blue ramp</b><p>Reopen the matching scene at Metallic Roughness Texture = Blue ramp. Inspect Authored Roughness on the same object and crop. Use a horizontal blue ramp from 0 to 1 with green fixed at 1.</p><code>docs/media/materials/metallic-roughness-texture/blue-authored-roughness.webp</code></div>
+<figcaption>Authored Roughness · Blue ramp</figcaption></figure>
+<figure class="om-shot" id="shot-materials-metallic-roughness-texture-blue-metalness" data-media="media/materials/metallic-roughness-texture/blue-metalness.webp" data-kind="Debug view" data-view="pbr_surface.metalness" data-view-label="Metalness">
+<div class="om-slot"><span>Debug view placeholder</span><b>Metalness · Blue ramp</b><p>Reopen the matching scene at Metallic Roughness Texture = Blue ramp. Inspect Metalness on the same object and crop. Use a horizontal blue ramp from 0 to 1 with green fixed at 1.</p><code>docs/media/materials/metallic-roughness-texture/blue-metalness.webp</code></div>
+<figcaption>Metalness · Blue ramp</figcaption></figure>
+</div>
+</div></div>
+</div>
+<h2 id="normal-scale">Normal Scale</h2>
+<p class="om-default">Scalar · Default 1 · Free numeric drag</p><p>This changes the tangent-space perturbation before lighting. At zero the mapped surface loses its small-scale tilt. Without a Normal Texture, changing the scale has no effect. <strong>World Normal</strong> encodes a normalized world vector as 0.5 N + 0.5 in RGB.</p>
+<div class="om-sequence" data-label="Normal Scale">
+<div class="om-step" data-option="0"><strong class="om-choice">0</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-normal-scale-0-preview" data-media="media/materials/normal-scale/0-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Normal Scale · 0 · Preview</b><p>Use the fixed sphere preview. Use the same detailed normal map and set Normal Scale to 0. Look at the grooves crossing the highlight. Keep the light, angle and framing identical.</p><code>docs/media/materials/normal-scale/0-preview.webp</code></div>
+<figcaption>Normal Scale · 0 · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-normal-scale-0-lit" data-media="media/materials/normal-scale/0-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Normal Scale · 0 · In scene</b><p>Frame a tangent-mapped stone panel beside a column under raking sunlight. Use the same detailed normal map and set Normal Scale to 0. Look at the grooves crossing the highlight. Keep the same camera and exposure.</p><code>docs/media/materials/normal-scale/0-lit.webp</code></div>
+<figcaption>Normal Scale · 0 · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-normal-scale-0-world-normal" data-media="media/materials/normal-scale/0-world-normal.webp" data-kind="Debug view" data-view="pbr_surface.world_normal" data-view-label="World Normal">
+<div class="om-slot"><span>Debug view placeholder</span><b>World Normal · 0</b><p>Reopen the matching scene at Normal Scale = 0. Inspect World Normal on the same object and crop. Use the same detailed normal map and set Normal Scale to 0. Look at the grooves crossing the highlight.</p><code>docs/media/materials/normal-scale/0-world-normal.webp</code></div>
+<figcaption>World Normal · 0</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="1"><strong class="om-choice">1</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-normal-scale-1-preview" data-media="media/materials/normal-scale/1-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Normal Scale · 1 · Preview</b><p>Use the fixed sphere preview. Use the same detailed normal map and set Normal Scale to 1. Look at the grooves crossing the highlight. Keep the light, angle and framing identical.</p><code>docs/media/materials/normal-scale/1-preview.webp</code></div>
+<figcaption>Normal Scale · 1 · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-normal-scale-1-lit" data-media="media/materials/normal-scale/1-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Normal Scale · 1 · In scene</b><p>Frame a tangent-mapped stone panel beside a column under raking sunlight. Use the same detailed normal map and set Normal Scale to 1. Look at the grooves crossing the highlight. Keep the same camera and exposure.</p><code>docs/media/materials/normal-scale/1-lit.webp</code></div>
+<figcaption>Normal Scale · 1 · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-normal-scale-1-world-normal" data-media="media/materials/normal-scale/1-world-normal.webp" data-kind="Debug view" data-view="pbr_surface.world_normal" data-view-label="World Normal">
+<div class="om-slot"><span>Debug view placeholder</span><b>World Normal · 1</b><p>Reopen the matching scene at Normal Scale = 1. Inspect World Normal on the same object and crop. Use the same detailed normal map and set Normal Scale to 1. Look at the grooves crossing the highlight.</p><code>docs/media/materials/normal-scale/1-world-normal.webp</code></div>
+<figcaption>World Normal · 1</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="2"><strong class="om-choice">2</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-normal-scale-2-preview" data-media="media/materials/normal-scale/2-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Normal Scale · 2 · Preview</b><p>Use the fixed sphere preview. Use the same detailed normal map and set Normal Scale to 2. Look at the grooves crossing the highlight. Keep the light, angle and framing identical.</p><code>docs/media/materials/normal-scale/2-preview.webp</code></div>
+<figcaption>Normal Scale · 2 · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-normal-scale-2-lit" data-media="media/materials/normal-scale/2-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Normal Scale · 2 · In scene</b><p>Frame a tangent-mapped stone panel beside a column under raking sunlight. Use the same detailed normal map and set Normal Scale to 2. Look at the grooves crossing the highlight. Keep the same camera and exposure.</p><code>docs/media/materials/normal-scale/2-lit.webp</code></div>
+<figcaption>Normal Scale · 2 · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-normal-scale-2-world-normal" data-media="media/materials/normal-scale/2-world-normal.webp" data-kind="Debug view" data-view="pbr_surface.world_normal" data-view-label="World Normal">
+<div class="om-slot"><span>Debug view placeholder</span><b>World Normal · 2</b><p>Reopen the matching scene at Normal Scale = 2. Inspect World Normal on the same object and crop. Use the same detailed normal map and set Normal Scale to 2. Look at the grooves crossing the highlight.</p><code>docs/media/materials/normal-scale/2-world-normal.webp</code></div>
+<figcaption>World Normal · 2</figcaption></figure>
+</div></div>
+</div>
+<h2 id="normal-texture">Normal Texture</h2>
+<p class="om-default">Texture reference · Unassigned</p><p>A tangent-space normal map changes the shading direction without moving the silhouette. Use a mesh with a valid tangent basis. Compare a flat map with an unassigned slot before inspecting detailed normals.</p>
+<div class="om-sequence" data-label="Normal Texture">
+<div class="om-step" data-option="None"><strong class="om-choice">None</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-normal-texture-none-preview" data-media="media/materials/normal-texture/none-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Normal Texture · None · Preview</b><p>Use the fixed sphere preview. Clear the map and leave Normal Scale at 1. Keep the light, angle and framing identical.</p><code>docs/media/materials/normal-texture/none-preview.webp</code></div>
+<figcaption>Normal Texture · None · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-normal-texture-none-lit" data-media="media/materials/normal-texture/none-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Normal Texture · None · In scene</b><p>Frame a tangent-mapped stone panel beside a column under raking sunlight. Clear the map and leave Normal Scale at 1. Keep the same camera and exposure.</p><code>docs/media/materials/normal-texture/none-lit.webp</code></div>
+<figcaption>Normal Texture · None · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-normal-texture-none-world-normal" data-media="media/materials/normal-texture/none-world-normal.webp" data-kind="Debug view" data-view="pbr_surface.world_normal" data-view-label="World Normal">
+<div class="om-slot"><span>Debug view placeholder</span><b>World Normal · None</b><p>Reopen the matching scene at Normal Texture = None. Inspect World Normal on the same object and crop. Clear the map and leave Normal Scale at 1.</p><code>docs/media/materials/normal-texture/none-world-normal.webp</code></div>
+<figcaption>World Normal · None</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="Flat"><strong class="om-choice">Flat</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-normal-texture-flat-preview" data-media="media/materials/normal-texture/flat-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Normal Texture · Flat · Preview</b><p>Use the fixed sphere preview. Bind a flat tangent normal pointing along +Z. Keep the light, angle and framing identical.</p><code>docs/media/materials/normal-texture/flat-preview.webp</code></div>
+<figcaption>Normal Texture · Flat · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-normal-texture-flat-lit" data-media="media/materials/normal-texture/flat-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Normal Texture · Flat · In scene</b><p>Frame a tangent-mapped stone panel beside a column under raking sunlight. Bind a flat tangent normal pointing along +Z. Keep the same camera and exposure.</p><code>docs/media/materials/normal-texture/flat-lit.webp</code></div>
+<figcaption>Normal Texture · Flat · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-normal-texture-flat-world-normal" data-media="media/materials/normal-texture/flat-world-normal.webp" data-kind="Debug view" data-view="pbr_surface.world_normal" data-view-label="World Normal">
+<div class="om-slot"><span>Debug view placeholder</span><b>World Normal · Flat</b><p>Reopen the matching scene at Normal Texture = Flat. Inspect World Normal on the same object and crop. Bind a flat tangent normal pointing along +Z.</p><code>docs/media/materials/normal-texture/flat-world-normal.webp</code></div>
+<figcaption>World Normal · Flat</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="Grooves"><strong class="om-choice">Grooves</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-normal-texture-grooves-preview" data-media="media/materials/normal-texture/grooves-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Normal Texture · Grooves · Preview</b><p>Use the fixed sphere preview. Use a grooved normal map at scale 1. Hold distance and mip selection fixed. Keep the light, angle and framing identical.</p><code>docs/media/materials/normal-texture/grooves-preview.webp</code></div>
+<figcaption>Normal Texture · Grooves · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-normal-texture-grooves-lit" data-media="media/materials/normal-texture/grooves-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Normal Texture · Grooves · In scene</b><p>Frame a tangent-mapped stone panel beside a column under raking sunlight. Use a grooved normal map at scale 1. Hold distance and mip selection fixed. Keep the same camera and exposure.</p><code>docs/media/materials/normal-texture/grooves-lit.webp</code></div>
+<figcaption>Normal Texture · Grooves · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-normal-texture-grooves-world-normal" data-media="media/materials/normal-texture/grooves-world-normal.webp" data-kind="Debug view" data-view="pbr_surface.world_normal" data-view-label="World Normal">
+<div class="om-slot"><span>Debug view placeholder</span><b>World Normal · Grooves</b><p>Reopen the matching scene at Normal Texture = Grooves. Inspect World Normal on the same object and crop. Use a grooved normal map at scale 1. Hold distance and mip selection fixed.</p><code>docs/media/materials/normal-texture/grooves-world-normal.webp</code></div>
+<figcaption>World Normal · Grooves</figcaption></figure>
+</div></div>
+</div>
+<p>If the reflection broadens at a distance, inspect <a href="opaque.html#specular-anti-aliasing">Normal Map Variance and Specular AA Delta</a> at the same camera position.</p>
+<h2 id="occlusion-strength">Occlusion Strength</h2>
+<p class="om-default">0–100% · Default 100%</p><p>The editor stores this factor. The current opaque shading path does not sample the occlusion texture, so changing strength alone leaves the image unchanged. There is no dedicated occlusion diagnostic for this path.</p>
+<div class="om-sequence" data-label="Occlusion Strength">
+<div class="om-step" data-option="0%"><strong class="om-choice">0%</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-occlusion-strength-zero-preview" data-media="media/materials/occlusion-strength/zero-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Occlusion Strength · 0% · Preview</b><p>Use the fixed sphere preview. Assign a high-contrast occlusion test map with strength at 0%. Keep the light, angle and framing identical.</p><code>docs/media/materials/occlusion-strength/zero-preview.webp</code></div>
+<figcaption>Occlusion Strength · 0% · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-occlusion-strength-zero-lit" data-media="media/materials/occlusion-strength/zero-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Occlusion Strength · 0% · In scene</b><p>Frame a tangent-mapped stone panel beside a column under raking sunlight. Assign a high-contrast occlusion test map with strength at 0%. Keep the same camera and exposure.</p><code>docs/media/materials/occlusion-strength/zero-lit.webp</code></div>
+<figcaption>Occlusion Strength · 0% · In scene</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="100%"><strong class="om-choice">100%</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-occlusion-strength-full-preview" data-media="media/materials/occlusion-strength/full-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Occlusion Strength · 100% · Preview</b><p>Use the fixed sphere preview. Keep the map and set strength to 100%. Check the same recess for any difference. Keep the light, angle and framing identical.</p><code>docs/media/materials/occlusion-strength/full-preview.webp</code></div>
+<figcaption>Occlusion Strength · 100% · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-occlusion-strength-full-lit" data-media="media/materials/occlusion-strength/full-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Occlusion Strength · 100% · In scene</b><p>Frame a tangent-mapped stone panel beside a column under raking sunlight. Keep the map and set strength to 100%. Check the same recess for any difference. Keep the same camera and exposure.</p><code>docs/media/materials/occlusion-strength/full-lit.webp</code></div>
+<figcaption>Occlusion Strength · 100% · In scene</figcaption></figure>
+</div></div>
+</div>
+<h2 id="occlusion-texture">Occlusion Texture</h2>
+<p class="om-default">Texture reference · Unassigned</p><p>This slot retains the texture reference for the asset. The current shader does not use it to darken ambient light. If the surface is black, inspect <a href="opaque.html#surface-lighting">Indirect Diffuse and Indirect Specular</a> and check the packed material channels.</p>
+<div class="om-sequence" data-label="Occlusion Texture">
+<div class="om-step" data-option="None"><strong class="om-choice">None</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-occlusion-texture-none-preview" data-media="media/materials/occlusion-texture/none-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Occlusion Texture · None · Preview</b><p>Use the fixed sphere preview. Clear the slot at 100% strength. Keep indirect lighting enabled. Keep the light, angle and framing identical.</p><code>docs/media/materials/occlusion-texture/none-preview.webp</code></div>
+<figcaption>Occlusion Texture · None · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-occlusion-texture-none-lit" data-media="media/materials/occlusion-texture/none-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Occlusion Texture · None · In scene</b><p>Frame a tangent-mapped stone panel beside a column under raking sunlight. Clear the slot at 100% strength. Keep indirect lighting enabled. Keep the same camera and exposure.</p><code>docs/media/materials/occlusion-texture/none-lit.webp</code></div>
+<figcaption>Occlusion Texture · None · In scene</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="Assigned"><strong class="om-choice">Assigned</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-occlusion-texture-assigned-preview" data-media="media/materials/occlusion-texture/assigned-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Occlusion Texture · Assigned · Preview</b><p>Use the fixed sphere preview. Bind a black and white test map at 100% strength. Record the unchanged response without adding a simulated effect. Keep the light, angle and framing identical.</p><code>docs/media/materials/occlusion-texture/assigned-preview.webp</code></div>
+<figcaption>Occlusion Texture · Assigned · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-occlusion-texture-assigned-lit" data-media="media/materials/occlusion-texture/assigned-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Occlusion Texture · Assigned · In scene</b><p>Frame a tangent-mapped stone panel beside a column under raking sunlight. Bind a black and white test map at 100% strength. Record the unchanged response without adding a simulated effect. Keep the same camera and exposure.</p><code>docs/media/materials/occlusion-texture/assigned-lit.webp</code></div>
+<figcaption>Occlusion Texture · Assigned · In scene</figcaption></figure>
+</div></div>
+</div>
+<h2 id="emissive-factor">Emissive Factor</h2>
+<p class="om-default">HDR RGB · Default (0, 0, 0)</p><p>Emission adds to outgoing radiance. A black factor cancels even a bright emissive texture. The Emissive view isolates the product. Hold its preview exposure fixed, as well as the exposure of the lit views.</p>
+<div class="om-sequence" data-label="Emissive Factor">
+<div class="om-step" data-option="RGB × 0"><strong class="om-choice">RGB × 0</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-emissive-factor-0-preview" data-media="media/materials/emissive-factor/0-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Emissive Factor · RGB × 0 · Preview</b><p>Use the fixed sphere preview. Use equal RGB channels of 0 with no texture. Keep the unlit surroundings in the shot to judge contrast. Keep the light, angle and framing identical.</p><code>docs/media/materials/emissive-factor/0-preview.webp</code></div>
+<figcaption>Emissive Factor · RGB × 0 · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-emissive-factor-0-lit" data-media="media/materials/emissive-factor/0-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Emissive Factor · RGB × 0 · In scene</b><p>Frame the same emissive sign in the shadowed Bistro entrance. Use equal RGB channels of 0 with no texture. Keep the unlit surroundings in the shot to judge contrast. Keep the same camera and exposure.</p><code>docs/media/materials/emissive-factor/0-lit.webp</code></div>
+<figcaption>Emissive Factor · RGB × 0 · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-emissive-factor-0-emissive" data-media="media/materials/emissive-factor/0-emissive.webp" data-kind="Debug view" data-view="pbr_surface.emissive" data-view-label="Emissive">
+<div class="om-slot"><span>Debug view placeholder</span><b>Emissive · RGB × 0</b><p>Reopen the matching scene at Emissive Factor = RGB × 0. Inspect Emissive on the same object and crop. Use equal RGB channels of 0 with no texture. Keep the unlit surroundings in the shot to judge contrast.</p><code>docs/media/materials/emissive-factor/0-emissive.webp</code></div>
+<figcaption>Emissive · RGB × 0</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="RGB × 1"><strong class="om-choice">RGB × 1</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-emissive-factor-1-preview" data-media="media/materials/emissive-factor/1-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Emissive Factor · RGB × 1 · Preview</b><p>Use the fixed sphere preview. Use equal RGB channels of 1 with no texture. Keep the unlit surroundings in the shot to judge contrast. Keep the light, angle and framing identical.</p><code>docs/media/materials/emissive-factor/1-preview.webp</code></div>
+<figcaption>Emissive Factor · RGB × 1 · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-emissive-factor-1-lit" data-media="media/materials/emissive-factor/1-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Emissive Factor · RGB × 1 · In scene</b><p>Frame the same emissive sign in the shadowed Bistro entrance. Use equal RGB channels of 1 with no texture. Keep the unlit surroundings in the shot to judge contrast. Keep the same camera and exposure.</p><code>docs/media/materials/emissive-factor/1-lit.webp</code></div>
+<figcaption>Emissive Factor · RGB × 1 · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-emissive-factor-1-emissive" data-media="media/materials/emissive-factor/1-emissive.webp" data-kind="Debug view" data-view="pbr_surface.emissive" data-view-label="Emissive">
+<div class="om-slot"><span>Debug view placeholder</span><b>Emissive · RGB × 1</b><p>Reopen the matching scene at Emissive Factor = RGB × 1. Inspect Emissive on the same object and crop. Use equal RGB channels of 1 with no texture. Keep the unlit surroundings in the shot to judge contrast.</p><code>docs/media/materials/emissive-factor/1-emissive.webp</code></div>
+<figcaption>Emissive · RGB × 1</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="RGB × 4"><strong class="om-choice">RGB × 4</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-emissive-factor-4-preview" data-media="media/materials/emissive-factor/4-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Emissive Factor · RGB × 4 · Preview</b><p>Use the fixed sphere preview. Use equal RGB channels of 4 with no texture. Keep the unlit surroundings in the shot to judge contrast. Keep the light, angle and framing identical.</p><code>docs/media/materials/emissive-factor/4-preview.webp</code></div>
+<figcaption>Emissive Factor · RGB × 4 · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-emissive-factor-4-lit" data-media="media/materials/emissive-factor/4-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Emissive Factor · RGB × 4 · In scene</b><p>Frame the same emissive sign in the shadowed Bistro entrance. Use equal RGB channels of 4 with no texture. Keep the unlit surroundings in the shot to judge contrast. Keep the same camera and exposure.</p><code>docs/media/materials/emissive-factor/4-lit.webp</code></div>
+<figcaption>Emissive Factor · RGB × 4 · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-emissive-factor-4-emissive" data-media="media/materials/emissive-factor/4-emissive.webp" data-kind="Debug view" data-view="pbr_surface.emissive" data-view-label="Emissive">
+<div class="om-slot"><span>Debug view placeholder</span><b>Emissive · RGB × 4</b><p>Reopen the matching scene at Emissive Factor = RGB × 4. Inspect Emissive on the same object and crop. Use equal RGB channels of 4 with no texture. Keep the unlit surroundings in the shot to judge contrast.</p><code>docs/media/materials/emissive-factor/4-emissive.webp</code></div>
+<figcaption>Emissive · RGB × 4</figcaption></figure>
+</div></div>
+</div>
+<h2 id="emissive-texture">Emissive Texture</h2>
+<p class="om-default">Texture reference · Unassigned</p><p>The texture multiplies the factor channel by channel. A white factor copies the sampled emission. Compare the shape of the lit area with the pattern before display mapping.</p>
+<div class="om-sequence" data-label="Emissive Texture">
+<div class="om-step" data-option="None"><strong class="om-choice">None</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-emissive-texture-none-preview" data-media="media/materials/emissive-texture/none-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Emissive Texture · None · Preview</b><p>Use the fixed sphere preview. Leave the slot empty with factor (1, 1, 1). Keep the light, angle and framing identical.</p><code>docs/media/materials/emissive-texture/none-preview.webp</code></div>
+<figcaption>Emissive Texture · None · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-emissive-texture-none-lit" data-media="media/materials/emissive-texture/none-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Emissive Texture · None · In scene</b><p>Frame the same emissive sign in the shadowed Bistro entrance. Leave the slot empty with factor (1, 1, 1). Keep the same camera and exposure.</p><code>docs/media/materials/emissive-texture/none-lit.webp</code></div>
+<figcaption>Emissive Texture · None · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-emissive-texture-none-emissive" data-media="media/materials/emissive-texture/none-emissive.webp" data-kind="Debug view" data-view="pbr_surface.emissive" data-view-label="Emissive">
+<div class="om-slot"><span>Debug view placeholder</span><b>Emissive · None</b><p>Reopen the matching scene at Emissive Texture = None. Inspect Emissive on the same object and crop. Leave the slot empty with factor (1, 1, 1).</p><code>docs/media/materials/emissive-texture/none-emissive.webp</code></div>
+<figcaption>Emissive · None</figcaption></figure>
+</div></div>
+<div class="om-step" data-option="Pattern"><strong class="om-choice">Pattern</strong><div class="om-pair"><figure class="om-shot" id="shot-materials-emissive-texture-pattern-preview" data-media="media/materials/emissive-texture/pattern-preview.webp" data-kind="Material preview">
+<div class="om-slot"><span>Material preview placeholder</span><b>Emissive Texture · Pattern · Preview</b><p>Use the fixed sphere preview. Assign a colored lettering texture on black with the same white factor. Keep the light, angle and framing identical.</p><code>docs/media/materials/emissive-texture/pattern-preview.webp</code></div>
+<figcaption>Emissive Texture · Pattern · Preview</figcaption></figure>
+<figure class="om-shot" id="shot-materials-emissive-texture-pattern-lit" data-media="media/materials/emissive-texture/pattern-lit.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Emissive Texture · Pattern · In scene</b><p>Frame the same emissive sign in the shadowed Bistro entrance. Assign a colored lettering texture on black with the same white factor. Keep the same camera and exposure.</p><code>docs/media/materials/emissive-texture/pattern-lit.webp</code></div>
+<figcaption>Emissive Texture · Pattern · In scene</figcaption></figure>
+</div><div class="om-diagnostics"><figure class="om-shot" id="shot-materials-emissive-texture-pattern-emissive" data-media="media/materials/emissive-texture/pattern-emissive.webp" data-kind="Debug view" data-view="pbr_surface.emissive" data-view-label="Emissive">
+<div class="om-slot"><span>Debug view placeholder</span><b>Emissive · Pattern</b><p>Reopen the matching scene at Emissive Texture = Pattern. Inspect Emissive on the same object and crop. Assign a colored lettering texture on black with the same white factor.</p><code>docs/media/materials/emissive-texture/pattern-emissive.webp</code></div>
+<figcaption>Emissive · Pattern</figcaption></figure>
+</div></div>
+</div>
+<p>Return to <a href="opaque.html#direct-and-indirect-light">surface shading</a> to see how the material combines with lights and reflections.</p>
+<nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
+<aside id="outline" aria-label="On this page"></aside></div>
+<dialog id="finder" aria-label="Search documentation"><div class="query"><svg aria-hidden="true" class="i search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg><input type="search" placeholder="Search pages and sections" aria-label="Search pages and sections"><button aria-label="Close search"><svg aria-hidden="true" class="i close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div id="results"></div></dialog>
+
+</body></html>

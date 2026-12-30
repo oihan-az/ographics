@@ -9,26 +9,16 @@
 <script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
 <link rel="stylesheet" href="../graphics/shared/documentation.css">
 <link rel="stylesheet" href="../assets/docs.css">
-<noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
+<noscript><style>.interactive,.searchbtn,.theme,.menubtn,.om-reset-old{display:none!important}.static-fallback{display:block}</style></noscript>
 <script defer src="../assets/catalog.js"></script>
 <script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
-.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
-.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
-.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
-.plugin-page .inventory a:hover{border-color:var(--accent)}
 .plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
 .plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
 .plugin-page figure{margin:18px 0 32px}
 .plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
-.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
-.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
 .plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
 .plugin-page h3{margin-top:24px}
-.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
-.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
-.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
-@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+
 </style><style id="dither-controls">
 #d-lab{border:1px solid var(--border);background:var(--panel);border-radius:10px;padding:clamp(12px,3vw,22px);margin:1.3rem 0;font-variant-numeric:tabular-nums}
 #d-lab canvas{display:block;width:100%;image-rendering:pixelated;border-radius:5px}
@@ -52,8 +42,16 @@
  <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
-<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>Dithering</h1><p class="intro">Dithering reduces visible bands in smooth gradients by adding a small spatial variation before conversion to 8-bit color.</p>
-<div class="inventory" aria-label="Plugin contents"><span>Components · None</span><span>Materials · None</span><a href="#render-features">Render features</a><a href="#inspector">Inspector</a><a href="#debug-visualizations">Debug visualizations · 2</a></div>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a> / <a href="../rendering/modules.html#modules">Modules</a></div><h1>Dithering</h1><p class="intro">Dithering reduces visible bands in smooth gradients by adding a small spatial variation before conversion to 8-bit color.</p>
+<figure class="om-shot om-hero" id="shot-dithering-overview" data-media="media/dithering/overview.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Bistro Exterior · Clear gradient above the roofline</b><p>Render the complete scene with a wide, smooth sky gradient just above the rooftops. Use an unscaled, lossless frame for the fine detail.</p><code>docs/media/dithering/overview.webp</code></div>
+<figcaption>Bistro Exterior · Clear gradient above the roofline</figcaption></figure>
+<nav class="om-links" aria-label="In this article"><a href="#spatial-noise">Pattern</a>
+<a href="#rounding">Rounding</a>
+<a href="#compare-banding">Comparison</a>
+<a href="#inspector">Inspector</a></nav>
+
+
 <h2 id="render-features">Render features</h2>
 <h3 id="dithering">Dithering</h3>
 <p>Look at a clear sky near the horizon. Its brightness may change by less than one 8-bit step across dozens of pixels. Rounding those pixels to the same value produces broad bands. Dithering breaks up the edges of the bands by varying which neighboring pixels round up.</p>
@@ -64,6 +62,14 @@
 <p>Subtracting 0.5 centers the noise around zero. Dividing by 255 converts the offset from code steps to normalized color. For a display-encoded RGB vector C, the value sent to the output image is</p>
 <p class="equation">Δ = (u − 0.5) / 255<br>C′ = clamp(clamp(C, 0, 1) + Δ, 0, 1)</p>
 <p>Each pixel receives the same offset in red, green and blue, so neutral grays stay neutral. The offset ranges from −0.5 to just below +0.5 of a code step. The pattern stays fixed in screen space because the function has no frame or time input.</p>
+<span id="debug-visualizations"></span>
+<h4 id="noise-pattern">Is the noise tied to the screen?</h4>
+
+<p>This view displays u directly in grayscale. Black represents an offset of −0.5 steps, mid-gray represents zero and white approaches +0.5 steps. The view expands the pattern to the full display range so you can inspect its spacing even when the Inspector switch is off.</p>
+<figure class="om-shot" id="shot-dithering-pattern" data-media="media/dithering/pattern.webp" data-kind="Debug view" data-view="dithering.pattern" data-view-label="Noise Pattern">
+<div class="om-slot"><span>Debug view placeholder</span><b>Noise Pattern</b><p>Capture the grayscale pattern at native resolution using lossless readback. Show a 256 × 256 pixel crop without resizing or video compression.</p><code>docs/media/dithering/pattern.webp</code></div>
+<figcaption>Noise Pattern</figcaption></figure>
+
 <h3 id="rounding">How rounding changes</h3>
 <p>Consider a flat patch at 100.25 / 255. Ordinary rounding stores code 100 throughout. With noise, the input to rounding is 100.25 + u − 0.5. It crosses the threshold of 100.5 when u exceeds 0.75. Roughly one quarter of the pixels then store 101.</p>
 <p class="equation">Average code ≈ 0.75 × 100 + 0.25 × 101 = 100.25</p>
@@ -81,6 +87,7 @@
 <div aria-live="polite"><b id="d-count"></b><small id="d-mean"></small><small>Dark pixels store 100. Light pixels store 101. Contrast is exaggerated only in this patch.</small></div></div>
 <small>Calculated examples using the shader’s noise formula. The browser uses round-to-nearest with ties going up. GPU precision and ties can change individual pixels.</small>
 </div>
+<button type="button" class="om-reset om-reset-old">Reset example</button>
 <script>
 (() => {
  const el = key => document.getElementById('d-'+key);
@@ -119,15 +126,27 @@
  patch();
 })();
 </script>
+<h4 id="dithering-compare">Check the same gradient in the viewport</h4>
+
+<p>Move <strong>Split</strong> to compare ordinary rounding above the boundary with dithering below it. The preview shows both paths independently of the Inspector switch and leaves the saved setting unchanged.</p>
+<p>Enable <strong>Test gradient</strong> to replace the scene in this preview with a horizontal gray ramp from code 24 to 40. At 1,920 pixels wide, each interior code occupies roughly 120 pixels before dithering. Inspect the transition at native resolution, then disable the gradient to check the same effect on fog or sky.</p>
+<figure class="om-shot" id="shot-dithering-split" data-media="media/dithering/split.webp" data-kind="Debug view" data-view="dithering.compare" data-view-label="Dithering Off / On">
+<div class="om-slot"><span>Debug view placeholder</span><b>Dithering Off / On</b><p>Use Test gradient at 1920 pixels wide. Put the horizontal split through the middle. Preserve original code values in a lossless image at 1:1.</p><code>docs/media/dithering/split.webp</code></div>
+<figcaption>Dithering Off / On</figcaption></figure>
+<div class="om-pair">
+<figure class="om-shot" id="shot-dithering-sky-off" data-media="media/dithering/sky-off.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Sky crop · Off</b><p>Turn off Test gradient. Use the actual scene with Dithering disabled. Take a lossless 1:1 crop of the sky just above the horizon. Record the pixel bounds.</p><code>docs/media/dithering/sky-off.webp</code></div>
+<figcaption>Sky crop · Off</figcaption></figure>
+<figure class="om-shot" id="shot-dithering-sky-on" data-media="media/dithering/sky-on.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Sky crop · On</b><p>Enable Dithering and repeat the same lossless readback at the same pixel bounds and exposure. Keep display scaling at 100%.</p><code>docs/media/dithering/sky-on.webp</code></div>
+<figcaption>Sky crop · On</figcaption></figure>
+</div>
+<p>A compressed recording can hide a one-code change or introduce new bands. Use lossless stills and inspect the original pixels for this comparison.</p>
+
 <h2 id="inspector">Inspector</h2>
 <p>Use the <strong>Dithering</strong> header switch to toggle noise while looking at the normal viewport. It starts enabled. Turning it off sets the offset to zero. The compute pass still clamps RGB, writes RGBA8 UNORM and sets alpha to one.</p>
 <p>The switch updates live and supports undo, redo and reset. The PBR configuration saves it as <code>dithering.enabled</code>. Projects without this setting default to enabled. The noise scale stays tied to the 8-bit output format.</p>
-<h2 id="debug-visualizations">Debug visualizations</h2>
-<h3 id="noise-pattern">Noise Pattern</h3>
-<p>This view displays u directly in grayscale. Black represents an offset of −0.5 steps, mid-gray represents zero and white approaches +0.5 steps. The view expands the pattern to the full display range so you can inspect its spacing even when the Inspector switch is off.</p>
-<h3 id="dithering-compare">Dithering Off / On</h3>
-<p>Move <strong>Split</strong> to compare ordinary rounding above the boundary with dithering below it. The preview shows both paths independently of the Inspector switch and leaves the saved setting unchanged.</p>
-<p>Enable <strong>Test gradient</strong> to replace the scene in this preview with a horizontal gray ramp from code 24 to 40. At 1,920 pixels wide, each interior code occupies roughly 120 pixels before dithering. Inspect the transition at native resolution, then disable the gradient to check the same effect on fog or sky.</p>
+<div class="om-route"><b>Dithering</b><ol><li>Floating-point sRGB-encoded color</li><li>Clamp and optionally perturb each pixel</li><li>RGBA8 UNORM scene output</li></ol></div>
 <p class="observation">If the test gradient looks smooth with dithering enabled but a contour remains in the scene, inspect the input in <a href="output.html#before-after-aces">Before / After ACES</a>. Dithering cannot recover detail that an earlier pass has already clipped.</p>
 <nav id="pager" aria-label="Continue reading"></nav><footer class="bottom"><a href="../index.html">Omega</a> <a href="../graphics/index.html">Graphics Documentation</a><a href="https://oihan-az.github.io/">Oihan Abruña <svg aria-hidden="true" class="i up" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a></footer></main>
 <aside id="outline" aria-label="On this page"></aside></div>

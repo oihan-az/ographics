@@ -9,26 +9,16 @@
 <script>try{if(localStorage.getItem('oa-theme')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
 <link rel="stylesheet" href="../graphics/shared/documentation.css">
 <link rel="stylesheet" href="../assets/docs.css">
-<noscript><style>.interactive,.searchbtn,.theme,.menubtn{display:none!important}.static-fallback{display:block}</style></noscript>
+<noscript><style>.interactive,.searchbtn,.theme,.menubtn,.om-reset-old{display:none!important}.static-fallback{display:block}</style></noscript>
 <script defer src="../assets/catalog.js"></script>
 <script defer src="../assets/docs.js"></script><!-- Omega graphics plugin reference --><style>
-.plugin-page .inventory{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 30px}
-.plugin-page .inventory a,.plugin-page .inventory span{border:1px solid var(--border);padding:4px 10px;border-radius:6px;color:var(--muted);font-size:13px;text-decoration:none}
-.plugin-page .inventory a{color:var(--accent);background:var(--panel)}
-.plugin-page .inventory a:hover{border-color:var(--accent)}
 .plugin-page .equation{font:1.13rem/1.85 Georgia,serif;background:var(--panel);border-left:3px solid var(--accent);padding:12px 18px;overflow-wrap:anywhere;border-radius:0 7px 7px 0}
 .plugin-page .observation{padding:15px 19px;background:var(--panel);border:1px solid var(--border);border-radius:8px}
 .plugin-page figure{margin:18px 0 32px}
 .plugin-page figure img{display:block;width:100%;height:auto;border-radius:10px}
-.plugin-page .slot{display:grid;align-content:center;justify-items:center;gap:8px;aspect-ratio:16/7;min-height:140px;background:linear-gradient(115deg,var(--panel),var(--surface));border:1px dashed var(--strong-border);border-radius:10px;text-align:center;padding:12px}
-.plugin-page .slot small{color:var(--accent);font-size:11px;letter-spacing:.13em;text-transform:uppercase}
 .plugin-page figcaption{color:var(--muted);font-size:14px;line-height:1.55;margin-top:8px}
 .plugin-page h3{margin-top:24px}
-.plugin-page .slot svg{width:26px;height:26px;color:var(--muted)}
-.plugin-page .compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.plugin-page .compare figure{min-width:0;margin:8px 0 22px}
-.plugin-page .compare .slot{aspect-ratio:16/10;width:100%;box-sizing:border-box;overflow-wrap:anywhere}
-@media(max-width:680px){.plugin-page .compare{grid-template-columns:1fr;gap:0}}
+
 </style><style>
 #sky-demo canvas{display:block;width:100%;height:auto;border-radius:6px;margin-bottom:1em}
 #sky-demo label{display:grid;grid-template-columns:8em 1fr 5em;align-items:center;gap:.5em;margin:.5em 0}
@@ -47,9 +37,19 @@
  <button class="menubtn" aria-expanded="false" aria-label="Navigation"><svg aria-hidden="true" class="i menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button>
  </div></header>
 <div class="layout"><nav id="tree" aria-label="Chapters"><noscript><a href="../index.html">Overview</a></noscript></nav>
-<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a></div><h1>Skybox</h1><p class="intro">Move sideways and a nearby column slides across the horizon. Turn the camera and the horizon moves too. A skybox creates this sense of distance by sampling a cubemap using only the viewing direction.</p>
-<div class="inventory" aria-label="Plugin contents"><span>Components · None</span><span>Materials · None</span><a href="#render-features">Render features</a></div>
+<main id="main" class="plugin-page"><div class="crumb"><a href="../index.html">Docs</a> / <a href="../rendering/modules.html">Graphics Plugins</a> / <a href="../rendering/modules.html#modules">Modules</a></div><h1>Skybox</h1><p class="intro">Move sideways and a nearby column slides across the horizon. Turn the camera and the horizon moves too. A skybox creates this sense of distance by sampling a cubemap using only the viewing direction.</p>
+<figure class="om-shot om-hero" id="shot-skybox-overview" data-media="media/skybox/overview.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Intel Sponza · An opening to the sky</b><p>Frame the sky through a courtyard opening between two columns at different depths. Include a sharp sun or recognizable gradient behind them.</p><code>docs/media/skybox/overview.webp</code></div>
+<figcaption>Intel Sponza · An opening to the sky</figcaption></figure>
+<nav class="om-links" aria-label="In this article"><a href="#skybox">Camera motion</a>
+<a href="#depth">Depth test</a>
+<a href="#radiance">Radiance</a>
+<a href="#integration">Integration</a></nav>
+
+
 <p>The <a href="environment.html#environment-map-generation">Atmosphere</a> plugin generates a sky cubemap. The <a href="index.html#environment-and-lighting">PBR Pipeline</a> passes it to Skybox for the visible background and to <a href="ibl.html">Image-Based Lighting</a> for surface lighting. Another pipeline can supply a captured cubemap directly.</p>
+<p>Skybox runs as a runtime feature inside PBR. The pipeline supplies its environment and depth. Change the sun in <a href="environment.html">Atmosphere</a> to change this background.</p>
+
 <h2 id="render-features">Render features</h2>
 <h3 id="skybox">Skybox</h3>
 <p>Imagine standing at the center of a cube. Each of its six faces holds a different view of the same environment. A ray from the center selects a point on one face. Making the cube follow the camera keeps that ray unchanged as you walk.</p>
@@ -103,6 +103,15 @@
  draw();
 })();
 </script>
+<div class="om-pair">
+<figure class="om-shot" id="shot-skybox-translation" data-media="media/skybox/translation.mp4" data-kind="Video">
+<div class="om-slot"><span>Video placeholder</span><b>Translate at a fixed height</b><p>Use Camera timeline for a five-second sideways move past a column. Keep camera rotation, height, sun and projection fixed. Include a clear horizon.</p><code>docs/media/skybox/translation.mp4</code></div>
+<figcaption>Translate at a fixed height</figcaption></figure>
+<figure class="om-shot" id="shot-skybox-rotation" data-media="media/skybox/rotation.mp4" data-kind="Video">
+<div class="om-slot"><span>Video placeholder</span><b>Rotate in place</b><p>From the original pose, pan horizontally for five seconds. Hold camera position and the sky settings fixed. Keep the same column visible at the start.</p><code>docs/media/skybox/rotation.mp4</code></div>
+<figcaption>Rotate in place</figcaption></figure>
+</div>
+
 <h3 id="view">Removing camera translation</h3>
 <p>Omega draws 36 vertices, two triangles per face. The vertex shader uses the vertex ID to look up each corner <i>p</i>. It passes that local position to the fragment shader as a direction. The CPU replaces the translation column of the view matrix with (0, 0, 0, 1), keeping the world-to-view rotation <i>R</i>.</p>
 <p class="equation">c = P · (R p, 1)</p>
@@ -112,6 +121,11 @@
 <p>The pass loads the existing color and depth attachments. Before rasterization the vertex shader sets <code>clip.z = clip.w</code>. After the perspective divide, every sky fragment lies at the far depth.</p>
 <p class="equation">z<sub>sky</sub> = c<sub>w</sub> / c<sub>w</sub> = 1</p>
 <p>With <code>LessOrEqual</code>, a column at depth 0.42 rejects the sky because 1 ≤ 0.42 is false. A pixel cleared to 1 accepts it because equality passes. Geometry exactly at depth 1 also passes this test. Depth writes stay disabled, so subsequent passes retain the original depth buffer.</p>
+<div class="om-route"><b>Skybox</b><ol><li>Camera rotation, sky cubemap and scene depth</li><li>Draw at far depth while preserving foreground pixels</li><li>HDR background behind the opaque pass</li></ol></div>
+<figure class="om-shot" id="shot-skybox-edge" data-media="media/skybox/edge.webp" data-kind="Render">
+<div class="om-slot"><span>Render placeholder</span><b>Which pixels receive the sky?</b><p>Capture a detailed crop of the boundary between the roof and sky in Intel Sponza. Place a foreground column against the bright region to show which pixels survive the depth test.</p><code>docs/media/skybox/edge.webp</code></div>
+<figcaption>Which pixels receive the sky?</figcaption></figure>
+
 <h3 id="radiance">Sampling the visible sky</h3>
 <p>The fragment shader normalizes the interpolated direction <i>d</i> and reads mip level zero with a linear sampler. This keeps fine details such as the solar disc visible.</p>
 <p class="equation">L<sub>sky</sub>(d) = SampleLevel(environment, d / ‖d‖, 0)</p>
