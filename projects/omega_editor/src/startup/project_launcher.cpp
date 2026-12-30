@@ -178,28 +178,60 @@ bool ProjectLauncher::render_editor_dialog(const ProjectMenuRequest& menu, bool 
 
 void ProjectLauncher::render_switch_confirmation(const ProjectMenuRequest& menu, const char* title)
 {
-    if (!widgets::begin_centered_modal(title, ImVec2(460.0f, 240.0f)))
-        return;
-
     const bool to_launcher = menu.action == ProjectMenuAction::ReturnToLauncher;
-    const float button_width = 100.0f;
+    const float line = ImGui::GetTextLineHeight();
+    const float height = to_launcher && m_error.empty() ? 2.0f * ImGui::GetFrameHeight() + 3.0f * line + 84.0f : 240.0f;
+    if (!widgets::begin_centered_modal(title, ImVec2(460.0f, height)))
+        return;
 
     if (ImGui::BeginChild("##ConfirmFields", ImVec2(0.0f, dialog_fields_height())))
     {
-        if (!to_launcher)
+        if (to_launcher)
+        {
+            {
+                const fonts::ScopedFont font(fonts::semibold());
+                ImGui::TextWrapped("The current project will close.");
+            }
+
+            ImGui::Dummy(ImVec2(line, line));
+            icons::draw_warning(ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), line,
+                                ImGui::GetColorU32(semantic_colors::warning));
+            ImGui::SameLine();
+            ImGui::TextWrapped("Unsaved scene changes will be discarded.");
+        }
+        else
         {
             const auto path = omega::path_to_utf8(menu.manifest_path);
             ImGui::TextWrapped("%s", path.c_str());
+            ImGui::TextWrapped("Unsaved scene changes will be discarded.");
         }
-
-        ImGui::TextWrapped("Unsaved scene changes will be discarded.");
         error_text(m_error);
     }
     ImGui::EndChild();
 
+    float button_width = 100.0f;
+    if (to_launcher)
+    {
+        const auto& style = ImGui::GetStyle();
+        const float label_width = std::max(ImGui::CalcTextSize("Return").x, ImGui::CalcTextSize("Cancel").x);
+        button_width =
+            std::max(button_width, label_width + line + style.ItemInnerSpacing.x + 2.0f * style.FramePadding.x);
+    }
     align_dialog_buttons(button_width);
+    const ImVec2 button_size(button_width, ImGui::GetFrameHeight());
 
-    if (widgets::primary_button(to_launcher ? "Return" : "Open", ImVec2(button_width, 0.0f)))
+    bool confirmed = false;
+    if (to_launcher)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_Header));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
+        confirmed = widgets::icon_text_button("Return", icons::draw_grid, button_size, line);
+        ImGui::PopStyleColor(2);
+    }
+    else
+        confirmed = widgets::primary_button("Open", button_size);
+
+    if (confirmed)
     {
         m_error.clear();
         const auto action = to_launcher ? ProjectLauncherAction::ReturnToLauncher : ProjectLauncherAction::OpenProject;
@@ -208,7 +240,9 @@ void ProjectLauncher::render_switch_confirmation(const ProjectMenuRequest& menu,
 
     ImGui::SameLine();
 
-    if (ImGui::Button("Cancel", ImVec2(button_width, 0.0f)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+    const bool cancelled = to_launcher ? widgets::icon_text_button("Cancel", icons::draw_close, button_size, line)
+                                       : ImGui::Button("Cancel", button_size);
+    if (cancelled || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
     {
         m_error.clear();
         ImGui::CloseCurrentPopup();
