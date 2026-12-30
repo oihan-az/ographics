@@ -121,6 +121,7 @@ void ShadowCascadeVisualization::build(orenderer::RenderFeatureContext& ctx)
     // Descriptor sets are updated by their producer nodes before use
     rg.add_explicit_dependency(m_desc.resources.shadow_node, m_node);
     rg.add_explicit_dependency(m_desc.resources.light_node, m_node);
+    m_node->set_execution_condition([this] { return m_mode != Mode::Off; });
     m_node->set_execute([this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
                                orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
                         { execute(cmd, node.context()); });
@@ -202,9 +203,6 @@ std::optional<ShadowCascadeVisualization::Choice> ShadowCascadeVisualization::re
 
 void ShadowCascadeVisualization::execute(ogfx::CommandBuffer& cmd, orendergraph::ComputeContext& context)
 {
-    if (m_mode == Mode::Off)
-        return;
-
     const uint32_t frame = m_desc.graphics.current_frame();
     auto* shadows = m_desc.resources.shadows->shadow_data_set(frame);
     auto* atlas = m_desc.resources.shadows->atlas_set(frame);

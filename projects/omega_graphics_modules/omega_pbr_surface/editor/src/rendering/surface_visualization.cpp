@@ -260,6 +260,7 @@ void SurfaceView::build(orenderer::RenderFeatureContext& ctx)
 {
     auto& rg = ctx.render_graph();
     m_capture.build(ctx);
+    m_capture.geometry_node()->set_execution_condition([this] { return m_mode != 0u; });
     rg.add_explicit_dependency(m_desc.source.node(), m_capture.geometry_node());
     ogfx::DescriptorPoolDesc pool{};
     pool.max_sets = 1;
@@ -301,6 +302,7 @@ void SurfaceView::build(orenderer::RenderFeatureContext& ctx)
             desc.group_count_z = 1;
         });
 
+    m_node->set_execution_condition([this] { return m_mode != 0u; });
     m_node->set_execute([this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
                                orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
                         { execute(cmd, node.context()); });
@@ -321,9 +323,6 @@ void SurfaceView::on_swapchain_recreated(orenderer::RenderFeatureContext& ctx)
 
 void SurfaceView::execute(ogfx::CommandBuffer& cmd, orendergraph::ComputeContext& context)
 {
-    if (m_mode == 0u)
-        return;
-
     omega::Vector4 constants(std::exp2(m_ev), hdr() ? 1.f : 0.f, m_mode == 1 ? 1.f : 0.f, 0.f);
     ogfx::InlineConstantsInfo push{};
     push.layout = context.pipeline_layout;

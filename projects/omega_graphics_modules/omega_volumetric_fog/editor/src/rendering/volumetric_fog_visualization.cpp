@@ -203,6 +203,7 @@ void FogVisualization::build(orenderer::RenderFeatureContext& ctx)
         });
 
     rg.add_explicit_dependency(m_desc.fog.composition_node(), m_node);
+    m_node->set_execution_condition([this] { return m_mode != Mode::None && m_desc.fog.settings().enabled; });
     m_node->set_execute([this](orendergraph::RenderGraph& graph, ogfx::CommandBuffer& cmd,
                                orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
                         { execute(graph, cmd, node.context()); });
@@ -221,9 +222,6 @@ void FogVisualization::execute(orendergraph::RenderGraph& graph, ogfx::CommandBu
                                orendergraph::ComputeContext& context)
 {
     const auto& settings = m_desc.fog.settings();
-    if (m_mode == Mode::None || !settings.enabled)
-        return;
-
     // Composition advances history, so history_volume() now holds this frame's resolve
     // Refresh only the available frame's set, including any views replaced by a grid resize
     const uint32_t frame = m_desc.graphics.current_frame();

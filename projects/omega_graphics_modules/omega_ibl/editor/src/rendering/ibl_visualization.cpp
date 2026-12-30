@@ -199,6 +199,7 @@ void IblVisualization::build(orenderer::RenderFeatureContext& ctx)
             desc.group_count_z = 1;
         });
 
+    m_node->set_execution_condition([this] { return m_mode != Mode::None; });
     m_node->set_execute([this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
                                orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
                         { execute(cmd, node.context()); });
@@ -218,9 +219,6 @@ void IblVisualization::on_swapchain_recreated(orenderer::RenderFeatureContext& c
 
 void IblVisualization::execute(ogfx::CommandBuffer& cmd, orendergraph::ComputeContext& context)
 {
-    if (m_mode == Mode::None)
-        return;
-
     // Homogeneous far minus near gives a linear ray basis without dividing by the far-plane w
     const auto inv = omega::inverse(m_desc.view().view_projection);
     const auto ray = [&](const omega::Vector4& column)

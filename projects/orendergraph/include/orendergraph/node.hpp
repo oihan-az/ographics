@@ -47,8 +47,13 @@ class IRenderGraphNode
         };
     }
 
+    // A disabled node must leave its execution key and cached state untouched
+    void set_execution_condition(std::function<bool()> condition) { m_execution_condition = std::move(condition); }
+
     bool should_execute(RenderGraph& graph)
     {
+        if (m_execution_condition && !m_execution_condition())
+            return false;
         if (m_exe_frec != ExecutionFrequency::Once)
             return true;
         if (m_inputs_changed && m_inputs_changed(graph))
@@ -73,6 +78,7 @@ class IRenderGraphNode
     ExecutionFrequency m_exe_frec = ExecutionFrequency::EveryExecution;
     bool m_executed{false};
     std::function<bool(RenderGraph&)> m_inputs_changed;
+    std::function<bool()> m_execution_condition;
 
     std::vector<std::unique_ptr<IResourceAccess>> m_reads;
     std::vector<std::unique_ptr<IResourceAccess>> m_writes;

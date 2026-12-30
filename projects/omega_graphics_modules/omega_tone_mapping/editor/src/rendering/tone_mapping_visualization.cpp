@@ -166,6 +166,7 @@ void ToneMappingVisualization::build(orenderer::RenderFeatureContext& ctx)
             desc.group_count_z = 1;
         });
 
+    m_node->set_execution_condition([this] { return m_mode != Mode::None; });
     m_node->set_execute([this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
                                orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
                         { execute(cmd, node.context()); });
@@ -185,9 +186,6 @@ void ToneMappingVisualization::on_swapchain_recreated(orenderer::RenderFeatureCo
 
 void ToneMappingVisualization::execute(ogfx::CommandBuffer& cmd, orendergraph::ComputeContext& context)
 {
-    if (m_mode == Mode::None)
-        return;
-
     const auto& s = m_desc.meter.settings();
     ViewConstants constants{static_cast<uint32_t>(m_mode),
                             m_desc.tone.exposure(),

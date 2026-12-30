@@ -139,6 +139,7 @@ void DitheringVisualization::build(orenderer::RenderFeatureContext& ctx)
             desc.group_count_z = 1;
         });
 
+    m_node->set_execution_condition([this] { return m_mode != Mode::None; });
     m_node->set_execute([this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
                                orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
                         { execute(cmd, node.context()); });
@@ -158,9 +159,6 @@ void DitheringVisualization::on_swapchain_recreated(orenderer::RenderFeatureCont
 
 void DitheringVisualization::execute(ogfx::CommandBuffer& cmd, orendergraph::ComputeContext& context)
 {
-    if (m_mode == Mode::None)
-        return;
-
     const ViewConstants constants{static_cast<uint32_t>(m_mode), m_gradient ? 1u : 0u, m_split};
 
     ogfx::InlineConstantsInfo push{};

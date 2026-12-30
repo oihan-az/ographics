@@ -135,6 +135,15 @@ void AtmosphereVisualization::build(orenderer::RenderFeatureContext& ctx)
             desc.group_count_z = 1;
         });
 
+    m_node->set_execution_condition(
+        [this]
+        {
+            const auto& sky = m_desc.sky;
+            if (m_mode == Mode::None || !sky.settings().enabled)
+                return false;
+            const auto light = sky.sun();
+            return light.is_valid() && sky.components().get<omega::DirectionalLight>(light) != nullptr;
+        });
     m_node->set_execute([this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
                                orendergraph::RenderGraphNode<orendergraph::ComputeContext>& node)
                         { execute(cmd, node.context()); });
@@ -155,9 +164,6 @@ void AtmosphereVisualization::on_swapchain_recreated(orenderer::RenderFeatureCon
 void AtmosphereVisualization::execute(ogfx::CommandBuffer& cmd, orendergraph::ComputeContext& context)
 {
     const auto& sky = m_desc.sky;
-    if (m_mode == Mode::None || !sky.settings().enabled)
-        return;
-
     const auto light = sky.sun();
     const auto* sun = light.is_valid() ? sky.components().get<omega::DirectionalLight>(light) : nullptr;
     if (!sun)
