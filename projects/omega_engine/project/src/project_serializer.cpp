@@ -109,6 +109,13 @@ ProjectDesc ProjectSerializer::load(const std::filesystem::path& manifest_path)
             desc.runtime = std::move(config);
         }
 
+        if (const auto budget = document.find("asset_budget"); budget != document.end())
+        {
+            if (!budget->is_object())
+                throw std::invalid_argument("Expected a project asset budget object");
+            desc.asset_budget = *budget;
+        }
+
         if (const auto configs = document.find("pipeline_configurations"); configs != document.end())
         {
             if (!configs->is_object())
@@ -150,6 +157,9 @@ void ProjectSerializer::save(const std::filesystem::path& manifest_path, const P
 
         document["runtime"] = std::move(runtime);
     }
+
+    if (desc.asset_budget)
+        document["asset_budget"] = *desc.asset_budget;
 
     if (!desc.pipeline_configurations.empty())
         document["pipeline_configurations"] = desc.pipeline_configurations;

@@ -21,6 +21,7 @@ struct ImportedPbrOpaqueMaterial
     uint32_t normal_texture = invalid_imported_index;
     uint32_t occlusion_texture = invalid_imported_index;
     uint32_t emissive_texture = invalid_imported_index;
+    bool double_sided = false;
 };
 
 } // namespace omega::importing

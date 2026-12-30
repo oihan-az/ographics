@@ -4,6 +4,7 @@
 #include <omega_editor/scene_template/scene_template.hpp>
 #include <omega_project/project_desc.hpp>
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <string>
@@ -28,6 +29,14 @@ struct SceneTemplateDesc
     SceneTemplateIcon icon = SceneTemplateIcon::Atmosphere;
     omega::ProjectRuntimeConfig default_runtime;
     std::vector<std::string> required_modules;
+
+    // Optional creation defaults owned by the contributing module
+    std::function<void(const std::filesystem::path&)> validate_assets;
+    omega::PipelineConfigurations initial_configurations;
+    std::string opening_camera;
+    std::optional<nlohmann::json> initial_budget;
+    // Optional line segments in a 24 x 24 icon grid
+    std::vector<std::array<float, 4>> icon_lines;
 };
 
 struct SceneTemplateRegistration

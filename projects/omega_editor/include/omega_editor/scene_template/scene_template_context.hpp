@@ -28,6 +28,7 @@ struct SceneTemplateContext
     omega::PrefabSystem& prefabs;
     omega::ProjectAssetSystem& assets;
     const std::filesystem::path& asset_directory;
+    std::filesystem::path project_directory{};
 };
 
 } // namespace omega_editor

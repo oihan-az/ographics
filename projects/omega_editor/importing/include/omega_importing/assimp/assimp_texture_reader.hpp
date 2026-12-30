@@ -7,6 +7,7 @@
 
 #include <assimp/material.h>
 
+#include <omega_importing/assimp/assimp_import_settings.hpp>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -23,7 +24,9 @@ class AssimpTextureReader
 {
   public:
     AssimpTextureReader(const aiScene& scene, const std::filesystem::path& directory,
-                        std::vector<ImportedTexture>& textures);
+                        std::vector<ImportedTexture>& textures, AssimpImportSettings settings = {});
+    const AssimpImportSettings& settings() const { return m_settings; }
+    bool has_cutout(uint32_t index) const;
     AssimpTextureReader(const AssimpTextureReader&) = delete;
     AssimpTextureReader& operator=(const AssimpTextureReader&) = delete;
 
@@ -36,6 +39,7 @@ class AssimpTextureReader
     std::optional<TextureSource> resolve_source(const aiMaterial& material, aiTextureType type) const;
     bool read_texture(const TextureSource& source, TextureAsset& texture) const;
 
+    AssimpImportSettings m_settings;
     const aiScene& m_scene;
     std::filesystem::path m_directory;
     std::vector<ImportedTexture>& m_textures;

@@ -17,6 +17,9 @@
 #include <omega_importing/register_asset_file_importers.hpp>
 
 #include <omega_editor/editor.hpp>
+#include <omega_graphics/camera/camera.hpp>
+#include <omega_scene/name/entity_name.hpp>
+#include <omega_scene/transform/transform.hpp>
 #include <omega_editor/scene/scene_dialog.hpp>
 
 #include <omega/core/filesystem/path.hpp>
@@ -305,9 +308,16 @@ std::optional<EditorSessionRequest> EditorApplication::run(const std::optional<E
     }
 
     activate_project_modules();
-    if (const auto* registration =
-            initial_scene_template(m_engine.projects().active_project()->desc(), m_active_scene_templates))
+    auto& projects = m_engine.projects();
+    const auto& project_desc = projects.active_project()->desc();
+    if (const auto* registration = initial_scene_template(project_desc, m_active_scene_templates))
+    {
+        if (!project_desc.asset_budget && registration->desc.initial_budget)
+            projects.save_asset_budget(*registration->desc.initial_budget);
         m_scene_template = registration->create();
+    }
+    if (project_desc.asset_budget)
+        m_engine.graphics().assets().budget() = EditorSettingsSerializer::read_budget(*project_desc.asset_budget);
 
     initialize_splash();
 
@@ -409,7 +419,11 @@ void EditorApplication::save_workspace_preferences()
 
     try
     {
-        m_editor_settings.workspace = m_editor->preferences();
+        auto preferences = m_editor->preferences();
+        // Keep project overrides out of the default settings for other projects
+        if (const auto* project = m_engine.projects().active_project(); project && project->desc().asset_budget)
+            preferences.asset_budget = m_editor_settings.workspace.asset_budget;
+        m_editor_settings.workspace = preferences;
         save_editor_settings();
     }
     catch (const std::exception& error)
@@ -582,6 +596,10 @@ bool EditorApplication::apply_launcher_request(ProjectLauncher& launcher, const 
                 if (std::ranges::find(request.runtime.modules, id) == request.runtime.modules.end())
                     throw std::invalid_argument("Template requires module: " + id);
             }
+
+            // Reject incomplete external packs before creating a project directory
+            if (scene_template->desc.validate_assets)
+                scene_template->desc.validate_assets(m_asset_directory);
 
             const auto& project = projects.create({
                 .name = request.name,
@@ -815,7 +833,8 @@ SceneTemplateContext EditorApplication::scene_template_context()
             .importer = m_importer,
             .prefabs = m_engine.prefabs(),
             .assets = m_engine.project_assets(),
-            .asset_directory = m_asset_directory};
+            .asset_directory = m_asset_directory,
+            .project_directory = m_engine.projects().active_project()->root_directory()};
 }
 
 // ============================================================
@@ -839,6 +858,16 @@ void EditorApplication::create_initial_scene()
         throw std::logic_error("Initial scene template has not been selected");
 
     m_scene_template->instantiate(scene_template_context());
+
+    // Seed once, before the editor constructs the scene pipeline. A retry preserves saved edits
+    if (const auto* registration = initial_scene_template(project->desc(), m_active_scene_templates))
+    {
+        for (const auto& [id, settings] : registration->desc.initial_configurations)
+        {
+            if (!project->desc().pipeline_configurations.contains(id))
+                m_engine.projects().save_pipeline_configuration(id, settings);
+        }
+    }
 
     // Choose a name without overwriting an existing scene in a legacy project
     std::filesystem::path initial = std::filesystem::path("Scenes") / "Main.scene";
@@ -933,6 +962,38 @@ void EditorApplication::initialize_editor()
     m_editor->apply_preferences(m_editor_settings.workspace);
     m_editor->initialize();
     m_scene.exclude(m_editor->editor_camera());
+
+    // Copy the saved opening shot to the movable editor camera. Leave the authored camera intact
+    const auto& desc = m_engine.projects().active_project()->desc();
+    if (!desc.initial_scene_template)
+        return;
+    const auto* entry = m_active_scene_templates.find(*desc.initial_scene_template);
+    if (!entry || entry->desc.opening_camera.empty())
+        return;
+
+    auto& components = m_engine.components();
+    const auto editor = m_editor->editor_camera();
+    for (const auto entity : components.entities_with<omega::PerspectiveCamera>())
+    {
+        if (entity == editor || omega::entity_display_name(entity, components) != entry->desc.opening_camera)
+            continue;
+        const auto* pose = components.get<omega::Transform>(entity);
+        const auto* camera = components.get<omega::PerspectiveCamera>(entity);
+        auto* editor_pose = components.get_pending<omega::Transform>(editor);
+        auto* editor_camera = components.get_pending<omega::PerspectiveCamera>(editor);
+        if (!editor_pose)
+            editor_pose = components.get<omega::Transform>(editor);
+        if (!editor_camera)
+            editor_camera = components.get<omega::PerspectiveCamera>(editor);
+        if (pose && camera && editor_pose && editor_camera)
+        {
+            *editor_pose = *pose;
+            const auto aspect = editor_camera->proj.aspect_ratio;
+            *editor_camera = *camera;
+            editor_camera->proj.aspect_ratio = aspect;
+        }
+        break;
+    }
 }
 
 void EditorApplication::initialize_editor_pipeline()
@@ -1508,10 +1569,25 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
                 if (draw_project_settings(settings_draft, m_catalog, settings_locks, *m_editor, current_runtime))
                 {
                     auto draft = std::move(*std::exchange(settings_draft, std::nullopt));
-                    m_editor->apply_asset_settings(draft.asset_budget);
-                    save_workspace_preferences();
-                    if (draft.runtime != current_runtime)
-                        settings_request = std::move(draft.runtime);
+                    try
+                    {
+                        if (m_engine.projects().active_project()->desc().asset_budget)
+                            m_engine.projects().save_asset_budget(
+                                EditorSettingsSerializer::write_budget(draft.asset_budget));
+                    }
+                    catch (const std::exception& error)
+                    {
+                        show_error(error);
+                        settings_draft = std::move(draft);
+                        opening_project_settings = true;
+                    }
+                    if (!settings_draft)
+                    {
+                        m_editor->apply_asset_settings(draft.asset_budget);
+                        save_workspace_preferences();
+                        if (draft.runtime != current_runtime)
+                            settings_request = std::move(draft.runtime);
+                    }
                 }
             }
 

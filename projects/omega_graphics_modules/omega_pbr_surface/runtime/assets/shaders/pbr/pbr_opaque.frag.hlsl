@@ -29,6 +29,6 @@ PSOutput PSMain(PSInput input)
     const float3 indirect_specular = evaluate_specular_ibl(surface, prefiltered_environment, environment_sampler, brdf_lut, brdf_lut_sampler);
     const float3 indirect_diffuse = evaluate_diffuse_ibl(surface, irradiance_map, environment_sampler);
 
-    output.color = float4(direct_lighting + indirect_diffuse + indirect_specular + emissive, 1.0f);
+    output.color = float4(direct_lighting + material.occlusion * (indirect_diffuse + indirect_specular) + emissive, 1.0f);
     return output;
 }

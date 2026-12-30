@@ -319,12 +319,12 @@ std::optional<std::string> ProjectLauncher::render_scene_templates(bool selectin
     const auto count = static_cast<int>(m_templates.entries().size());
     const float available = ImGui::GetContentRegionAvail().x;
     const float gap = ImGui::GetStyle().ItemSpacing.x;
-    const int columns = selecting ? std::max(1, static_cast<int>((available + gap) / (200.0f + gap))) : count;
+    const int columns = std::clamp(static_cast<int>((available + gap) / (200.0f + gap)), 1, std::max(1, count));
     const float column_width = (available - gap * static_cast<float>(columns - 1)) / static_cast<float>(columns);
     const ImVec2 card_size(selecting ? std::max(1.0f, column_width) : std::max(200.0f, column_width), 64.0f);
     const int rows = (count + columns - 1) / columns;
-    const float height = selecting ? static_cast<float>(rows) * (card_size.y + gap) : 82.0f;
-    const auto flags = selecting ? ImGuiWindowFlags_None : ImGuiWindowFlags_HorizontalScrollbar;
+    const float height = static_cast<float>(rows) * (card_size.y + gap);
+    const auto flags = ImGuiWindowFlags_None;
     std::optional<std::string> selected;
     constexpr float icon_size = 30.0f;
 
@@ -370,10 +370,23 @@ std::optional<std::string> ProjectLauncher::render_scene_templates(bool selectin
                                   1.0f);
                 }
 
-                const auto icon =
-                    scene_template.icon == SceneTemplateIcon::Atmosphere ? icons::draw_atmosphere : icons::draw_model;
-                icon(draw, ImVec2(min.x + 12.0f, min.y + (card_size.y - icon_size) * 0.5f), icon_size,
-                     ImGui::GetColorU32(ImGuiCol_Text));
+                const ImVec2 origin(min.x + 12.0f, min.y + (card_size.y - icon_size) * 0.5f);
+                const auto color = ImGui::GetColorU32(ImGuiCol_Text);
+                if (scene_template.icon_lines.empty())
+                {
+                    const auto icon = scene_template.icon == SceneTemplateIcon::Atmosphere ? icons::draw_atmosphere
+                                                                                           : icons::draw_model;
+                    icon(draw, origin, icon_size, color);
+                }
+                else
+                {
+                    const float scale = icon_size / 24.0f;
+                    for (const auto& line : scene_template.icon_lines)
+                    {
+                        draw->AddLine(ImVec2(origin.x + scale * line[0], origin.y + scale * line[1]),
+                                      ImVec2(origin.x + scale * line[2], origin.y + scale * line[3]), color, 1.7f);
+                    }
+                }
 
                 const float text_x = min.x + 12.0f + icon_size + 12.0f;
                 {

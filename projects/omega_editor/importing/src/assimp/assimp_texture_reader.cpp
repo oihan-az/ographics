@@ -3,6 +3,7 @@
 #include <omega_importing/texture/texture_builder.hpp>
 
 #include <assimp/scene.h>
+#include "dds_texture_reader.hpp"
 
 #include <limits>
 #include <stdexcept>
@@ -50,9 +51,29 @@ bool read_embedded_texture(const aiTexture& source, TextureAsset& texture)
 } // namespace
 
 AssimpTextureReader::AssimpTextureReader(const aiScene& scene, const std::filesystem::path& directory,
-                                         std::vector<ImportedTexture>& textures)
-    : m_scene(scene), m_directory(directory), m_textures(textures)
+                                         std::vector<ImportedTexture>& textures, AssimpImportSettings settings)
+    : m_settings(std::move(settings)), m_scene(scene), m_directory(directory), m_textures(textures)
 {
+}
+
+// Optional detection for formats without explicit alpha modes
+bool AssimpTextureReader::has_cutout(uint32_t index) const
+{
+    if (index >= m_textures.size())
+        return false;
+    const auto& texture = m_textures[index].texture;
+    if (texture.format != ogfx::Format::RGBA8_SRGB || texture.subresources.empty())
+        return false;
+    const auto& data = texture.subresources[0].data;
+    bool clear = false, solid = false;
+    for (size_t i = 3; i < data.size(); i += 4)
+    {
+        clear |= data[i] == std::byte{0};
+        solid |= data[i] == std::byte{255};
+        if (clear && solid)
+            return true;
+    }
+    return false;
 }
 
 uint32_t AssimpTextureReader::read(const aiMaterial& material, aiTextureType type, TextureColorSpace color_space)
@@ -70,7 +91,14 @@ uint32_t AssimpTextureReader::read(const aiMaterial& material, aiTextureType typ
 
     TextureAsset texture;
     if (!read_texture(*source, texture))
+    {
+        if (m_settings.require_textures)
+        {
+            const auto* path = std::get_if<std::filesystem::path>(&*source);
+            throw std::runtime_error("Cannot decode texture: " + (path ? path->string() : std::string("embedded")));
+        }
         return invalid_imported_index;
+    }
 
     set_texture_color_space(texture, color_space);
 
@@ -95,7 +123,9 @@ std::optional<AssimpTextureReader::TextureSource> AssimpTextureReader::resolve_s
     if (source.C_Str()[0] == '*')
         return std::nullopt;
 
-    std::filesystem::path path(source.C_Str());
+    std::string filename(source.C_Str());
+    std::replace(filename.begin(), filename.end(), '\\', '/');
+    std::filesystem::path path(filename);
     if (path.is_relative())
         path = m_directory / path;
 
@@ -105,7 +135,14 @@ std::optional<AssimpTextureReader::TextureSource> AssimpTextureReader::resolve_s
 bool AssimpTextureReader::read_texture(const TextureSource& source, TextureAsset& texture) const
 {
     if (const auto* path = std::get_if<std::filesystem::path>(&source))
+    {
+        if (path->extension() == ".dds" || path->extension() == ".DDS")
+        {
+            texture = dds::read_dds(*path, m_settings.invert_bc5_green);
+            return true;
+        }
         return read_stb_texture(*path, texture);
+    }
 
     const uint32_t index = std::get<uint32_t>(source);
     if (index >= m_scene.mNumTextures || !m_scene.mTextures || !m_scene.mTextures[index])

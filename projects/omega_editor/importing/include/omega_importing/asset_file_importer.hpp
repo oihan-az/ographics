@@ -3,6 +3,8 @@
 
 #include <omega/core/erased_handle.hpp>
 
+#include <any>
+#include <type_traits>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -91,7 +93,8 @@ class AssetFileImporter
     void register_prepared_importer(std::vector<std::string> extensions, TPrepare prepare, TFinalize finalize);
 
     void set_import_history(std::function<void(std::span<const ErasedHandle>)> record);
-    PreparedAssetImport prepare(std::type_index type, const std::filesystem::path& path) const;
+    PreparedAssetImport prepare(std::type_index type, const std::filesystem::path& path,
+                                const std::any& options = {}) const;
     std::vector<ErasedHandle> commit(PreparedAssetImport prepared, std::string source_key = {});
 
     [[nodiscard]]
@@ -106,7 +109,7 @@ class AssetFileImporter
     struct Entry
     {
         std::vector<std::string> extensions;
-        std::function<PreparedAssetImport(const std::filesystem::path&)> prepare;
+        std::function<PreparedAssetImport(const std::filesystem::path&, const std::any&)> prepare;
     };
 
     void register_entry(std::type_index type, Entry entry);

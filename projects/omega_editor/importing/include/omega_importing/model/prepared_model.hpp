@@ -26,6 +26,7 @@ struct PreparedMesh
     std::string name;
 
     std::vector<PreparedPrimitive> primitives;
+    bool casts_shadows = true;
 };
 
 struct PreparedTexture

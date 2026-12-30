@@ -40,6 +40,7 @@ PreparedModel PrefabImporter::prepare(ImportedModel imported)
     {
         PreparedMesh result;
         result.name = std::move(mesh.name);
+        result.casts_shadows = mesh.casts_shadows;
         result.primitives.reserve(mesh.primitives.size());
 
         for (auto& primitive : mesh.primitives)
@@ -139,6 +140,7 @@ PrefabHandle PrefabImporter::finalize(AssetImportContext& transaction, PreparedM
                     name += " / Primitive " + std::to_string(j);
                 builder.add_component(entity, Name{std::move(name)});
                 builder.add_component(entity, Transform{});
+                builder.set_casts_shadows(prepared.meshes.at(mesh_index).casts_shadows);
                 m_primitives.write(builder, entity, primitive.mesh, primitive.material);
             }
         }

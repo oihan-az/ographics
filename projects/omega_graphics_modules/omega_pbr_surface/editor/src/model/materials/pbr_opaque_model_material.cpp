@@ -24,6 +24,7 @@ void register_pbr_opaque_model_material(ModelMaterialImportRegistry& importers)
             material.roughness_factor = source.roughness_factor;
             material.emissive_factor = source.emissive_factor;
             material.normal_scale = source.normal_scale;
+            material.double_sided = source.double_sided;
             material.occlusion_strength = source.occlusion_strength;
             material.metallic_roughness_texture = context.resolve_texture(source.metallic_roughness_texture);
             material.normal_texture = context.resolve_texture(source.normal_texture);
@@ -43,7 +44,8 @@ void register_pbr_opaque_model_primitive(ModelPrimitiveRegistry& primitives)
             renderable.mesh = mesh;
             renderable.material = material;
             builder.add_component(entity, renderable);
-            builder.add_component(entity, ShadowCaster{});
+            if (builder.casts_shadows())
+                builder.add_component(entity, ShadowCaster{});
         });
 }
 

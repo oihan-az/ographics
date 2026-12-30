@@ -7,6 +7,7 @@
 struct PSInput
 {
     float4 position : SV_Position;
+    bool front_face : SV_IsFrontFace;
     float2 uv : TEXCOORD0;
     float3 normal : NORMAL;
     float3 tangent : TANGENT;
@@ -129,11 +130,13 @@ static const uint HAS_NORMAL = 1u << 2;
 static const uint HAS_OCCLUSION = 1u << 3;
 static const uint HAS_EMISSIVE = 1u << 4;
 static const uint ALPHA_MASK_ENABLED = 1u << 5;
+static const uint DOUBLE_SIDED = 1u << 6;
 
 struct OpaqueSurfaceSample
 {
     PbrSurface surface;
     float3 emissive;
+    float occlusion;
     float authored_roughness;
     float mip_variance;
 };
@@ -143,6 +146,9 @@ OpaqueSurfaceSample sample_opaque_surface(PSInput input)
     OpaqueSurfaceSample result;
     const uint flags = constants.flags;
 
+    if (!input.front_face && (flags & DOUBLE_SIDED) == 0)
+        discard;
+
     float4 base_color = constants.base_color;
     if ((flags & HAS_BASE_COLOR) != 0)
         base_color *= base_color_texture.Sample(material_sampler, input.uv);
@@ -151,10 +157,19 @@ OpaqueSurfaceSample sample_opaque_surface(PSInput input)
     float mip_variance = 0.0f;
     if ((flags & HAS_NORMAL) != 0)
     {
-        const float3 sampled_normal = normal_texture.Sample(material_sampler, input.uv).xyz;
+        float3 sampled_normal = normal_texture.Sample(material_sampler, input.uv).xyz;
+        // The vertex stream contains tangent.xyz only. Recover UV handedness from the local Jacobian.
+        const float2 du = ddx(input.uv);
+        const float2 dv = ddy(input.uv);
+        const float uv_det = du.x * dv.y - du.y * dv.x;
+        const float orientation = dot(cross(ddx(input.world_position), ddy(input.world_position)), N);
+        if (uv_det * orientation < 0.0f)
+            sampled_normal.y = 1.0f - sampled_normal.y;
         mip_variance = normal_map_variance(sampled_normal);
         N = normal_mapping(input.normal, input.tangent, sampled_normal, constants.factors.z);
     }
+    if (!input.front_face)
+        N = -N;
     const float geometric_variance = geometric_normal_variance(N);
 
     float metallic = constants.factors.x;
@@ -190,6 +205,12 @@ OpaqueSurfaceSample sample_opaque_surface(PSInput input)
     surface.roughness = roughness;
     surface.view_direction = normalize(constants.camera_position.xyz - input.world_position);
 
+    result.occlusion = 1.0f;
+    if ((flags & HAS_OCCLUSION) != 0)
+    {
+        const float ao = occlusion_texture.Sample(material_sampler, input.uv).r;
+        result.occlusion = lerp(1.0f, saturate(ao), saturate(constants.factors.w));
+    }
     result.surface = surface;
     result.emissive = emissive;
     result.mip_variance = mip_variance;

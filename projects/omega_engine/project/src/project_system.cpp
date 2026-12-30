@@ -99,6 +99,15 @@ void ProjectSystem::save_runtime_configuration(ProjectRuntimeConfig config)
     project.m_desc = std::move(desc);
 }
 
+void ProjectSystem::save_asset_budget(nlohmann::json budget)
+{
+    auto& project = require_active();
+    auto desc = project.desc();
+    desc.asset_budget = std::move(budget);
+    ProjectSerializer::save(project.manifest_path(), desc);
+    project.m_desc = std::move(desc);
+}
+
 void ProjectSystem::save_pipeline_configuration(std::string id, nlohmann::json configuration)
 {
     auto& project = require_active();

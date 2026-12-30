@@ -31,6 +31,7 @@ struct PbrOpaqueMaterial
     // Emissive
     Vector3 emissive_factor{0.0f};
     TextureHandle emissive_texture{};
+    bool double_sided = false;
 };
 
 template <> struct MaterialTraits<PbrOpaqueMaterial>

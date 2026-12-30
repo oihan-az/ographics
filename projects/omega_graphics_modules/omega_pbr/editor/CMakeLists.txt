@@ -40,6 +40,11 @@ target_sources(omega_pbr_editor PRIVATE
     src/scene_template/register_scene_templates.cpp
     src/scene_template/templates/basic_scene_template.cpp
     src/scene_template/templates/sponza_scene_template.cpp
+    src/scene_template/templates/pbr_scene_setup.cpp
+    src/scene_template/templates/intel_sponza_scene_template.cpp
+    src/scene_template/templates/bistro_exterior_scene_template.cpp
+    src/scene_template/templates/bistro_interior_scene_template.cpp
+    src/scene_template/templates/san_miguel_scene_template.cpp
 )
 target_link_libraries(omega_pbr_editor PUBLIC omega_pbr::omega_pbr PRIVATE
     omega_engine::omega_engine omega_importing::omega_importing omega_editor_ui omega_editor_preview glm::glm

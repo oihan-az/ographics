@@ -1,31 +1,69 @@
 #include <omega_pbr_editor/scene_template/templates/sponza_scene_template.hpp>
-
-#include <omega_pbr_editor/scene_template/default_scene_environment.hpp>
-
+#include <omega_pbr_editor/scene_template/templates/pbr_scene_setup.hpp>
 #include <omega_scene/prefab/prefab_system.hpp>
 #include <omega/project/assets/project_asset_system.hpp>
 #include <omega/core/loading/loading_sequence.hpp>
-#include <omega_ecs/entity/entity_system.hpp>
-#include <omega_ecs/component/component_system.hpp>
-#include <omega_scene/transform/transform.hpp>
-#include <omega_lights/lighting/point_light.hpp>
-#include <omega_lights/lighting/spot_light.hpp>
-#include <omega_shadows/shadows/point_shadow.hpp>
-#include <omega_shadows/shadows/spot_shadow.hpp>
+#include <omega_importing/assimp/assimp_import_settings.hpp>
 
 #include <stdexcept>
 #include <utility>
 
 namespace omega_editor
 {
-
 namespace
 {
+constexpr pbr::PbrSceneSettings scene{.key = "sponza",
+                                      .name = "Sponza",
+                                      .description = "Sunlit atrium",
+                                      .source = "sponza/Sponza.gltf",
+                                      .cpu_mib = 1024,
+                                      .gpu_mib = 1024,
+                                      .opening = {"Atrium / Nave", {-8.4f, 1.55f, -0.28f}, {2.7f, 3.75f, -0.28f}, 57},
+                                      .detail = {"Atrium / Drapery", {7.7f, 1.48f, -1.12f}, {-2, 2.37f, 0.16f}, 51},
+                                      .sun_direction = {0.39f, -1, 0},
+                                      .sun_color = {1, 0.91f, 0.77f},
+                                      .sun_intensity = 5.2f,
+                                      .cascade_splits = {5, 12, 24},
+                                      .shadow_distance = 45,
+                                      .caster_distance = 32,
+                                      .extinction = 0.013f,
+                                      .anisotropy = 0.52f,
+                                      .diffuse_ibl = 0.82f,
+                                      .specular_ibl = 0.91f,
+                                      .min_exposure = 0.12f,
+                                      .max_exposure = 5.5f,
+                                      .compensation_ev = 0.12f,
+                                      .shadow_pages = 2};
+constexpr std::array<const char*, 1> sources{scene.source};
 
-constexpr auto source_key = "template:sponza";
-constexpr auto model_asset = "models/sponza_glTF/Sponza.gltf";
+std::string source_key(size_t index)
+{
+    return std::string("template:") + scene.key + ":" + sources[index];
+}
 
+omega::importing::AssimpImportSettings import_settings()
+{
+    omega::importing::AssimpImportSettings settings;
+    settings.flip_uvs = true;
+    settings.skip_blended_shadows = true;
+    settings.require_textures = true;
+    return settings;
+}
 } // namespace
+
+SceneTemplateDesc SponzaSceneTemplate::description(const omega::ProjectRuntimeConfig& defaults)
+{
+    auto desc = pbr::describe_scene(scene, defaults);
+    desc.icon_lines = {{2, 21, 22, 21},  {3, 21, 3, 6},  {3, 6, 12, 2},   {12, 2, 21, 6}, {21, 6, 21, 21},
+                       {7, 21, 7, 12},   {7, 12, 9, 9},  {9, 9, 12, 8},   {12, 8, 15, 9}, {15, 9, 17, 12},
+                       {17, 12, 17, 21}, {3, 14, 7, 14}, {17, 14, 21, 14}};
+    desc.validate_assets = [](const auto& directory)
+    {
+        for (const auto* path : sources)
+            pbr::validate_package(directory, path, scene.name);
+    };
+    return desc;
+}
 
 void SponzaSceneTemplate::add_loading_stages(omega::LoadingSequence& sequence, SceneTemplateContext context)
 {
@@ -49,99 +87,77 @@ void SponzaSceneTemplate::add_loading_stages(omega::LoadingSequence& sequence, S
 void SponzaSceneTemplate::resolve_assets(SceneTemplateContext context)
 {
     const auto& registry = context.assets.registry();
-    if (const auto* entry = registry.find_source(source_key))
-        m_prefab = registry.resolve<omega::PrefabHandle>(entry->id);
+    for (size_t i = 0; i < sources.size(); ++i)
+        if (const auto* entry = registry.find_source(source_key(i)))
+            m_prefabs[i] = registry.resolve<omega::PrefabHandle>(entry->id);
 }
 
 void SponzaSceneTemplate::prepare_assets(SceneTemplateContext context, omega::LoadingContext& loading)
 {
-    if (m_prefab)
+    for (size_t i = 0; i < sources.size(); ++i)
     {
-        loading.set_status("Using project template assets...");
-        loading.set_progress(1.0f);
-        return;
+        loading.check_cancellation();
+        if (!m_prefabs[i])
+        {
+            pbr::validate_package(context.asset_directory, sources[i], scene.name);
+            const auto path = pbr::model_path(context.asset_directory, sources[i]);
+            loading.set_status("Importing " + path.filename().string());
+            m_prepared[i].emplace(context.importer.prepare(typeid(omega::PrefabHandle), path, import_settings()));
+        }
+        loading.set_progress(static_cast<float>(i + 1) / static_cast<float>(sources.size()));
     }
-
-    loading.set_status("Importing scene geometry and textures...");
-    m_prepared.emplace(context.importer.prepare(typeid(omega::PrefabHandle), context.asset_directory / model_asset));
-
-    loading.check_cancellation();
-    loading.set_progress(1.0f);
 }
 
 void SponzaSceneTemplate::instantiate(SceneTemplateContext context)
 {
-    if (!m_prefab)
+    for (size_t i = 0; i < sources.size(); ++i)
     {
-        if (!m_prepared)
-            throw std::logic_error("Initial scene has not been prepared");
-
-        const auto imported = context.importer.commit(std::move(*m_prepared), source_key);
-        m_prepared.reset();
-        if (imported.size() != 1)
-            throw std::runtime_error("Template import did not produce a prefab");
-        m_prefab = omega::PrefabHandle{imported.front().index, imported.front().generation};
+        if (!m_prefabs[i])
+        {
+            if (!m_prepared[i])
+                throw std::logic_error("Scene preparation incomplete");
+            const auto result = context.importer.commit(std::move(*m_prepared[i]), source_key(i));
+            m_prepared[i].reset();
+            if (result.size() != 1)
+                throw std::runtime_error("Expected one prefab per scene file");
+            m_prefabs[i] = omega::PrefabHandle{result.front().index, result.front().generation};
+        }
+        pbr::copy_credits(context, sources[i]);
+        context.prefabs.instantiate(*m_prefabs[i], {}, true);
     }
-
-    context.prefabs.instantiate(*m_prefab, {}, true);
-
-    create_default_scene_environment(context.entities, context.components);
+    pbr::add_view(context, scene.opening, scene.shadow_distance);
+    pbr::add_view(context, scene.detail, scene.shadow_distance);
     create_lights(context);
 }
 
 void SponzaSceneTemplate::create_lights(SceneTemplateContext context)
 {
-    auto& entities = context.entities;
-
-    auto& components = context.components;
-
-    // Point light
-    const omega::Entity point_light = entities.create_entity();
-
-    {
-        omega::Transform transform;
-
-        transform.position = {6.0f, 1.0f, 0.0f};
-
-        components.add(point_light, transform);
-
-        omega::PointLight light;
-
-        light.color = {1.0f, 0.2f, 0.2f};
-        light.intensity = 5.0f;
-        light.range = 8.0f;
-
-        components.add(point_light, light);
-
-        components.add(point_light, omega::PointShadow{});
-    }
-
-    // Spot light
-    const omega::Entity spot_light = entities.create_entity();
-
-    {
-        omega::Transform transform;
-
-        transform.position = {5.0f, 1.4f, 0.0f};
-
-        transform.rotation = omega::Quaternion{1.0f, 0.0f, 0.0f, 0.0f};
-
-        components.add(spot_light, transform);
-
-        omega::SpotLight light;
-
-        light.color = {0.2f, 1.0f, 0.2f};
-
-        light.intensity = 30.0f;
-        light.range = 6.0f;
-
-        light.inner_angle = omega::radians(20.0f);
-        light.outer_angle = omega::radians(35.0f);
-
-        components.add(spot_light, light);
-
-        components.add(spot_light, omega::SpotShadow{});
-    }
+    pbr::add_sun(context, scene);
+    // Include the nearby metalwork in each brazier shadow
+    pbr::add_lamp(context, {.name = "Brazier 1",
+                            .position = {3.9011f, 1.026f, -1.7646f},
+                            .color = {1.0f, 0.64f, 0.32f},
+                            .intensity = 3.4f,
+                            .range = 4.0f,
+                            .shadow_near_plane = 0.02f});
+    pbr::add_lamp(context, {.name = "Brazier 2",
+                            .position = {3.9011f, 1.026f, 1.1538f},
+                            .color = {1.0f, 0.64f, 0.32f},
+                            .intensity = 3.4f,
+                            .range = 4.0f,
+                            .shadow_near_plane = 0.02f});
+    pbr::add_lamp(context, {.name = "Brazier 3",
+                            .position = {-4.9536f, 1.026f, -1.7646f},
+                            .color = {1.0f, 0.64f, 0.32f},
+                            .intensity = 3.4f,
+                            .range = 4.0f,
+                            .shadow_near_plane = 0.02f});
+    pbr::add_lamp(context, {.name = "Brazier 4",
+                            .position = {-4.9536f, 1.026f, 1.1538f},
+                            .color = {1.0f, 0.64f, 0.32f},
+                            .intensity = 3.4f,
+                            .range = 4.0f,
+                            .shadow_near_plane = 0.02f});
 }
 
 } // namespace omega_editor

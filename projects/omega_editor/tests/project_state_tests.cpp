@@ -253,6 +253,15 @@ void test_project_switch_validation()
             "Valid switch target could not be opened");
     require(current.active_project() && current.active_project()->manifest_path() == active_path,
             "Candidate validation changed the current project");
+    const auto settings = templates.find("sponza")->desc.initial_budget.value();
+    auto budget = EditorSettingsSerializer::read_budget(settings);
+    budget.gpu_bytes = 6789ull << 20;
+    candidate.save_asset_budget(EditorSettingsSerializer::write_budget(budget));
+    candidate.close();
+    const auto& reopened = candidate.open(target_path);
+    require(EditorSettingsSerializer::read_budget(reopened.desc().asset_budget.value()).gpu_bytes == budget.gpu_bytes,
+            "The saved project budget did not survive a reopen");
+    require(!current.active_project()->desc().asset_budget, "Project budget leaked into a different project");
 }
 
 void test_scene_template_registry()
@@ -263,7 +272,19 @@ void test_scene_template_registry()
     require_failure([&] { (void)templates.default_template(); }, "An empty registry has a default");
     register_scene_templates(templates);
 
-    require(templates.entries().size() == 2, "Built-in templates were not registered");
+    require(templates.entries().size() == 6, "Built-in templates were not registered");
+    for (const auto* key : {"sponza", "intel_sponza", "bistro_exterior", "bistro_interior", "san_miguel"})
+    {
+        const auto* entry = templates.find(key);
+        require(entry && entry->desc.default_runtime.default_pipeline == "pbr", "Missing PBR template");
+        require(entry->desc.initial_configurations.contains("pbr") && !entry->desc.opening_camera.empty(),
+                "Missing showcase configuration or opening view");
+        require(entry->desc.initial_budget &&
+                    entry->desc.initial_budget->at("gpu_bytes").get<uint64_t>() > (512ull << 20),
+                "Missing project budget");
+        require(entry->desc.validate_assets && !entry->desc.icon_lines.empty() && entry->create(),
+                "Incomplete template registration");
+    }
     const auto* basic = templates.find("basic");
     const auto* sponza = templates.find("sponza");
     require(basic && sponza && basic == &templates.default_template(), "Unexpected registered templates");

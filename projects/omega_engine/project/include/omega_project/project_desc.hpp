@@ -37,6 +37,7 @@ struct ProjectDesc
     std::optional<std::string> initial_scene_template = std::nullopt;
     std::optional<ProjectRuntimeConfig> runtime;
     PipelineConfigurations pipeline_configurations;
+    std::optional<nlohmann::json> asset_budget;
 };
 
 } // namespace omega

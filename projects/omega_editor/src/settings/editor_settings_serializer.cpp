@@ -150,6 +150,18 @@ Json save_workspace(const EditorWorkspacePreferences& settings)
 
 } // namespace
 
+omega::AssetBudget EditorSettingsSerializer::read_budget(const nlohmann::json& data)
+{
+    return load_workspace({{"assets", data}}).asset_budget;
+}
+
+nlohmann::json EditorSettingsSerializer::write_budget(const omega::AssetBudget& budget)
+{
+    auto data = save_workspace({.asset_budget = budget}).at("assets");
+    data.erase("generate_thumbnails");
+    return data;
+}
+
 EditorSettings EditorSettingsSerializer::load(const std::filesystem::path& file)
 {
     const auto target = omega::require_absolute_path(file);

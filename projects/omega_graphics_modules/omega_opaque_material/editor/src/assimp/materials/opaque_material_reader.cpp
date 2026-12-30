@@ -29,6 +29,10 @@ ImportedOpaqueMaterial read_assimp_opaque_material(const aiMaterial& source, Ass
     if (result.base_color_texture == invalid_imported_index)
         result.base_color_texture = textures.read(source, aiTextureType_DIFFUSE, TextureColorSpace::SRGB);
 
+    if (textures.settings().detect_cutouts && alpha_mode.length == 0)
+        result.alpha_mask = textures.has_cutout(result.base_color_texture);
+    if (!result.alpha_mask)
+        result.base_color_factor.w = 1.0f;
     return result;
 }
 

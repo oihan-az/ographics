@@ -55,27 +55,52 @@ void AssetFileImporter::register_importer(std::vector<std::string> extensions, A
         [shared](AssetImportContext& context, const std::filesystem::path& path) { return (*shared)(context, path); });
 }
 
+namespace file_import_detail
+{
+
+template <typename TPrepare>
+auto prepare_source(const TPrepare& prepare, const std::filesystem::path& path, const std::any& options)
+{
+    if constexpr (std::is_invocable_v<const TPrepare&, const std::filesystem::path&, const std::any&>)
+    {
+        return std::invoke(prepare, path, options);
+    }
+    else
+    {
+        if (options.has_value())
+            throw std::invalid_argument("This file importer does not accept import options");
+        return std::invoke(prepare, path);
+    }
+}
+
+template <typename TPrepared, typename TFinalize> auto make_finalizer(TPrepared&& value, const TFinalize& finalize)
+{
+    // Keep the callback copyable even when preparation produces a move-only model
+    auto prepared = std::make_shared<std::decay_t<TPrepared>>(std::forward<TPrepared>(value));
+    return [prepared = std::move(prepared), finalize](AssetImportContext& context) mutable
+    {
+        const auto handles = std::invoke(finalize, context, std::move(*prepared));
+        std::vector<ErasedHandle> ids;
+        ids.reserve(handles.size());
+        for (const auto handle : handles)
+            ids.push_back(ErasedHandle::from(handle));
+        return ids;
+    };
+}
+
+} // namespace file_import_detail
+
 template <typename THandle, typename TPrepare, typename TFinalize>
 void AssetFileImporter::register_prepared_importer(std::vector<std::string> extensions, TPrepare prepare,
                                                    TFinalize finalize)
 {
-    register_entry(typeid(THandle),
-                   {std::move(extensions),
-                    [prepare = std::move(prepare), finalize = std::move(finalize)](const std::filesystem::path& path)
-                    {
-                        auto prepared = std::make_shared<std::invoke_result_t<TPrepare, const std::filesystem::path&>>(
-                            std::invoke(prepare, path));
-                        return PreparedAssetImport(
-                            [prepared = std::move(prepared), finalize](AssetImportContext& context) mutable
-                            {
-                                const auto handles = std::invoke(finalize, context, std::move(*prepared));
-                                std::vector<ErasedHandle> ids;
-                                ids.reserve(handles.size());
-                                for (const auto handle : handles)
-                                    ids.push_back(ErasedHandle::from(handle));
-                                return ids;
-                            });
-                    }});
+    auto prepare_file = [prepare = std::move(prepare), finalize = std::move(finalize)](
+                            const std::filesystem::path& path, const std::any& options) -> PreparedAssetImport
+    {
+        auto prepared = file_import_detail::prepare_source(prepare, path, options);
+        return PreparedAssetImport(file_import_detail::make_finalizer(std::move(prepared), finalize));
+    };
+    register_entry(typeid(THandle), {std::move(extensions), std::move(prepare_file)});
 }
 
 } // namespace omega::importing

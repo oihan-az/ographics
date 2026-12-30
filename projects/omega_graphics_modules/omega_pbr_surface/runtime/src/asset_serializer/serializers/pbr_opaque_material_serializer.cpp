@@ -16,6 +16,7 @@ nlohmann::json serialize_pbr_opaque_material(const PbrOpaqueMaterial& value, con
         {"normal_scale", value.normal_scale},
         {"occlusion_texture", serialize_asset_reference(value.occlusion_texture, write)},
         {"occlusion_strength", value.occlusion_strength},
+        {"double_sided", value.double_sided},
         {"emissive_factor", vector3_to_json(value.emissive_factor)},
         {"emissive_texture", serialize_asset_reference(value.emissive_texture, write)},
     };
@@ -36,6 +37,7 @@ PbrOpaqueMaterial deserialize_pbr_opaque_material(const nlohmann::json& data, co
         .occlusion_strength = json_float(data.at("occlusion_strength")),
         .emissive_factor = vector3_from_json(data.at("emissive_factor")),
         .emissive_texture = deserialize_asset_reference<TextureHandle>(data.at("emissive_texture"), read),
+        .double_sided = data.value("double_sided", false),
     };
 }
 

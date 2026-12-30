@@ -4,6 +4,8 @@
 #include <omega_graphics/mesh/vertex.hpp>
 
 #include <assimp/Importer.hpp>
+#include <assimp/GltfMaterial.h>
+#include <string_view>
 #include <assimp/postprocess.h>
 #include <assimp/scene.h>
 
@@ -21,7 +23,7 @@ namespace omega::importing
 namespace
 {
 
-const aiScene* read_scene(Assimp::Importer& importer, const std::filesystem::path& path)
+const aiScene* read_scene(Assimp::Importer& importer, const std::filesystem::path& path, bool flip_uvs = false)
 {
     constexpr unsigned int flags = aiProcess_Triangulate | aiProcess_GenSmoothNormals | aiProcess_CalcTangentSpace |
                                    aiProcess_JoinIdenticalVertices | aiProcess_FindInstances |
@@ -29,7 +31,7 @@ const aiScene* read_scene(Assimp::Importer& importer, const std::filesystem::pat
 
     const auto utf8 = path.u8string();
     const std::string filename(utf8.begin(), utf8.end());
-    const aiScene* scene = importer.ReadFile(filename, flags);
+    const aiScene* scene = importer.ReadFile(filename, flags | (flip_uvs ? unsigned(aiProcess_FlipUVs) : 0u));
     if (!scene || (scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE) || !scene->mRootNode)
     {
         throw std::runtime_error("Failed to import '" + filename + "': " + importer.GetErrorString());
@@ -153,18 +155,19 @@ ImportedMesh convert_mesh(const aiMesh& source)
 
 } // namespace
 
-ImportedModel read_assimp_scene(const std::filesystem::path& path, const AssimpMaterialReader& read_material)
+ImportedModel read_assimp_scene(const std::filesystem::path& path, const AssimpMaterialReader& read_material,
+                                const AssimpImportSettings& settings)
 {
     Assimp::Importer importer;
 
-    const aiScene* scene = read_scene(importer, path);
+    const aiScene* scene = read_scene(importer, path, settings.flip_uvs);
 
     ImportedModel result;
     result.name = path.stem().string();
 
     if (!read_material)
         throw std::invalid_argument("No Assimp material reader");
-    AssimpTextureReader textures(*scene, path.parent_path(), result.textures);
+    AssimpTextureReader textures(*scene, path.parent_path(), result.textures, settings);
     result.materials.reserve(scene->mNumMaterials);
     for (uint32_t j = 0; j < scene->mNumMaterials; ++j)
     {
@@ -174,12 +177,27 @@ ImportedModel read_assimp_scene(const std::filesystem::path& path, const AssimpM
         result.materials.push_back(std::move(material));
     }
 
-    // Convert meshes
+    // Node references use source indices, even when some meshes are omitted
+    std::vector<uint32_t> mesh_indices(scene->mNumMeshes, invalid_imported_index);
     result.meshes.reserve(scene->mNumMeshes);
     for (uint32_t i = 0; i < scene->mNumMeshes; ++i)
     {
         const aiMesh& mesh = *scene->mMeshes[i];
-        result.meshes.push_back(convert_mesh(mesh));
+        const auto& material = *scene->mMaterials[mesh.mMaterialIndex];
+        const auto name = material.GetName();
+        const auto& excluded = settings.excluded_materials;
+        if (std::find(excluded.begin(), excluded.end(), name.C_Str()) != excluded.end())
+            continue;
+
+        auto converted = convert_mesh(mesh);
+        aiString mode;
+        const bool blended =
+            material.Get(AI_MATKEY_GLTF_ALPHAMODE, mode) == AI_SUCCESS && std::string_view(mode.C_Str()) == "BLEND";
+        const auto& non_casting = settings.non_casting_materials;
+        converted.casts_shadows = !(settings.skip_blended_shadows && blended) &&
+                                  std::find(non_casting.begin(), non_casting.end(), name.C_Str()) == non_casting.end();
+        mesh_indices[i] = static_cast<uint32_t>(result.meshes.size());
+        result.meshes.push_back(std::move(converted));
     }
 
     // Flatten the Assimp node tree into an indexed node array
@@ -200,10 +218,11 @@ ImportedModel read_assimp_scene(const std::filesystem::path& path, const AssimpM
         for (uint32_t i = 0; i < source.mNumMeshes; ++i)
         {
             const uint32_t mesh_index = source.mMeshes[i];
-            if (mesh_index >= result.meshes.size())
+            if (mesh_index >= mesh_indices.size())
                 throw std::runtime_error("Assimp node references an invalid mesh");
 
-            node.meshes.push_back(mesh_index);
+            if (mesh_indices[mesh_index] != invalid_imported_index)
+                node.meshes.push_back(mesh_indices[mesh_index]);
         }
 
         result.nodes.push_back(std::move(node));

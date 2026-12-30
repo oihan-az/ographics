@@ -26,6 +26,7 @@ struct ImportedMesh
     std::string name;
 
     std::vector<ImportedPrimitive> primitives;
+    bool casts_shadows = true;
 };
 
 struct ImportedModel

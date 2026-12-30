@@ -52,6 +52,8 @@ PbrPipelineConfiguration decode_pbr_pipeline_configuration(const nlohmann::json&
     if (const auto it = settings.find("pbr_surface"); it != settings.end() && it->is_object())
     {
         auto& s = out.surface;
+        if (const auto flag = it->find("allow_double_sided"); flag != it->end() && flag->is_boolean())
+            s.allow_double_sided = flag->get<bool>();
         if (const auto flag = it->find("specular_aa"); flag != it->end() && flag->is_boolean())
             s.specular_aa = flag->get<bool>();
         const auto scale = [&](const char* key, float fallback)
@@ -74,7 +76,8 @@ nlohmann::json encode_pbr_pipeline_configuration(const PbrPipelineConfiguration&
     const auto surface = validated_pbr_surface(settings.surface);
     return {
         {"pbr_surface",
-         {{"specular_aa", surface.specular_aa},
+         {{"allow_double_sided", surface.allow_double_sided},
+          {"specular_aa", surface.specular_aa},
           {"normal_variance_scale", surface.normal_variance_scale},
           {"mip_variance_scale", surface.mip_variance_scale}}},
         {"auto_exposure",

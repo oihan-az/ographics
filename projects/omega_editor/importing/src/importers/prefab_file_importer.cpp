@@ -21,8 +21,15 @@ void register_prefab_file_importer(AssetFileImporter& importer, GraphicsAssetSys
 
     importer.register_prepared_importer<PrefabHandle>(
         {".obj", ".fbx", ".gltf", ".glb", ".dae"},
-        [read_material = std::move(read_material)](const std::filesystem::path& path)
-        { return PrefabImporter::prepare(read_assimp_scene(path, read_material)); },
+        [read_material = std::move(read_material)](const std::filesystem::path& path, const std::any& options)
+        {
+            if (!options.has_value())
+                return PrefabImporter::prepare(read_assimp_scene(path, read_material));
+            const auto* settings = std::any_cast<AssimpImportSettings>(&options);
+            if (!settings)
+                throw std::invalid_argument("Expected Assimp import settings");
+            return PrefabImporter::prepare(read_assimp_scene(path, read_material, *settings));
+        },
         [adapter](AssetImportContext& context, PreparedModel prepared)
         { return std::vector{adapter->finalize(context, std::move(prepared))}; });
 }

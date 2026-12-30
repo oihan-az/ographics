@@ -110,9 +110,10 @@ void test_scene_templates(omega_editor::ProjectLauncher& launcher, omega_editor:
 
     for (size_t index = 0; index < templates.entries().size(); ++index)
     {
-        const float card_width = (panel->Size.x - 10.0f) * 0.5f;
-        const float x = panel->Pos.x + card_width * 0.5f + (card_width + 10.0f) * static_cast<float>(index);
-        const float y = panel->Pos.y + 32.0f;
+        // The 960 px fixture fits four launcher shortcuts per row
+        const float card_width = (panel->Size.x - 30.0f) * 0.25f;
+        const float x = panel->Pos.x + card_width * 0.5f + (card_width + 10.0f) * static_cast<float>(index % 4);
+        const float y = panel->Pos.y + 32.0f + 74.0f * static_cast<float>(index / 4);
         click(launcher, settings, projects, ImVec2(x, y));
 
         require(!launcher.take_request(), "Template shortcut opened a scene without creating a project");
@@ -219,7 +220,7 @@ void test_project_modals(omega_editor::ProjectLauncher& launcher, omega_editor::
     launcher.render(settings, projects, true, 32.0f);
     ImGui::Render();
 
-    const ImVec2 expected_size(540.0f, 370.0f);
+    const ImVec2 expected_size(580.0f, 500.0f);
     require_modal_bounds("New Project", expected_size);
 
     // Long paths and validation errors must not resize or displace the modal
@@ -493,7 +494,7 @@ void test_switch_dialog()
     const ProjectMenuRequest create{ProjectMenuAction::NewProject, {}};
     require(render_switch(launcher, create, true), "New Project did not open its form directly");
     require(render_switch(launcher, create), "New Project form closed without input");
-    require_modal_bounds("New Project", ImVec2(540.0f, 410.0f));
+    require_modal_bounds("New Project", ImVec2(580.0f, 540.0f));
 
     const auto* modal = ImGui::FindWindowByName("New Project");
     require(modal && !modal->DC.ChildWindows.empty(), "New Project fields are missing");

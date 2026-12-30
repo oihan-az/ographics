@@ -1,4 +1,5 @@
-#pragma once
+#ifndef OMEGA_PBR_SURFACE_SETTINGS_HPP
+#define OMEGA_PBR_SURFACE_SETTINGS_HPP
 
 #include <algorithm>
 #include <cmath>
@@ -11,6 +12,7 @@ struct PbrSurfaceSettings
     bool specular_aa = true;
     float normal_variance_scale = 1.0f;
     float mip_variance_scale = 1.0f;
+    bool allow_double_sided = false;
 };
 
 inline PbrSurfaceSettings validated_pbr_surface(PbrSurfaceSettings s)
@@ -25,3 +27,5 @@ inline PbrSurfaceSettings validated_pbr_surface(PbrSurfaceSettings s)
 }
 
 } // namespace omega
+
+#endif // OMEGA_PBR_SURFACE_SETTINGS_HPP

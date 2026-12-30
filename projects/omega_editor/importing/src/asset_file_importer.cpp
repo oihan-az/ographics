@@ -129,7 +129,8 @@ bool AssetFileImporter::supports(std::type_index type, const std::filesystem::pa
     return find_entry(type, normalized_extension(path_to_utf8(path.extension()))) != nullptr;
 }
 
-PreparedAssetImport AssetFileImporter::prepare(std::type_index type, const std::filesystem::path& path) const
+PreparedAssetImport AssetFileImporter::prepare(std::type_index type, const std::filesystem::path& path,
+                                               const std::any& options) const
 {
     if (!m_entries.contains(type))
         throw std::invalid_argument("No file importer is registered for this asset type");
@@ -143,7 +144,7 @@ PreparedAssetImport AssetFileImporter::prepare(std::type_index type, const std::
     if (!entry)
         throw std::runtime_error("Unsupported file extension: " + extension);
 
-    auto prepared = entry->prepare(path);
+    auto prepared = entry->prepare(path, options);
     prepared.m_owner = this;
     return prepared;
 }

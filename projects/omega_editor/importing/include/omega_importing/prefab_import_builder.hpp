@@ -24,10 +24,13 @@ class PrefabImportBuilder
         m_serializers.encode_component(m_asset.hierarchy.entities.at(entity).components, component, m_context);
     }
 
+    void set_casts_shadows(bool enabled) { m_casts_shadows = enabled; }
+    bool casts_shadows() const { return m_casts_shadows; }
     PrefabAsset finish();
 
   private:
     const ComponentSerializationRegistry& m_serializers;
+    bool m_casts_shadows = true;
     PrefabAsset m_asset;
     ComponentSerializationContext m_context;
     std::unordered_map<ErasedHandle, std::string, ErasedHandleHash> m_references;

@@ -61,6 +61,7 @@ constexpr uint32_t has_normal = 1u << 2;
 constexpr uint32_t has_occlusion = 1u << 3;
 constexpr uint32_t has_emissive = 1u << 4;
 constexpr uint32_t alpha_mask_enabled = 1u << 5;
+constexpr uint32_t double_sided_enabled = 1u << 6;
 
 struct CameraConstants
 {
@@ -403,7 +404,7 @@ void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     desc.input_assembly.topology = ogfx::PrimitiveTopology::TriangleList;
     desc.input_assembly.primitive_restart_enable = false;
     desc.rasterization.polygon_mode = ogfx::PolygonMode::Fill;
-    desc.rasterization.cull_mode = ogfx::CullMode::Back;
+    desc.rasterization.cull_mode = m_desc.settings.allow_double_sided ? ogfx::CullMode::None : ogfx::CullMode::Back;
     desc.rasterization.front_face = ogfx::FrontFace::CounterClockwise;
     desc.multisampling.rasterization_samples = ogfx::SampleCount::Count1;
     desc.depth_stencil.depth_test_enable = true;
@@ -525,6 +526,8 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd, const Pb
 
         if (opaque->base_color_texture.is_valid())
             material_constants.flags |= has_base_color;
+        if (material->double_sided)
+            material_constants.flags |= double_sided_enabled;
         if (opaque->alpha_mask)
             material_constants.flags |= alpha_mask_enabled;
         if (material->metallic_roughness_texture.is_valid())
