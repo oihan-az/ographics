@@ -22,6 +22,15 @@ namespace
 
 constexpr omega::Vector3 world_up{0.0f, 1.0f, 0.0f};
 
+float clamp_pitch_increment(const omega::Quaternion& rotation, float increment)
+{
+    // Clamp before rotating so a large mouse delta cannot skip over a pole
+    static const float pitch_limit = std::asin(0.995f);
+    const omega::Vector3 forward = rotation * omega::Vector3{0.0f, 0.0f, -1.0f};
+    const float pitch = std::asin(std::clamp(omega::dot(forward, world_up), -1.0f, 1.0f));
+    return std::clamp(increment, -pitch_limit - pitch, pitch_limit - pitch);
+}
+
 omega::Vector3 camera_forward(const omega::Transform& transform)
 {
     return transform.rotation * omega::Vector3{0.0f, 0.0f, -1.0f};
@@ -224,13 +233,9 @@ bool EditorCameraController::update_rotation(omega::Transform& transform, const 
     const omega::Quaternion yaw_rotation = omega::angle_axis(yaw, world_up);
     omega::Quaternion rotation = omega::normalize(yaw_rotation * transform.rotation);
     const omega::Vector3 right = rotation * omega::Vector3{1.0f, 0.0f, 0.0f};
-    const omega::Quaternion pitch_rotation = omega::angle_axis(pitch, right);
-
-    // Prevent the camera from flipping at the poles
-    const omega::Quaternion candidate = omega::normalize(pitch_rotation * rotation);
-    const omega::Vector3 forward = candidate * omega::Vector3{0.0f, 0.0f, -1.0f};
-    if (std::abs(omega::dot(forward, world_up)) < 0.995f)
-        rotation = candidate;
+    const float pitch_increment = clamp_pitch_increment(rotation, pitch);
+    const omega::Quaternion pitch_rotation = omega::angle_axis(pitch_increment, right);
+    rotation = omega::normalize(pitch_rotation * rotation);
 
     transform.rotation = rotation;
 
@@ -297,12 +302,9 @@ bool EditorCameraController::update_orbit(omega::Transform& transform, const Edi
     const omega::Quaternion yaw_rotation = glm::angleAxis(yaw, world_up);
     omega::Quaternion rotation = glm::normalize(yaw_rotation * transform.rotation);
     const omega::Vector3 right = rotation * omega::Vector3{1.0f, 0.0f, 0.0f};
-    const omega::Quaternion pitch_rotation = glm::angleAxis(pitch, right);
-
-    const omega::Quaternion candidate = glm::normalize(pitch_rotation * rotation);
-    const omega::Vector3 forward = candidate * omega::Vector3{0.0f, 0.0f, -1.0f};
-    if (std::abs(glm::dot(forward, world_up)) < 0.995f)
-        rotation = candidate;
+    const float pitch_increment = clamp_pitch_increment(rotation, pitch);
+    const omega::Quaternion pitch_rotation = glm::angleAxis(pitch_increment, right);
+    rotation = glm::normalize(pitch_rotation * rotation);
 
     transform.rotation = rotation;
 
