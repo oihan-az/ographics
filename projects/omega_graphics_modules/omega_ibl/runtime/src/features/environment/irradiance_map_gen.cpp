@@ -12,6 +12,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <tuple>
 
 namespace omega
 {
@@ -174,6 +175,15 @@ void IrradianceMapGen::add_node(orendergraph::RenderGraph& rg)
             desc.group_count_x = (irradiance_resolution + workgroup_size - 1) / workgroup_size;
             desc.group_count_y = (irradiance_resolution + workgroup_size - 1) / workgroup_size;
             desc.group_count_z = cubemap_face_count;
+        });
+
+    m_irradiance_node->set_execution_frequency(orendergraph::ExecutionFrequency::Once);
+    m_irradiance_node->set_execution_key(
+        [this](orendergraph::RenderGraph& graph)
+        {
+            const auto& ibl = settings();
+            const float intensity = ibl.enabled ? ibl.diffuse_intensity : 0.0f;
+            return std::tuple{graph.resource_revision(m_desc.environment_map), ibl.diffuse_samples, intensity};
         });
 
     m_irradiance_node->set_execute(

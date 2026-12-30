@@ -20,6 +20,7 @@
 #include <omega_atmosphere/resources/gpu_atmosphere_data.hpp>
 
 #include <filesystem>
+#include <tuple>
 #include <vector>
 #include <bit>
 #include <stdexcept>
@@ -167,6 +168,35 @@ void EnvironmentMapGen::add_node(orendergraph::RenderGraph& rg)
             desc.group_count_x = (environment_resolution + workgroup_size - 1) / workgroup_size;
             desc.group_count_y = (environment_resolution + workgroup_size - 1) / workgroup_size;
             desc.group_count_z = cubemap_face_count;
+        });
+
+    m_environment_node->set_execution_frequency(orendergraph::ExecutionFrequency::Once);
+    m_environment_node->set_execution_key(
+        [this](orendergraph::RenderGraph&)
+        {
+            const auto& sky = m_desc.atmosphere;
+            const Entity light = sky.enabled ? sun() : Entity{};
+            const auto* source = light.is_valid() ? m_desc.components.get<DirectionalLight>(light) : nullptr;
+            const auto data =
+                source ? gpu_component_data(*source, light, m_desc.transforms) : GpuComponentData<DirectionalLight>{};
+
+            // A missing sun produces the same black cube regardless of scattering settings
+            // Sample the camera at bake time only. Camera motion does not invalidate the cube
+            static const AtmosphereSettings inactive{};
+            const auto& medium = source ? sky : inactive;
+            return std::tuple{light,
+                              data.direction,
+                              data.color_intensity,
+                              medium.planet_radius,
+                              medium.atmosphere_radius,
+                              medium.ground_offset,
+                              medium.rayleigh_scale_height,
+                              medium.mie_scale_height,
+                              medium.rayleigh_scattering,
+                              medium.mie_scattering,
+                              medium.mie_anisotropy,
+                              medium.view_samples,
+                              medium.sun_samples};
         });
 
     m_environment_node->set_execute(

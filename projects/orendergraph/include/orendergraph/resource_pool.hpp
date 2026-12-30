@@ -27,6 +27,7 @@ template <typename T> class ResourcePool : public IResourcePool
         T* physical_resource = nullptr;
         bool is_imported = false;
         StateType current_state{};
+        uint64_t revision = 0;
     };
 
     ~ResourcePool() override;

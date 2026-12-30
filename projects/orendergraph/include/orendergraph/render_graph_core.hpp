@@ -31,6 +31,17 @@ class RenderGraph
 
     template <typename TResource> TResource* get_resource(ResourceHandle<TResource> handle);
 
+    template <typename TResource> uint64_t resource_revision(ResourceHandle<TResource> handle)
+    {
+        return m_registry.get_pool<TResource>()->slot(handle.id).revision;
+    }
+
+    // For in-place uploads outside the graph. Graph writes and replacements are tracked automatically
+    template <typename TResource> void mark_resource_modified(ResourceHandle<TResource> handle)
+    {
+        ++m_registry.get_pool<TResource>()->slot(handle.id).revision;
+    }
+
     template <typename TResource>
     void add_begin_frame_transition(ResourceHandle<TResource> handle,
                                     typename ResourceTraits<TResource>::StateType state,

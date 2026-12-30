@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <bit>
 #include <filesystem>
+#include <tuple>
 #include <stdexcept>
 
 namespace omega
@@ -203,6 +204,16 @@ void EnvironmentPrefilterFeature::add_node(orendergraph::RenderGraph& rg)
             desc.group_count_x = (m_resolution + workgroup_size - 1) / workgroup_size;
             desc.group_count_y = desc.group_count_x;
             desc.group_count_z = cubemap_face_count;
+        });
+
+    m_prefilter_node->set_execution_frequency(orendergraph::ExecutionFrequency::Once);
+    m_prefilter_node->set_execution_key(
+        [this](orendergraph::RenderGraph& graph)
+        {
+            const auto* ibl = m_desc.ibl;
+            const auto samples = ibl ? static_cast<uint32_t>(ibl->specular_samples) : m_desc.sample_count;
+            const float intensity = ibl ? (ibl->enabled ? ibl->specular_intensity : 0.0f) : 1.0f;
+            return std::tuple{graph.resource_revision(m_desc.environment_map), samples, intensity};
         });
 
     m_prefilter_node->set_execute(

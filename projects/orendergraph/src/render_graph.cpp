@@ -49,10 +49,9 @@ void RenderGraph::execute(ogfx::CommandBuffer& cmd, uint32_t frame_slot, uint64_
     {
         const auto& node = m_execution_order[i];
 
-        if (node->execution_frequency() == ExecutionFrequency::Once && node->has_executed())
-        {
+        // Earlier writers have published their revisions before their consumers check the key
+        if (!node->should_execute(*this))
             continue;
-        }
 
         node->prepare(*this);
 

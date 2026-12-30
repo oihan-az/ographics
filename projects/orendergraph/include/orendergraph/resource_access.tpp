@@ -43,11 +43,20 @@ template <typename T> void ResourceAccess<T>::reset_state(ResourcePoolRegistry& 
 
 template <typename T> void ResourceAccess<T>::update_state(ResourcePoolRegistry& registry)
 {
-    if (!m_active || !m_update_state)
+    if (!m_active || !m_handle.is_valid())
         return;
 
     auto* pool = registry.get_pool<T>();
-    pool->update_current_state(m_handle.id, m_final_state);
+    if (m_handle.id >= pool->slot_count())
+        return;
+
+    // Called after an executed write, even if it has no explicit final state
+    auto& slot = pool->slot(m_handle.id);
+    if (!slot.physical_resource)
+        return;
+    ++slot.revision;
+    if (m_update_state)
+        slot.current_state = m_final_state;
 }
 
 template <typename T> void ResourceAccess<T>::transition(ogfx::CommandBuffer& cmd, ResourcePoolRegistry& registry)

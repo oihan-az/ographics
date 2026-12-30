@@ -67,6 +67,7 @@ template <typename T> bool ResourcePool<T>::replace_resource(ResourceHandle<T> h
         delete resource_slot.physical_resource;
 
     resource_slot.physical_resource = new_resource;
+    ++resource_slot.revision;
 
     return true;
 }

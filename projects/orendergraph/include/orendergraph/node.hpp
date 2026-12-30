@@ -6,6 +6,9 @@
 #include <orendergraph/node_execution_policy.hpp>
 
 #include <functional>
+#include <optional>
+#include <type_traits>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -30,6 +33,29 @@ class IRenderGraphNode
     ExecutionFrequency execution_frequency() const { return m_exe_frec; }
     void set_execution_frequency(ExecutionFrequency exe_frec) { m_exe_frec = exe_frec; }
 
+    // A Once node may depend on values that change between executions of the same graph
+    template <typename TKeyFn> void set_execution_key(TKeyFn get_key)
+    {
+        using Key = std::decay_t<std::invoke_result_t<TKeyFn&, RenderGraph&>>;
+        m_inputs_changed = [get_key = std::move(get_key), previous = std::optional<Key>{}](RenderGraph& graph) mutable
+        {
+            auto current = get_key(graph);
+            if (previous && *previous == current)
+                return false;
+            previous = std::move(current);
+            return true;
+        };
+    }
+
+    bool should_execute(RenderGraph& graph)
+    {
+        if (m_exe_frec != ExecutionFrequency::Once)
+            return true;
+        if (m_inputs_changed && m_inputs_changed(graph))
+            reset_executed();
+        return !has_executed();
+    }
+
     bool has_executed() const { return m_executed; }
     void mark_executed() { m_executed = true; }
     void reset_executed() { m_executed = false; }
@@ -46,6 +72,7 @@ class IRenderGraphNode
     std::string m_name;
     ExecutionFrequency m_exe_frec = ExecutionFrequency::EveryExecution;
     bool m_executed{false};
+    std::function<bool(RenderGraph&)> m_inputs_changed;
 
     std::vector<std::unique_ptr<IResourceAccess>> m_reads;
     std::vector<std::unique_ptr<IResourceAccess>> m_writes;
