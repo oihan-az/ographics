@@ -15,6 +15,7 @@ target_sources(omega_atmosphere PRIVATE
     src/atmosphere/atmosphere_serializer.cpp
     src/atmosphere_runtime.cpp
     src/features/environment/atmosphere_selection.cpp
+    src/features/environment/atmosphere_sky_feature.cpp
     src/features/environment/environment_map_gen.cpp
 )
 target_link_libraries(omega_atmosphere PUBLIC

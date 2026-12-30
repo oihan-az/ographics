@@ -5,7 +5,7 @@
 #include <omega_graphics/graphics_system.hpp>
 #include <omega_pbr_surface/features/geometry/pbr_opaque_feature.hpp>
 #include <omega_atmosphere/features/environment/environment_map_gen.hpp>
-#include <omega_skybox/skybox_feature.hpp>
+#include <omega_atmosphere/features/environment/atmosphere_sky_feature.hpp>
 #include <omega_dithering/features/post_processing/dithering_feature.hpp>
 #include <omega_atmosphere/atmosphere/atmosphere_builder.hpp>
 #include <omega_ibl/ibl/ibl.hpp>
@@ -72,9 +72,9 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
     const auto build_atmosphere = modules.builder<AtmosphereBuilder>();
     const auto build_ibl = modules.builder<IblBuilder>();
     m_environment_map_gen = &build_atmosphere(pipeline, desc, m_configuration.atmosphere);
-    const ScenePipelineImage sky{m_environment_map_gen->environment_map(),
-                                 m_environment_map_gen->environment_map_view()};
-    const IblOutput ibl = build_ibl(pipeline, desc.graphics, sky, m_configuration.ibl);
+    const ScenePipelineImage environment{m_environment_map_gen->environment_map(),
+                                         m_environment_map_gen->environment_map_view()};
+    const IblOutput ibl = build_ibl(pipeline, desc.graphics, environment, m_configuration.ibl);
     m_ibl = ibl.controls;
 
     ShadowMapGenDesc shadow_map_gen_desc{desc.camera,     desc.camera_type, desc.components, desc.events,
@@ -132,22 +132,14 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
     pipeline.render_graph().add_explicit_dependency(shadow_data_feature->node(), m_pbr_opaque_feature->node());
     pipeline.render_graph().add_explicit_dependency(light_data_feature->node(), m_pbr_opaque_feature->node());
 
-    SkyboxRenderFeatureDesc skybox_desc{desc.camera,
-                                        desc.camera_type,
-
-                                        sky.image,
-                                        sky.view,
-
-                                        m_pbr_opaque_feature->out_image(),
-                                        m_pbr_opaque_feature->out_image_view(),
-
-                                        m_pbr_opaque_feature->depth_image(),
-                                        m_pbr_opaque_feature->depth_image_view(),
-
-                                        desc.cameras,
-                                        desc.graphics};
-
-    m_skybox_feature = &pipeline.add_feature<SkyboxRenderFeature>(skybox_desc, "Skybox");
+    const AtmosphereSkyFeatureDesc sky_desc{
+        *m_environment_map_gen,
+        {m_pbr_opaque_feature->out_image(), m_pbr_opaque_feature->out_image_view()},
+        {m_pbr_opaque_feature->depth_image(), m_pbr_opaque_feature->depth_image_view()},
+        desc.cameras,
+        desc.transforms,
+        desc.camera_type};
+    m_atmosphere_sky = &pipeline.add_feature<AtmosphereSkyFeature>(sky_desc, "Atmosphere Sky");
 
     // Volumetric fog
     VolumetricFogFeatureDesc volumetric_fog_desc{desc.camera,
@@ -210,7 +202,7 @@ void PbrPipeline::update(const SceneFrameContext& frame)
 
         m_environment_map_gen->set_camera(m_camera);
         m_shadow_map_gen->set_camera(m_camera, m_camera_type);
-        m_skybox_feature->set_camera(m_camera, m_camera_type);
+        m_atmosphere_sky->set_camera_type(m_camera_type);
         m_volumetric_fog_feature->set_camera(m_camera, m_camera_type);
     }
 

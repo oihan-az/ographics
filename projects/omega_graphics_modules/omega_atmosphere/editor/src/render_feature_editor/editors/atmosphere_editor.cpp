@@ -65,7 +65,7 @@ bool edit_atmosphere(omega::EnvironmentMapGen& feature)
     if (atmosphere.enabled && !sun.is_valid())
         ImGui::TextWrapped("No matching directional light in this scene. The environment is cleared.");
 
-    ImGui::SeparatorText("Environment Map");
+    ImGui::SeparatorText("IBL Environment Map");
     const auto face_size = std::to_string(atmosphere.cubemap_resolution) + " px";
     const float warning_size = ImGui::GetTextLineHeight();
     const float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
@@ -78,7 +78,7 @@ bool edit_atmosphere(omega::EnvironmentMapGen& feature)
         icons::draw_warning(ImGui::GetWindowDrawList(), position, warning_size, IM_COL32(216, 175, 104, 255));
     }
     ImGui::SetItemTooltip("Changing resolution rebuilds the pipeline and clears render feature undo history.\n"
-                          "Resolution is measured in pixels per face. Higher values increase GPU cost.");
+                          "Resolution affects lighting only. The visible sky renders at the viewport resolution.");
     ImGui::SameLine(0.0f, spacing);
     ImGui::SetNextItemWidth(std::max(ImGui::GetFrameHeight(), field_width - warning_size - spacing));
     if (ImGui::BeginCombo("Cubemap Resolution", face_size.c_str()))

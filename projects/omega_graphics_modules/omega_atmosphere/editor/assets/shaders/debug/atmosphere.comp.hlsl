@@ -1,17 +1,4 @@
-#include "environment_map/atmosphere.hlsli"
-
-struct ViewConstants
-{
-    AtmosphereMedium medium;
-    float4 origin_mode;
-    float4 sun_direction;
-    float4 incident_light;
-    float4 horizontal;
-    float4 vertical;
-};
-
-[[vk::push_constant]]
-ConstantBuffer<ViewConstants> view;
+#include "environment_map/atmosphere_view.hlsli"
 
 [[vk::binding(0, 0)]]
 [[vk::image_format("rgba8")]]
@@ -29,12 +16,9 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         return;
 
     float2 ndc = 2.0f * (float2(id.xy) + 0.5f) / float2(size) - 1.0f;
-    float3 center = float3(view.sun_direction.w, view.horizontal.w, view.vertical.w);
-    float3 ray = normalize(center + ndc.x * view.horizontal.xyz + ndc.y * view.vertical.xyz);
-    AtmosphereIntegral sky = integrate_atmosphere(view.medium, view.origin_mode.xyz, ray,
-                                                  normalize(view.sun_direction.xyz));
+    AtmosphereIntegral sky = integrate_sky_view(ndc);
 
-    uint mode = uint(view.origin_mode.w);
+    uint mode = uint(view.origin.w);
     float3 color = sky.transmittance;
     if (mode == RAYLEIGH || mode == MIE)
     {

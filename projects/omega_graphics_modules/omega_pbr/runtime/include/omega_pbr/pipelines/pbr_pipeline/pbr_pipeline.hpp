@@ -15,7 +15,7 @@ class IrradianceMapGen;
 class EnvironmentMapGen;
 class ShadowMapGen;
 class PbrOpaqueRenderFeature;
-class SkyboxRenderFeature;
+class AtmosphereSkyFeature;
 class VolumetricFogFeature;
 class AutoExposureFeature;
 class ToneMappingFeature;
@@ -41,7 +41,7 @@ class PbrPipeline : public IScenePipeline
     EnvironmentMapGen* m_environment_map_gen = nullptr;
     ShadowMapGen* m_shadow_map_gen = nullptr;
     PbrOpaqueRenderFeature* m_pbr_opaque_feature = nullptr;
-    SkyboxRenderFeature* m_skybox_feature = nullptr;
+    AtmosphereSkyFeature* m_atmosphere_sky = nullptr;
     VolumetricFogFeature* m_volumetric_fog_feature = nullptr;
     AutoExposureFeature* m_auto_exposure_feature = nullptr;
     ToneMappingFeature* m_tone_mapping_feature = nullptr;

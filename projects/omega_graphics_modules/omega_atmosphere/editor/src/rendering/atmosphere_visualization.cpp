@@ -1,7 +1,7 @@
 #include <omega_atmosphere_editor/rendering/register_debug_visualizations.hpp>
 #include <omega_editor/rendering/debug_visualization_registry.hpp>
 #include <omega_atmosphere/features/environment/environment_map_gen.hpp>
-#include <omega_atmosphere/resources/gpu_atmosphere_data.hpp>
+#include <omega_atmosphere/resources/gpu_atmosphere_view.hpp>
 #include <omega_ecs/component/component_system.hpp>
 #include <omega_graphics/loader/loader.hpp>
 
@@ -29,14 +29,6 @@ enum class Mode : uint32_t
     Mie,
     Transmittance
 };
-
-struct ViewConstants
-{
-    omega::Vector4 planet, scattering, settings;
-    omega::Vector4 origin_mode, sun_direction, incident_light;
-    omega::Vector4 horizontal, vertical;
-};
-static_assert(sizeof(ViewConstants) == 128);
 
 struct AtmosphereVisualizationDesc
 {
@@ -133,7 +125,7 @@ void AtmosphereVisualization::build(orenderer::RenderFeatureContext& ctx)
 
             ogfx::InlineConstantRange constants{};
             constants.offset = 0;
-            constants.size = sizeof(ViewConstants);
+            constants.size = sizeof(omega::GpuAtmosphereView);
             constants.stages = ogfx::ShaderStageFlags::Compute;
             desc.inline_constants_ranges.push_back(constants);
 
@@ -172,23 +164,9 @@ void AtmosphereVisualization::execute(ogfx::CommandBuffer& cmd, orendergraph::Co
         return;
 
     const auto data = omega::gpu_atmosphere_data(sky.settings(), *sun, light, sky.camera(), m_desc.transforms);
-    // Homogeneous far minus near gives a linear ray basis without dividing by the far-plane w
-    const auto inv = omega::inverse(m_desc.view().view_projection);
-    const auto ray = [&](const omega::Vector4& column)
-    {
-        return omega::Vector3(inv[2]) * column.w - omega::Vector3(column) * inv[2].w;
-    };
-    const auto center = ray(inv[3]);
-    // Pack the center in three spare lanes to fit the 128-byte push constant budget
-    ViewConstants constants{};
-    constants.planet = data.planet;
-    constants.scattering = data.scattering;
-    constants.settings = data.settings;
-    constants.origin_mode = omega::Vector4(omega::Vector3(data.camera_position), static_cast<float>(m_mode));
-    constants.sun_direction = omega::Vector4(omega::Vector3(data.sun_direction), center.x);
-    constants.incident_light = data.sun_radiance * std::exp2(m_ev);
-    constants.horizontal = omega::Vector4(ray(inv[0]), center.y);
-    constants.vertical = omega::Vector4(ray(inv[1]), center.z);
+    auto constants = omega::gpu_atmosphere_view(data, m_desc.view().view_projection);
+    constants.origin.w = static_cast<float>(m_mode);
+    constants.incident_light *= std::exp2(m_ev);
 
     ogfx::InlineConstantsInfo push{};
     push.layout = context.pipeline_layout;

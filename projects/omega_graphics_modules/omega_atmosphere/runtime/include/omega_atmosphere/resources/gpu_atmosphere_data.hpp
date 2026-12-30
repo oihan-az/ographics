@@ -23,7 +23,7 @@ struct GpuAtmosphereData
 };
 
 inline GpuAtmosphereData gpu_atmosphere_data(const AtmosphereSettings& atmosphere, const DirectionalLight& sun,
-                                             Entity sun_entity, Entity camera_entity, TransformSystem& transforms)
+                                             Entity sun_entity, const Vector3& observer, TransformSystem& transforms)
 {
     GpuAtmosphereData result{};
 
@@ -32,11 +32,8 @@ inline GpuAtmosphereData gpu_atmosphere_data(const AtmosphereSettings& atmospher
     result.sun_direction = -sun_data.direction;
     result.sun_radiance = Vector4(Vector3(sun_data.color_intensity) * sun_data.color_intensity.w, 0.0f);
 
-    // Camera
-    const Matrix4& camera_world = transforms.get_world_matrix(camera_entity);
-    const Vector3 camera_position = Vector3(camera_world[3]);
-    Vector3 atmosphere_position =
-        camera_position + Vector3(0.0f, atmosphere.planet_radius + atmosphere.ground_offset, 0.0f);
+    // Convert the observer from world coordinates to the planet-centered frame
+    Vector3 atmosphere_position = observer + Vector3(0.0f, atmosphere.planet_radius + atmosphere.ground_offset, 0.0f);
     const float min_radius = atmosphere.planet_radius + 1.0f;
     const float radius = length(atmosphere_position);
     if (radius < min_radius)
@@ -57,6 +54,13 @@ inline GpuAtmosphereData gpu_atmosphere_data(const AtmosphereSettings& atmospher
                               static_cast<float>(atmosphere.sun_samples), 0.0f);
 
     return result;
+}
+
+inline GpuAtmosphereData gpu_atmosphere_data(const AtmosphereSettings& atmosphere, const DirectionalLight& sun,
+                                             Entity sun_entity, Entity camera_entity, TransformSystem& transforms)
+{
+    const Vector3 observer = Vector3(transforms.get_world_matrix(camera_entity)[3]);
+    return gpu_atmosphere_data(atmosphere, sun, sun_entity, observer, transforms);
 }
 
 } // namespace omega

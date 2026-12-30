@@ -181,7 +181,6 @@ void EnvironmentMapGen::add_node(orendergraph::RenderGraph& rg)
                 source ? gpu_component_data(*source, light, m_desc.transforms) : GpuComponentData<DirectionalLight>{};
 
             // A missing sun produces the same black cube regardless of scattering settings
-            // Sample the camera at bake time only. Camera motion does not invalidate the cube
             static const AtmosphereSettings inactive{};
             const auto& medium = source ? sky : inactive;
             return std::tuple{light,
@@ -221,9 +220,9 @@ void EnvironmentMapGen::add_node(orendergraph::RenderGraph& rg)
             const auto* sun = light.is_valid() ? m_desc.components.get<DirectionalLight>(light) : nullptr;
             if (sun)
             {
-                // Convert component data into GPU constants
+                // Bake IBL at the world origin plus ground offset, independent of the current camera
                 const GpuAtmosphereData constants =
-                    gpu_atmosphere_data(atmosphere, *sun, light, m_desc.camera, m_desc.transforms);
+                    gpu_atmosphere_data(atmosphere, *sun, light, Vector3(0.0f), m_desc.transforms);
 
                 ogfx::InlineConstantsInfo constants_info{};
                 constants_info.layout = ctx.pipeline_layout;

@@ -49,7 +49,6 @@ target_sources(omega_pbr_editor PRIVATE
 target_link_libraries(omega_pbr_editor PUBLIC omega_pbr::omega_pbr PRIVATE
     omega_engine::omega_engine omega_importing::omega_importing omega_editor_ui omega_editor_preview glm::glm
 )
-og_stage_module_shaders(omega_editor omega_skybox)
 
 add_library(omega_pbr_pipeline_plugin MODULE "${omega_editor_SOURCE_DIR}/src/editor_plugin_entry.cpp")
 target_compile_definitions(omega_pbr_pipeline_plugin PRIVATE OMEGA_PLUGIN_FACTORY=pbr_pipeline_editor_module)

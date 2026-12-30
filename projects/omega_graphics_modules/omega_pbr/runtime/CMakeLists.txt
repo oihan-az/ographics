@@ -28,7 +28,6 @@ target_link_libraries(omega_pbr PUBLIC
     omega_tone_mapping::omega_tone_mapping
     omega_dithering::omega_dithering
     omega_pbr_surface::omega_pbr_surface
-    omega_skybox::omega_skybox
 )
 find_package(glm CONFIG REQUIRED)
 target_link_libraries(omega_pbr PRIVATE glm::glm)
