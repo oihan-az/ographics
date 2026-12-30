@@ -27,6 +27,7 @@
 
 #include <omega_editor/rendering/ui_only_pipeline.hpp>
 #include <omega_editor/startup/project_launcher.hpp>
+#include "startup/launcher_thumbnails.hpp"
 #include <omega_editor/startup/project_startup.hpp>
 #include <omega_editor/settings/editor_settings_serializer.hpp>
 
@@ -501,7 +502,9 @@ bool EditorApplication::run_project_launcher()
 {
     using namespace std::chrono_literals;
 
+    LauncherThumbnails thumbnails(m_engine.graphics(), m_imgui_layer);
     ProjectLauncher launcher(default_project_directory(), m_recent_projects, m_scene_templates, m_catalog);
+    launcher.set_thumbnail_provider([&thumbnails](const auto& manifest) { return thumbnails.get(manifest); });
     const TitleBar title_bar;
     launcher.set_error(m_startup_error);
 
@@ -513,6 +516,7 @@ bool EditorApplication::run_project_launcher()
             continue;
         }
 
+        thumbnails.begin_frame();
         m_imgui_layer.begin_frame();
         const float title_bar_height = title_bar.render(m_engine.platform().window(), "Omega Editor", false);
         launcher.render(m_editor_settings, m_recent_projects, oplatform::file_dialogs_supported(), title_bar_height);
@@ -925,6 +929,8 @@ void EditorApplication::save_scene(std::filesystem::path relative)
     if (m_editor)
         m_editor->note_saved_scene(relative);
     set_startup_scene(relative);
+    // Initial template saves precede pipeline setup. Defer until a viewport exists
+    m_thumbnail_pending = true;
 }
 
 void EditorApplication::new_scene()
@@ -1519,6 +1525,9 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
 
         auto& recording = m_editor->recording_panel();
         bool capture_frame = false;
+        bool capture_thumbnail = false;
+        VideoExtent thumbnail_viewport{};
+        VideoPixelFormat thumbnail_format{};
         {
             omega::ScopedCpuTimer timer(m_engine.performance(), "Editor");
 
@@ -1606,6 +1615,22 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
                                              static_cast<uint32_t>(rect.size.x), static_cast<uint32_t>(rect.size.y)};
 
             m_pipeline->set_viewport(region);
+
+            if (m_thumbnail_pending && !m_pipeline_uses_prefab && region.width && region.height)
+            {
+                m_thumbnail_pending = false;
+                try
+                {
+                    thumbnail_format = m_pipeline->recording_format(m_engine.graphics(), RecordingSource::Scene);
+                    m_pipeline->request_thumbnail(m_engine.graphics());
+                    thumbnail_viewport = {region.width, region.height};
+                    capture_thumbnail = true;
+                }
+                catch (const std::exception& error)
+                {
+                    std::cerr << "Could not capture project thumbnail: " << error.what() << '\n';
+                }
+            }
         }
 
         m_editor->render_previews();
@@ -1616,6 +1641,28 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
 
         if (capture_frame)
             recording.finish_export_frame(*m_pipeline);
+
+        // Finish before the frame index advances or navigation replaces the scene
+        if (capture_thumbnail)
+        {
+            try
+            {
+                auto& graphics = m_engine.graphics();
+                auto buffer = m_pipeline->take_thumbnail(graphics);
+                const auto* pixels = static_cast<const unsigned char*>(buffer->map_coherent());
+                if (!pixels)
+                    throw std::runtime_error("Could not map project thumbnail");
+
+                project_thumbnail::save(m_engine.projects().active_project()->editor_directory(),
+                                        {pixels, static_cast<std::size_t>(buffer->size())},
+                                        m_pipeline->recording_extent(graphics, RecordingSource::Scene),
+                                        thumbnail_viewport, thumbnail_format);
+            }
+            catch (const std::exception& error)
+            {
+                std::cerr << "Could not save project thumbnail: " << error.what() << '\n';
+            }
+        }
 
         m_engine.end_frame();
 
@@ -1629,6 +1676,8 @@ std::optional<EditorSessionRequest> EditorApplication::run_editor()
         // The next normal update commits its creation and removal events
         if (auto requested = std::exchange(transition, std::nullopt))
         {
+            // A hidden viewport may have deferred capture. Never capture the incoming scene for that save
+            m_thumbnail_pending = false;
             try
             {
                 std::visit(

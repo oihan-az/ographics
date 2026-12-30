@@ -7,7 +7,11 @@
 #include <omega_editor/settings/editor_settings.hpp>
 #include <omega_editor/scene_template/scene_template_registry.hpp>
 
+#include <imgui.h>
+
 #include <filesystem>
+#include <functional>
+#include <utility>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -50,6 +54,9 @@ class ProjectLauncher
     void set_error(std::string error);
     void refresh_projects(const RecentProjects& projects);
 
+    using ThumbnailProvider = std::function<std::optional<ImTextureID>(const std::filesystem::path&)>;
+    void set_thumbnail_provider(ThumbnailProvider provider) { m_thumbnail = std::move(provider); }
+
   private:
     void render_contents(EditorSettings& settings, RecentProjects& projects, bool native_dialogs, bool show_branding);
     std::optional<std::string> render_scene_templates(bool selecting);
@@ -61,6 +68,7 @@ class ProjectLauncher
     void select_template(std::string_view key);
     void submit(ProjectLauncherAction action, const std::string& path, const std::string& name = {});
 
+    ThumbnailProvider m_thumbnail;
     std::unordered_map<std::filesystem::path, bool> m_available_projects;
     std::optional<ProjectLauncherRequest> m_request;
 

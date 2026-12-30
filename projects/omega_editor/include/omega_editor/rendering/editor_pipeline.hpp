@@ -60,6 +60,9 @@ class EditorPipeline : public omega::AssetPreparedPipeline
     void request_recording_frame(omega::GraphicsSystem& graphics, RecordingSource source);
     std::span<const unsigned char> recording_frame();
     void release_recording_buffer();
+
+    void request_thumbnail(omega::GraphicsSystem& graphics);
+    std::unique_ptr<ogfx::Buffer> take_thumbnail(omega::GraphicsSystem& graphics);
     nlohmann::json scene_configuration() const { return m_scene_pipeline->configuration(); }
     DebugVisualizationRegistry& debug_visualizations() { return m_debug_visualizations; }
 
@@ -76,6 +79,9 @@ class EditorPipeline : public omega::AssetPreparedPipeline
     std::unique_ptr<ogfx::Buffer> m_recording_buffer;
     std::optional<RecordingSource> m_capture_requested;
     bool m_capture_recorded = false;
+
+    std::unique_ptr<ogfx::Buffer> m_thumbnail_buffer;
+    bool m_thumbnail_recorded = false;
 
     omega::ToSwapchain* m_to_swapchain = nullptr;
     SelectionHighlightFeature* m_selection_highlight_feature = nullptr;

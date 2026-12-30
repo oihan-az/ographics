@@ -511,14 +511,34 @@ void ProjectLauncher::render_recent_projects(RecentProjects& projects)
                 auto* draw = ImGui::GetWindowDrawList();
                 draw->PushClipRect(min, max, true);
 
+                // Keep the entire row selectable, including the thumbnail
+                const float center_y = (min.y + max.y) * 0.5f;
+                const ImVec2 start(min.x + 5.0f, center_y - 22.5f);
+                const ImVec2 end(start.x + 80.0f, start.y + 45.0f);
+                const float rounding = ImGui::GetStyle().FrameRounding;
+                if (ImGui::IsItemVisible())
+                {
+                    const auto preview = available && m_thumbnail ? m_thumbnail(project.manifest_path) : std::nullopt;
+                    if (preview)
+                        draw->AddImageRounded(*preview, start, end, ImVec2(0, 0), ImVec2(1, 1),
+                                              ImGui::GetColorU32(ImVec4(1, 1, 1, 1)), rounding);
+                    else
+                    {
+                        draw->AddRectFilled(start, end, ImGui::GetColorU32(ImGuiCol_FrameBg), rounding);
+                        icons::draw_open_folder(draw, ImVec2(start.x + 30.0f, center_y - 10.0f), 20.0f,
+                                                ImGui::GetColorU32(ImGuiCol_TextDisabled));
+                    }
+                }
+
+                const float text_x = end.x + ImGui::GetStyle().ItemSpacing.x;
                 {
                     const fonts::ScopedFont font(fonts::semibold());
-                    draw->AddText(ImVec2(min.x + 5.0f, min.y + 2.0f), ImGui::GetColorU32(ImGuiCol_Text),
+                    draw->AddText(ImVec2(text_x, min.y + 2.0f), ImGui::GetColorU32(ImGuiCol_Text),
                                   project.name.c_str());
                 }
 
                 const ImU32 secondary = ImGui::GetColorU32(ImGuiCol_TextDisabled);
-                draw->AddText(ImVec2(min.x + 5.0f, min.y + 24.0f), secondary, path.c_str());
+                draw->AddText(ImVec2(text_x, min.y + 24.0f), secondary, path.c_str());
                 draw->PopClipRect();
 
                 ImGui::TableSetColumnIndex(1);

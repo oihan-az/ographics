@@ -38,6 +38,13 @@ void EditorPipeline::setup(EditorPipelineDesc& desc)
     capture->set_execute(
         [this](orendergraph::RenderGraph& graph, ogfx::CommandBuffer& command, auto&)
         {
+            // Saves can coincide with a live editor recording or scene export
+            if (m_thumbnail_buffer && !m_thumbnail_recorded)
+            {
+                command.copy_image_to_host_buffer({graph.get_resource(m_scene_color), m_thumbnail_buffer.get()});
+                m_thumbnail_recorded = true;
+            }
+
             if (m_capture_requested != RecordingSource::Scene)
                 return;
             m_capture_requested.reset();
@@ -173,20 +180,48 @@ VideoPixelFormat EditorPipeline::recording_format(omega::GraphicsSystem& graphic
     }
 }
 
+namespace
+{
+
+std::unique_ptr<ogfx::Buffer> make_readback_buffer(omega::GraphicsSystem& graphics, uint64_t bytes)
+{
+    auto buffer = std::make_unique<ogfx::Buffer>(
+        graphics.physical_device(), graphics.device(),
+        ogfx::BufferDesc{bytes, ogfx::BufferUsage::TransferDst,
+                         ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent});
+    buffer->allocate_memory();
+    buffer->bind_memory();
+    return buffer;
+}
+
+} // namespace
+
+void EditorPipeline::request_thumbnail(omega::GraphicsSystem& graphics)
+{
+    const auto [width, height] = recording_extent(graphics, RecordingSource::Scene);
+    m_thumbnail_buffer = make_readback_buffer(graphics, uint64_t(width) * height * 4);
+    m_thumbnail_recorded = false;
+}
+
+std::unique_ptr<ogfx::Buffer> EditorPipeline::take_thumbnail(omega::GraphicsSystem& graphics)
+{
+    if (!m_thumbnail_recorded)
+    {
+        m_thumbnail_buffer.reset();
+        throw std::runtime_error("No scene color was captured");
+    }
+    graphics.wait_rendered_frame();
+    m_thumbnail_recorded = false;
+    return std::move(m_thumbnail_buffer);
+}
+
 void EditorPipeline::request_recording_frame(omega::GraphicsSystem& graphics, RecordingSource source)
 {
     const auto [width, height] = recording_extent(graphics, source);
     const auto bytes = static_cast<uint64_t>(width) * height * 4;
     if (!m_recording_buffer || m_recording_buffer->size() != bytes)
-    {
-        auto buffer = std::make_unique<ogfx::Buffer>(
-            graphics.physical_device(), graphics.device(),
-            ogfx::BufferDesc{bytes, ogfx::BufferUsage::TransferDst,
-                             ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent});
-        buffer->allocate_memory();
-        buffer->bind_memory();
-        m_recording_buffer = std::move(buffer);
-    }
+        m_recording_buffer = make_readback_buffer(graphics, bytes);
+
     m_capture_recorded = false;
     m_capture_requested = source;
 }
