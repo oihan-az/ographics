@@ -175,6 +175,7 @@ class SurfaceCapture final : public omega::PbrOpaqueRenderFeature
         return desc;
     }
 
+    bool uses_gbuffer() const override { return false; }
     const char* pass_name() const override { return "PBR Surface Capture"; }
     const char* fragment_shader() const override { return "debug/pbr_surface.frag." OGRAPHICS_SHADER_FORMAT; }
 
@@ -188,7 +189,7 @@ class SurfaceCapture final : public omega::PbrOpaqueRenderFeature
 
         // FragmentConstants starts at byte 128. Its fourth word follows the three light counts
         ogfx::InlineConstantsInfo push{};
-        push.layout = node()->context().pipeline_layout;
+        push.layout = geometry_node()->context().pipeline_layout;
         push.stages = ogfx::ShaderStageFlags::Fragment;
         push.offset = 128u + 3u * sizeof(uint32_t);
         push.size = sizeof(key);
@@ -259,7 +260,7 @@ void SurfaceView::build(orenderer::RenderFeatureContext& ctx)
 {
     auto& rg = ctx.render_graph();
     m_capture.build(ctx);
-    rg.add_explicit_dependency(m_desc.source.node(), m_capture.node());
+    rg.add_explicit_dependency(m_desc.source.node(), m_capture.geometry_node());
     ogfx::DescriptorPoolDesc pool{};
     pool.max_sets = 1;
     pool.sizes = {{ogfx::ResourceType::StorageTexture, 1}, {ogfx::ResourceType::SampledTexture, 1}};

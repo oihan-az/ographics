@@ -2,6 +2,7 @@
 #define OMEGA_PBR_OPAQUE_FEATURE_HPP
 
 #include <orenderer/render_feature.hpp>
+#include <orendergraph/node_context/compute_context.hpp>
 #include <orendergraph/node_context/raster_context.hpp>
 
 #include <omega_pbr_surface/pbr_surface_settings.hpp>
@@ -14,6 +15,7 @@
 
 #include <omega_graphics/assets/graphics_asset_system.hpp>
 #include <omega_graphics/assets/assets/material/material_binding_cache.hpp>
+#include <array>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -85,7 +87,9 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
 
     void set_view_provider(std::function<RenderView()> view, std::function<RenderViewPose()> pose);
 
-    orendergraph::RenderGraphNode<orendergraph::RasterContext>* node() const { return m_pbr_node; }
+    // Light and shadow providers synchronize with the pass that produces HDR color
+    orendergraph::RenderGraphNode<orendergraph::ComputeContext>* node() const { return m_lighting_node; }
+    orendergraph::RenderGraphNode<orendergraph::RasterContext>* geometry_node() const { return m_geometry_node; }
     orendergraph::ResourceHandle<ogfx::Image> out_image() const { return m_out_image; }
     orendergraph::ResourceHandle<ogfx::ImageView> out_image_view() const { return m_out_image_view; }
     orendergraph::ResourceHandle<ogfx::Image> depth_image() const { return m_depth_image; }
@@ -112,7 +116,14 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
     orendergraph::ResourceHandle<ogfx::Sampler> m_material_sampler;
     ogfx::Sampler* m_material_sampler_ptr = nullptr;
 
-    orendergraph::RenderGraphNode<orendergraph::RasterContext>* m_pbr_node = nullptr;
+    struct GBufferTarget
+    {
+        orendergraph::ResourceHandle<ogfx::Image> image;
+        orendergraph::ResourceHandle<ogfx::ImageView> view;
+    };
+    std::array<GBufferTarget, 3> m_gbuffer{};
+    orendergraph::RenderGraphNode<orendergraph::RasterContext>* m_geometry_node = nullptr;
+    orendergraph::RenderGraphNode<orendergraph::ComputeContext>* m_lighting_node = nullptr;
     orendergraph::ResourceHandle<ogfx::Image> m_out_image;
     orendergraph::ResourceHandle<ogfx::ImageView> m_out_image_view;
     orendergraph::ResourceHandle<ogfx::Image> m_depth_image;
@@ -126,13 +137,18 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
     void create_resources(orendergraph::RenderGraph& rg);
     void add_node(orendergraph::RenderGraph& rg);
 
+    void describe_targets(orendergraph::RenderGraph& rg, orendergraph::RasterContext::Desc& desc);
     void describe_pipeline(orendergraph::RenderGraph& rg, orendergraph::RasterContext::Desc& desc);
-    void describe_resource_layouts(orendergraph::RasterContext::Desc& desc);
-    void describe_resource_sets(orendergraph::RasterContext::Desc& desc);
+    void describe_lighting(orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc);
+    void set_dispatch_size(orendergraph::ComputeContext::Desc& desc) const;
+    void execute_lighting(ogfx::CommandBuffer& cmd);
+    void describe_resource_layouts(orendergraph::ResourceSetContext::Desc& desc);
+    void describe_resource_sets(orendergraph::ResourceSetContext::Desc& desc);
 
   protected:
     static PbrOpaqueRenderFeatureDesc pass_desc(const PbrOpaqueRenderFeature& source) { return source.m_desc; }
-    virtual const char* pass_name() const { return "PBR Opaque"; }
+    virtual bool uses_gbuffer() const { return true; }
+    virtual const char* pass_name() const { return "PBR G-Buffer"; }
     virtual const char* fragment_shader() const;
     virtual void execute(ogfx::CommandBuffer& cmd);
     void bind_frame_sets(ogfx::CommandBuffer& cmd);

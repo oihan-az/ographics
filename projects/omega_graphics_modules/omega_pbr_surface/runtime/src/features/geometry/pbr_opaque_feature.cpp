@@ -69,12 +69,22 @@ struct CameraConstants
     Vector4 forward;
 };
 
-void bind_set(ogfx::CommandBuffer& cmd, orendergraph::RasterContext& ctx, uint32_t set_index,
-              ogfx::ResourceSet* resource_set)
+struct LightingConstants
+{
+    Matrix4 inverse_view_projection;
+    GpuLightCounts lights;
+    CameraConstants camera;
+    Vector4 clear_color;
+};
+
+static_assert(sizeof(LightingConstants) == 128);
+
+void bind_set(ogfx::CommandBuffer& cmd, const orendergraph::PipelineContext& ctx, uint32_t set_index,
+              ogfx::ResourceSet* resource_set, ogfx::PipelineType type = ogfx::PipelineType::Graphics)
 {
     ogfx::ResourceSetBindInfo binding{};
     binding.layout = ctx.pipeline_layout;
-    binding.pipeline_type = ogfx::PipelineType::Graphics;
+    binding.pipeline_type = type;
     binding.set_index = set_index;
     binding.resource_set = resource_set;
     cmd.bind_resource_set(binding);
@@ -93,8 +103,8 @@ void PbrOpaqueRenderFeature::validate_shadow_limits(orendergraph::RenderGraph& r
     if (limits.max_bound_resource_sets < 6)
         throw std::runtime_error("PBR atlas shadows require six descriptor sets");
 
-    // Material set 1 contains 5 textures. IBL set 3 contains 3
-    constexpr uint32_t fixed_sampled_images = 8;
+    // IBL plus either three G-buffer targets and depth, or five material textures for debug capture
+    const uint32_t fixed_sampled_images = 3u + (uses_gbuffer() ? 4u : 5u);
     const uint32_t total = std::min(limits.max_per_stage_sampled_images, limits.max_resource_set_sampled_images);
     const uint32_t requested = m_desc.shadows.max_atlas_descriptors();
     if (requested == 0 || total < fixed_sampled_images || requested > total - fixed_sampled_images)
@@ -150,29 +160,40 @@ RenderExtent PbrOpaqueRenderFeature::resolve_extent() const
 
 void PbrOpaqueRenderFeature::create_output_resources(orendergraph::RenderGraph& rg)
 {
+    const auto create_color = [&](auto& image, auto& image_view, ogfx::ImageUsage usage)
     {
         ogfx::ImageDesc desc{};
         desc.width = m_extent.width;
         desc.height = m_extent.height;
         desc.format = ogfx::Format::RGBA16_FLOAT;
-        desc.usage = ogfx::ImageUsage::ColorAttachment | ogfx::ImageUsage::Sampled | ogfx::ImageUsage::TransferSrc;
+        desc.usage = ogfx::ImageUsage::ColorAttachment | ogfx::ImageUsage::Sampled | usage;
 
-        if (!m_out_image.is_valid())
-            m_out_image = rg.create_resource<ogfx::Image>(desc);
-        else if (!rg.replace_resource<ogfx::Image>(m_out_image, desc))
+        if (!image.is_valid())
+            image = rg.create_resource<ogfx::Image>(desc);
+        else if (!rg.replace_resource<ogfx::Image>(image, desc))
             throw std::runtime_error("Failed to recreate PBR output image");
         else
-            rg.reset_resource_state(m_out_image);
+            rg.reset_resource_state(image);
 
         ogfx::ImageViewDesc view{};
-        view.image = rg.get_resource(m_out_image);
+        view.image = rg.get_resource(image);
         view.aspect = ogfx::ImageAspect::Color;
-        if (!m_out_image_view.is_valid())
-            m_out_image_view = rg.create_resource<ogfx::ImageView>(view);
-        else if (!rg.replace_resource<ogfx::ImageView>(m_out_image_view, view))
+        if (!image_view.is_valid())
+            image_view = rg.create_resource<ogfx::ImageView>(view);
+        else if (!rg.replace_resource<ogfx::ImageView>(image_view, view))
             throw std::runtime_error("Failed to recreate PBR output view");
         else
-            rg.reset_resource_state(m_out_image_view);
+            rg.reset_resource_state(image_view);
+    };
+
+    auto output_usage = ogfx::ImageUsage::TransferSrc;
+    if (uses_gbuffer())
+        output_usage |= ogfx::ImageUsage::Storage;
+    create_color(m_out_image, m_out_image_view, output_usage);
+    if (uses_gbuffer())
+    {
+        for (auto& target : m_gbuffer)
+            create_color(target.image, target.view, ogfx::ImageUsage::None);
     }
 
     {
@@ -229,54 +250,79 @@ void PbrOpaqueRenderFeature::on_swapchain_recreated(orenderer::RenderFeatureCont
     orendergraph::RenderGraph& rg = ctx.render_graph();
     create_output_resources(rg);
 
-    auto& raster = m_pbr_node->context();
-    auto& desc = m_pbr_node->descriptor();
+    auto& raster = m_geometry_node->context();
+    auto& desc = m_geometry_node->descriptor();
+    describe_targets(rg, desc);
+    raster.create_framebuffers(rg, desc);
+    raster.create_pipeline(rg, desc);
 
+    if (m_lighting_node)
+    {
+        auto& lighting = m_lighting_node->descriptor();
+        set_dispatch_size(lighting);
+        for (const auto& write : lighting.resource_writes_desc)
+            m_lighting_node->context().update_resource_set(rg, write);
+    }
+}
+
+void PbrOpaqueRenderFeature::describe_targets(orendergraph::RenderGraph& rg, orendergraph::RasterContext::Desc& desc)
+{
     ogfx::FramebufferDesc framebuffer{};
-    framebuffer.attachments = {rg.get_resource(m_out_image_view), rg.get_resource(m_depth_image_view)};
+    if (uses_gbuffer())
+    {
+        for (const auto& target : m_gbuffer)
+            framebuffer.attachments.push_back(rg.get_resource(target.view));
+    }
+    else
+        framebuffer.attachments.push_back(rg.get_resource(m_out_image_view));
+
+    framebuffer.attachments.push_back(rg.get_resource(m_depth_image_view));
+
     framebuffer.width = m_extent.width;
     framebuffer.height = m_extent.height;
     desc.framebuffers_desc = {framebuffer};
-    raster.create_framebuffers(rg, desc);
+    desc.width = m_extent.width;
+    desc.height = m_extent.height;
 
+    desc.viewport.dynamic_viewport = false;
+    desc.viewport.dynamic_scissor = false;
     ogfx::Viewport viewport{};
     viewport.width = static_cast<float>(m_extent.width);
     viewport.height = static_cast<float>(m_extent.height);
-    viewport.max_depth = 1.0f;
     desc.viewport.viewports = {viewport};
-
     ogfx::Scissor scissor{};
     scissor.width = m_extent.width;
     scissor.height = m_extent.height;
     desc.viewport.scissors = {scissor};
-
-    raster.create_pipeline(rg, desc);
-
-    desc.width = m_extent.width;
-    desc.height = m_extent.height;
 }
 
-void PbrOpaqueRenderFeature::describe_resource_layouts(orendergraph::RasterContext::Desc& desc)
+void PbrOpaqueRenderFeature::describe_resource_layouts(orendergraph::ResourceSetContext::Desc& desc)
 {
     // set 0: light buffers
     desc.resource_set_layouts_desc.push_back(m_desc.lights.resource_set_layout_desc());
 
-    // Set 1: common opaque material
-    desc.resource_set_layouts_desc.push_back(material_layout<OpaqueMaterial>());
+    // Retain the shared IBL and shadow binding indices in both lighting and debug shaders
+    if (uses_gbuffer())
+        desc.resource_set_layouts_desc.resize(3);
+    else
+    {
+        desc.resource_set_layouts_desc.push_back(material_layout<OpaqueMaterial>());
+        desc.resource_set_layouts_desc.push_back(material_layout<PbrOpaqueMaterial>());
+    }
 
-    // Set 2: PBR-specific material
-    desc.resource_set_layouts_desc.push_back(material_layout<PbrOpaqueMaterial>());
-
-    // set 3: IBL
+    // Set 3: environment textures and, for deferred lighting, the G-buffer and depth
     ogfx::ResourceSetLayoutDesc ibl{};
-    for (uint32_t binding = 0; binding < 5; ++binding)
+    const uint32_t binding_count = uses_gbuffer() ? 9u : 5u;
+    for (uint32_t binding = 0; binding < binding_count; ++binding)
     {
         ogfx::ResourceBindingDesc b{};
         b.binding = binding;
         b.type = (binding == 1 || binding == 3) ? ogfx::ResourceType::Sampler : ogfx::ResourceType::SampledTexture;
-        b.stages = ogfx::ShaderStageFlags::Fragment;
+        b.stages = uses_gbuffer() ? ogfx::ShaderStageFlags::Compute : ogfx::ShaderStageFlags::Fragment;
         ibl.bindings.push_back(b);
     }
+    if (uses_gbuffer())
+        ibl.bindings.push_back({9, ogfx::ResourceType::StorageTexture, 1, ogfx::ShaderStageFlags::Compute});
     desc.resource_set_layouts_desc.push_back(ibl);
 
     // Set 4: shared shadow metadata
@@ -286,9 +332,9 @@ void PbrOpaqueRenderFeature::describe_resource_layouts(orendergraph::RasterConte
     desc.resource_set_layouts_desc.push_back(m_desc.shadows.atlas_layout_desc());
 }
 
-void PbrOpaqueRenderFeature::describe_resource_sets(orendergraph::RasterContext::Desc& desc)
+void PbrOpaqueRenderFeature::describe_resource_sets(orendergraph::ResourceSetContext::Desc& desc)
 {
-    // Set 3: global environment resources
+    // Set 3: shared lighting inputs
     {
         orendergraph::ResourceSetDesc set{};
         set.resource_set_layout_idx = 3;
@@ -296,7 +342,7 @@ void PbrOpaqueRenderFeature::describe_resource_sets(orendergraph::RasterContext:
 
         orendergraph::ResourceWriteDesc write{};
         write.resource_set_idx = 0;
-        auto ibl_image = [](uint32_t binding, auto view)
+        auto sampled_image = [](uint32_t binding, auto view)
         {
             orendergraph::ImageBinding result{};
             result.binding = binding;
@@ -305,8 +351,23 @@ void PbrOpaqueRenderFeature::describe_resource_sets(orendergraph::RasterContext:
             return result;
         };
 
-        write.write_info.textures = {ibl_image(0, m_desc.environment_map_view), ibl_image(2, m_desc.brdf_lut_view),
-                                     ibl_image(4, m_desc.irradiance_map_view)};
+        write.write_info.textures = {sampled_image(0, m_desc.environment_map_view),
+                                     sampled_image(2, m_desc.brdf_lut_view),
+                                     sampled_image(4, m_desc.irradiance_map_view)};
+
+        if (uses_gbuffer())
+        {
+            uint32_t binding = 5;
+            for (const auto& target : m_gbuffer)
+                write.write_info.textures.push_back(sampled_image(binding++, target.view));
+            write.write_info.textures.push_back(sampled_image(binding, m_depth_image_view));
+
+            orendergraph::ImageBinding output{};
+            output.binding = 9;
+            output.image_view = m_out_image_view;
+            output.image_state = ogfx::ImageState::Common;
+            write.write_info.textures.push_back(output);
+        }
 
         orendergraph::SamplerBinding env{};
         env.binding = 1;
@@ -329,13 +390,28 @@ const char* PbrOpaqueRenderFeature::fragment_shader() const
 
 void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, orendergraph::RasterContext::Desc& desc)
 {
-    rg.read(m_desc.irradiance_map, ogfx::ImageState::ShaderRead);
-    rg.read(m_desc.environment_map, ogfx::ImageState::ShaderRead);
-    rg.read(m_desc.brdf_lut, ogfx::ImageState::ShaderRead);
-    rg.write(m_out_image, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color}, ogfx::ImageState::RenderTarget,
-             true);
-    rg.write(m_depth_image, ogfx::ImageState::DepthStencil, {ogfx::ImageAspect::Depth}, ogfx::ImageState::DepthStencil,
-             true);
+    const bool gbuffer = uses_gbuffer();
+    if (gbuffer)
+    {
+        for (const auto& target : m_gbuffer)
+            rg.write(target.image, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color},
+                     ogfx::ImageState::RenderTarget, true);
+
+        // The G-buffer pass only samples material sets 1 and 2
+        desc.resource_set_layouts_desc.resize(1);
+        desc.resource_set_layouts_desc.push_back(material_layout<OpaqueMaterial>());
+        desc.resource_set_layouts_desc.push_back(material_layout<PbrOpaqueMaterial>());
+    }
+    else
+    {
+        rg.read(m_desc.irradiance_map, ogfx::ImageState::ShaderRead);
+        rg.read(m_desc.environment_map, ogfx::ImageState::ShaderRead);
+        rg.read(m_desc.brdf_lut, ogfx::ImageState::ShaderRead);
+        rg.write(m_out_image, ogfx::ImageState::RenderTarget, {ogfx::ImageAspect::Color},
+                 ogfx::ImageState::RenderTarget, true);
+        describe_resource_layouts(desc);
+        describe_resource_sets(desc);
+    }
 
     ogfx::RenderPassAttachmentDesc color{};
     color.format = ogfx::Format::RGBA16_FLOAT;
@@ -345,6 +421,21 @@ void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     color.final_state = ogfx::ImageState::RenderTarget;
     color.image_aspect = ogfx::ImageAspect::Color;
 
+    const size_t color_count = gbuffer ? m_gbuffer.size() : 1;
+    desc.render_pass_desc.attachments.assign(color_count, color);
+    ogfx::ColorBlendAttachmentDesc blend{};
+    blend.blend_enable = false;
+    blend.write_mask = ogfx::ColorComponent::All;
+    desc.color_blend.attachments.assign(color_count, blend);
+    desc.clear_values.resize(color_count);
+    if (!gbuffer)
+    {
+        const auto& clear = m_desc.clear_color;
+        desc.clear_values[0].color = {clear.x, clear.y, clear.z, clear.w};
+    }
+
+    rg.write(m_depth_image, ogfx::ImageState::DepthStencil, {ogfx::ImageAspect::Depth}, ogfx::ImageState::DepthStencil,
+             true);
     ogfx::RenderPassAttachmentDesc depth{};
     depth.format = ogfx::Format::D32_FLOAT;
     depth.load_op = ogfx::LoadOp::Clear;
@@ -352,13 +443,9 @@ void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     depth.initial_state = ogfx::ImageState::DepthStencil;
     depth.final_state = ogfx::ImageState::DepthStencil;
     depth.image_aspect = ogfx::ImageAspect::Depth;
-    desc.render_pass_desc.attachments = {color, depth};
-
-    ogfx::FramebufferDesc framebuffer{};
-    framebuffer.attachments = {rg.get_resource(m_out_image_view), rg.get_resource(m_depth_image_view)};
-    framebuffer.width = m_extent.width;
-    framebuffer.height = m_extent.height;
-    desc.framebuffers_desc = {framebuffer};
+    desc.render_pass_desc.attachments.push_back(depth);
+    desc.clear_values.push_back({.type = ogfx::ClearValueType::DepthStencil, .depth = 1.0f, .stencil = 0});
+    describe_targets(rg, desc);
 
     const std::filesystem::path shader_dir = "shaders";
     ogfx::ShaderDesc vertex{};
@@ -373,18 +460,6 @@ void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     fragment.bytecode = load_shader(shader_dir / fragment_shader());
     desc.fragment_shader_desc = fragment;
 
-    desc.viewport.dynamic_viewport = false;
-    desc.viewport.dynamic_scissor = false;
-    ogfx::Viewport viewport{};
-    viewport.width = static_cast<float>(m_extent.width);
-    viewport.height = static_cast<float>(m_extent.height);
-    viewport.max_depth = 1.0f;
-    desc.viewport.viewports = {viewport};
-    ogfx::Scissor scissor{};
-    scissor.width = static_cast<float>(m_extent.width);
-    scissor.height = static_cast<float>(m_extent.height);
-    desc.viewport.scissors = {scissor};
-
     ogfx::InlineConstantRange vertex_constants{};
     vertex_constants.offset = 0;
     vertex_constants.size = sizeof(DrawConstants);
@@ -397,9 +472,6 @@ void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     fragment_constants.stages = ogfx::ShaderStageFlags::Fragment;
     desc.inline_constants_ranges.push_back(fragment_constants);
 
-    describe_resource_layouts(desc);
-    describe_resource_sets(desc);
-
     desc.vertex_input = standard_vertex_layout();
     desc.input_assembly.topology = ogfx::PrimitiveTopology::TriangleList;
     desc.input_assembly.primitive_restart_enable = false;
@@ -411,43 +483,81 @@ void PbrOpaqueRenderFeature::describe_pipeline(orendergraph::RenderGraph& rg, or
     desc.depth_stencil.depth_write_enable = true;
     desc.depth_stencil.depth_compare_op = ogfx::CompareOp::Less;
     desc.depth_stencil.stencil_test_enable = false;
-    ogfx::ColorBlendAttachmentDesc blend{};
-    blend.blend_enable = false;
-    blend.write_mask = ogfx::ColorComponent::All;
-    desc.color_blend.attachments = {blend};
-    desc.width = m_extent.width;
-    desc.height = m_extent.height;
-    desc.clear_values = {
-        {.type = ogfx::ClearValueType::Color,
-         .color = {m_desc.clear_color.x, m_desc.clear_color.y, m_desc.clear_color.z, m_desc.clear_color.w}},
-        {.type = ogfx::ClearValueType::DepthStencil, .depth = 1.0f, .stencil = 0}};
+}
+
+void PbrOpaqueRenderFeature::set_dispatch_size(orendergraph::ComputeContext::Desc& desc) const
+{
+    constexpr uint32_t group_size = 8;
+    desc.group_count_x = (m_extent.width + group_size - 1) / group_size;
+    desc.group_count_y = (m_extent.height + group_size - 1) / group_size;
+    desc.group_count_z = 1;
+}
+
+void PbrOpaqueRenderFeature::describe_lighting(orendergraph::RenderGraph& rg, orendergraph::ComputeContext::Desc& desc)
+{
+    for (const auto& target : m_gbuffer)
+        rg.read(target.image, ogfx::ImageState::ShaderRead);
+    rg.read(m_depth_image, ogfx::ImageState::ShaderRead, {ogfx::ImageAspect::Depth});
+    rg.read(m_desc.irradiance_map, ogfx::ImageState::ShaderRead);
+    rg.read(m_desc.environment_map, ogfx::ImageState::ShaderRead);
+    rg.read(m_desc.brdf_lut, ogfx::ImageState::ShaderRead);
+    rg.write(m_out_image, ogfx::ImageState::Common, {ogfx::ImageAspect::Color});
+
+    desc.compute_shader_desc.stage = ogfx::ShaderStage::Compute;
+    desc.compute_shader_desc.entry_point = "CSMain";
+    desc.compute_shader_desc.bytecode =
+        load_shader(std::filesystem::path("shaders") / ("pbr/pbr_lighting.comp." OGRAPHICS_SHADER_FORMAT));
+
+    ogfx::InlineConstantRange constants{};
+    constants.offset = 0;
+    constants.size = sizeof(LightingConstants);
+    constants.stages = ogfx::ShaderStageFlags::Compute;
+    desc.inline_constants_ranges.push_back(constants);
+    describe_resource_layouts(desc);
+    describe_resource_sets(desc);
+    set_dispatch_size(desc);
 }
 
 void PbrOpaqueRenderFeature::add_node(orendergraph::RenderGraph& rg)
 {
-    m_pbr_node = rg.add_node<orendergraph::RasterContext>(
+    m_geometry_node = rg.add_node<orendergraph::RasterContext>(
         pass_name(), [this](orendergraph::RenderGraph& graph, orendergraph::RasterContext::Desc& desc)
         { describe_pipeline(graph, desc); });
 
-    m_pbr_node->set_execute([this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
-                                   orendergraph::RenderGraphNode<orendergraph::RasterContext>&) { execute(cmd); });
+    m_geometry_node->set_execute([this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
+                                        orendergraph::RenderGraphNode<orendergraph::RasterContext>&) { execute(cmd); });
+
+    if (!uses_gbuffer())
+        return;
+
+    m_lighting_node = rg.add_node<orendergraph::ComputeContext>(
+        "PBR Deferred Lighting", [this](orendergraph::RenderGraph& graph, orendergraph::ComputeContext::Desc& desc)
+        { describe_lighting(graph, desc); });
+
+    m_lighting_node->set_execute([this](orendergraph::RenderGraph&, ogfx::CommandBuffer& cmd,
+                                        orendergraph::RenderGraphNode<orendergraph::ComputeContext>&)
+                                 { execute_lighting(cmd); });
 }
 
 void PbrOpaqueRenderFeature::bind_frame_sets(ogfx::CommandBuffer& cmd)
 {
-    auto& ctx = m_pbr_node->context();
-
-    const uint32_t frame_index = m_desc.frame_index();
-
-    bind_set(cmd, ctx, 0, m_desc.lights.resource_set(frame_index));
-    bind_set(cmd, ctx, 3, ctx.resource_sets[0]);
-    bind_set(cmd, ctx, 4, m_desc.shadows.shadow_data_set(frame_index));
-    bind_set(cmd, ctx, 5, m_desc.shadows.atlas_set(frame_index));
+    const auto frame_index = m_desc.frame_index();
+    const auto bind = [&](const orendergraph::PipelineContext& ctx, ogfx::PipelineType type)
+    {
+        bind_set(cmd, ctx, 0, m_desc.lights.resource_set(frame_index), type);
+        bind_set(cmd, ctx, 3, ctx.resource_sets[0], type);
+        bind_set(cmd, ctx, 4, m_desc.shadows.shadow_data_set(frame_index), type);
+        bind_set(cmd, ctx, 5, m_desc.shadows.atlas_set(frame_index), type);
+    };
+    if (m_lighting_node)
+        bind(m_lighting_node->context(), ogfx::PipelineType::Compute);
+    else
+        bind(m_geometry_node->context(), ogfx::PipelineType::Graphics);
 }
 
 void PbrOpaqueRenderFeature::push_frame_constants(ogfx::CommandBuffer& cmd, const PbrOpaqueRenderFeature& source)
 {
-    auto& ctx = m_pbr_node->context();
+    auto& ctx = m_geometry_node->context();
 
     const uint32_t frame_index = m_desc.frame_index();
     const GpuLightCounts lights = m_desc.lights.light_counts(frame_index);
@@ -471,7 +581,7 @@ void PbrOpaqueRenderFeature::push_frame_constants(ogfx::CommandBuffer& cmd, cons
 
 void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd, const PbrOpaqueRenderFeature& source)
 {
-    auto& ctx = m_pbr_node->context();
+    auto& ctx = m_geometry_node->context();
 
     for (const auto& item : source.m_prepared)
     {
@@ -569,7 +679,7 @@ void PbrOpaqueRenderFeature::prepare(AssetUsageContext& usage, AssetRequest requ
     m_desc.render_items(m_render_items);
     m_bindings->collect();
     auto& assets = m_desc.graphics.assets();
-    auto& context = m_pbr_node->context();
+    auto& context = m_geometry_node->context();
     for (const auto& item : m_render_items)
     {
         const auto* metadata = assets.metadata(item.mesh);
@@ -598,9 +708,31 @@ void PbrOpaqueRenderFeature::prepare(AssetUsageContext& usage, AssetRequest requ
 
 void PbrOpaqueRenderFeature::execute(ogfx::CommandBuffer& cmd)
 {
-    push_frame_constants(cmd, *this);
-    bind_frame_sets(cmd);
     draw_renderables(cmd, *this);
+}
+
+void PbrOpaqueRenderFeature::execute_lighting(ogfx::CommandBuffer& cmd)
+{
+    bind_frame_sets(cmd);
+
+    const auto pose = m_desc.view_pose();
+    LightingConstants constants{};
+    constants.inverse_view_projection = omega::inverse(m_desc.view().view_projection);
+    constants.lights = m_desc.lights.light_counts(m_desc.frame_index());
+    constants.camera.position = Vector4(pose.position, 1.0f);
+    constants.camera.forward = Vector4(pose.forward, 0.0f);
+    constants.clear_color = m_desc.clear_color;
+
+    ogfx::InlineConstantsInfo push{};
+    push.layout = m_lighting_node->context().pipeline_layout;
+    push.stages = ogfx::ShaderStageFlags::Compute;
+    push.offset = 0;
+    push.size = sizeof(constants);
+    push.data = &constants;
+    cmd.set_inline_constants(push);
+
+    const auto& desc = m_lighting_node->descriptor();
+    cmd.dispatch({desc.group_count_x, desc.group_count_y, desc.group_count_z});
 }
 
 } // namespace omega

@@ -1,6 +1,5 @@
-#include "pbr/pbr.hlsli"
+#include "pbr/opaque_lighting.hlsli"
 #include "pbr/specular_aa.hlsli"
-#include "pbr/ibl.hlsli"
 #include "normal_mapping/normal_mapping.hlsli"
 #include "materials/alpha_mask.hlsli"
 
@@ -18,17 +17,6 @@ struct PSOutput
 {
     float4 color : SV_TARGET0;
 };
-
-// Set 0: Lights
-
-[[vk::binding(0, 0)]]
-StructuredBuffer<DirectionalLight> directional_lights;
-
-[[vk::binding(1, 0)]]
-StructuredBuffer<PointLight> point_lights;
-
-[[vk::binding(2, 0)]]
-StructuredBuffer<SpotLight> spot_lights;
 
 // Set 1: Opaque material
 
@@ -51,53 +39,6 @@ Texture2D<float4> occlusion_texture;
 
 [[vk::binding(3, 2)]]
 Texture2D<float4> emissive_texture;
-
-// Set 3: IBL
-
-[[vk::binding(0, 3)]]
-TextureCube<half4> prefiltered_environment;
-
-[[vk::binding(1, 3)]]
-SamplerState environment_sampler;
-
-[[vk::binding(2, 3)]]
-Texture2D<half2> brdf_lut;
-
-[[vk::binding(3, 3)]]
-SamplerState brdf_lut_sampler;
-
-[[vk::binding(4, 3)]]
-TextureCube<half4> irradiance_map;
-
-[[vk::binding(0, 4)]]
-StructuredBuffer<AtlasShadowHeader> directional_shadow_data;
-
-[[vk::binding(1, 4)]]
-StructuredBuffer<AtlasShadowHeader> spot_shadow_data;
-
-[[vk::binding(2, 4)]]
-StructuredBuffer<AtlasShadowHeader> point_shadow_data;
-
-[[vk::binding(3, 4)]]
-StructuredBuffer<ShadowLookup> directional_shadow_lookup;
-
-[[vk::binding(4, 4)]]
-StructuredBuffer<ShadowLookup> spot_shadow_lookup;
-
-[[vk::binding(5, 4)]]
-StructuredBuffer<ShadowLookup> point_shadow_lookup;
-
-[[vk::binding(6, 4)]]
-SamplerComparisonState shadow_sampler;
-
-[[vk::binding(7, 4)]]
-SamplerState shadow_depth_sampler;
-
-[[vk::binding(8, 4)]]
-StructuredBuffer<AtlasShadowView> shadow_views;
-
-[[vk::binding(0, 5)]]
-Texture2D<float> shadow_atlases[];
 
 struct FragmentConstants
 {
@@ -141,7 +82,7 @@ struct OpaqueSurfaceSample
     float mip_variance;
 };
 
-OpaqueSurfaceSample sample_opaque_surface(PSInput input)
+OpaqueSurfaceSample sample_opaque_surface(PSInput input, bool include_view_direction = true)
 {
     OpaqueSurfaceSample result;
     const uint flags = constants.flags;
@@ -203,7 +144,8 @@ OpaqueSurfaceSample sample_opaque_surface(PSInput input)
     surface.base_color = base_color.rgb;
     surface.metallic = metallic;
     surface.roughness = roughness;
-    surface.view_direction = normalize(constants.camera_position.xyz - input.world_position);
+    surface.view_direction = include_view_direction ? normalize(constants.camera_position.xyz - input.world_position)
+                                                    : float3(0.0f, 0.0f, 0.0f);
 
     result.occlusion = 1.0f;
     if ((flags & HAS_OCCLUSION) != 0)
