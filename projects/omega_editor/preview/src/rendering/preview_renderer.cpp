@@ -2,6 +2,7 @@
 
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 #include <omega_editor/rendering/asset_consumer.hpp>
+#include <omega_editor/rendering/preview_pipeline.hpp>
 
 #include <omega_graphics/graphics_system.hpp>
 
@@ -33,30 +34,34 @@ PreviewRenderer::PreviewRenderer(omega::GraphicsSystem& graphics, PipelineFactor
     }
 
     m_pipeline = &create_pipeline(m_renderer, graphics);
+
+    // Bake persistent resources before any thumbnail is requested. No assets are drawn or copied
+    if (m_pipeline->needs_warmup())
+        submit_and_wait(omega::AssetUsageContext{typeid(AssetConsumer)});
 }
 
 PreviewRenderer::~PreviewRenderer() = default;
 
-void PreviewRenderer::render_pending(RenderedThumbnailCache& thumbnails)
+void PreviewRenderer::submit_and_wait(omega::AssetUsageContext&& usage)
 {
     const uint32_t frame_slot = m_graphics.current_frame();
     auto& frame = m_frames.at(frame_slot);
+    m_renderer.execute(*frame.command_buffer, frame_slot, m_frame_index);
 
+    ogfx::SubmitDesc submit{};
+    submit.command_buffers.push_back(frame.command_buffer.get());
+    const auto token = m_graphics.submissions().submit(m_graphics.device().queue(ogfx::QueueType::Graphics),
+                                                       std::move(submit), std::move(usage));
+
+    // The preview pipeline and command buffer are reused for the next request
+    m_graphics.submissions().wait(token);
+    ++m_frame_index;
+}
+
+void PreviewRenderer::render_pending(RenderedThumbnailCache& thumbnails)
+{
     thumbnails.render_pending(*m_pipeline, typeid(AssetConsumer),
-                              [&](omega::AssetUsageContext&& usage)
-                              {
-                                  m_renderer.execute(*frame.command_buffer, frame_slot, m_frame_index);
-
-                                  ogfx::SubmitDesc submit{};
-                                  submit.command_buffers.push_back(frame.command_buffer.get());
-                                  const auto token = m_graphics.submissions().submit(
-                                      m_graphics.device().queue(ogfx::QueueType::Graphics), std::move(submit),
-                                      std::move(usage));
-
-                                  // The preview pipeline and command buffer are reused for the next request
-                                  m_graphics.submissions().wait(token);
-                                  ++m_frame_index;
-                              });
+                              [this](omega::AssetUsageContext&& usage) { submit_and_wait(std::move(usage)); });
 }
 
 void PreviewRenderer::clear(RenderedThumbnailCache& thumbnails)

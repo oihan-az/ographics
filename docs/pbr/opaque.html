@@ -218,7 +218,7 @@
 
 <h2 id="pipelines">Editor previews</h2>
 <h3 id="material-and-prefab-previews">Material and prefab previews</h3>
-<p>The editor shades a sphere for a PBR material preview and uses the model geometry for a prefab. Constant diffuse and specular environments, a directional lighting setup and a reflection lookup make comparisons repeatable. This preview is separate from the selectable scene pipeline.</p>
+<p>The editor shades a sphere for a PBR material preview and uses the model geometry for a prefab. A fixed directional light shines from the upper left. At startup, the Atmosphere plugin uses that light to generate a sky cubemap. The IBL plugin derives diffuse irradiance and roughness-dependent reflections that all previews share. The PBR pipeline plugin applies the same ACES tone mapper as the scene with a fixed exposure of 0.8. It preserves the transparent background when copying the result to the thumbnail.</p>
 <figure class="om-shot" id="shot-surfaces-preview-rig" data-media="media/surfaces/preview-rig.webp" data-kind="Editor view">
 <div class="om-slot"><span>Editor view placeholder</span><b>Material and prefab previews</b><p>Open the same PBR material and its prefab in the editor. Show the sphere preview beside the prefab’s own geometry using the built-in preview lighting.</p><code>docs/media/surfaces/preview-rig.webp</code></div>
 <figcaption>Material and prefab previews</figcaption></figure>

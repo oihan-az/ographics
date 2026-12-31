@@ -25,6 +25,8 @@ class PreviewPipeline : public omega::AssetPreparedPipeline
     bool copy_recorded() const;
     omega::RenderExtent extent() const;
 
+    // Opt in only when the graph can execute without a scene or a copy target
+    virtual bool needs_warmup() const { return false; }
     virtual ogfx::Format output_format() const = 0;
     virtual orendergraph::ResourceHandle<ogfx::Image> out_image() const = 0;
     virtual orendergraph::ResourceHandle<ogfx::ImageView> out_image_view() const = 0;

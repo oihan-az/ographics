@@ -31,6 +31,7 @@ struct ToneMappingFeatureDesc
     GraphicsSystem& graphics;
 
     float exposure = 1.0f;
+    ogfx::ImageUsage additional_output_usage = ogfx::ImageUsage::None;
 };
 
 class ToneMappingFeature : public orenderer::IRenderFeature

@@ -1,4 +1,4 @@
-#include <omega_pbr_surface_editor/rendering/providers/pbr_opaque_preview_provider.hpp>
+#include <omega_pbr_editor/rendering/providers/pbr_opaque_preview_provider.hpp>
 #include <omega_editor/assets/rendered_thumbnail_cache.hpp>
 
 #include <omega_pbr_surface/material/materials/pbr_opaque_material.hpp>

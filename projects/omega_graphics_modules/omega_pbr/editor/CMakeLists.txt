@@ -36,6 +36,13 @@ target_compile_features(omega_pbr_editor PUBLIC cxx_std_20)
 target_include_directories(omega_pbr_editor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include" PRIVATE "${omega_editor_SOURCE_DIR}/include")
 target_sources(omega_pbr_editor PRIVATE
     src/pbr_editor_module.cpp
+    src/rendering/create_preview_pipeline.cpp
+    src/rendering/empty_shadow_data_feature.cpp
+    src/rendering/pipelines/pbr_preview_pipeline.cpp
+    src/rendering/providers/pbr_opaque_prefab_preview.cpp
+    src/rendering/providers/pbr_opaque_preview_provider.cpp
+    src/rendering/register_preview_providers.cpp
+    src/rendering/static_light_data_feature.cpp
     src/scene_template/default_scene_environment.cpp
     src/scene_template/register_scene_templates.cpp
     src/scene_template/templates/basic_scene_template.cpp

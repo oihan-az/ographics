@@ -1,4 +1,4 @@
-#include <omega_pbr_surface_editor/rendering/static_light_data_feature.hpp>
+#include <omega_pbr_editor/rendering/static_light_data_feature.hpp>
 
 #include <omega_lights/resources/light_data_layout.hpp>
 #include <omega_lights/resources/gpu_light_data.hpp>

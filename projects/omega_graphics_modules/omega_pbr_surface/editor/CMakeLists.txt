@@ -20,14 +20,6 @@ target_sources(omega_pbr_surface_editor PRIVATE
     src/model/materials/pbr_opaque_model_material.cpp
     src/pbr_surface_editor_module.cpp
     src/rendering/surface_visualization.cpp
-    src/rendering/constant_cubemap_feature.cpp
-    src/rendering/create_preview_pipeline.cpp
-    src/rendering/empty_shadow_data_feature.cpp
-    src/rendering/pipelines/pbr_preview_pipeline.cpp
-    src/rendering/providers/pbr_opaque_prefab_preview.cpp
-    src/rendering/providers/pbr_opaque_preview_provider.cpp
-    src/rendering/register_preview_providers.cpp
-    src/rendering/static_light_data_feature.cpp
 )
 target_link_libraries(omega_pbr_surface_editor PUBLIC omega_pbr_surface::omega_pbr_surface omega_opaque_material_editor::omega_opaque_material_editor PRIVATE
     omega_engine::omega_engine omega_importing::omega_importing omega_editor_ui omega_editor_preview glm::glm

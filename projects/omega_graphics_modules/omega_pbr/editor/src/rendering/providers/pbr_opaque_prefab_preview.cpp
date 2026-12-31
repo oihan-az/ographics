@@ -1,4 +1,4 @@
-#include <omega_pbr_surface_editor/rendering/providers/pbr_opaque_prefab_preview.hpp>
+#include <omega_pbr_editor/rendering/providers/pbr_opaque_prefab_preview.hpp>
 #include <omega_editor/rendering/prefab_preview_registry.hpp>
 
 #include <omega_pbr_surface/renderable/pbr_opaque_renderable.hpp>

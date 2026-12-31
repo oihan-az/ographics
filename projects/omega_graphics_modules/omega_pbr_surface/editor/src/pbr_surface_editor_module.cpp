@@ -12,8 +12,6 @@
 #include <omega_pbr_surface_editor/asset_authoring/authorers/pbr_opaque_material_authoring.hpp>
 #include <omega_pbr_surface_editor/material_editor/register_material_editors.hpp>
 #include <omega_pbr_surface_editor/model/materials/pbr_opaque_model_material.hpp>
-#include <omega_pbr_surface_editor/rendering/create_preview_pipeline.hpp>
-#include <omega_pbr_surface_editor/rendering/register_preview_providers.hpp>
 
 namespace omega_editor
 {
@@ -69,11 +67,6 @@ void register_tools(omega::Engine& engine, const EditorRegistrationContext& cont
     register_pbr_opaque_material_authoring(context.authoring, engine.graphics().assets());
 }
 
-void register_previews(RenderedThumbnailCache& cache, omega::Engine& engine)
-{
-    register_preview_providers(cache, engine.graphics(), engine.prefabs(), engine.component_serializers());
-}
-
 } // namespace
 
 EditorModule pbr_surface_editor_module()
@@ -82,8 +75,6 @@ EditorModule pbr_surface_editor_module()
     return {.runtime = {"omega.pbr_surface", omega::register_pbr_surface_runtime},
             .register_importers = register_importers,
             .register_tools = register_tools,
-            .create_preview_pipeline = create_preview_pipeline,
-            .register_previews = register_previews,
             .register_debug_visualizations = register_surface_visualizations,
             .display_name = "PBR Surfaces",
             .dependencies = dependencies};

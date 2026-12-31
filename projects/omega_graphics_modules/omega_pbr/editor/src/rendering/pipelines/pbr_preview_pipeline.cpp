@@ -1,9 +1,14 @@
-#include <omega_pbr_surface_editor/rendering/pipelines/pbr_preview_pipeline.hpp>
+#include <omega_pbr_editor/rendering/pipelines/pbr_preview_pipeline.hpp>
 
-#include <omega_pbr_surface_editor/rendering/static_light_data_feature.hpp>
-#include <omega_pbr_surface_editor/rendering/empty_shadow_data_feature.hpp>
-#include <omega_pbr_surface_editor/rendering/constant_cubemap_feature.hpp>
-#include <omega_ibl/features/environment/brdf_lut_gen.hpp>
+#include <omega_pbr_editor/rendering/static_light_data_feature.hpp>
+#include <omega_pbr_editor/rendering/empty_shadow_data_feature.hpp>
+#include <omega_atmosphere/atmosphere/atmosphere.hpp>
+#include <omega_atmosphere/atmosphere/atmosphere_builder.hpp>
+#include <omega_ibl/ibl/ibl.hpp>
+#include <omega_tone_mapping/features/post_processing/tone_mapping_feature.hpp>
+#include <ogfx/buffer.hpp>
+#include <omega_lights/resources/gpu_light_data.hpp>
+#include <omega/core/math/angle.hpp>
 #include <omega_pbr_surface/features/geometry/pbr_opaque_feature.hpp>
 #include <omega_graphics/graphics_system.hpp>
 #include <omega_opaque_material/material/materials/opaque_material.hpp>
@@ -16,8 +21,25 @@
 namespace omega_editor
 {
 
+namespace
+{
+
+// Keep exposure independent of material, camera and the amount of transparent background
+constexpr float preview_exposure = 0.8f;
+// The same light drives the atmosphere and the surface. Reducing the light to 3/8
+// and scaling both IBL gains by 8/3 preserves the sky while dimming direct lighting
+constexpr float preview_sun_intensity = 2.25f;
+constexpr float preview_diffuse_intensity = 8.0f / 3.0f;
+constexpr float preview_specular_intensity = 8.0f;
+
+} // namespace
+
 void PbrPreviewPipeline::setup(PbrPreviewPipelineDesc& desc)
 {
+    const auto& modules = desc.graphics.scene_pipelines();
+    const auto build_sky = modules.builder<omega::StaticAtmosphereBuilder>();
+    const auto build_ibl = modules.builder<omega::IblBuilder>();
+
     m_graphics = &desc.graphics;
 
     auto& assets = desc.graphics.assets();
@@ -37,16 +59,19 @@ void PbrPreviewPipeline::setup(PbrPreviewPipelineDesc& desc)
     StaticLight<omega::DirectionalLight> directional{};
 
     directional.light.color = {1.0f, 1.0f, 1.0f};
-    directional.light.intensity = 6.0f;
+    directional.light.intensity = preview_sun_intensity;
 
-    // Rotate -45 degrees around the X axis
-    constexpr float angle = -0.7853981634f;
+    // With the camera on +Z, the third column points toward the upper-left sun
+    const float yaw = omega::radians(-30.0f);
+    const float elevation = omega::radians(45.0f);
+    const float cy = std::cos(yaw);
+    const float sy = std::sin(yaw);
+    const float ce = std::cos(elevation);
+    const float se = std::sin(elevation);
 
-    const float c = std::cos(angle);
-    const float s = std::sin(angle);
-
-    directional.m2w[1] = omega::Vector4(0.0f, c, s, 0.0f);
-    directional.m2w[2] = omega::Vector4(0.0f, -s, c, 0.0f);
+    directional.m2w[0] = omega::Vector4(cy, 0.0f, -sy, 0.0f);
+    directional.m2w[1] = omega::Vector4(-sy * se, ce, -cy * se, 0.0f);
+    directional.m2w[2] = omega::Vector4(sy * ce, se, cy * ce, 0.0f);
 
     light_desc.directional_lights.push_back(directional);
 
@@ -56,32 +81,25 @@ void PbrPreviewPipeline::setup(PbrPreviewPipelineDesc& desc)
 
     auto* shadow_data_feature = &add_feature<EmptyShadowDataFeature>(shadow_desc, "Empty Shadow Data");
 
-    // Diffuse irradiance
-    ConstantCubemapFeatureDesc irradiance_desc{};
-    irradiance_desc.color = {0.35f, 0.35f, 0.35f};
-
-    auto* irradiance_map = &add_feature<ConstantCubemapFeature>(irradiance_desc, "Fallback Irradiance");
-
-    // Specular environment
-    ConstantCubemapFeatureDesc environment_desc{};
-    environment_desc.color = {0.35f, 0.35f, 0.35f};
-
-    auto* environment_map = &add_feature<ConstantCubemapFeature>(environment_desc, "Fallback Environment");
-
-    // BRDF integration
-    omega::BrdfLutGenDesc brdf_lut_desc{};
-
-    auto* brdf_lut_gen = &add_feature<omega::BrdfLutGen>(brdf_lut_desc, "BRDF LUT Gen.");
+    // Use the same light packing as StaticLightDataFeature, independent of the current scene
+    const auto sun = omega::gpu_component_data(directional.light, directional.m2w);
+    omega::AtmosphereSettings atmosphere{};
+    atmosphere.cubemap_resolution = 256;
+    const auto environment = build_sky(*this, atmosphere, sun);
+    omega::IblSettings ibl_settings{};
+    ibl_settings.diffuse_intensity = preview_diffuse_intensity;
+    ibl_settings.specular_intensity = preview_specular_intensity;
+    const auto ibl = build_ibl(*this, desc.graphics, environment, ibl_settings);
 
     omega::PbrOpaqueRenderFeatureDesc pbr_desc{
-        .irradiance_map = irradiance_map->out_image(),
-        .irradiance_map_view = irradiance_map->out_image_view(),
+        .irradiance_map = ibl.irradiance.image,
+        .irradiance_map_view = ibl.irradiance.view,
 
-        .environment_map = environment_map->out_image(),
-        .environment_map_view = environment_map->out_image_view(),
+        .environment_map = ibl.prefiltered.image,
+        .environment_map_view = ibl.prefiltered.view,
 
-        .brdf_lut = brdf_lut_gen->brdf_lut(),
-        .brdf_lut_view = brdf_lut_gen->brdf_lut_view(),
+        .brdf_lut = ibl.brdf_lut.image,
+        .brdf_lut_view = ibl.brdf_lut.view,
 
         .lights = *light_data_feature,
         .shadows = *shadow_data_feature,
@@ -107,6 +125,24 @@ void PbrPreviewPipeline::setup(PbrPreviewPipelineDesc& desc)
     rg.add_explicit_dependency(light_data_feature->node(), m_pbr_opaque_feature->node());
 
     rg.add_explicit_dependency(shadow_data_feature->node(), m_pbr_opaque_feature->node());
+
+    // The existing tone mapper multiplies its exposure by one float from the exposure buffer
+    // Bind unity once so previews need neither a histogram nor an adaptation pass
+    constexpr float unity = 1.0f;
+    ogfx::BufferDesc buffer_desc{};
+    buffer_desc.size = sizeof(unity);
+    buffer_desc.usage = ogfx::BufferUsage::Storage;
+    buffer_desc.memory_properties = ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent;
+    const auto exposure_buffer = rg.create_resource<ogfx::Buffer>(buffer_desc);
+    rg.get_resource(exposure_buffer)->write({.data = &unity, .size = sizeof(unity)});
+
+    omega::ToneMappingFeatureDesc tone_desc{.input_image = m_pbr_opaque_feature->out_image(),
+                                            .input_image_view = m_pbr_opaque_feature->out_image_view(),
+                                            .exposure_buffer = exposure_buffer,
+                                            .graphics = desc.graphics,
+                                            .exposure = preview_exposure,
+                                            .additional_output_usage = ogfx::ImageUsage::TransferSrc};
+    m_tone_mapping = &add_feature<omega::ToneMappingFeature>(tone_desc, "Preview Tone Mapping");
 
     setup_preview();
 }
@@ -159,12 +195,12 @@ ogfx::Format PbrPreviewPipeline::output_format() const
 
 orendergraph::ResourceHandle<ogfx::Image> PbrPreviewPipeline::out_image() const
 {
-    return m_pbr_opaque_feature->out_image();
+    return m_tone_mapping->out_image();
 }
 
 orendergraph::ResourceHandle<ogfx::ImageView> PbrPreviewPipeline::out_image_view() const
 {
-    return m_pbr_opaque_feature->out_image_view();
+    return m_tone_mapping->out_image_view();
 }
 
 } // namespace omega_editor

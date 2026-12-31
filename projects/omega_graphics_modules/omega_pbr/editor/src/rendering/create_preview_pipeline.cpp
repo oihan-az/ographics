@@ -1,5 +1,5 @@
-#include <omega_pbr_surface_editor/rendering/create_preview_pipeline.hpp>
-#include <omega_pbr_surface_editor/rendering/pipelines/pbr_preview_pipeline.hpp>
+#include <omega_pbr_editor/rendering/create_preview_pipeline.hpp>
+#include <omega_pbr_editor/rendering/pipelines/pbr_preview_pipeline.hpp>
 
 #include <orenderer/renderer.hpp>
 

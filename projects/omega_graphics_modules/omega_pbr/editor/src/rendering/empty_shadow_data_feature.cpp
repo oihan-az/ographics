@@ -1,4 +1,4 @@
-#include <omega_pbr_surface_editor/rendering/empty_shadow_data_feature.hpp>
+#include <omega_pbr_editor/rendering/empty_shadow_data_feature.hpp>
 
 #include <omega_shadows/resources/shadow_data_layout.hpp>
 #include <omega_shadows/resources/shadow_sampler_desc.hpp>

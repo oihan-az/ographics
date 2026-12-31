@@ -22,13 +22,13 @@ struct GpuAtmosphereData
     Vector4 settings{0.0f};
 };
 
-inline GpuAtmosphereData gpu_atmosphere_data(const AtmosphereSettings& atmosphere, const DirectionalLight& sun,
-                                             Entity sun_entity, const Vector3& observer, TransformSystem& transforms)
+inline GpuAtmosphereData gpu_atmosphere_data(const AtmosphereSettings& atmosphere,
+                                             const GpuComponentData<DirectionalLight>& sun_data,
+                                             const Vector3& observer)
 {
     GpuAtmosphereData result{};
 
     // Sun
-    const GpuComponentData<DirectionalLight> sun_data = gpu_component_data(sun, sun_entity, transforms);
     result.sun_direction = -sun_data.direction;
     result.sun_radiance = Vector4(Vector3(sun_data.color_intensity) * sun_data.color_intensity.w, 0.0f);
 
@@ -54,6 +54,12 @@ inline GpuAtmosphereData gpu_atmosphere_data(const AtmosphereSettings& atmospher
                               static_cast<float>(atmosphere.sun_samples), 0.0f);
 
     return result;
+}
+
+inline GpuAtmosphereData gpu_atmosphere_data(const AtmosphereSettings& atmosphere, const DirectionalLight& sun,
+                                             Entity sun_entity, const Vector3& observer, TransformSystem& transforms)
+{
+    return gpu_atmosphere_data(atmosphere, gpu_component_data(sun, sun_entity, transforms), observer);
 }
 
 inline GpuAtmosphereData gpu_atmosphere_data(const AtmosphereSettings& atmosphere, const DirectionalLight& sun,

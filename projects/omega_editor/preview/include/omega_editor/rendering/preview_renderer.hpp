@@ -16,6 +16,7 @@ class CommandPool;
 namespace omega
 {
 class GraphicsSystem;
+class AssetUsageContext;
 } // namespace omega
 
 namespace omega_editor
@@ -36,6 +37,8 @@ class PreviewRenderer
     void clear(RenderedThumbnailCache& thumbnails);
 
   private:
+    void submit_and_wait(omega::AssetUsageContext&& usage);
+
     struct FrameResources
     {
         std::unique_ptr<ogfx::CommandPool> command_pool;

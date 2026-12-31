@@ -55,7 +55,7 @@ void ToneMappingFeature::create_out_resources(orendergraph::RenderGraph& rg)
     image_desc.width = input->width();
     image_desc.height = input->height();
     image_desc.format = ogfx::Format::RGBA16_FLOAT;
-    image_desc.usage = ogfx::ImageUsage::Storage | ogfx::ImageUsage::Sampled;
+    image_desc.usage = ogfx::ImageUsage::Storage | ogfx::ImageUsage::Sampled | m_desc.additional_output_usage;
     image_desc.mip_levels = 1;
     image_desc.array_layers = 1;
     image_desc.type = ogfx::ImageType::Image2D;

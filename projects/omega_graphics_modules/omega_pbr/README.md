@@ -8,7 +8,7 @@ The runtime composes the frame, connects render graph resources and forwards cam
 | [Shadows](../omega_shadows/runtime/README.md) | Shadow casters, atlas allocation, visibility and filtering |
 | [Atmosphere](../omega_atmosphere/runtime/README.md) | Per-frame sky rendering and cached lighting cubemap generation |
 | [IBL](../omega_ibl/runtime/README.md) | Irradiance, environment prefiltering and BRDF integration |
-| [PBR Surfaces](../omega_pbr_surface/runtime/README.md) | Surface shading, render items, material authoring, import and previews |
+| [PBR Surfaces](../omega_pbr_surface/runtime/README.md) | Surface shading, render items, material authoring and import |
 | [Volumetric Fog](../omega_volumetric_fog/runtime/README.md) | Froxel lighting, reconstruction and composition |
 | [Tone Mapping](../omega_tone_mapping/runtime/README.md) | Exposure, highlight compression and sRGB encoding |
 | [Dithering](../omega_dithering/runtime/README.md) | Interleaved gradient noise and conversion to RGBA8 UNORM |
@@ -16,7 +16,7 @@ The runtime composes the frame, connects render graph resources and forwards cam
 
 ## Real-time rendering
 
-The PBR raster pipeline combines rendering features that also support offscreen material and mesh previews.
+The PBR editor plugin owns the offscreen pipeline and providers for material, mesh and prefab previews. It bakes the atmospheric environment and IBL maps once during startup. The preview uses a fixed exposure of 0.8 and a directional light intensity of 2.25. Diffuse and specular IBL multipliers of 8/3 and 8 compensate for the dimmer light driving the atmosphere. This makes sky reflections easier to see on glossy white surfaces. The regular tone mapper applies ACES and sRGB encoding after shading and preserves alpha. Scene exposure settings remain independent.
 
 | Technique | Overview |
 | :--- | :--- |

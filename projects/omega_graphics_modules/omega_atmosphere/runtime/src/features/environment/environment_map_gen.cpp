@@ -42,14 +42,55 @@ EnvironmentMapGen::EnvironmentMapGen(const EnvironmentMapGenDesc& desc) : m_desc
 
 void EnvironmentMapGen::build(orenderer::RenderFeatureContext& ctx)
 {
-    orendergraph::RenderGraph& rg = ctx.render_graph();
-
-    m_active_resolution = m_desc.atmosphere.cubemap_resolution;
-    if (!AtmosphereSettings::valid_resolution(m_active_resolution))
-        throw std::invalid_argument("Invalid atmosphere cubemap resolution");
     m_rebuild_requested = false;
-    create_resources(rg);
-    add_node(rg);
+    build_cubemap(ctx, m_desc.atmosphere.cubemap_resolution);
+    m_environment_node->set_execution_key(
+        [this](orendergraph::RenderGraph&)
+        {
+            const auto& sky = m_desc.atmosphere;
+            const Entity light = sky.enabled ? sun() : Entity{};
+            const auto* source = light.is_valid() ? m_desc.components.get<DirectionalLight>(light) : nullptr;
+            const auto data =
+                source ? gpu_component_data(*source, light, m_desc.transforms) : GpuComponentData<DirectionalLight>{};
+
+            // A missing sun produces the same black cube regardless of scattering settings
+            static const AtmosphereSettings inactive{};
+            const auto& medium = source ? sky : inactive;
+            return std::tuple{light,
+                              data.direction,
+                              data.color_intensity,
+                              medium.planet_radius,
+                              medium.atmosphere_radius,
+                              medium.ground_offset,
+                              medium.rayleigh_scale_height,
+                              medium.mie_scale_height,
+                              medium.rayleigh_scattering,
+                              medium.mie_scattering,
+                              medium.mie_anisotropy,
+                              medium.view_samples,
+                              medium.sun_samples};
+        });
+}
+
+void AtmosphereCubemap::build_cubemap(orenderer::RenderFeatureContext& ctx, int resolution)
+{
+    if (!AtmosphereSettings::valid_resolution(resolution))
+        throw std::invalid_argument("Invalid atmosphere cubemap resolution");
+    m_active_resolution = resolution;
+    create_resources(ctx.render_graph());
+    add_node(ctx.render_graph());
+}
+
+std::optional<GpuAtmosphereData> EnvironmentMapGen::atmosphere_data() const
+{
+    const auto& atmosphere = m_desc.atmosphere;
+    const Entity light = atmosphere.enabled ? sun() : Entity{};
+    const auto* source = light.is_valid() ? m_desc.components.get<DirectionalLight>(light) : nullptr;
+    if (!source)
+        return std::nullopt;
+
+    // Bake at the world origin plus ground offset, independent of the current camera
+    return gpu_atmosphere_data(atmosphere, *source, light, Vector3(0.0f), m_desc.transforms);
 }
 
 void EnvironmentMapGen::set_settings(const AtmosphereSettings& settings)
@@ -57,7 +98,7 @@ void EnvironmentMapGen::set_settings(const AtmosphereSettings& settings)
     if (!AtmosphereSettings::valid_resolution(settings.cubemap_resolution))
         throw std::invalid_argument("Invalid atmosphere cubemap resolution");
     m_desc.atmosphere = settings;
-    m_rebuild_requested = m_active_resolution != 0 && settings.cubemap_resolution != m_active_resolution;
+    m_rebuild_requested = active_resolution() != 0 && settings.cubemap_resolution != active_resolution();
 }
 
 bool EnvironmentMapGen::take_pipeline_rebuild_request()
@@ -70,7 +111,7 @@ Entity EnvironmentMapGen::sun() const
     return resolve_atmosphere_sun(m_desc.entities, m_desc.components, m_desc.scene, m_desc.atmosphere.sun_id);
 }
 
-void EnvironmentMapGen::create_resources(orendergraph::RenderGraph& rg)
+void AtmosphereCubemap::create_resources(orendergraph::RenderGraph& rg)
 {
     const auto environment_resolution = static_cast<uint32_t>(m_active_resolution);
     ogfx::ImageDesc image_desc{};
@@ -107,7 +148,7 @@ void EnvironmentMapGen::create_resources(orendergraph::RenderGraph& rg)
     m_environment_map_view = rg.create_resource<ogfx::ImageView>(cube_view_desc);
 }
 
-void EnvironmentMapGen::add_node(orendergraph::RenderGraph& rg)
+void AtmosphereCubemap::add_node(orendergraph::RenderGraph& rg)
 {
     m_environment_node = rg.add_node<orendergraph::ComputeContext>(
         "Environment Map Generation",
@@ -171,32 +212,6 @@ void EnvironmentMapGen::add_node(orendergraph::RenderGraph& rg)
         });
 
     m_environment_node->set_execution_frequency(orendergraph::ExecutionFrequency::Once);
-    m_environment_node->set_execution_key(
-        [this](orendergraph::RenderGraph&)
-        {
-            const auto& sky = m_desc.atmosphere;
-            const Entity light = sky.enabled ? sun() : Entity{};
-            const auto* source = light.is_valid() ? m_desc.components.get<DirectionalLight>(light) : nullptr;
-            const auto data =
-                source ? gpu_component_data(*source, light, m_desc.transforms) : GpuComponentData<DirectionalLight>{};
-
-            // A missing sun produces the same black cube regardless of scattering settings
-            static const AtmosphereSettings inactive{};
-            const auto& medium = source ? sky : inactive;
-            return std::tuple{light,
-                              data.direction,
-                              data.color_intensity,
-                              medium.planet_radius,
-                              medium.atmosphere_radius,
-                              medium.ground_offset,
-                              medium.rayleigh_scale_height,
-                              medium.mie_scale_height,
-                              medium.rayleigh_scattering,
-                              medium.mie_scattering,
-                              medium.mie_anisotropy,
-                              medium.view_samples,
-                              medium.sun_samples};
-        });
 
     m_environment_node->set_execute(
         [this](orendergraph::RenderGraph& rg, ogfx::CommandBuffer& cmd,
@@ -214,22 +229,14 @@ void EnvironmentMapGen::add_node(orendergraph::RenderGraph& rg)
 
             cmd.bind_resource_set(bind_info);
 
-            // Get sun data
-            const auto& atmosphere = m_desc.atmosphere;
-            const Entity light = atmosphere.enabled ? this->sun() : Entity{};
-            const auto* sun = light.is_valid() ? m_desc.components.get<DirectionalLight>(light) : nullptr;
-            if (sun)
+            if (const auto constants = atmosphere_data())
             {
-                // Bake IBL at the world origin plus ground offset, independent of the current camera
-                const GpuAtmosphereData constants =
-                    gpu_atmosphere_data(atmosphere, *sun, light, Vector3(0.0f), m_desc.transforms);
-
                 ogfx::InlineConstantsInfo constants_info{};
                 constants_info.layout = ctx.pipeline_layout;
                 constants_info.stages = ogfx::ShaderStageFlags::Compute;
                 constants_info.offset = 0;
                 constants_info.size = sizeof(GpuAtmosphereData);
-                constants_info.data = &constants;
+                constants_info.data = &*constants;
 
                 cmd.set_inline_constants(constants_info);
 
