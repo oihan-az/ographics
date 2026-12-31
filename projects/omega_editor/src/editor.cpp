@@ -389,7 +389,7 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
     m_hierarchy_content.set_scene_state(m_in_prefab_mode ? m_prefab_inspector.name() : scene_name,
                                         m_in_prefab_mode ? m_prefab_inspector.dirty() : scene_dirty);
 
-    m_recording_panel.begin_frame(!m_in_prefab_mode, input_blocked);
+    m_recording_panel.begin_frame(!m_in_prefab_mode, input_blocked, m_pipeline);
 
     // Editor panels
     if (m_camera_viewport.is_workspace())
@@ -474,6 +474,9 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
     const CameraSelection active_camera = m_camera_viewport.camera();
     const bool allow_auto_aspect = !recording_preview && active_camera.entity == world.camera;
 
+    if (allow_auto_aspect && m_camera_viewport.auto_aspect_ratio())
+        m_recording_panel.fit_native_viewport(available);
+
     // Update the actual scene viewport
     const bool auto_projection_changed = m_camera_viewport.update(available, allow_auto_aspect);
     const bool manual_projection_changed =
@@ -493,7 +496,8 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         m_camera_changed = true;
     }
 
-    const bool camera_blocked = input_blocked || recording_preview || !window.is_focused() ||
+    const bool follow_camera = m_recording_panel.follows_viewport();
+    const bool camera_blocked = input_blocked || (recording_preview && !follow_camera) || !window.is_focused() ||
                                 ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
     if (camera_blocked)
     {
@@ -505,7 +509,9 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         update_editor_camera();
         window.set_cursor_captured(m_editor_camera_controller.is_navigating());
 
-        if (!m_camera_viewport.is_immersive() && active_camera.entity == world.camera)
+        if (follow_camera)
+            m_camera_viewport.set_preview_camera(m_recording_panel.update_preview());
+        else if (!m_camera_viewport.is_immersive() && active_camera.entity == world.camera)
             render_transform_gizmo();
     }
 

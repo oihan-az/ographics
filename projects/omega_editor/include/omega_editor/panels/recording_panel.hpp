@@ -11,6 +11,7 @@
 
 #include <array>
 #include <chrono>
+#include <future>
 
 namespace omega
 {
@@ -23,6 +24,7 @@ namespace omega_editor
 {
 
 class EditorPipeline;
+enum class RecordingSource;
 
 class RecordingPanel : public PanelContent
 {
@@ -35,7 +37,9 @@ class RecordingPanel : public PanelContent
     void render() override;
 
     void initialize();
-    void begin_frame(bool scene_mode, bool input_blocked);
+    void begin_frame(bool scene_mode, bool input_blocked, EditorPipeline* pipeline);
+    void fit_native_viewport(ViewportRect& available) const;
+    bool follows_viewport() const { return m_follows_viewport; }
     std::optional<CameraSelection> update_preview();
     bool prepare_export_frame(EditorPipeline& pipeline);
     void finish_export_frame(EditorPipeline& pipeline);
@@ -49,6 +53,7 @@ class RecordingPanel : public PanelContent
     bool commit_edit(const char* label, CameraTrack next);
     void apply_track(const CameraTrack& track);
     std::optional<CameraSelection> recording_camera() const;
+    bool valid_camera(CameraSelection camera) const;
     void draw_camera_picker(std::optional<CameraSelection> camera);
     void draw_timeline();
     void draw_key_editor();
@@ -56,13 +61,25 @@ class RecordingPanel : public PanelContent
     void cancel_key_drag();
     void stop_preview();
     void draw_export();
+    void draw_track_controls();
+    void draw_resolution();
+    VideoExtent output_extent() const;
+    VideoExtent display_extent(VideoExtent buffer) const;
+    VideoExtent render_extent() const;
+    std::optional<CameraSelection> preview_camera(CameraSelection camera, CameraPose pose, VideoExtent target);
+    void draw_output_fields();
+    void start_image();
+    void finish_image(EditorPipeline& pipeline);
+    const CaptureFormat& selected_format() const;
+    std::string default_filename() const;
+    void set_output_path(const std::filesystem::path& path);
     bool draw_ffmpeg_controls();
-    bool draw_capture_picker(bool has_timeline);
-    void draw_export_settings(bool live);
+    void draw_capture_picker();
+    void draw_export_settings();
     void draw_live_status();
-    void choose_export_directory(bool live);
-    std::filesystem::path export_destination(bool live) const;
-    void start_export(bool live);
+    void choose_export_directory();
+    std::filesystem::path export_destination() const;
+    void start_export();
     void stop_live_recording();
     void cancel_live_recording();
     bool prepare_live_frame(EditorPipeline& pipeline);
@@ -84,6 +101,7 @@ class RecordingPanel : public PanelContent
         Clock::time_point start;
         std::optional<VideoExtent> source_extent;
         std::optional<VideoPixelFormat> source_format;
+        VideoExtent display{};
         std::optional<unsigned> last_slot;
         unsigned capture_slot = 0;
         bool include_cursor = true;
@@ -92,7 +110,8 @@ class RecordingPanel : public PanelContent
     };
 
     std::optional<LiveJob> m_live;
-    bool m_capture_editor = false;
+    RecordingSource m_source;
+    std::optional<CameraSelection> m_camera_override;
     bool m_include_cursor = true;
 
     struct ExportJob
@@ -107,12 +126,42 @@ class RecordingPanel : public PanelContent
         std::unique_ptr<VideoEncoder> encoder;
     };
 
+    struct ImageJob
+    {
+        std::filesystem::path destination;
+        VideoExtent source{};
+        VideoExtent target{};
+        VideoExtent display{};
+        VideoPixelFormat pixels{};
+    };
+
+    struct SizeChoice
+    {
+        bool viewport = false;
+        VideoExtent preset{};
+    };
+
+    SizeChoice& size_choice();
+    const SizeChoice& size_choice() const;
+    bool use_viewport() const;
+    bool native_size() const;
+    bool m_image_mode = false;
+    std::array<SizeChoice, 3> m_image_sizes{};
+    std::array<SizeChoice, 3> m_video_sizes{};
+    EditorPipeline* m_frame_pipeline = nullptr;
+    bool m_follows_viewport = false;
+    std::size_t m_image_format = 0;
+    std::size_t m_video_format = 0;
+    std::array<char, 1024> m_image_path{};
+    std::optional<ImageJob> m_image;
+    std::future<std::filesystem::path> m_image_save;
+    std::string m_image_status;
+
     FfmpegTool m_ffmpeg;
     std::optional<ExportJob> m_export;
     const EditorPipeline* m_export_pipeline = nullptr;
     bool m_export_pose_ready = false;
     std::array<char, 1024> m_export_path{};
-    std::array<int, 2> m_export_size{1920, 1080};
     std::array<float, 2> m_export_range{};
     int m_export_fps = 60;
     std::string m_export_status;

@@ -17,7 +17,7 @@ class LiveVideo
 {
   public:
     LiveVideo(const std::filesystem::path& executable, const std::filesystem::path& destination, VideoExtent source,
-              VideoExtent target, int fps, VideoPixelFormat format);
+              VideoExtent target, int fps, VideoPixelFormat format, VideoExtent display);
 
     void submit(unsigned slot, std::span<const unsigned char> pixels);
     void finish(unsigned frame_count);
@@ -32,7 +32,7 @@ class LiveVideo
     };
 
     void encode(std::stop_token stop, const std::filesystem::path& executable, const std::filesystem::path& destination,
-                VideoExtent source, VideoExtent target, int fps, VideoPixelFormat format);
+                VideoExtent source, VideoExtent target, int fps, VideoPixelFormat format, VideoExtent display);
 
     mutable std::mutex m_mutex;
     std::condition_variable_any m_work;

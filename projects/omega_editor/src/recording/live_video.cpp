@@ -7,9 +7,9 @@ namespace omega_editor
 {
 
 LiveVideo::LiveVideo(const std::filesystem::path& executable, const std::filesystem::path& destination,
-                     VideoExtent source, VideoExtent target, int fps, VideoPixelFormat format)
-    : m_worker([this, executable, destination, source, target, fps, format](std::stop_token stop)
-               { encode(stop, executable, destination, source, target, fps, format); })
+                     VideoExtent source, VideoExtent target, int fps, VideoPixelFormat format, VideoExtent display)
+    : m_worker([this, executable, destination, source, target, fps, format, display](std::stop_token stop)
+               { encode(stop, executable, destination, source, target, fps, format, display); })
 {
 }
 
@@ -46,12 +46,12 @@ std::optional<std::string> LiveVideo::result() const
 
 void LiveVideo::encode(std::stop_token stop, const std::filesystem::path& executable,
                        const std::filesystem::path& destination, VideoExtent source, VideoExtent target, int fps,
-                       VideoPixelFormat format)
+                       VideoPixelFormat format, VideoExtent display)
 {
     std::string error;
     try
     {
-        VideoEncoder encoder(executable, destination, source, target, fps, format, true);
+        VideoEncoder encoder(executable, destination, source, target, fps, format, display);
         std::vector<unsigned char> last_frame;
         unsigned written = 0;
         while (!stop.stop_requested())

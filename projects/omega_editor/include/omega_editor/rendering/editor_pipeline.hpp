@@ -43,6 +43,7 @@ struct EditorPipelineDesc
 enum class RecordingSource
 {
     Scene,
+    Viewport,
     Editor
 };
 

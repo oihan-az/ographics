@@ -1,4 +1,5 @@
 #include <omega_editor/recording/ffmpeg_tool.hpp>
+#include <omega_editor/recording/video_encoder.hpp>
 
 #include <omega_editor/settings/editor_storage_paths.hpp>
 #include <omega/core/filesystem/atomic_file_writer.hpp>
@@ -142,7 +143,7 @@ void run_process(const std::filesystem::path& executable, std::wstring args, con
     }
 }
 
-void verify_encoder(const std::filesystem::path& executable, std::stop_token stop)
+FfmpegBuild verify_encoder(const std::filesystem::path& executable, std::stop_token stop)
 {
     if (!executable.is_absolute() || !std::filesystem::is_regular_file(executable))
         throw std::runtime_error("Choose the full path to an FFmpeg executable");
@@ -151,24 +152,31 @@ void verify_encoder(const std::filesystem::path& executable, std::stop_token sto
     const auto log = temporary.path() / "ffmpeg.txt";
     run_process(executable, L"-hide_banner -encoders", log, stop, std::chrono::seconds(15));
 
+    FfmpegBuild build{executable, {}};
     std::istringstream encoders(omega::read_text_file(log, 128 * 1024));
     for (std::string line; std::getline(encoders, line);)
     {
         std::istringstream entry(line);
         std::string flags;
         std::string codec;
-        if (entry >> flags >> codec && flags.starts_with('V') && codec == "libx264")
-            return;
+        if (entry >> flags >> codec && flags.starts_with('V'))
+            build.encoders.insert(codec);
     }
-    throw std::runtime_error("This FFmpeg build does not provide libx264");
+    for (const auto& format : video_formats)
+        if (build.encoders.contains(format.encoder))
+            return build;
+    for (const auto& format : image_formats)
+        if (build.encoders.contains(format.encoder))
+            return build;
+    throw std::runtime_error("No supported capture encoders found in this FFmpeg build");
 }
 
-std::filesystem::path detect_encoder(std::stop_token stop)
+FfmpegBuild detect_encoder(std::stop_token stop)
 {
     const auto root = tools_directory();
     const auto saved = root / "Executable.txt";
     std::filesystem::path located;
-    std::string last_error = "FFmpeg is required for MP4 export";
+    std::string last_error = "FFmpeg is required for capture";
     try
     {
         if (std::filesystem::exists(saved))
@@ -185,8 +193,7 @@ std::filesystem::path detect_encoder(std::stop_token stop)
             continue;
         try
         {
-            verify_encoder(candidate, stop);
-            return candidate;
+            return verify_encoder(candidate, stop);
         }
         catch (const std::exception& error)
         {
@@ -224,15 +231,14 @@ std::wstring encode_command(const std::wstring& script)
     return encoded.c_str();
 }
 
-std::filesystem::path install_encoder(std::stop_token stop)
+FfmpegBuild install_encoder(std::stop_token stop)
 {
     const auto root = tools_directory();
     std::filesystem::create_directories(root);
     const auto executable = managed_executable(root);
     if (std::filesystem::exists(executable))
     {
-        verify_encoder(executable, stop);
-        return executable;
+        return verify_encoder(executable, stop);
     }
 
     const omega::TemporaryDirectory staging(root);
@@ -263,7 +269,7 @@ std::filesystem::path install_encoder(std::stop_token stop)
                 staging.path() / "install.txt", stop, std::chrono::minutes(6));
 
     const auto extracted = unpack / release_directory;
-    verify_encoder(extracted / "bin" / "ffmpeg.exe", stop);
+    auto build = verify_encoder(extracted / "bin" / "ffmpeg.exe", stop);
     check_stop(stop);
 
     const auto destination = root / release_directory;
@@ -271,9 +277,10 @@ std::filesystem::path install_encoder(std::stop_token stop)
     {
         if (!std::filesystem::is_regular_file(executable))
             throw std::runtime_error("Could not publish the FFmpeg installation");
-        verify_encoder(executable, stop);
+        return verify_encoder(executable, stop);
     }
-    return executable;
+    build.executable = executable;
+    return build;
 }
 
 #endif // _WIN32
@@ -299,7 +306,7 @@ void FfmpegTool::update()
     {
         try
         {
-            m_executable = m_job.get();
+            m_build = m_job.get();
             m_status.clear();
         }
         catch (const std::exception& error)
@@ -308,7 +315,7 @@ void FfmpegTool::update()
         }
     }
 #else
-    m_status = "MP4 export is currently available on Windows";
+    m_status = "Capture requires Windows and FFmpeg";
 #endif // _WIN32
 }
 
@@ -337,14 +344,14 @@ void FfmpegTool::locate(std::filesystem::path executable)
             std::launch::async,
             [executable = std::move(executable)](std::stop_token stop)
             {
-                verify_encoder(executable, stop);
+                auto build = verify_encoder(executable, stop);
                 check_stop(stop);
                 const auto root = tools_directory();
                 std::filesystem::create_directories(root);
                 omega::AtomicFileWriter writer(root / "Executable.txt");
                 writer.stream() << omega::path_to_utf8(executable);
                 writer.commit();
-                return executable;
+                return build;
             },
             m_stop.get_token());
     }

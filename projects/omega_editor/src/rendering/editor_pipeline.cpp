@@ -66,6 +66,19 @@ void EditorPipeline::setup(EditorPipelineDesc& desc)
         m_debug_visualizations.finish_plugin(module.runtime.id, module.display_name);
     }
 
+    // Capture the active visualization before selection outlines, gizmos and editor UI
+    auto* viewport_capture = render_graph().add_node<orendergraph::GeneralContext>(
+        "Capture Viewport",
+        [this](orendergraph::RenderGraph& graph, auto&) { graph.read(m_scene_color, ogfx::ImageState::TransferSrc); });
+    viewport_capture->set_execution_condition([this] { return m_capture_requested == RecordingSource::Viewport; });
+    viewport_capture->set_execute(
+        [this](orendergraph::RenderGraph& graph, ogfx::CommandBuffer& command, auto&)
+        {
+            m_capture_requested.reset();
+            command.copy_image_to_host_buffer({graph.get_resource(m_scene_color), m_recording_buffer.get()});
+            m_capture_recorded = true;
+        });
+
     // Scene pipelines without depth can still be displayed
     // Depth-dependent selection overlays are currently omitted for those pipelines
     if (output.depth)
@@ -150,9 +163,9 @@ const ogfx::Image& EditorPipeline::recording_image(omega::GraphicsSystem& graphi
     if (source == RecordingSource::Editor && !graphics.swapchain().supports_readback())
         throw std::runtime_error("This display surface does not support editor recording");
 
-    const auto handle = source == RecordingSource::Scene
-                            ? m_scene_color
-                            : m_to_swapchain->swapchain_images()[graphics.current_image_index()];
+    const auto handle = source == RecordingSource::Editor
+                            ? m_to_swapchain->swapchain_images()[graphics.current_image_index()]
+                            : m_scene_color;
     const auto* image = render_graph().get_resource(handle);
     if (!image || !image->width() || !image->height())
         throw std::runtime_error("The active pipeline has no recording output");

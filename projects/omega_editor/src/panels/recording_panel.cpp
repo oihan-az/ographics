@@ -10,6 +10,7 @@
 #include <omega_editor/widgets/icon_menu.hpp>
 #include <omega_editor/widgets/vector_editor.hpp>
 
+#include <ogfx/swapchain.hpp>
 #include <omega/engine/engine.hpp>
 #include <omega_project/project.hpp>
 #include <omega_scene/name/entity_name.hpp>
@@ -18,11 +19,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cfloat>
 #include <cstdio>
 #include <exception>
 #include <utility>
 #include <stdexcept>
 #include <limits>
+#include <vector>
 
 namespace omega_editor
 {
@@ -65,6 +68,61 @@ void draw_capture(ImDrawList* draw, ImVec2 p, float size, ImU32 color)
         draw->AddLine({x, bottom}, {x, bottom - arm}, color, 1.5f);
     }
     draw->AddCircleFilled({p.x + size * 0.5f, p.y + size * 0.5f}, size * 0.15f, color);
+}
+
+void draw_video(ImDrawList* draw, ImVec2 p, float size, ImU32 color)
+{
+    const auto at = [p, size](float x, float y)
+    {
+        return ImVec2{p.x + x * size, p.y + y * size};
+    };
+    draw->AddRect(at(0.04f, 0.21f), at(0.65f, 0.79f), color, size * 0.10f, 0, 1.4f);
+    const ImVec2 lens[]{at(0.65f, 0.41f), at(0.95f, 0.25f), at(0.95f, 0.75f), at(0.65f, 0.59f)};
+    draw->AddConvexPolyFilled(lens, IM_ARRAYSIZE(lens), color);
+}
+
+void draw_photo(ImDrawList* draw, ImVec2 p, float size, ImU32 color)
+{
+    const auto at = [p, size](float x, float y)
+    {
+        return ImVec2{p.x + x * size, p.y + y * size};
+    };
+    draw->AddRect(at(0.06f, 0.13f), at(0.94f, 0.87f), color, size * 0.09f, 0, 1.4f);
+    draw->AddCircleFilled(at(0.32f, 0.36f), size * 0.09f, color);
+    draw->AddTriangleFilled(at(0.15f, 0.75f), at(0.36f, 0.53f), at(0.57f, 0.75f), color);
+    draw->AddTriangleFilled(at(0.36f, 0.75f), at(0.64f, 0.40f), at(0.86f, 0.75f), color);
+}
+
+bool capture_button(const char* id, const char* text, icons::DrawIcon icon, float width, bool selected = false)
+{
+    const float height = ImGui::GetFrameHeight() + ImGui::GetStyle().FramePadding.y * 2.0f;
+    if (selected)
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_HeaderActive));
+    const bool pressed = ImGui::Button(id, {width, height});
+    if (selected)
+        ImGui::PopStyleColor();
+    if (!ImGui::IsItemVisible())
+        return pressed;
+
+    const auto min = ImGui::GetItemRectMin();
+    const auto max = ImGui::GetItemRectMax();
+    const auto label = ImGui::CalcTextSize(text);
+    const float size = ImGui::GetFontSize() * 1.15f;
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+    const bool fits = size + label.x + 2.0f * gap <= max.x - min.x;
+    const float x = (min.x + max.x - size - (fits ? gap + label.x : 0.0f)) * 0.5f;
+    const float y = (min.y + max.y) * 0.5f;
+    auto* draw = ImGui::GetWindowDrawList();
+    draw->PushClipRect(min, max, true);
+    icon(draw, {x, y - size * 0.5f}, size, ImGui::GetColorU32(ImGuiCol_Text));
+    if (fits)
+        draw->AddText({x + size + gap, y - label.y * 0.5f}, ImGui::GetColorU32(ImGuiCol_Text), text);
+    else if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", text);
+    if (selected)
+        draw->AddRectFilled({min.x, max.y - 2.0f}, max, ImGui::GetColorU32(ImGuiCol_CheckMark));
+    draw->PopClipRect();
+    return pressed;
 }
 
 void draw_editor_window(ImDrawList* draw, ImVec2 p, float size, ImU32 color)
@@ -192,6 +250,97 @@ void draw_camera_key(ImDrawList* draw, ImVec2 p, float size, ImU32 color)
     draw->AddLine({p.x + size * 0.18f, p.y + size * 0.86f}, {p.x + size * 0.82f, p.y + size * 0.86f}, color, 1.5f);
 }
 
+void capture_property(const char* label, const char* tooltip = nullptr)
+{
+    ImGui::TableNextRow();
+    ImGui::TableNextColumn();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    if (tooltip && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        ImGui::SetTooltip("%s", tooltip);
+    ImGui::TableNextColumn();
+    ImGui::SetNextItemWidth(-1.0f);
+}
+
+VideoExtent viewport_extent(const CameraViewport& viewport)
+{
+    const auto size = viewport.rect().size;
+    if (!(size.x >= 1 && size.y >= 1))
+        return {};
+    return {static_cast<unsigned>(size.x), static_cast<unsigned>(size.y)};
+}
+
+struct SizePreset
+{
+    const char* name;
+    VideoExtent size;
+};
+
+constexpr SizePreset presets[] = {
+    {"HD", {1280, 720}},      {"Full HD", {1920, 1080}}, {"QHD", {2560, 1440}},
+    {"4K UHD", {3840, 2160}}, {"Square", {1024, 1024}},  {"Portrait", {1080, 1920}},
+};
+
+void scale_indicator(ImVec2 origin, float size, VideoExtent source, VideoExtent content, VideoExtent output,
+                     const char* reason)
+{
+    if (!source.width || !source.height || !content.width || !content.height || source == content)
+        return;
+
+    const bool up = content.width > source.width || content.height > source.height;
+    const bool down = content.width < source.width || content.height < source.height;
+    const bool mixed = up && down;
+    auto* draw = ImGui::GetWindowDrawList();
+    const auto color = ImGui::GetColorU32(ImGuiCol_CheckMark);
+    const auto arrow = [&](float x, float direction)
+    {
+        const float span = size * (mixed ? 0.13f : 0.22f);
+        const ImVec2 tip{origin.x + size * x, origin.y + size * (0.5f - 0.34f * direction)};
+        const float base = tip.y + direction * span;
+        draw->AddLine({tip.x, origin.y + size * (0.5f + 0.34f * direction)}, tip, color, 1.6f);
+        draw->AddLine({tip.x - span, base}, tip, color, 1.6f);
+        draw->AddLine({tip.x + span, base}, tip, color, 1.6f);
+    };
+    if (up)
+        arrow(mixed ? 0.28f : 0.5f, 1.0f);
+    if (down)
+        arrow(mixed ? 0.72f : 0.5f, -1.0f);
+
+    if (ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(origin, {origin.x + size, origin.y + size}))
+    {
+        ImGui::BeginTooltip();
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24.0f);
+        ImGui::TextUnformatted(mixed ? "Different scaling on each axis" : up ? "Upscaled" : "Downscaled");
+        ImGui::Text("Rendered %u x %u   ->   %u x %u", source.width, source.height, content.width, content.height);
+        ImGui::TextUnformatted(reason);
+        if (output != content)
+            ImGui::Text("Padding preserves the aspect ratio inside %u x %u.", output.width, output.height);
+        if (up)
+            ImGui::TextUnformatted("Upscaling cannot add rendered detail.");
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
+}
+
+void draw_video_size(VideoExtent target, int fps, std::optional<VideoExtent> source, VideoExtent display)
+{
+    ImGui::TextDisabled("%u \xC3\x97 %u", target.width, target.height);
+    if (source)
+    {
+        const auto content = capture_content_extent(target, display, true);
+        if (content != *source)
+        {
+            ImGui::SameLine();
+            const auto size = ImGui::GetFontSize();
+            const auto pos = ImGui::GetCursorScreenPos();
+            ImGui::Dummy({size, size});
+            scale_indicator(pos, size, *source, content, target, "The selected size differs from the rendered frame.");
+        }
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("|  %d fps", fps);
+}
+
 std::string camera_label(CameraSelection camera, const omega::ComponentSystem& components)
 {
     const char* type = camera.type == omega::CameraType::Perspective ? "Perspective" : "Orthographic";
@@ -202,7 +351,11 @@ std::string camera_label(CameraSelection camera, const omega::ComponentSystem& c
 
 RecordingPanel::RecordingPanel(omega::Engine& engine, SceneDocument& document, const CameraViewport& viewport,
                                const omega::Entity& editor_camera)
-    : m_engine(engine), m_document(document), m_viewport(viewport), m_editor_camera(editor_camera)
+    : m_source(RecordingSource::Viewport),
+      m_engine(engine),
+      m_document(document),
+      m_viewport(viewport),
+      m_editor_camera(editor_camera)
 {
 }
 
@@ -215,7 +368,7 @@ RecordingPanel::~RecordingPanel()
 
 const char* RecordingPanel::title() const
 {
-    return "Recording";
+    return "Capture";
 }
 
 void RecordingPanel::initialize()
@@ -229,14 +382,35 @@ void RecordingPanel::initialize()
     components.add(m_preview_entity, omega::OrthogonalCamera{});
 }
 
-void RecordingPanel::begin_frame(bool scene_mode, bool input_blocked)
+void RecordingPanel::begin_frame(bool scene_mode, bool input_blocked, EditorPipeline* pipeline)
 {
+    m_frame_pipeline = pipeline;
+    if (m_image_save.valid() && m_image_save.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+    {
+        try
+        {
+            m_image_status = "Saved " + omega::path_to_utf8(m_image_save.get());
+        }
+        catch (const std::exception& error)
+        {
+            m_image_status = error.what();
+        }
+    }
+
     m_drawn = false;
     m_scene_mode = scene_mode;
     m_input_blocked = input_blocked;
 
     if (!scene_mode)
+    {
+        m_camera_override.reset();
+        if (m_source == RecordingSource::Scene)
+            m_source = RecordingSource::Viewport;
         return;
+    }
+
+    if (m_camera_override && !valid_camera(*m_camera_override))
+        m_camera_override.reset();
 
     std::filesystem::path next;
     if (const auto* project = m_engine.projects().active_project(); project && m_document.path())
@@ -250,6 +424,8 @@ void RecordingPanel::begin_frame(bool scene_mode, bool input_blocked)
     {
         m_document.forget_recording_history();
         m_track_path = std::move(next);
+        if (m_track_path.empty() && m_source == RecordingSource::Scene)
+            m_source = RecordingSource::Viewport;
         load_track();
     }
 }
@@ -336,34 +512,37 @@ std::optional<CameraSelection> RecordingPanel::recording_camera() const
         entity = entry->first;
     }
 
-    if (!m_engine.entities().is_alive(entity))
+    const CameraSelection camera{entity, m_track.camera_type};
+    if (!valid_camera(camera))
         return std::nullopt;
+    return camera;
+}
 
+bool RecordingPanel::valid_camera(CameraSelection camera) const
+{
+    if (!m_engine.entities().is_alive(camera.entity))
+        return false;
     const auto& components = m_engine.components();
-    const bool has_camera = m_track.camera_type == omega::CameraType::Perspective
-                                ? components.has<omega::PerspectiveCamera>(entity)
-                                : components.has<omega::OrthogonalCamera>(entity);
-    if (!has_camera)
-        return std::nullopt;
-
-    return CameraSelection{entity, m_track.camera_type};
+    return camera.type == omega::CameraType::Perspective ? components.has<omega::PerspectiveCamera>(camera.entity)
+                                                         : components.has<omega::OrthogonalCamera>(camera.entity);
 }
 
 void RecordingPanel::draw_camera_picker(std::optional<CameraSelection> camera)
 {
     const auto& components = m_engine.components();
-    const std::string label = camera ? camera_label(*camera, components)
-                                     : (m_track.camera_id.empty() ? "Select a recording camera" : "Camera missing");
-    const float height = ImGui::GetFrameHeight();
-    constexpr float icon_size = 16.0f;
-    const auto origin = ImGui::GetCursorScreenPos();
-    icons::draw_camera(ImGui::GetWindowDrawList(), {origin.x, origin.y + (height - icon_size) * 0.5f}, icon_size,
-                       ImGui::GetColorU32(ImGuiCol_TextDisabled));
-    ImGui::Dummy({icon_size, height});
+    const bool timeline = m_source == RecordingSource::Scene;
+    const std::string label = camera                      ? camera_label(*camera, components)
+                              : !timeline                 ? "Current view"
+                              : m_track.camera_id.empty() ? "Select camera"
+                                                          : "Camera missing";
+    draw_capture_icon(icons::draw_camera);
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(std::min(ImGui::GetContentRegionAvail().x, 280.0f));
+    ImGui::SetNextItemWidth(-1.0f);
     if (!ImGui::BeginCombo("##RecordingCamera", label.c_str()))
         return;
+
+    if (!timeline && ImGui::Selectable("Current view", !camera))
+        m_camera_override.reset();
 
     const auto draw_choice = [&](CameraSelection candidate)
     {
@@ -374,16 +553,21 @@ void RecordingPanel::draw_camera_picker(std::optional<CameraSelection> camera)
         const auto name = camera_label(candidate, components);
         if (ImGui::Selectable(name.c_str(), selected) && !selected)
         {
-            CameraTrack next = m_track;
-            next.use_editor_camera = entity == m_editor_camera;
-            next.camera_id.clear();
-            if (!next.use_editor_camera)
+            if (!timeline)
+                m_camera_override = candidate;
+            else
             {
-                m_document.synchronize();
-                next.camera_id = m_document.scene().entities().at(entity);
+                CameraTrack next = m_track;
+                next.use_editor_camera = entity == m_editor_camera;
+                next.camera_id.clear();
+                if (!next.use_editor_camera)
+                {
+                    m_document.synchronize();
+                    next.camera_id = m_document.scene().entities().at(entity);
+                }
+                next.camera_type = candidate.type;
+                commit_edit("Choose Recording Camera", std::move(next));
             }
-            next.camera_type = candidate.type;
-            commit_edit("Choose Recording Camera", std::move(next));
         }
         if (selected)
             ImGui::SetItemDefaultFocus();
@@ -629,34 +813,55 @@ void RecordingPanel::draw_key_editor()
 
 void RecordingPanel::render()
 {
-    ImGui::PushID("CameraRecording");
-    if (!m_scene_mode || m_track_path.empty())
+    ImGui::PushID("Capture");
+    m_drawn = true;
+    const bool busy = m_export || m_live || m_image || m_image_save.valid();
+    ImGui::BeginDisabled(busy);
+    draw_capture_picker();
+    const bool timeline = m_source == RecordingSource::Scene;
+    const float available = ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x;
+    const float width = std::max(1.0f, std::floor(available * 0.5f));
+    const bool video = capture_button("##VideoMode", "Video", draw_video, width, !m_image_mode);
+    ImGui::SameLine();
+    const bool image = capture_button("##ImageMode", "Image", draw_photo, -1.0f, m_image_mode);
+    if (video)
+        m_image_mode = false;
+    if (image)
     {
-        ImGui::TextDisabled("%s", m_scene_mode ? "Save the scene to create its camera timeline"
-                                               : "Camera recording is available in Scene mode");
-        draw_export();
-        ImGui::PopID();
-        return;
+        m_image_mode = true;
+        m_playing = false;
     }
+    ImGui::EndDisabled();
+    ImGui::Spacing();
 
-    if (m_load_failed)
+    if (timeline && m_load_failed)
     {
         ImGui::TextWrapped("Could not load camera track. %s", m_error.c_str());
         if (toolbar_button("##Reload", icons::draw_reset, "Reload camera track"))
             load_track();
-        draw_export();
-        ImGui::PopID();
-        return;
     }
-
-    m_drawn = true;
-    if (m_export)
+    else
     {
+        if (timeline && !busy)
+        {
+            if (m_image_mode)
+            {
+                ImGui::SetNextItemWidth(-1.0f);
+                ImGui::SliderFloat("##StillTime", &m_playhead, 0.0f, m_track.duration, "Playhead  %.3f s",
+                                   ImGuiSliderFlags_AlwaysClamp);
+            }
+            else
+                draw_track_controls();
+            if (!m_error.empty())
+                ImGui::TextWrapped("%s", m_error.c_str());
+        }
         draw_export();
-        ImGui::PopID();
-        return;
     }
-    draw_camera_picker(recording_camera());
+    ImGui::PopID();
+}
+
+void RecordingPanel::draw_track_controls()
+{
     ImGui::SeparatorText("Timeline");
     const auto camera = recording_camera();
     const bool has_keys = !m_track.keys.empty();
@@ -735,16 +940,18 @@ void RecordingPanel::render()
 
     ImGui::Spacing();
     draw_key_editor();
-    draw_export();
-    if (!m_error.empty())
-        ImGui::TextWrapped("%s", m_error.c_str());
-
-    ImGui::PopID();
 }
 
 void RecordingPanel::draw_export()
 {
-    ImGui::SeparatorText("Video Export");
+    ImGui::SeparatorText("Output");
+    if (m_image || m_image_save.valid())
+    {
+        draw_setup_spinner();
+        ImGui::SameLine();
+        ImGui::TextUnformatted("Saving image");
+        return;
+    }
 
     if (m_live)
     {
@@ -763,11 +970,11 @@ void RecordingPanel::draw_export()
         }
         ImGui::SameLine();
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("Exporting MP4");
+        ImGui::Text("Exporting %s", selected_format().label);
 
         const auto filename = omega::path_to_utf8(job.destination.filename());
         ImGui::TextWrapped("%s", filename.c_str());
-        ImGui::TextDisabled("%u \xC3\x97 %u  |  %d fps", job.output_extent.width, job.output_extent.height, job.fps);
+        draw_video_size(job.output_extent, job.fps, job.source_extent, {});
 
         char progress[64];
         std::snprintf(progress, sizeof(progress), "%u / %u frames", job.frame, job.frame_count);
@@ -779,14 +986,14 @@ void RecordingPanel::draw_export()
     if (draw_ffmpeg_controls())
     {
         ImGui::Spacing();
-        const bool has_timeline = m_scene_mode && !m_track_path.empty() && !m_load_failed;
-        draw_export_settings(draw_capture_picker(has_timeline));
+        draw_export_settings();
     }
 
-    if (!m_export_status.empty())
+    const auto& status = m_image_mode ? m_image_status : m_export_status;
+    if (!status.empty())
     {
         ImGui::Spacing();
-        ImGui::TextWrapped("%s", m_export_status.c_str());
+        ImGui::TextWrapped("%s", status.c_str());
     }
 }
 
@@ -807,7 +1014,7 @@ bool RecordingPanel::draw_ffmpeg_controls()
     }
 
     const bool ready = !m_ffmpeg.executable().empty();
-    if (!ready)
+    if (!ready || !m_ffmpeg.supports(selected_format().encoder))
     {
         if (toolbar_button("##InstallFfmpeg", draw_download,
                            "Install the Gyan FFmpeg 9.1 Essentials build (GPL, 114 MB)"))
@@ -840,161 +1047,430 @@ bool RecordingPanel::draw_ffmpeg_controls()
 #endif // _WIN32
 }
 
-bool RecordingPanel::draw_capture_picker(bool has_timeline)
+void RecordingPanel::draw_capture_picker()
 {
-    const bool editor = m_capture_editor || !has_timeline;
-    draw_capture_icon(draw_capture);
+    if (!ImGui::BeginTable("##CaptureSource", 2, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoPadOuterX))
+        return;
+    ImGui::TableSetupColumn("Setting", ImGuiTableColumnFlags_WidthFixed);
+    ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
+    capture_property("Source");
+    const bool editor = m_source == RecordingSource::Editor;
+    const bool timeline = m_source == RecordingSource::Scene;
+    draw_capture_icon(editor ? draw_editor_window : timeline ? icons::draw_camera : draw_capture);
     ImGui::SameLine();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Capture");
-    ImGui::SameLine();
-
-    ImGui::BeginDisabled(!has_timeline);
-    draw_capture_icon(editor ? draw_editor_window : icons::draw_camera);
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(std::min(ImGui::GetContentRegionAvail().x, 240.0f));
-    if (ImGui::BeginCombo("##Capture", editor ? "Editor walkthrough" : "Camera timeline"))
+    ImGui::SetNextItemWidth(-1.0f);
+    if (ImGui::BeginCombo("##Source", editor ? "Editor" : timeline ? "Camera timeline" : "Viewport"))
     {
-        if (widgets::icon_menu_item("Camera timeline", icons::draw_camera))
-            m_capture_editor = false;
-        if (widgets::icon_menu_item("Editor walkthrough", draw_editor_window))
-            m_capture_editor = true;
+        const auto previous = m_source;
+        if (widgets::icon_menu_item("Viewport", draw_capture))
+            m_source = RecordingSource::Viewport;
+        if (widgets::icon_menu_item("Editor", draw_editor_window))
+            m_source = RecordingSource::Editor;
+        const bool available = m_scene_mode && !m_track_path.empty();
+        if (widgets::icon_menu_item("Camera timeline", icons::draw_camera, available))
+            m_source = RecordingSource::Scene;
+        if (!available && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("Open a saved scene to use its camera timeline");
+        if (previous != m_source)
+        {
+            stop_preview();
+            cancel_key_drag();
+            m_pose_draft.reset();
+            m_image_status.clear();
+            m_export_status.clear();
+        }
         ImGui::EndCombo();
     }
-    ImGui::EndDisabled();
-    return m_capture_editor || !has_timeline;
+    capture_property("Camera");
+    if (m_scene_mode && !(m_source == RecordingSource::Scene && m_load_failed))
+        draw_camera_picker(m_source == RecordingSource::Scene ? recording_camera() : m_camera_override);
+    else
+        ImGui::TextDisabled("Current view");
+    ImGui::EndTable();
 }
 
-void RecordingPanel::draw_export_settings(bool live)
+const CaptureFormat& RecordingPanel::selected_format() const
 {
-    if (ImGui::BeginTable("##ExportSettings", 2, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoPadOuterX))
+    return m_image_mode ? image_formats[m_image_format] : video_formats[m_video_format];
+}
+
+std::string RecordingPanel::default_filename() const
+{
+    const char* stem = m_source == RecordingSource::Editor  ? (m_image_mode ? "editor" : "editor-walkthrough")
+                       : m_source == RecordingSource::Scene ? "camera-track"
+                                                            : "viewport";
+    return std::string(stem) + selected_format().extension;
+}
+
+void RecordingPanel::set_output_path(const std::filesystem::path& path)
+{
+    auto& buffer = m_image_mode ? m_image_path : m_export_path;
+    const auto text = omega::path_to_utf8(path);
+    if (text.size() >= buffer.size())
+        throw std::invalid_argument("The selected output path is too long");
+    std::ranges::copy(text, buffer.begin());
+    buffer[text.size()] = '\0';
+}
+
+void RecordingPanel::draw_output_fields()
+{
+    auto& status = m_image_mode ? m_image_status : m_export_status;
+    capture_property("Format");
+    if (ImGui::BeginCombo("##Format", selected_format().label))
+    {
+        auto& index = m_image_mode ? m_image_format : m_video_format;
+        const std::span<const CaptureFormat> formats = m_image_mode ? std::span<const CaptureFormat>(image_formats)
+                                                                    : std::span<const CaptureFormat>(video_formats);
+        for (std::size_t i = 0; i < formats.size(); ++i)
+        {
+            if (ImGui::Selectable(formats[i].label, i == index) && i != index)
+            {
+                try
+                {
+                    const auto& buffer = m_image_mode ? m_image_path : m_export_path;
+                    auto path = omega::path_from_utf8(buffer.data());
+                    if (path.has_filename() && capture_format(path))
+                        set_output_path(path.replace_extension(formats[i].extension));
+                    index = i;
+                    status.clear();
+                }
+                catch (const std::exception& error)
+                {
+                    status = error.what();
+                }
+            }
+            if (i == index)
+                ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
+
+    capture_property("Output", "Relative paths are saved in the project folder");
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    const float browse_width = ImGui::GetFrameHeight() + spacing;
+    ImGui::SetNextItemWidth(std::max(1.0f, ImGui::GetContentRegionAvail().x - browse_width));
+    auto& path = m_image_mode ? m_image_path : m_export_path;
+    if (ImGui::InputTextWithHint("##OutputPath", default_filename().c_str(), path.data(), path.size()))
+        status.clear();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!oplatform::file_dialogs_supported());
+    if (toolbar_button("##OutputDirectory", icons::draw_open_folder, "Choose output folder"))
+        choose_export_directory();
+    ImGui::EndDisabled();
+}
+
+RecordingPanel::SizeChoice& RecordingPanel::size_choice()
+{
+    return (m_image_mode ? m_image_sizes : m_video_sizes)[static_cast<std::size_t>(m_source)];
+}
+
+const RecordingPanel::SizeChoice& RecordingPanel::size_choice() const
+{
+    return (m_image_mode ? m_image_sizes : m_video_sizes)[static_cast<std::size_t>(m_source)];
+}
+
+bool RecordingPanel::use_viewport() const
+{
+    return m_source == RecordingSource::Viewport && size_choice().viewport;
+}
+
+bool RecordingPanel::native_size() const
+{
+    return !size_choice().preset.width && !use_viewport();
+}
+
+VideoExtent RecordingPanel::render_extent() const
+{
+    if (m_source != RecordingSource::Editor && m_frame_pipeline)
+        return m_frame_pipeline->recording_extent(m_engine.graphics(), m_source);
+    const auto& swapchain = m_engine.graphics().swapchain();
+    return {swapchain.width(), swapchain.height()};
+}
+
+VideoExtent RecordingPanel::output_extent() const
+{
+    if (size_choice().preset.width)
+        return size_choice().preset;
+    if (use_viewport())
+        return viewport_extent(m_viewport);
+    const auto& swapchain = m_engine.graphics().swapchain();
+    return {swapchain.width(), swapchain.height()};
+}
+
+VideoExtent RecordingPanel::display_extent(VideoExtent buffer) const
+{
+    if (m_source == RecordingSource::Scene)
+        return {};
+    if (m_source == RecordingSource::Editor || native_size())
+        return buffer;
+    return viewport_extent(m_viewport);
+}
+
+void RecordingPanel::fit_native_viewport(ViewportRect& available) const
+{
+    const bool recording = m_live && m_live->state == LiveState::Recording;
+    if ((!recording && (!m_drawn || m_input_blocked)) || m_source != RecordingSource::Viewport || !native_size())
+        return;
+
+    // Keep navigation and the editor overlays in the same projection as the native frame
+    const auto target = output_extent();
+    if (!target.width || !target.height || available.size.x <= 0.0f || available.size.y <= 0.0f)
+        return;
+    const float ratio = static_cast<float>(target.width) / static_cast<float>(target.height);
+    const float width = std::min(available.size.x, available.size.y * ratio);
+    const float height = width / ratio;
+    available.position.x += (available.size.x - width) * 0.5f;
+    available.position.y += (available.size.y - height) * 0.5f;
+    available.size = {width, height};
+}
+
+void RecordingPanel::draw_resolution()
+{
+    const bool viewport = m_source == RecordingSource::Viewport;
+    const bool editor = m_source == RecordingSource::Editor;
+    const char* native = editor ? "Window (native)" : "Swapchain (native)";
+    const auto& swapchain = m_engine.graphics().swapchain();
+    const VideoExtent window{swapchain.width(), swapchain.height()};
+    VideoExtent source{};
+    try
+    {
+        source = render_extent();
+    }
+    catch (const std::exception& error)
+    {
+        ImGui::TextWrapped("%s", error.what());
+        return;
+    }
+
+    auto& choice = size_choice();
+    const auto view = viewport_extent(m_viewport);
+    const auto label = [](const char* name, VideoExtent size)
+    {
+        return std::string(name) + "   " + std::to_string(size.width) + " x " + std::to_string(size.height);
+    };
+    const char* selected = use_viewport() ? "Viewport" : native;
+    for (const auto& option : presets)
+        if (option.size == choice.preset)
+            selected = option.name;
+    const float icon = ImGui::GetFontSize();
+    const auto indicator = [&](ImVec2 pos, VideoExtent size, bool is_native, bool is_view)
+    {
+        const auto display = viewport && !is_native ? view : editor ? source : VideoExtent{};
+        const auto content = capture_content_extent(size, display, !m_image_mode);
+        const char* reason = is_view    ? "The viewport rectangle differs from the scene render size."
+                             : editor   ? "The preset fits the full editor window into a different output size."
+                             : viewport ? "The preset fits the displayed viewport into the output frame."
+                                        : "The timeline is rendered at the swapchain size and resized to this preset.";
+        scale_indicator(pos, icon, source, content, size, reason);
+    };
+
+    capture_property("Resolution");
+    const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
+    const float minimum = ImGui::CalcTextSize("Swapchain (native)   0000 x 0000").x + icon + 4.0f * gap;
+    ImGui::SetNextWindowSizeConstraints({minimum, 0.0f}, {FLT_MAX, ImGui::GetTextLineHeightWithSpacing() * 11.0f});
+    const bool open = ImGui::BeginCombo("##Resolution", selected);
+    if (open)
+    {
+        const auto row = [&](const char* name, VideoExtent size, bool is_native, bool is_view)
+        {
+            const bool active = is_native ? native_size() : is_view ? use_viewport() : size_choice().preset == size;
+            const auto corner = ImGui::GetCursorScreenPos();
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + icon + gap);
+            const bool valid = size.width && size.height && (!is_native || source == window);
+            const auto flags = valid ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_Disabled;
+            if (ImGui::Selectable(label(name, size).c_str(), active, flags))
+            {
+                choice = {is_view, is_native || is_view ? VideoExtent{} : size};
+                (m_image_mode ? m_image_status : m_export_status).clear();
+            }
+            if (active)
+                ImGui::SetItemDefaultFocus();
+            if (valid)
+                indicator(corner, size, is_native, is_view);
+        };
+        if (viewport)
+            row("Viewport", view, false, true);
+        row(native, window, true, false);
+        ImGui::Separator();
+        for (const auto& option : presets)
+            row(option.name, option.size, false, false);
+        ImGui::EndCombo();
+    }
+    capture_property("Size");
+    const auto target = output_extent();
+    ImGui::AlignTextToFramePadding();
+    ImGui::Text("%u \xC3\x97 %u px", target.width, target.height);
+    if (native_size() && source != window)
+        ImGui::TextWrapped("This pipeline does not render at the swapchain resolution. Choose a preset.");
+    else
+    {
+        ImGui::SameLine();
+        auto pos = ImGui::GetCursorScreenPos();
+        pos.y += (ImGui::GetFrameHeight() - icon) * 0.5f;
+        ImGui::Dummy({icon, ImGui::GetFrameHeight()});
+        indicator(pos, target, native_size(), use_viewport());
+    }
+}
+
+void RecordingPanel::draw_export_settings()
+{
+    const bool timeline = m_source == RecordingSource::Scene;
+    ImGui::PushID(m_image_mode ? "ImageOutput" : "VideoOutput");
+    if (ImGui::BeginTable("##Settings", 2, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoPadOuterX))
     {
         ImGui::TableSetupColumn("Setting", ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
-        const auto property = [](const char* label, const char* tooltip = nullptr)
+        draw_output_fields();
+        draw_resolution();
+        if (!m_image_mode)
         {
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(label);
-            if (tooltip && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-                ImGui::SetTooltip("%s", tooltip);
-            ImGui::TableNextColumn();
-            ImGui::SetNextItemWidth(-1.0f);
-        };
+            capture_property("Frame rate");
+            ImGui::InputScalar("##OutputFps", ImGuiDataType_S32, &m_export_fps, nullptr, nullptr, "%d fps");
 
-        property("Output", "Relative paths are saved in the project folder");
-        const float spacing = ImGui::GetStyle().ItemSpacing.x;
-        const float browse_width = ImGui::GetFrameHeight() + spacing;
-        ImGui::SetNextItemWidth(std::max(1.0f, ImGui::GetContentRegionAvail().x - browse_width));
-        ImGui::InputTextWithHint("##OutputPath", live ? "editor-walkthrough.mp4" : "camera-track.mp4",
-                                 m_export_path.data(), m_export_path.size());
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!oplatform::file_dialogs_supported());
-        if (toolbar_button("##OutputDirectory", icons::draw_open_folder, "Choose output folder"))
-            choose_export_directory(live);
-        ImGui::EndDisabled();
-
-        property("Resolution", "Output dimensions. Frames are scaled from the scene render resolution");
-        const float separator_width = ImGui::CalcTextSize("\xC3\x97").x + 2.0f * spacing;
-        const float dimension_width = std::max(1.0f, (ImGui::GetContentRegionAvail().x - separator_width) * 0.5f);
-        ImGui::SetNextItemWidth(dimension_width);
-        ImGui::InputScalar("##OutputWidth", ImGuiDataType_S32, &m_export_size[0], nullptr, nullptr, "%d px");
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-            ImGui::SetTooltip("Output width in pixels");
-        ImGui::SameLine();
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("\xC3\x97");
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(-1.0f);
-        ImGui::InputScalar("##OutputHeight", ImGuiDataType_S32, &m_export_size[1], nullptr, nullptr, "%d px");
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-            ImGui::SetTooltip("Output height in pixels");
-
-        property("Frame rate");
-        ImGui::InputScalar("##OutputFps", ImGuiDataType_S32, &m_export_fps, nullptr, nullptr, "%d fps");
-
-        if (live)
-        {
-            property("Cursor");
-            if (toolbar_button("##CaptureCursor", draw_cursor,
-                               m_include_cursor ? "Exclude cursor from recording" : "Include cursor in recording",
-                               m_include_cursor ? ImGuiCol_CheckMark : ImGuiCol_TextDisabled))
-                m_include_cursor = !m_include_cursor;
-        }
-        else
-        {
-            property("In point", "Start time on the camera timeline");
-            ImGui::InputFloat("##ExportIn", &m_export_range[0], 0.0f, 0.0f, "%.3f s");
-            property("Out point", "End time on the camera timeline");
-            ImGui::InputFloat("##ExportOut", &m_export_range[1], 0.0f, 0.0f, "%.3f s");
+            if (m_source == RecordingSource::Editor)
+            {
+                capture_property("Cursor");
+                if (toolbar_button("##CaptureCursor", draw_cursor,
+                                   m_include_cursor ? "Exclude cursor from recording" : "Include cursor in recording",
+                                   m_include_cursor ? ImGuiCol_CheckMark : ImGuiCol_TextDisabled))
+                    m_include_cursor = !m_include_cursor;
+            }
+            else if (timeline)
+            {
+                capture_property("In point", "Start time on the camera timeline");
+                ImGui::InputFloat("##ExportIn", &m_export_range[0], 0.0f, 0.0f, "%.3f s");
+                capture_property("Out point", "End time on the camera timeline");
+                ImGui::InputFloat("##ExportOut", &m_export_range[1], 0.0f, 0.0f, "%.3f s");
+            }
         }
         ImGui::EndTable();
     }
 
-    const bool can_export = live || (recording_camera().has_value() && !m_track.keys.empty());
-    const char* tooltip = live         ? "Record editor walkthrough after a 3-second countdown (F9 to stop)"
-                          : can_export ? "Export scene video to MP4"
-                                       : "Choose a recording camera and add a key to export";
-    ImGui::BeginDisabled(!can_export);
-    if (toolbar_button("##ExportMp4", live ? draw_record : icons::draw_save, tooltip, ImGuiCol_CheckMark))
-        start_export(live);
+    const bool available = m_ffmpeg.supports(selected_format().encoder);
+    if (!available)
+        ImGui::TextWrapped("This FFmpeg build lacks %s. Install or locate a compatible build.",
+                           selected_format().encoder);
+    const bool ready = !timeline || (recording_camera() && !m_track.keys.empty());
+    if (!ready)
+        ImGui::TextDisabled("Select a camera and add a key in Video mode");
+    const char* action = m_image_mode ? "Capture image" : timeline ? "Export video" : "Start recording";
+    const auto icon = m_image_mode ? icons::draw_camera : timeline ? icons::draw_save : draw_record;
+    ImGui::Spacing();
+    ImGui::BeginDisabled(!ready || !available || m_input_blocked);
+    if (capture_button("##CaptureAction", action, icon, -1.0f))
+    {
+        if (m_image_mode)
+            start_image();
+        else
+            start_export();
+    }
     ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextDisabled("MP4 \xC2\xB7 H.264");
+    if (!m_image_mode && !timeline)
+        ImGui::TextDisabled("3 s countdown   |   F9 to stop");
+    ImGui::PopID();
 }
 
-std::filesystem::path RecordingPanel::export_destination(bool live) const
+std::filesystem::path RecordingPanel::export_destination() const
 {
-    const char* fallback = live ? "editor-walkthrough.mp4" : "camera-track.mp4";
-    const char* name = m_export_path[0] ? m_export_path.data() : fallback;
-    auto destination = omega::path_from_utf8(name);
+    const auto& buffer = m_image_mode ? m_image_path : m_export_path;
+    auto destination = omega::path_from_utf8(buffer[0] ? std::string(buffer.data()) : default_filename());
+    if (!destination.has_filename() || destination.filename() == "." || destination.filename() == "..")
+        throw std::invalid_argument("Choose an output filename");
     if (!destination.is_absolute())
         destination = m_engine.projects().active_project()->root_directory() / destination;
     destination = std::filesystem::absolute(destination).lexically_normal();
     if (destination.extension().empty())
-        destination += ".mp4";
+        destination += selected_format().extension;
     return destination;
 }
 
-void RecordingPanel::choose_export_directory(bool live)
+void RecordingPanel::choose_export_directory()
 {
     try
     {
-        const auto destination = export_destination(live);
+        const auto destination = export_destination();
         const auto& project = *m_engine.projects().active_project();
         const oplatform::FileDialogDesc dialog{
             .mode = oplatform::FileDialogMode::SelectDirectory,
-            .title = "Choose MP4 output folder",
+            .title = "Choose capture output folder",
             .initial_directory = std::filesystem::is_directory(destination.parent_path()) ? destination.parent_path()
                                                                                           : project.root_directory(),
             .filters = {}};
 
         if (const auto directory = oplatform::show_file_dialog(m_engine.platform().window(), dialog))
         {
-            auto filename = destination.filename();
-            if (filename.empty())
-                filename = live ? "editor-walkthrough.mp4" : "camera-track.mp4";
-            const auto path = omega::path_to_utf8(*directory / filename);
-            if (path.size() >= m_export_path.size())
-                throw std::invalid_argument("The selected output path is too long");
-
-            std::ranges::copy(path, m_export_path.begin());
-            m_export_path[path.size()] = '\0';
-            m_export_status.clear();
+            set_output_path(*directory / destination.filename());
+            (m_image_mode ? m_image_status : m_export_status).clear();
         }
     }
     catch (const std::exception& error)
     {
-        m_export_status = error.what();
+        (m_image_mode ? m_image_status : m_export_status) = error.what();
     }
 }
 
-void RecordingPanel::start_export(bool live)
+void RecordingPanel::start_image()
 {
     try
     {
+        const auto path = export_destination();
+        if (capture_format(path) != &selected_format())
+            throw std::invalid_argument(std::string("Choose a filename ending in ") + selected_format().extension);
+        if (!std::filesystem::is_directory(path.parent_path()))
+            throw std::invalid_argument("The output directory does not exist");
+
+        // Repeated clicks create a sequence and never replace an earlier shot
+        auto destination = path;
+        for (unsigned i = 1; std::filesystem::exists(destination); ++i)
+        {
+            if (i > 99999)
+                throw std::runtime_error("Choose a different image name");
+            auto filename = path.stem();
+            filename += "-" + std::to_string(i);
+            filename += path.extension();
+            destination = path.parent_path() / filename;
+        }
+        m_image.emplace(ImageJob{.destination = std::move(destination)});
+        m_image_status.clear();
+    }
+    catch (const std::exception& error)
+    {
+        m_image_status = error.what();
+    }
+}
+
+void RecordingPanel::finish_image(EditorPipeline& pipeline)
+{
+    auto job = std::move(*m_image);
+    m_image.reset();
+    try
+    {
+        m_engine.graphics().wait_rendered_frame();
+        const auto frame = pipeline.recording_frame();
+        // The next render can release the GPU buffer while FFmpeg encodes the owned copy
+        std::vector<unsigned char> pixels(frame.begin(), frame.end());
+        m_image_save = std::async(
+            std::launch::async,
+            [job = std::move(job), executable = m_ffmpeg.executable(), pixels = std::move(pixels)]()
+            {
+                VideoEncoder encoder(executable, job.destination, job.source, job.target, 1, job.pixels, job.display);
+                encoder.write_frame(pixels);
+                encoder.finish();
+                return job.destination;
+            });
+    }
+    catch (const std::exception& error)
+    {
+        m_image_status = error.what();
+    }
+    pipeline.release_recording_buffer();
+}
+
+void RecordingPanel::start_export()
+{
+    try
+    {
+        const bool live = m_source != RecordingSource::Scene;
         const double start = m_export_range[0];
         const double end = m_export_range[1];
         if (!live &&
@@ -1002,13 +1478,15 @@ void RecordingPanel::start_export(bool live)
             throw std::invalid_argument("Choose a nonempty export range within the recording duration");
         if (m_export_fps < 1 || m_export_fps > 240)
             throw std::invalid_argument("Frame rate must be between 1 and 240");
-        for (const int size : m_export_size)
-            if (size < 2 || size > 8192 || size % 2 != 0)
-                throw std::invalid_argument("Width and height must be even and between 2 and 8192");
+        const auto target = output_extent();
+        if (!target.width || !target.height)
+            throw std::invalid_argument("No active capture area");
+        if (native_size() && target != render_extent())
+            throw std::runtime_error("This pipeline does not render at swapchain resolution");
 
-        auto destination = export_destination(live);
-        if (destination.extension() != ".mp4" && destination.extension() != ".MP4")
-            throw std::invalid_argument("Choose an MP4 output filename");
+        auto destination = export_destination();
+        if (capture_format(destination) != &selected_format())
+            throw std::invalid_argument(std::string("Choose a filename ending in ") + selected_format().extension);
         if (std::filesystem::exists(destination))
             throw std::invalid_argument("The output already exists. Choose a new filename");
         if (!std::filesystem::is_directory(destination.parent_path()))
@@ -1016,16 +1494,15 @@ void RecordingPanel::start_export(bool live)
 
         if (live)
         {
-            m_live.emplace(LiveJob{
-                .destination = std::move(destination),
-                .output_extent = {static_cast<unsigned>(m_export_size[0]), static_cast<unsigned>(m_export_size[1])},
-                .fps = m_export_fps,
-                .start = Clock::now() + std::chrono::seconds(3),
-                .source_extent = std::nullopt,
-                .source_format = std::nullopt,
-                .last_slot = std::nullopt,
-                .include_cursor = m_include_cursor,
-                .encoder = {}});
+            m_live.emplace(LiveJob{.destination = std::move(destination),
+                                   .output_extent = target,
+                                   .fps = m_export_fps,
+                                   .start = Clock::now() + std::chrono::seconds(3),
+                                   .source_extent = std::nullopt,
+                                   .source_format = std::nullopt,
+                                   .last_slot = std::nullopt,
+                                   .include_cursor = m_source == RecordingSource::Editor && m_include_cursor,
+                                   .encoder = {}});
             m_export_status.clear();
             return;
         }
@@ -1033,14 +1510,13 @@ void RecordingPanel::start_export(bool live)
         const auto span_frames = (end - start) * m_export_fps;
         const auto tolerance = std::numeric_limits<float>::epsilon() * end * m_export_fps;
         const auto count = std::max(1u, static_cast<unsigned>(std::ceil(std::max(0.0, span_frames - tolerance))));
-        m_export.emplace(ExportJob{
-            .destination = std::move(destination),
-            .output_extent = {static_cast<unsigned>(m_export_size[0]), static_cast<unsigned>(m_export_size[1])},
-            .fps = m_export_fps,
-            .start = start,
-            .frame_count = count,
-            .source_extent = std::nullopt,
-            .encoder = {}});
+        m_export.emplace(ExportJob{.destination = std::move(destination),
+                                   .output_extent = target,
+                                   .fps = m_export_fps,
+                                   .start = start,
+                                   .frame_count = count,
+                                   .source_extent = std::nullopt,
+                                   .encoder = {}});
         m_export_pipeline = nullptr;
         m_export_status.clear();
         stop_preview();
@@ -1053,6 +1529,35 @@ void RecordingPanel::start_export(bool live)
 
 bool RecordingPanel::prepare_export_frame(EditorPipeline& pipeline)
 {
+    if (m_image)
+    {
+        try
+        {
+            if (m_input_blocked || (m_source == RecordingSource::Scene && !m_export_pose_ready) ||
+                (m_scene_mode && m_source == RecordingSource::Viewport && native_size() && !m_export_pose_ready))
+                throw std::runtime_error("The capture camera is unavailable");
+
+            auto& graphics = m_engine.graphics();
+            m_image->source = pipeline.recording_extent(graphics, m_source);
+            m_image->pixels = pipeline.recording_format(graphics, m_source);
+            m_image->display = display_extent(m_image->source);
+            m_image->target = output_extent();
+            if (native_size() && m_image->target != m_image->source)
+                throw std::runtime_error("The native capture size changed");
+            if (m_source == RecordingSource::Viewport && (!m_image->display.width || !m_image->display.height))
+                throw std::runtime_error("No active viewport to capture");
+            pipeline.request_recording_frame(graphics, m_source);
+            return true;
+        }
+        catch (const std::exception& error)
+        {
+            m_image_status = error.what();
+            m_image.reset();
+            pipeline.release_recording_buffer();
+            return false;
+        }
+    }
+
     if (m_live && m_live->state == LiveState::Recording)
         return prepare_live_frame(pipeline);
 
@@ -1071,7 +1576,7 @@ bool RecordingPanel::prepare_export_frame(EditorPipeline& pipeline)
 
         auto& job = *m_export;
         const auto source = pipeline.recording_extent(m_engine.graphics(), RecordingSource::Scene);
-        if (job.source_extent && *job.source_extent != source)
+        if ((native_size() && source != job.output_extent) || (job.source_extent && *job.source_extent != source))
             throw std::runtime_error("Export canceled because the render extent changed");
 
         if (!job.encoder)
@@ -1103,6 +1608,12 @@ float RecordingPanel::export_frame_delta(float editor_delta) const
 
 void RecordingPanel::finish_export_frame(EditorPipeline& pipeline)
 {
+    if (m_image)
+    {
+        finish_image(pipeline);
+        return;
+    }
+
     try
     {
         // The staging buffer is reused only after the submitted copy completes
@@ -1155,9 +1666,9 @@ void RecordingPanel::draw_live_status()
 
     ImGui::AlignTextToFramePadding();
     if (job.state == LiveState::Canceling)
-        ImGui::TextUnformatted("Discarding walkthrough");
+        ImGui::TextUnformatted("Discarding recording");
     else if (job.state == LiveState::Saving)
-        ImGui::TextUnformatted("Saving walkthrough");
+        ImGui::TextUnformatted("Saving recording");
     else if (elapsed < 0.0)
         ImGui::Text("Recording in %.0f s", std::ceil(-elapsed));
     else
@@ -1167,6 +1678,7 @@ void RecordingPanel::draw_live_status()
         ImGui::TextDisabled("F9 to stop");
     }
     ImGui::TextWrapped("%s", omega::path_to_utf8(job.destination.filename()).c_str());
+    draw_video_size(job.output_extent, job.fps, job.source_extent, job.display);
 }
 
 void RecordingPanel::update_live_recording()
@@ -1240,19 +1752,35 @@ bool RecordingPanel::prepare_live_frame(EditorPipeline& pipeline)
     try
     {
         auto& graphics = m_engine.graphics();
-        const auto extent = pipeline.recording_extent(graphics, RecordingSource::Editor);
-        const auto format = pipeline.recording_format(graphics, RecordingSource::Editor);
-        if (job.encoder && (job.source_extent != extent || job.source_format != format))
+        if (m_scene_mode && m_source == RecordingSource::Viewport && native_size() && !m_export_pose_ready)
+            throw std::runtime_error("The viewport camera is unavailable");
+        const auto extent = pipeline.recording_extent(graphics, m_source);
+        const auto display = display_extent(extent);
+        if (!display.width || !display.height)
+        {
+            stop_live_recording();
+            return false;
+        }
+        if (!job.encoder)
+        {
+            // The window or viewport can change during the countdown
+            job.output_extent = output_extent();
+            if (native_size() && extent != job.output_extent)
+                throw std::runtime_error("The native capture size changed");
+        }
+        const auto format = pipeline.recording_format(graphics, m_source);
+        if (job.encoder && (job.source_extent != extent || job.source_format != format || job.display != display))
         {
             stop_live_recording();
             return false;
         }
 
-        pipeline.request_recording_frame(graphics, RecordingSource::Editor);
+        pipeline.request_recording_frame(graphics, m_source);
         if (!job.encoder)
         {
             job.encoder = std::make_unique<LiveVideo>(m_ffmpeg.executable(), job.destination, extent, job.output_extent,
-                                                      job.fps, format);
+                                                      job.fps, format, display);
+            job.display = display;
             job.source_extent = extent;
             job.source_format = format;
         }
@@ -1286,19 +1814,53 @@ void RecordingPanel::stop_preview()
 std::optional<CameraSelection> RecordingPanel::update_preview()
 {
     m_export_pose_ready = false;
+    m_follows_viewport = false;
     if (!m_drawn || m_input_blocked)
     {
         cancel_key_drag();
         m_pose_draft.reset();
     }
 
-    if (m_export && (!m_drawn || m_input_blocked))
+    if (m_export && (!m_drawn || m_input_blocked || m_source != RecordingSource::Scene))
     {
         m_export.reset();
-        m_export_status = "Export canceled because the Recording panel is inactive";
+        m_export_status = "Export canceled because the Capture panel is inactive";
     }
 
-    if (!m_export && (!m_drawn || !m_preview))
+    if (m_source != RecordingSource::Scene)
+    {
+        const bool recording = m_live && m_live->state == LiveState::Recording;
+        if (m_scene_mode && (recording || (m_drawn && !m_input_blocked)))
+        {
+            if (m_camera_override && !valid_camera(*m_camera_override))
+                m_camera_override.reset();
+            if (m_source == RecordingSource::Viewport && native_size())
+            {
+                const auto camera = m_camera_override.value_or(m_viewport.camera());
+                if (!valid_camera(camera))
+                    return std::nullopt;
+                if (camera == m_viewport.camera() && camera.entity == m_editor_camera && m_viewport.auto_aspect_ratio())
+                {
+                    m_export_pose_ready = true;
+                    return std::nullopt;
+                }
+                const auto world = m_engine.transforms().get_world_matrix(camera.entity);
+                omega::Vector3 scale;
+                omega::Vector3 skew;
+                omega::Vector4 perspective;
+                CameraPose pose;
+                if (!omega::decompose(world, scale, pose.rotation, pose.position, skew, perspective))
+                    return std::nullopt;
+                pose.rotation = omega::normalize(pose.rotation);
+                m_follows_viewport = camera == m_viewport.camera() && camera.entity == m_editor_camera;
+                return preview_camera(camera, pose, output_extent());
+            }
+            return m_camera_override;
+        }
+        return std::nullopt;
+    }
+
+    if (!m_export && (!m_drawn || m_input_blocked || (!m_preview && !m_image_mode)))
     {
         stop_preview();
         return std::nullopt;
@@ -1321,45 +1883,49 @@ std::optional<CameraSelection> RecordingPanel::update_preview()
                        static_cast<float>(m_export->start + static_cast<double>(m_export->frame) / m_export->fps))
         : m_pose_draft && m_selected_key == m_playhead ? m_pose_draft
                                                        : m_track.evaluate(m_drag_start.value_or(m_playhead));
-    const auto export_aspect = m_export ? static_cast<float>(m_export->output_extent.width) /
-                                              static_cast<float>(m_export->output_extent.height)
-                                        : 0.0f;
+    if (!pose)
+        return std::nullopt;
+    return preview_camera(*camera, *pose, m_export ? m_export->output_extent : output_extent());
+}
+
+std::optional<CameraSelection> RecordingPanel::preview_camera(CameraSelection camera, CameraPose pose,
+                                                              VideoExtent target)
+{
+    if (!target.width || !target.height)
+        return std::nullopt;
+    const float export_aspect = static_cast<float>(target.width) / static_cast<float>(target.height);
     auto& components = m_engine.components();
     auto* transform = components.get<omega::Transform>(m_preview_entity);
-    if (!pose || !transform)
+    if (!transform)
         return std::nullopt;
 
-    if (camera->type == omega::CameraType::Perspective)
+    if (camera.type == omega::CameraType::Perspective)
     {
         auto* projection = components.get<omega::PerspectiveCamera>(m_preview_entity);
         if (!projection)
             return std::nullopt;
-        *projection = *components.get<omega::PerspectiveCamera>(camera->entity);
-        if (m_export)
-            projection->proj.aspect_ratio = export_aspect;
+        *projection = *components.get<omega::PerspectiveCamera>(camera.entity);
+        projection->proj.aspect_ratio = export_aspect;
     }
     else
     {
         auto* projection = components.get<omega::OrthogonalCamera>(m_preview_entity);
         if (!projection)
             return std::nullopt;
-        *projection = *components.get<omega::OrthogonalCamera>(camera->entity);
-        if (m_export)
-        {
-            auto& p = projection->proj;
-            const float center = (p.left + p.right) * 0.5f;
-            const float half_width = (p.top - p.bottom) * export_aspect * 0.5f;
-            p.left = center - half_width;
-            p.right = center + half_width;
-        }
+        *projection = *components.get<omega::OrthogonalCamera>(camera.entity);
+        auto& p = projection->proj;
+        const float center = (p.left + p.right) * 0.5f;
+        const float half_width = (p.top - p.bottom) * export_aspect * 0.5f;
+        p.left = center - half_width;
+        p.right = center + half_width;
     }
 
-    transform->position = pose->position;
-    transform->rotation = pose->rotation;
+    transform->position = pose.position;
+    transform->rotation = pose.rotation;
     m_engine.transforms().invalidate_cache(m_preview_entity);
-    m_engine.cameras().invalidate(m_preview_entity, camera->type);
-    m_export_pose_ready = m_export.has_value();
-    return CameraSelection{m_preview_entity, camera->type};
+    m_engine.cameras().invalidate(m_preview_entity, camera.type);
+    m_export_pose_ready = true;
+    return CameraSelection{m_preview_entity, camera.type};
 }
 
 } // namespace omega_editor
