@@ -491,11 +491,6 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         m_camera_changed = true;
     }
 
-    if (previous_camera != active_camera || previous_render_camera != m_camera_viewport.render_camera())
-    {
-        m_camera_changed = true;
-    }
-
     const bool follow_camera = m_recording_panel.follows_viewport();
     const bool camera_blocked = input_blocked || (recording_preview && !follow_camera) || !window.is_focused() ||
                                 ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
@@ -514,6 +509,10 @@ void Editor::render(const RecentProjects& recent_projects, std::string_view scen
         else if (!m_camera_viewport.is_immersive() && active_camera.entity == world.camera)
             render_transform_gizmo();
     }
+
+    if (previous_camera != active_camera || previous_render_camera != m_camera_viewport.render_camera() ||
+        m_recording_panel.preview_camera_changed())
+        m_camera_changed = true;
 
     world.document.end_transform_frame();
     world.document.end_history_frame(ImGui::GetActiveID());

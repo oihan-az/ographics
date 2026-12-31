@@ -12,7 +12,9 @@
 
 #include <ogfx/swapchain.hpp>
 #include <omega/engine/engine.hpp>
+#include <omega_ecs/component/component_event.hpp>
 #include <omega_project/project.hpp>
+#include <omega_scene/transform/transform_event.hpp>
 #include <omega_scene/name/entity_name.hpp>
 
 #include <imgui.h>
@@ -385,6 +387,9 @@ void RecordingPanel::initialize()
 void RecordingPanel::begin_frame(bool scene_mode, bool input_blocked, EditorPipeline* pipeline)
 {
     m_frame_pipeline = pipeline;
+    m_preview_changed = false;
+    if (m_viewport.render_camera().entity != m_preview_entity)
+        m_preview_source.reset();
     if (m_image_save.valid() && m_image_save.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
     {
         try
@@ -1844,6 +1849,9 @@ std::optional<CameraSelection> RecordingPanel::update_preview()
                     m_export_pose_ready = true;
                     return std::nullopt;
                 }
+                // Navigation can move the editor camera after the first preview evaluation
+                if (camera.entity == m_editor_camera)
+                    m_engine.transforms().invalidate_cache(camera.entity);
                 const auto world = m_engine.transforms().get_world_matrix(camera.entity);
                 omega::Vector3 scale;
                 omega::Vector3 skew;
@@ -1899,31 +1907,64 @@ std::optional<CameraSelection> RecordingPanel::preview_camera(CameraSelection ca
     if (!transform)
         return std::nullopt;
 
+    const bool moved = transform->position != pose.position || transform->rotation != pose.rotation;
+    bool changed = moved || m_preview_source != camera;
     if (camera.type == omega::CameraType::Perspective)
     {
         auto* projection = components.get<omega::PerspectiveCamera>(m_preview_entity);
         if (!projection)
             return std::nullopt;
+        const auto before = projection->proj;
         *projection = *components.get<omega::PerspectiveCamera>(camera.entity);
         projection->proj.aspect_ratio = export_aspect;
+        const auto& p = projection->proj;
+        changed |= before.field_of_view != p.field_of_view || before.aspect_ratio != p.aspect_ratio ||
+                   before.near_plane != p.near_plane || before.far_plane != p.far_plane;
     }
     else
     {
         auto* projection = components.get<omega::OrthogonalCamera>(m_preview_entity);
         if (!projection)
             return std::nullopt;
+        const auto before = projection->proj;
         *projection = *components.get<omega::OrthogonalCamera>(camera.entity);
         auto& p = projection->proj;
         const float center = (p.left + p.right) * 0.5f;
         const float half_width = (p.top - p.bottom) * export_aspect * 0.5f;
         p.left = center - half_width;
         p.right = center + half_width;
+        changed |= before.left != p.left || before.right != p.right || before.bottom != p.bottom ||
+                   before.top != p.top || before.near_plane != p.near_plane || before.far_plane != p.far_plane;
     }
 
-    transform->position = pose.position;
-    transform->rotation = pose.rotation;
-    m_engine.transforms().invalidate_cache(m_preview_entity);
-    m_engine.cameras().invalidate(m_preview_entity, camera.type);
+    // The timeline runs after the ECS update, so render features need the events in this frame
+    auto& events = m_engine.events();
+    if (moved)
+    {
+        transform->position = pose.position;
+        transform->rotation = pose.rotation;
+        m_engine.transforms().invalidate_cache(m_preview_entity);
+        m_engine.cameras().invalidate(m_preview_entity, omega::CameraType::Perspective);
+        m_engine.cameras().invalidate(m_preview_entity, omega::CameraType::Orthographic);
+        events.publish_current(
+            omega::ComponentEvent<omega::Transform>{omega::ComponentEventType::Modified, m_preview_entity});
+        events.publish_current(omega::WorldTransformChangedEvent{m_preview_entity});
+    }
+    else if (changed)
+        m_engine.cameras().invalidate(m_preview_entity, camera.type);
+
+    // Event consumers read the final pose even when navigation evaluates the preview twice
+    if (changed && !m_preview_changed)
+    {
+        if (camera.type == omega::CameraType::Perspective)
+            events.publish_current(
+                omega::ComponentEvent<omega::PerspectiveCamera>{omega::ComponentEventType::Modified, m_preview_entity});
+        else
+            events.publish_current(
+                omega::ComponentEvent<omega::OrthogonalCamera>{omega::ComponentEventType::Modified, m_preview_entity});
+        m_preview_changed = true;
+    }
+    m_preview_source = camera;
     m_export_pose_ready = true;
     return CameraSelection{m_preview_entity, camera.type};
 }

@@ -1075,8 +1075,9 @@ void EditorApplication::install_editor_pipeline(std::string id)
         scene_pipeline = graphics.scene_pipelines().create(id);
 
     const auto world = m_editor->editing_world();
-    EditorPipelineDesc desc{.scene = {.camera = m_editor->camera_viewport().camera().entity,
-                                      .camera_type = m_editor->camera_viewport().camera().type,
+    const auto camera = m_editor->camera_viewport().render_camera();
+    EditorPipelineDesc desc{.scene = {.camera = camera.entity,
+                                      .camera_type = camera.type,
                                       .entities = world.entities,
                                       .components = world.components,
                                       .events = world.events,

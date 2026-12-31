@@ -39,6 +39,7 @@ class RecordingPanel : public PanelContent
     void initialize();
     void begin_frame(bool scene_mode, bool input_blocked, EditorPipeline* pipeline);
     void fit_native_viewport(ViewportRect& available) const;
+    bool preview_camera_changed() const { return m_preview_changed; }
     bool follows_viewport() const { return m_follows_viewport; }
     std::optional<CameraSelection> update_preview();
     bool prepare_export_frame(EditorPipeline& pipeline);
@@ -150,6 +151,8 @@ class RecordingPanel : public PanelContent
     std::array<SizeChoice, 3> m_video_sizes{};
     EditorPipeline* m_frame_pipeline = nullptr;
     bool m_follows_viewport = false;
+    bool m_preview_changed = false;
+    std::optional<CameraSelection> m_preview_source;
     std::size_t m_image_format = 0;
     std::size_t m_video_format = 0;
     std::array<char, 1024> m_image_path{};
