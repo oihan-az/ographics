@@ -1,0 +1,121 @@
+#ifndef OMEGA_GRAPHICS_ASSET_GEOMETRY_PAGE_HPP
+#define OMEGA_GRAPHICS_ASSET_GEOMETRY_PAGE_HPP
+
+#include <omega/core/memory/range_allocator.hpp>
+
+#include <omega_graphics/assets/assets/mesh/vertex_page_layout.hpp>
+#include <omega_graphics/assets/residency/budget_deferred.hpp>
+
+#include <ogfx/buffer.hpp>
+
+#include <cstddef>
+#include <limits>
+#include <memory>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+namespace omega::asset_detail
+{
+
+struct GeometryPage
+{
+    GeometryPage(const ogfx::PhysicalDevice& physical, const ogfx::Device& device, ogfx::BufferUsage usage,
+                 uint32_t capacity, uint64_t bytes, uint64_t budget)
+        : ranges(capacity)
+    {
+        if (!capacity || !bytes)
+            throw std::invalid_argument("Empty geometry page");
+
+        if (bytes > budget)
+            throw BudgetDeferred("Geometry page exceeds budget");
+
+        ogfx::BufferDesc desc{};
+        desc.size = bytes;
+        desc.usage = usage | ogfx::BufferUsage::Storage | ogfx::BufferUsage::TransferDst;
+        desc.memory_properties = ogfx::MemoryProperty::DeviceLocal;
+
+        buffer = std::make_unique<ogfx::Buffer>(physical, device, desc);
+        buffer->allocate_memory();
+
+        if (buffer->allocation_size() > budget)
+            throw BudgetDeferred("Geometry allocation exceeds budget");
+
+        buffer->bind_memory();
+    }
+
+    RangeAllocator ranges;
+    std::unique_ptr<ogfx::Buffer> buffer;
+};
+
+struct VertexPage
+{
+    VertexPage(const ogfx::PhysicalDevice& physical, const ogfx::Device& device, VertexPageLayout input, uint32_t units,
+               uint64_t budget)
+        : layout(std::move(input)),
+          storage(physical, device, ogfx::BufferUsage::Vertex, units, checked_size(layout, units), budget)
+    {
+        const uint64_t vertices = layout.vertex_offset(units);
+
+        uint64_t base = 0;
+
+        for (const auto& stream : layout.streams())
+        {
+            stream_bases.push_back(base);
+            base = add(base, mul(vertices, stream.stride));
+        }
+    }
+
+    bool allocate(uint32_t vertex_count, uint32_t& first_vertex)
+    {
+        uint32_t offset = 0;
+
+        if (!storage.ranges.allocate(layout.allocation_count(vertex_count), offset))
+            return false;
+
+        first_vertex = static_cast<uint32_t>(layout.vertex_offset(offset));
+
+        return true;
+    }
+
+    bool release(uint32_t first_vertex, uint32_t vertex_count)
+    {
+        if (first_vertex % layout.granularity() != 0)
+            return false;
+
+        return storage.ranges.release(first_vertex / layout.granularity(), layout.allocation_count(vertex_count));
+    }
+
+    uint64_t stream_base(uint32_t binding) const
+    {
+        const auto& streams = layout.streams();
+
+        for (std::size_t i = 0; i < streams.size(); ++i)
+            if (streams[i].binding == binding)
+                return stream_bases[i];
+
+        throw std::invalid_argument("Unknown vertex binding");
+    }
+
+    ogfx::Buffer& buffer() { return *storage.buffer; }
+    const ogfx::Buffer& buffer() const { return *storage.buffer; }
+
+    const VertexPageLayout layout;
+
+  private:
+    GeometryPage storage;
+
+    std::vector<uint64_t> stream_bases;
+
+    static uint64_t checked_size(const VertexPageLayout& layout, uint32_t units)
+    {
+        if (units && layout.vertex_offset(units - 1) > (std::numeric_limits<int32_t>::max)())
+            throw std::overflow_error("Vertex page exceeds indirect base vertex range");
+
+        return layout.page_size(units);
+    }
+};
+
+} // namespace omega::asset_detail
+
+#endif // OMEGA_GRAPHICS_ASSET_GEOMETRY_PAGE_HPP
