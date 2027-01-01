@@ -24,11 +24,15 @@ namespace
 
 ogfx::DeviceFeature scene_device_features(const ogfx::PhysicalDevice& physical_device)
 {
-    auto features = ogfx::DeviceFeature::DescriptorIndexing;
+    auto features = ogfx::DeviceFeature::DescriptorIndexing | ogfx::DeviceFeature::MultiDrawIndirect |
+                    ogfx::DeviceFeature::DrawIndirectFirstInstance;
+
     if (physical_device.supports_non_solid_fill())
         features |= ogfx::DeviceFeature::NonSolidFill;
+
     if (physical_device.supports_smooth_lines())
         features |= ogfx::DeviceFeature::SmoothLines;
+
     return features;
 }
 
