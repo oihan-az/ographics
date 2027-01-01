@@ -44,8 +44,37 @@ struct GeometryPage
         buffer->bind_memory();
     }
 
-    RangeAllocator ranges;
+    bool allocate(uint32_t count, uint32_t& offset)
+    {
+        if (!count || count > ranges.available())
+            return false;
+
+        // Reserve enough bookkeeping storage for future range releases
+        ranges.reserve_free_ranges(uint64_t(live_ranges) + 3);
+
+        if (!ranges.allocate(count, offset))
+            return false;
+
+        ++live_ranges;
+
+        return true;
+    }
+
+    bool release(uint32_t offset, uint32_t count)
+    {
+        if (!live_ranges || !ranges.release(offset, count))
+            return false;
+
+        --live_ranges;
+
+        return true;
+    }
+
     std::unique_ptr<ogfx::Buffer> buffer;
+
+  private:
+    RangeAllocator ranges;
+    uint32_t live_ranges = 0;
 };
 
 struct VertexPage
@@ -70,7 +99,7 @@ struct VertexPage
     {
         uint32_t offset = 0;
 
-        if (!storage.ranges.allocate(layout.allocation_count(vertex_count), offset))
+        if (!storage.allocate(layout.allocation_count(vertex_count), offset))
             return false;
 
         first_vertex = static_cast<uint32_t>(layout.vertex_offset(offset));
@@ -83,7 +112,7 @@ struct VertexPage
         if (first_vertex % layout.granularity() != 0)
             return false;
 
-        return storage.ranges.release(first_vertex / layout.granularity(), layout.allocation_count(vertex_count));
+        return storage.release(first_vertex / layout.granularity(), layout.allocation_count(vertex_count));
     }
 
     uint64_t stream_base(uint32_t binding) const
@@ -124,15 +153,9 @@ struct IndexPage
     {
     }
 
-    bool allocate(uint32_t index_count, uint32_t& first_index)
-    {
-        return storage.ranges.allocate(index_count, first_index);
-    }
+    bool allocate(uint32_t index_count, uint32_t& first_index) { return storage.allocate(index_count, first_index); }
 
-    bool release(uint32_t first_index, uint32_t index_count)
-    {
-        return storage.ranges.release(first_index, index_count);
-    }
+    bool release(uint32_t first_index, uint32_t index_count) { return storage.release(first_index, index_count); }
 
     static constexpr uint64_t byte_offset(uint32_t index) { return static_cast<uint64_t>(index) * sizeof(uint32_t); }
 

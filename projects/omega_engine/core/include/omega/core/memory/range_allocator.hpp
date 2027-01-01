@@ -20,6 +20,8 @@ class RangeAllocator
     uint32_t capacity() const;
     uint32_t available() const;
 
+    void reserve_free_ranges(uint64_t count);
+
     void reset(uint32_t capacity);
 
   private:

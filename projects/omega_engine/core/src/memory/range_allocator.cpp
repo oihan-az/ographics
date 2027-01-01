@@ -115,6 +115,12 @@ uint32_t RangeAllocator::available() const
     return m_available;
 }
 
+void RangeAllocator::reserve_free_ranges(uint64_t count)
+{
+    if (count > m_free_ranges.capacity())
+        m_free_ranges.reserve(count * 2);
+}
+
 void RangeAllocator::reset(uint32_t capacity)
 {
     m_capacity = capacity;
