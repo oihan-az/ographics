@@ -70,7 +70,7 @@ class Device
 
     void wait_idle();
 
-    ResourceLimits resource_limits() const;
+    const ResourceLimits& resource_limits() const { return m_resource_limits; }
 
     DeviceFeature enabled_features() const { return m_enabled_features; }
 
@@ -85,6 +85,7 @@ class Device
 
     std::array<Queue, to_index(QueueType::Count)> m_queues;
     DeviceFeature m_enabled_features = DeviceFeature::None;
+    ResourceLimits m_resource_limits{};
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

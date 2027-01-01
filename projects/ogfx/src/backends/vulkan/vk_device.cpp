@@ -12,7 +12,21 @@
 namespace ogfx
 {
 
-void check_device_features_support(VkPhysicalDevice physical_device, ogfx::DeviceFeature features)
+static ResourceLimits get_resource_limits(const VkPhysicalDeviceLimits& limits)
+{
+    ResourceLimits result{};
+
+    result.max_bound_resource_sets = limits.maxBoundDescriptorSets;
+    result.max_per_stage_sampled_images = limits.maxPerStageDescriptorSampledImages;
+    result.max_resource_set_sampled_images = limits.maxDescriptorSetSampledImages;
+
+    result.max_draw_indirect_count = limits.maxDrawIndirectCount;
+
+    return result;
+}
+
+void check_device_features_support(VkPhysicalDevice physical_device, const VkPhysicalDeviceProperties& properties,
+                                   ogfx::DeviceFeature features)
 {
     const bool request_multi_draw_indirect = ogfx::has_flag(features, ogfx::DeviceFeature::MultiDrawIndirect);
     const bool request_draw_indirect_first_instance =
@@ -49,12 +63,9 @@ void check_device_features_support(VkPhysicalDevice physical_device, ogfx::Devic
     if (!request_descriptor_indexing && !request_ray_tracing)
         return;
 
-    VkPhysicalDeviceProperties properties{};
-    vkGetPhysicalDeviceProperties(physical_device, &properties);
-
     if (properties.apiVersion < VK_API_VERSION_1_2)
     {
-        throw std::runtime_error("Descriptor indexing and ray tracing require Vulkan 1.2 or newer.");
+        throw std::runtime_error("Vulkan 1.2 or newer required.");
     }
 
     VkPhysicalDeviceVulkan12Features supported12{};
@@ -125,7 +136,11 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
     OGFX_LOG("Creating Vulkan logical device");
 
     VkPhysicalDevice vk_physical_device = vulkan::VulkanAccess::physical_device(physical_device);
-    m_impl->m_physical_device = vk_physical_device;
+
+    VkPhysicalDeviceProperties properties{};
+    vkGetPhysicalDeviceProperties(vk_physical_device, &properties);
+
+    m_resource_limits = get_resource_limits(properties.limits);
 
     ogfx::QueueFamilyIndices indices = physical_device.find_queue_families(surface);
     std::set<uint32_t> unique_queue_families;
@@ -208,7 +223,7 @@ Device::Device(const PhysicalDevice& physical_device, const DeviceDesc& desc, co
         OGFX_LOG("  Descriptor indexing");
 
     // Verify supported features
-    check_device_features_support(vk_physical_device, desc.features);
+    check_device_features_support(vk_physical_device, properties, desc.features);
     m_enabled_features = desc.features;
 
     // Vulkan 1.0 features
@@ -420,22 +435,6 @@ void Device::wait_idle()
     }
 
     OGFX_LOG("Vulkan device is idle");
-}
-
-ResourceLimits Device::resource_limits() const
-{
-    VkPhysicalDeviceProperties properties{};
-    vkGetPhysicalDeviceProperties(m_impl->m_physical_device, &properties);
-
-    ResourceLimits limits;
-    limits.max_bound_resource_sets = properties.limits.maxBoundDescriptorSets;
-
-    limits.max_per_stage_sampled_images = properties.limits.maxPerStageDescriptorSampledImages;
-    limits.max_resource_set_sampled_images = properties.limits.maxDescriptorSetSampledImages;
-
-    limits.max_draw_indirect_count = properties.limits.maxDrawIndirectCount;
-
-    return limits;
 }
 
 } // namespace ogfx
