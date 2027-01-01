@@ -52,7 +52,9 @@ class CommandBuffer
 
     void draw(const DrawInfo& draw_info);
     void draw_indexed(const DrawIndexedInfo& draw_info);
-    void draw_indexed_indirect(const DrawIndexedIndirectInfo& draw_info);
+
+    void draw_indirect(const DrawIndirectInfo& draw_info);
+    void draw_indexed_indirect(const DrawIndirectInfo& draw_info);
 
     void set_viewport(const Viewport& viewport);
     void set_scissor(const Scissor& scissor);

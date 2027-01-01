@@ -68,12 +68,35 @@ void CommandBuffer::draw_indexed(const DrawIndexedInfo& draw_info)
     OGFX_LOG("Indexed draw recorded");
 }
 
-void CommandBuffer::draw_indexed_indirect(const DrawIndexedIndirectInfo& draw_info)
+namespace
 {
-    OGFX_LOG("Drawing indexed indirect:");
+
+void log_indirect_draw(const DrawIndirectInfo& draw_info)
+{
     OGFX_LOG("  Offset: " + std::to_string(draw_info.offset));
     OGFX_LOG("  Draw count: " + std::to_string(draw_info.draw_count));
     OGFX_LOG("  Stride: " + std::to_string(draw_info.stride));
+}
+
+} // namespace
+
+void CommandBuffer::draw_indirect(const DrawIndirectInfo& draw_info)
+{
+    OGFX_LOG("Drawing indirect:");
+    log_indirect_draw(draw_info);
+
+    VkBuffer buffer = vulkan::VulkanAccess::buffer(*draw_info.buffer);
+    VkDeviceSize offset = static_cast<VkDeviceSize>(draw_info.offset);
+
+    vkCmdDrawIndirect(m_impl->m_command_buffer, buffer, offset, draw_info.draw_count, draw_info.stride);
+
+    OGFX_LOG("Indirect draw recorded");
+}
+
+void CommandBuffer::draw_indexed_indirect(const DrawIndirectInfo& draw_info)
+{
+    OGFX_LOG("Drawing indexed indirect:");
+    log_indirect_draw(draw_info);
 
     VkBuffer buffer = vulkan::VulkanAccess::buffer(*draw_info.buffer);
     VkDeviceSize offset = static_cast<VkDeviceSize>(draw_info.offset);

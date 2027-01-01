@@ -692,7 +692,7 @@ int main()
             index_buffer_bind_info.index_type = ogfx::IndexType::UInt32;
             commandBuffer.bind_index_buffer(index_buffer_bind_info);
 
-            ogfx::DrawIndexedIndirectInfo draw_info;
+            ogfx::DrawIndirectInfo draw_info;
             draw_info.buffer = &indirect_buffer;
             draw_info.offset = 0;
             draw_info.draw_count = static_cast<uint32_t>(geometry.clusters.size());

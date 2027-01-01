@@ -28,7 +28,7 @@ struct DrawIndexedInfo
     uint32_t first_instance = 0;
 };
 
-struct DrawIndexedIndirectInfo
+struct DrawIndirectInfo
 {
     const Buffer* buffer = nullptr;
 
