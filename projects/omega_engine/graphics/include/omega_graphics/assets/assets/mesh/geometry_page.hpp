@@ -116,6 +116,33 @@ struct VertexPage
     }
 };
 
+struct IndexPage
+{
+    IndexPage(const ogfx::PhysicalDevice& physical, const ogfx::Device& device, uint32_t index_capacity,
+              uint64_t budget)
+        : storage(physical, device, ogfx::BufferUsage::Index, index_capacity, byte_offset(index_capacity), budget)
+    {
+    }
+
+    bool allocate(uint32_t index_count, uint32_t& first_index)
+    {
+        return storage.ranges.allocate(index_count, first_index);
+    }
+
+    bool release(uint32_t first_index, uint32_t index_count)
+    {
+        return storage.ranges.release(first_index, index_count);
+    }
+
+    static constexpr uint64_t byte_offset(uint32_t index) { return static_cast<uint64_t>(index) * sizeof(uint32_t); }
+
+    ogfx::Buffer& buffer() { return *storage.buffer; }
+    const ogfx::Buffer& buffer() const { return *storage.buffer; }
+
+  private:
+    GeometryPage storage;
+};
+
 } // namespace omega::asset_detail
 
 #endif // OMEGA_GRAPHICS_ASSET_GEOMETRY_PAGE_HPP
