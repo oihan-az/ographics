@@ -22,8 +22,11 @@ class Surface;
 struct ResourceLimits
 {
     uint32_t max_bound_resource_sets = 0;
+
     uint32_t max_per_stage_sampled_images = 0;
     uint32_t max_resource_set_sampled_images = 0;
+
+    uint32_t max_draw_indirect_count = 0;
 };
 
 enum class QueueType

@@ -429,8 +429,11 @@ ResourceLimits Device::resource_limits() const
 
     ResourceLimits limits;
     limits.max_bound_resource_sets = properties.limits.maxBoundDescriptorSets;
+
     limits.max_per_stage_sampled_images = properties.limits.maxPerStageDescriptorSampledImages;
     limits.max_resource_set_sampled_images = properties.limits.maxDescriptorSetSampledImages;
+
+    limits.max_draw_indirect_count = properties.limits.maxDrawIndirectCount;
 
     return limits;
 }
