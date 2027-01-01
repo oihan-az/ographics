@@ -8,6 +8,9 @@ namespace ogfx
 
 class Buffer;
 
+// Draw arguments are also used as indirect command buffer elements
+// Their binary layout must remain compatible with the backend's
+// corresponding indirect draw commands
 struct DrawInfo
 {
     uint32_t vertex_count = 0;

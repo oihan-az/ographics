@@ -8,8 +8,36 @@
 
 #include "../vk_command_buffer.hpp"
 
+#include <cstddef>
+#include <type_traits>
+
 namespace ogfx
 {
+
+// Non-indexed indirect command layout
+static_assert(std::is_standard_layout_v<DrawInfo>);
+static_assert(std::is_trivially_copyable_v<DrawInfo>);
+
+static_assert(sizeof(DrawInfo) == sizeof(VkDrawIndirectCommand));
+
+static_assert(offsetof(DrawInfo, vertex_count) == offsetof(VkDrawIndirectCommand, vertexCount));
+static_assert(offsetof(DrawInfo, instance_count) == offsetof(VkDrawIndirectCommand, instanceCount));
+static_assert(offsetof(DrawInfo, first_vertex) == offsetof(VkDrawIndirectCommand, firstVertex));
+static_assert(offsetof(DrawInfo, first_instance) == offsetof(VkDrawIndirectCommand, firstInstance));
+
+// Indexed indirect command layout
+static_assert(std::is_standard_layout_v<DrawIndexedInfo>);
+static_assert(std::is_trivially_copyable_v<DrawIndexedInfo>);
+
+static_assert(sizeof(DrawIndexedInfo) == sizeof(VkDrawIndexedIndirectCommand));
+
+static_assert(offsetof(DrawIndexedInfo, index_count) == offsetof(VkDrawIndexedIndirectCommand, indexCount));
+static_assert(offsetof(DrawIndexedInfo, instance_count) == offsetof(VkDrawIndexedIndirectCommand, instanceCount));
+static_assert(offsetof(DrawIndexedInfo, first_index) == offsetof(VkDrawIndexedIndirectCommand, firstIndex));
+static_assert(offsetof(DrawIndexedInfo, vertex_offset) == offsetof(VkDrawIndexedIndirectCommand, vertexOffset));
+static_assert(offsetof(DrawIndexedInfo, first_instance) == offsetof(VkDrawIndexedIndirectCommand, firstInstance));
+
+static_assert(std::is_same_v<decltype(DrawIndexedInfo::vertex_offset), int32_t>);
 
 void CommandBuffer::draw(const DrawInfo& draw_info)
 {

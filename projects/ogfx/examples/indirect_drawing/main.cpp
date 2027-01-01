@@ -22,6 +22,7 @@
 #include <ogfx/pipeline_layout.hpp>
 #include <ogfx/sampler.hpp>
 #include <ogfx/compute_pipeline.hpp>
+#include <ogfx/commands/draw_commands.hpp>
 
 #include <fstream>
 #include <filesystem>
@@ -178,15 +179,6 @@ void generate_sphere(SceneGeometry& geometry, uint32_t slices, uint32_t stacks, 
     }
 }
 
-struct DrawIndexedIndirectCommand
-{
-    uint32_t index_count = 0;
-    uint32_t instance_count = 1;
-    uint32_t first_index = 0;
-    int32_t vertex_offset = 0;
-    uint32_t first_instance = 0;
-};
-
 struct Mat4
 {
     std::array<float, 16> elements{};
@@ -304,7 +296,7 @@ int main()
 
     // Indirect command buffer
     ogfx::BufferDesc indirect_buffer_desc;
-    indirect_buffer_desc.size = sizeof(DrawIndexedIndirectCommand) * geometry.clusters.size();
+    indirect_buffer_desc.size = sizeof(ogfx::DrawIndexedInfo) * geometry.clusters.size();
     indirect_buffer_desc.usage = ogfx::BufferUsage::Storage | ogfx::BufferUsage::Indirect;
     indirect_buffer_desc.memory_properties = ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent;
 
@@ -704,7 +696,7 @@ int main()
             draw_info.buffer = &indirect_buffer;
             draw_info.offset = 0;
             draw_info.draw_count = static_cast<uint32_t>(geometry.clusters.size());
-            draw_info.stride = sizeof(DrawIndexedIndirectCommand);
+            draw_info.stride = sizeof(ogfx::DrawIndexedInfo);
             commandBuffer.draw_indexed_indirect(draw_info);
 
             commandBuffer.end_render_pass();
