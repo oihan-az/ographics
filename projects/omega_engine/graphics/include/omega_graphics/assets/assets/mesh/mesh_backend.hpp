@@ -39,7 +39,7 @@ class MeshBackend
     void trim();
 
   private:
-    std::shared_ptr<Range> allocate(uint64_t bytes, uint64_t additional_budget);
+    std::shared_ptr<Range> allocate(uint64_t size, uint64_t alignment, uint64_t budget);
 
     const ogfx::PhysicalDevice& m_physical;
     const ogfx::Device& m_device;

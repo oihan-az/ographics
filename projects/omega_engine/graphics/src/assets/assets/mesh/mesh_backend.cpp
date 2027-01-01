@@ -4,53 +4,81 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <numeric>
 
 namespace omega::asset_detail
 {
 
 namespace
 {
-uint64_t aligned(uint64_t n)
+uint64_t aligned(uint64_t value, uint64_t alignment = 4)
 {
-    return (n + 3) & ~uint64_t(3);
+    const uint64_t remainder = value % alignment;
+    return remainder == 0 ? value : add(value, alignment - remainder);
 }
+
+uint64_t mesh_alignment(const MeshMetadata& meta)
+{
+    const auto& bindings = meta.vertex_input.bindings;
+
+    // Multiple vertex streams require independent binding offsets
+    if (bindings.size() != 1)
+        return 4;
+
+    const auto& binding = bindings.front();
+    if (binding.input_rate != ogfx::VertexInputRate::Vertex || binding.stride == 0)
+        throw std::invalid_argument("Invalid mesh vertex binding");
+
+    return std::lcm<uint64_t>(4, binding.stride);
+}
+
 constexpr ogfx::MemoryBarrierInfo mesh_barrier{
     ogfx::PipelineStage::Transfer, ogfx::PipelineStage::AllCommands, ogfx::AccessFlags::TransferWrite,
     ogfx::AccessFlags::VertexAttributeRead | ogfx::AccessFlags::IndexRead | ogfx::AccessFlags::ShaderRead};
+
 } // namespace
 
-std::shared_ptr<MeshBackend::Range> MeshBackend::allocate(uint64_t size, uint64_t budget)
+std::shared_ptr<MeshBackend::Range> MeshBackend::allocate(uint64_t size, uint64_t alignment, uint64_t budget)
 {
     for (auto& page : m_pages)
     {
         std::erase_if(page->ranges, [](const auto& range) { return range.expired(); });
+
         std::vector<std::shared_ptr<Range>> live;
+
         for (auto& weak : page->ranges)
             if (auto range = weak.lock())
                 live.push_back(std::move(range));
 
         std::sort(live.begin(), live.end(), [](const auto& a, const auto& b) { return a->offset < b->offset; });
+
         uint64_t offset = 0;
+
         for (const auto& range : live)
         {
-            if (size <= range->offset - offset)
+            if (offset <= range->offset && size <= range->offset - offset)
                 break;
-            offset = range->offset + range->size;
+
+            offset = aligned(add(range->offset, range->size), alignment);
         }
 
         if (offset <= page->buffer->size() && size <= page->buffer->size() - offset)
         {
             auto range = std::make_shared<Range>(Range{page, offset, size});
+
             page->ranges.push_back(range);
+
             return range;
         }
     }
 
     const uint64_t capacity = std::min(std::max(m_page_size, size), budget);
+
     if (size > budget)
         throw BudgetDeferred("Mesh page budget exhausted");
 
     auto page = std::make_shared<Page>();
+
     page->buffer =
         std::make_unique<ogfx::Buffer>(m_physical, m_device,
                                        ogfx::BufferDesc{capacity,
@@ -65,6 +93,7 @@ std::shared_ptr<MeshBackend::Range> MeshBackend::allocate(uint64_t size, uint64_
         throw BudgetDeferred("Mesh allocation exceeds budget");
 
     auto range = std::make_shared<Range>(Range{page, 0, size});
+
     page->ranges.push_back(range);
     m_pages.push_back(std::move(page));
 
@@ -80,7 +109,8 @@ MeshUploadState MeshBackend::begin_upload(const MeshMetadata& meta, uint64_t ver
         bytes = add(bytes, aligned(stream_bytes));
     }
 
-    auto range = allocate(bytes, budget);
+    const uint64_t alignment = mesh_alignment(meta);
+    auto range = allocate(bytes, alignment, budget);
 
     auto result = std::make_shared<GpuMeshRepresentation>();
     result->allocation = range;
