@@ -37,6 +37,17 @@ class PbrSceneDataFeature final : public orenderer::IRenderFeature
         BindingCount
     };
 
+    struct TextureBudget
+    {
+        uint32_t capacity = 0;
+        uint32_t required = 0;
+        uint32_t peak = 0;
+
+        bool fits() const { return capacity != 0 && required <= capacity; }
+    };
+
+    const TextureBudget& texture_budget() const { return m_texture_budget; }
+
     struct FrameResources
     {
         DynamicBuffer camera;
@@ -68,6 +79,7 @@ class PbrSceneDataFeature final : public orenderer::IRenderFeature
 
   private:
     void update_descriptors(uint32_t slot);
+    TextureBudget m_texture_budget{};
     orendergraph::ResourceSetContext m_sets;
 
     orendergraph::RenderGraph* m_graph = nullptr;

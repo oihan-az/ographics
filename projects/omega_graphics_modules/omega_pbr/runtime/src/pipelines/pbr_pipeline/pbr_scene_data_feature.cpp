@@ -3,12 +3,35 @@
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_gpu_scene.hpp>
 #include <orenderer/render_feature_context.hpp>
 #include <ogfx/device.hpp>
+#include <omega_pbr_surface/features/geometry/pbr_opaque_feature.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <stdexcept>
 
 namespace omega
 {
+
+namespace
+{
+
+uint32_t texture_capacity(const ogfx::ResourceLimits& limits, const ogfx::ResourceSetLayoutDesc& scene)
+{
+    uint64_t reserved = PbrOpaqueRenderFeature::gbuffer_target_count;
+    for (const auto& binding : scene.bindings)
+    {
+        if (ogfx::has_flag(binding.stages, ogfx::ShaderStageFlags::Fragment))
+            reserved += binding.array_count;
+    }
+
+    if (reserved >= limits.max_per_stage_resources)
+        return 0;
+
+    const auto remaining = limits.max_per_stage_resources - static_cast<uint32_t>(reserved);
+    return std::min({limits.max_per_stage_sampled_images, limits.max_resource_set_sampled_images, remaining});
+}
+
+} // namespace
 
 void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
 {
@@ -20,7 +43,8 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
 
     auto& graph = ctx.render_graph();
 
-    const auto limit = graph.device().resource_limits().max_storage_buffer_range;
+    const auto& limits = graph.device().resource_limits();
+    const auto limit = limits.max_storage_buffer_range;
 
     ogfx::BufferDesc camera_desc{};
     camera_desc.size = sizeof(GpuCamera);
@@ -77,6 +101,7 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
         throw;
     }
 
+    m_texture_budget.capacity = texture_capacity(limits, layout_desc);
     m_frames.swap(frames);
     m_graph = &graph;
 }
@@ -138,6 +163,9 @@ void PbrSceneDataFeature::upload(uint32_t slot, const PbrGpuScene& scene, const 
     resources.pbr.upload(*m_graph, scene.pbr.records());
 
     update_descriptors(slot);
+
+    m_texture_budget.required = scene.textures.size();
+    m_texture_budget.peak = std::max(m_texture_budget.peak, m_texture_budget.required);
 }
 
 void PbrSceneDataFeature::update_descriptors(uint32_t slot)

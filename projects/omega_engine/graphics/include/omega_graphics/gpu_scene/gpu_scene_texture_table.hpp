@@ -51,6 +51,8 @@ class GpuSceneTextureTable
         return index;
     }
 
+    uint32_t size() const { return static_cast<uint32_t>(m_write.textures.size()); }
+
     const ogfx::ResourceSetWriteInfo& write_info() const { return m_write; }
 
     void clear()

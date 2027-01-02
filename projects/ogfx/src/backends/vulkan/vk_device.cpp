@@ -22,6 +22,7 @@ static ResourceLimits get_resource_limits(const VkPhysicalDeviceLimits& limits)
 
     result.max_draw_indirect_count = limits.maxDrawIndirectCount;
     result.max_storage_buffer_range = limits.maxStorageBufferRange;
+    result.max_per_stage_resources = limits.maxPerStageResources;
 
     return result;
 }

@@ -68,6 +68,8 @@ struct PbrOpaqueRenderFeatureDesc
 class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
 {
   public:
+    static constexpr uint32_t gbuffer_target_count = 3;
+
     PbrOpaqueRenderFeature(const PbrOpaqueRenderFeatureDesc& desc);
 
     void build(orenderer::RenderFeatureContext& ctx) override;
@@ -119,7 +121,7 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
         orendergraph::ResourceHandle<ogfx::Image> image;
         orendergraph::ResourceHandle<ogfx::ImageView> view;
     };
-    std::array<GBufferTarget, 3> m_gbuffer{};
+    std::array<GBufferTarget, gbuffer_target_count> m_gbuffer{};
     orendergraph::RenderGraphNode<orendergraph::RasterContext>* m_geometry_node = nullptr;
     orendergraph::RenderGraphNode<orendergraph::ComputeContext>* m_lighting_node = nullptr;
     orendergraph::ResourceHandle<ogfx::Image> m_out_image;
