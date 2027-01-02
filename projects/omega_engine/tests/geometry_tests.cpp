@@ -181,22 +181,50 @@ void scene_batches()
     std::vector<GpuSceneDraw> draws{{9, 0, &next},    {2, 1, &first},  {1, 0, &first},  {4, 0, &vertices},
                                     {3, 0, &indices}, {7, 0, &direct}, {6, 0, &narrow}, {5, 0, &first}};
     std::vector<GpuSceneBatch> batches;
-    build_scene_batches(draws, batches, 2);
+    std::vector<uint32_t> order;
+    build_scene_batches(draws, batches, order, 2);
     check(batches.size() == 7, "Incompatible pages, layouts or index modes merged");
     uint32_t cursor = 0;
     for (const auto& batch : batches)
     {
         check(batch.first_draw == cursor && batch.draw_count > 0 && batch.draw_count <= 2, "Bad draw range");
+        check(batch.first_command == cursor && batch.command_offset() == uint64_t(cursor) * 20,
+              "Incorrect indirect byte offset");
         if (batch.draw_count == 2)
             check(draws[cursor].instance_index == 1 && draws[cursor + 1].instance_index == 5,
                   "Incorrect firstInstance mapping");
         cursor += batch.draw_count;
     }
     check(cursor == draws.size(), "Missing draws");
-    build_scene_batches(draws, batches, 32);
-    check(batches.size() == 6, "Per-mesh offsets split a page");
-    build_scene_batches({}, batches, 32);
-    check(batches.empty(), "Stale batches");
+    check(order.size() == draws.size(), "Missing command indices");
+    for (size_t i = 0; i < draws.size(); ++i)
+        check(order[i] == draws[i].instance_index, "Sorted draw lost its instance");
+
+    // One instance is shared with the first pass. Another belongs only to shadows
+    std::vector<GpuSceneDraw> casters{{12, 0, &next}, {1, 0, &first}};
+    std::vector<GpuSceneBatch> shadow_batches;
+    build_scene_batches(casters, shadow_batches, order, 32);
+    check(shadow_batches.size() == 1 && shadow_batches[0].first_draw == 0 &&
+              shadow_batches[0].first_command == draws.size() && shadow_batches[0].draw_count == 2,
+          "Incorrect shadow command range");
+    check(order.size() == draws.size() + 2 && order[draws.size()] == 1 && order.back() == 12,
+          "Shared or shadow-only instance lost");
+    build_scene_batches({}, shadow_batches, order, 32);
+    check(shadow_batches.empty() && order.size() == draws.size() + 2, "Empty pass changed earlier commands");
+
+    order.clear();
+    build_scene_batches(draws, batches, order, 32);
+    check(batches.size() == 6 && order.size() == draws.size(), "Per-mesh offsets split a page");
+    order.clear();
+    build_scene_batches({}, batches, order, 32);
+    check(batches.empty() && order.empty(), "Stale batches");
+
+    auto invalid = casters;
+    invalid[0].instance_index = UINT32_MAX;
+    expect_invalid([&] { build_scene_batches(invalid, batches, order, 32); }, "Invalid instance accepted");
+    check(order.empty(), "Invalid input appended a command");
+    constexpr GpuSceneBatch large{0, 1, 0x10000000u};
+    static_assert(large.command_offset() == 0x140000000ull);
 }
 
 void chunk_boundaries()

@@ -99,7 +99,8 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
         {
             if (!frame.camera.create(graph, camera_desc) || !frame.geometries.create(graph, limit) ||
                 !frame.instances.create(graph, limit) || !frame.references.create(graph, limit) ||
-                !frame.opaque.create(graph, limit) || !frame.pbr.create(graph, limit))
+                !frame.opaque.create(graph, limit) || !frame.pbr.create(graph, limit) ||
+                !frame.command_instances.create(graph, limit))
             {
                 throw std::runtime_error("Failed to create PBR scene buffers");
             }
@@ -121,6 +122,7 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
             frame.camera.release(graph);
             frame.geometries.release(graph);
             frame.instances.release(graph);
+            frame.command_instances.release(graph);
             frame.references.release(graph);
             frame.opaque.release(graph);
             frame.pbr.release(graph);
@@ -184,6 +186,7 @@ void PbrSceneDataFeature::upload(uint32_t slot, const PbrGpuScene& scene, const 
     resources.geometries.upload(*m_graph, scene.geometries.records());
 
     resources.instances.upload(*m_graph, scene.instances.records());
+    resources.command_instances.upload(*m_graph, scene.command_instances);
 
     resources.references.upload(*m_graph, scene.references.records());
 

@@ -2,6 +2,7 @@
 #define OMEGA_GRAPHICS_GPU_SCENE_BATCHES_HPP
 
 #include <omega_graphics/gpu_scene/gpu_scene_instance_table.hpp>
+#include <ogfx/commands/draw_commands.hpp>
 
 #include <algorithm>
 #include <compare>
@@ -12,20 +13,27 @@
 namespace omega
 {
 
+inline constexpr uint32_t scene_command_stride = sizeof(ogfx::DrawIndexedInfo);
+static_assert(scene_command_stride == 20 && sizeof(ogfx::DrawInfo) == 16);
+
 struct GpuSceneBatch
 {
-    uint32_t first_draw;
+    uint32_t first_draw; // Local to the sorted draws of this pass
     uint32_t draw_count;
+    uint32_t first_command; // Global within the shared indirect buffer
+
+    constexpr uint64_t command_offset() const { return uint64_t(first_command) * scene_command_stride; }
 };
 
 inline void build_scene_batches(std::span<GpuSceneDraw> draws, std::vector<GpuSceneBatch>& batches,
-                                uint32_t max_draw_indirect_count)
+                                std::vector<uint32_t>& command_instances, uint32_t max_draw_indirect_count)
 {
     batches.clear();
     if (draws.empty())
         return;
 
-    if (!max_draw_indirect_count || draws.size() > UINT32_MAX)
+    if (!max_draw_indirect_count || command_instances.size() > UINT32_MAX ||
+        draws.size() > UINT32_MAX - command_instances.size())
         throw std::length_error("Invalid indirect draw count");
 
     struct Key
@@ -61,7 +69,8 @@ inline void build_scene_batches(std::span<GpuSceneDraw> draws, std::vector<GpuSc
     };
 
     for (const auto& draw : draws)
-        if (!draw.mesh || !draw.mesh->is_valid() || draw.layout_index == UINT32_MAX)
+        if (!draw.mesh || !draw.mesh->is_valid() || draw.layout_index == UINT32_MAX ||
+            draw.instance_index == UINT32_MAX)
             throw std::invalid_argument("Invalid GPU scene draw");
 
     std::sort(draws.begin(), draws.end(),
@@ -75,9 +84,11 @@ inline void build_scene_batches(std::span<GpuSceneDraw> draws, std::vector<GpuSc
     {
         if (batches.empty() || batches.back().draw_count == max_draw_indirect_count ||
             key(draws[i]) != key(draws[batches.back().first_draw]))
-            batches.push_back({i, 1});
+            batches.push_back({i, 1, static_cast<uint32_t>(command_instances.size())});
         else
             ++batches.back().draw_count;
+
+        command_instances.push_back(draws[i].instance_index);
     }
 }
 
