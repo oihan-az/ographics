@@ -14,6 +14,7 @@ inline constexpr std::string_view PBR_SCENE_PIPELINE_ID = "pbr";
 
 class IrradianceMapGen;
 class EnvironmentMapGen;
+class PbrSceneDataFeature;
 class ShadowMapGen;
 class PbrOpaqueRenderFeature;
 class AtmosphereSkyFeature;
@@ -45,6 +46,7 @@ class PbrPipeline : public IScenePipeline
 
     IrradianceMapGen* m_ibl = nullptr;
     EnvironmentMapGen* m_environment_map_gen = nullptr;
+    PbrSceneDataFeature* m_scene_data = nullptr;
     ShadowMapGen* m_shadow_map_gen = nullptr;
     PbrOpaqueRenderFeature* m_pbr_opaque_feature = nullptr;
     AtmosphereSkyFeature* m_atmosphere_sky = nullptr;

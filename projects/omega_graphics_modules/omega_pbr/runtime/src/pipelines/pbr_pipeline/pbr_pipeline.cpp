@@ -1,4 +1,5 @@
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_pipeline.hpp>
+#include <omega_pbr/pipelines/pbr_pipeline/pbr_scene_data_feature.hpp>
 
 #include <orenderer/render_pipeline.hpp>
 
@@ -80,6 +81,8 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
                                          m_environment_map_gen->environment_map_view()};
     const IblOutput ibl = build_ibl(pipeline, desc.graphics, environment, m_configuration.ibl);
     m_ibl = ibl.controls;
+
+    m_scene_data = &pipeline.add_feature<PbrSceneDataFeature>(desc.graphics.max_frames_in_flight(), "PBR Scene Data");
 
     ShadowMapGenDesc shadow_map_gen_desc{desc.camera,     desc.camera_type, desc.components, desc.events,
                                          desc.transforms, desc.cameras,     desc.graphics};

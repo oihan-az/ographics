@@ -17,7 +17,7 @@ target_sources(omega_pbr PRIVATE
     src/pipelines/pbr_pipeline/pbr_pipeline_configuration.cpp
     src/pipelines/pbr_pipeline/pbr_pipeline_runtime.cpp
     src/pipelines/pbr_pipeline/pbr_runtime_module.cpp
- "src/pipelines/pbr_pipeline/pbr_scene_collection.cpp")
+ "src/pipelines/pbr_pipeline/pbr_scene_collection.cpp" "src/pipelines/pbr_pipeline/pbr_scene_data_feature.cpp")
 target_link_libraries(omega_pbr PUBLIC
     omega_graphics::omega_graphics
     omega_lights::omega_lights
