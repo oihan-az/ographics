@@ -63,5 +63,7 @@ find_package(glm CONFIG REQUIRED)
 target_link_libraries(omega_graphics PRIVATE Threads::Threads glm::glm)
 
 include(GNUInstallDirs)
+set_property(TARGET omega_graphics PROPERTY OG_SHADER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders")
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/" DESTINATION "${CMAKE_INSTALL_DATADIR}/omega_graphics/shader-source")
 og_install_library(omega_graphics)
 og_add_optional_targets()

@@ -1,10 +1,13 @@
 @PACKAGE_INIT@
+set(_omega_graphics_prefix "${PACKAGE_PREFIX_DIR}")
 include(CMakeFindDependencyMacro)
 @OG_FIND_DEPENDENCIES@
 find_dependency(Threads)
 find_dependency(glm CONFIG)
 include("${CMAKE_CURRENT_LIST_DIR}/omega_graphicsTargets.cmake")
 set_target_properties(omega_graphics::omega_graphics PROPERTIES OG_MODULE_VERSION "@PROJECT_VERSION@")
+set_target_properties(omega_graphics::omega_graphics PROPERTIES
+    OG_SHADER_SOURCE_DIR "${_omega_graphics_prefix}/@CMAKE_INSTALL_DATADIR@/omega_graphics/shader-source")
 if(NOT TARGET ographics::omega_graphics)
     add_library(ographics::omega_graphics ALIAS omega_graphics::omega_graphics)
 endif()
