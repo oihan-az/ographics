@@ -11,6 +11,7 @@
 #include <memory>
 #include <unordered_map>
 #include <vector>
+#include <functional>
 
 namespace omega
 {
@@ -50,6 +51,8 @@ class ComponentSystem
     template <typename T> T* get_pending(Entity entity);
     template <typename T> const T* get_pending(Entity entity) const;
 
+    template <typename TBase, typename TVisitor> void for_each_derived(TVisitor&& visit) const;
+
   private:
     std::unordered_map<std::type_index, std::unique_ptr<IComponentStorage>> m_storages;
 
@@ -58,12 +61,16 @@ class ComponentSystem
     template <typename T, typename... TDependencies> void register_dependencies(TypeList<TDependencies...>);
     ComponentDependencyGraph m_dependency_graph;
 
+    using DerivedVisitor = std::function<void(Entity, const void*)>;
+
     struct DerivedComponentAccess
     {
         std::type_index type;
 
         std::function<void*(Entity)> get;
         std::function<const void*(Entity)> get_const;
+
+        void (*visit)(const IComponentStorage&, const DerivedVisitor&);
     };
 
     std::unordered_map<std::type_index, std::vector<DerivedComponentAccess>> m_derived_components;

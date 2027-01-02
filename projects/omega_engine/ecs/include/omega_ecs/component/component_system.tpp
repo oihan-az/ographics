@@ -229,6 +229,26 @@ template <typename T> std::vector<const T*> ComponentSystem::get_derived(Entity 
     return result;
 }
 
+template <typename TBase, typename TVisitor> void ComponentSystem::for_each_derived(TVisitor&& visit) const
+{
+    const auto it = m_derived_components.find(typeid(TBase));
+    if (it == m_derived_components.end())
+        return;
+
+    const DerivedVisitor dispatch = [&](Entity entity, const void* base)
+    {
+        visit(entity, *static_cast<const TBase*>(base));
+    };
+
+    for (const auto& access : it->second)
+    {
+        const auto storage = m_storages.find(access.type);
+
+        if (storage != m_storages.end())
+            access.visit(*storage->second, dispatch);
+    }
+}
+
 template <typename T> std::vector<Entity> ComponentSystem::entities_with() const
 {
     auto it = m_storages.find(std::type_index(typeid(T)));
@@ -362,14 +382,18 @@ template <typename T, typename TBase> void ComponentSystem::register_base()
 
     m_dependency_graph.add_dependency(std::type_index(typeid(AnyDerived<TBase>)), std::type_index(typeid(T)));
 
-    DerivedComponentAccess access{std::type_index(typeid(T)),
+    DerivedComponentAccess access{
+        std::type_index(typeid(T)),
 
-                                  [this](Entity entity) -> void* { return static_cast<TBase*>(get<T>(entity)); },
+        [this](Entity entity) -> void* { return static_cast<TBase*>(get<T>(entity)); },
 
-                                  [this](Entity entity) -> const void*
-                                  {
-                                      return static_cast<const TBase*>(std::as_const(*this).get<T>(entity));
-                                  }};
+        [this](Entity entity) -> const void* { return static_cast<const TBase*>(std::as_const(*this).get<T>(entity)); },
+
+        [](const IComponentStorage& storage, const DerivedVisitor& visit)
+        {
+            static_cast<const ComponentStorage<T>&>(storage).for_each(
+                [&](Entity entity, const T& component) { visit(entity, static_cast<const TBase*>(&component)); });
+        }};
 
     m_derived_components[std::type_index(typeid(TBase))].push_back(std::move(access));
 }

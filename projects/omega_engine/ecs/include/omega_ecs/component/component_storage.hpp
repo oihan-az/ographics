@@ -61,6 +61,8 @@ template <typename T> class ComponentStorage : public IComponentStorage
 
     uint32_t size() const;
 
+    template <typename TVisitor> void for_each(TVisitor&& visit) const;
+
     Entity entity_at(uint32_t index) const;
     std::vector<Entity> entities() const;
 

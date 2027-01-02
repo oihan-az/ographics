@@ -204,6 +204,14 @@ template <typename T> void ComponentStorage<T>::remove_destroyed(Entity entity)
     remove_committed(entity);
 }
 
+template <typename T> template <typename TVisitor> void ComponentStorage<T>::for_each(TVisitor&& visit) const
+{
+    const auto& data = m_set.get_dense_data();
+
+    for (uint32_t i = 0; i < m_set.size(); ++i)
+        visit(m_set.key_at(i), data[i]);
+}
+
 } // namespace omega
 
 #endif // OMEGA_COMPONENT_STORAGE_TPP
