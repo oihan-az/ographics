@@ -1,5 +1,7 @@
 #include <omega_graphics/assets/assets/mesh/mesh_backend.hpp>
 #include <omega_graphics/mesh/mesh_draw.hpp>
+#include <omega_graphics/assets/acquisition/asset_acquisition.hpp>
+#include <omega_graphics/gpu_scene/gpu_scene_geometry_table.hpp>
 
 #include <algorithm>
 #include <array>
@@ -105,6 +107,46 @@ void second_mesh()
           "Incorrect non-indexed arguments");
 }
 
+void scene_geometry()
+{
+    GpuSceneGeometryTable table;
+    const MeshHandle mesh{4, 1};
+    const MeshHandle recycled{4, 2};
+    const MeshHandle pending{7, 1};
+    ogfx::VertexBufferBindInfo stream{};
+    GpuMeshDrawData first{};
+    first.vertex_bindings = {&stream, 1};
+    first.geometry = {8, 5, 0, 0};
+    GpuMeshDrawData second = first;
+
+    unsigned calls = 0;
+    bool ready = false;
+    auto acquire = [&](MeshHandle handle) -> AssetAcquisition<GpuMeshDrawData>
+    {
+        ++calls;
+        if (handle == pending && !ready)
+            return {};
+        return {AssetAvailability::Ready, handle == mesh ? &first : &second};
+    };
+
+    check(!table.resolve({}, acquire) && calls == 0, "Invalid mesh requested");
+    const auto* entry = table.resolve(mesh, acquire);
+    check(entry && entry->geometry_index == 0 && entry->draw == &first, "Missing first mesh");
+    check(table.resolve(mesh, acquire) == entry && calls == 1, "Duplicate acquisition");
+    const auto* other = table.resolve(recycled, acquire);
+    check(other && other->geometry_index == 1 && other->draw == &second, "Generations merged");
+    check(!table.resolve(pending, acquire) && !table.resolve(pending, acquire) && calls == 3,
+          "Unavailable mesh requested repeatedly");
+    check(table.records().size() == 2 && table.records()[0].first_vertex == 8, "Incorrect dense table");
+
+    table.clear();
+    ready = true;
+    second.geometry.first_vertex = 20;
+    const auto* retry = table.resolve(pending, acquire);
+    check(retry && retry->geometry_index == 0 && table.records()[0].first_vertex == 20 && calls == 4,
+          "Mesh not refreshed on next preparation");
+}
+
 void chunk_boundaries()
 {
     MeshMetadata meta{};
@@ -166,6 +208,7 @@ int main()
     {
         layouts();
         second_mesh();
+        scene_geometry();
         chunk_boundaries();
         lifetime();
     }
