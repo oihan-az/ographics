@@ -1,6 +1,8 @@
 #ifndef OMEGA_GRAPHICS_ASSET_MESH_GPU_REPRESENTATION_HPP
 #define OMEGA_GRAPHICS_ASSET_MESH_GPU_REPRESENTATION_HPP
 
+#include <omega_graphics/gpu_scene/gpu_geometry.hpp>
+
 #include <ogfx/buffer.hpp>
 #include <ogfx/index_type.hpp>
 #include <ogfx/commands/binding_commands.hpp>
@@ -25,14 +27,9 @@ struct GpuMeshDrawData
     const ogfx::Buffer* index_buffer = nullptr;
     ogfx::IndexType index_type = ogfx::IndexType::UInt32;
 
-    uint32_t first_vertex = 0;
-    uint32_t first_index = 0;
-    uint32_t vertex_count = 0;
-    uint32_t index_count = 0;
+    GpuGeometry geometry{};
 
-    bool is_indexed() const { return index_count > 0; }
-
-    bool is_valid() const { return !vertex_bindings.empty() && (!is_indexed() || index_buffer); }
+    bool is_valid() const { return !vertex_bindings.empty() && (!geometry.is_indexed() || index_buffer); }
 };
 
 struct GpuMeshRepresentation

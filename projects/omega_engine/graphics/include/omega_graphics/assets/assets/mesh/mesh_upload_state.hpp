@@ -26,7 +26,7 @@ inline uint64_t vertex_upload_offset(const GpuMeshDrawData& draw, const ogfx::Ve
 {
     for (const auto& stream : draw.vertex_bindings)
         if (stream.binding == source.binding)
-            return add(stream.offset, mul(draw.first_vertex, source.stride));
+            return add(stream.offset, mul(draw.geometry.first_vertex, source.stride));
 
     throw std::invalid_argument("Unknown vertex binding");
 }

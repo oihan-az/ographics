@@ -2,6 +2,8 @@
 #include <omega_graphics/mesh/mesh_draw.hpp>
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -72,10 +74,14 @@ void second_mesh()
 
     GpuMeshDrawData mesh{};
     mesh.vertex_bindings = bindings;
-    mesh.first_vertex = static_cast<uint32_t>(layout.vertex_offset(layout.allocation_count(5)));
-    mesh.vertex_count = 5;
-    mesh.first_index = 9;
-    mesh.index_count = 12;
+    mesh.geometry.first_vertex = static_cast<uint32_t>(layout.vertex_offset(layout.allocation_count(5)));
+    mesh.geometry.vertex_count = 5;
+    mesh.geometry.first_index = 9;
+    mesh.geometry.index_count = 12;
+
+    using Words = std::array<uint32_t, 4>;
+    check(std::bit_cast<Words>(mesh.geometry) == Words{8, 5, 9, 12}, "Incorrect GPU geometry layout");
+    check(mesh.geometry.is_indexed(), "Indexed geometry classified as non-indexed");
 
     // Expected bytes are independent of the production address calculation
     const uint64_t expected[] = {888, 96, 624};
@@ -83,17 +89,18 @@ void second_mesh()
         check(vertex_upload_offset(mesh, input.bindings[i]) == expected[i], "Incorrect stream destination");
 
     expect_invalid([&] { (void)vertex_upload_offset(mesh, {2, 12}); }, "Missing binding accepted");
-    check(IndexPage::byte_offset(mesh.first_index) == 36, "Incorrect index destination");
+    check(IndexPage::byte_offset(mesh.geometry.first_index) == 36, "Incorrect index destination");
     static_assert(IndexPage::byte_offset(UINT32_MAX) == 17179869180ull);
 
-    const auto indexed = indexed_draw_arguments(mesh);
+    const auto indexed = indexed_draw_arguments(mesh.geometry);
     check(indexed.first_index == 9 && indexed.vertex_offset == 8 && indexed.index_count == 12 &&
               indexed.instance_count == 1 && indexed.first_instance == 0,
           "Incorrect indexed arguments");
 
-    mesh.index_count = 0;
-    mesh.first_index = 0;
-    const auto direct = draw_arguments(mesh);
+    mesh.geometry.index_count = 0;
+    mesh.geometry.first_index = 0;
+    check(!mesh.geometry.is_indexed(), "Non-indexed geometry classified as indexed");
+    const auto direct = draw_arguments(mesh.geometry);
     check(direct.first_vertex == 8 && direct.vertex_count == 5 && direct.instance_count == 1,
           "Incorrect non-indexed arguments");
 }

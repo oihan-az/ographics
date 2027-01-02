@@ -146,17 +146,17 @@ MeshUploadState MeshBackend::begin_upload(const MeshMetadata& meta, uint64_t ver
     const auto& vertices = result->allocation->vertices;
     const auto& page = *vertices.page();
     draw.vertex_bindings = page.bindings();
-    draw.first_vertex = vertices.first();
+    draw.geometry.first_vertex = vertices.first();
     for (const auto& binding : bindings)
         vertex_offsets.push_back(vertex_upload_offset(draw, binding));
 
-    draw.vertex_count = meta.vertex_count;
-    draw.index_count = meta.index_count;
+    draw.geometry.vertex_count = meta.vertex_count;
+    draw.geometry.index_count = meta.index_count;
     if (meta.index_count)
     {
         const auto& indices = result->allocation->indices;
         draw.index_buffer = &indices.page()->buffer();
-        draw.first_index = indices.first();
+        draw.geometry.first_index = indices.first();
     }
 
     return {std::move(result), std::move(vertex_offsets), {}};
@@ -235,7 +235,7 @@ void MeshBackend::record_chunk(const MeshUploadState& state, const UploadChunk& 
     }
     else if (region == state.vertex_offsets.size() && allocation.indices.page())
     {
-        const auto offset = IndexPage::byte_offset(draw.first_index);
+        const auto offset = IndexPage::byte_offset(draw.geometry.first_index);
         batch.copy_buffer(bytes, allocation.indices.page()->buffer(), add(offset, chunk.source_offset), mesh_barrier);
     }
     else
