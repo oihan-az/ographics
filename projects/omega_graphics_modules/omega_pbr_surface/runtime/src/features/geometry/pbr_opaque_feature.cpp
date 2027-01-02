@@ -126,9 +126,6 @@ void PbrOpaqueRenderFeature::build(orenderer::RenderFeatureContext& ctx)
     if (!m_desc.view || !m_desc.view_pose)
         throw std::runtime_error("PBR render view provider not specified");
 
-    if (!m_desc.render_items)
-        throw std::runtime_error("PBR render item provider not specified");
-
     validate_shadow_limits(rg);
 
     create_resources(rg);
@@ -642,37 +639,38 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd, const Pb
     }
 }
 
-void PbrOpaqueRenderFeature::prepare(AssetUsageContext& usage, AssetRequest request)
+void PbrOpaqueRenderFeature::begin_prepare()
 {
     m_prepared.clear();
-    m_render_items.clear();
-    m_desc.render_items(m_render_items);
     m_bindings->collect();
-    auto& assets = m_desc.graphics.assets();
+}
+
+void PbrOpaqueRenderFeature::prepare_draw(AssetUsageContext& usage, const GpuMeshDrawData& mesh, const Matrix4& model,
+                                          const ResolvedMaterial& material)
+{
+    if (!mesh.is_valid() || !material.usable() || material.dependencies.empty())
+        return;
+
     auto& context = m_geometry_node->context();
-    for (const auto& item : m_render_items)
+
+    const auto& opaque = material.dependencies.front();
+
+    const auto* pbr_parameters = material.get<PbrOpaqueMaterial>();
+
+    const auto* opaque_parameters = opaque.get<OpaqueMaterial>();
+
+    if (!pbr_parameters || !opaque_parameters || !opaque.usable())
+        return;
+
+    const auto* opaque_set = bind_material<OpaqueMaterial>(*m_bindings, opaque, *context.resource_set_layouts.at(1),
+                                                           usage, m_material_sampler_ptr);
+
+    const auto* pbr_set =
+        bind_material<PbrOpaqueMaterial>(*m_bindings, material, *context.resource_set_layouts.at(2), usage, nullptr);
+
+    if (opaque_set && pbr_set)
     {
-        const auto* metadata = assets.metadata(item.mesh);
-        if (!metadata || !same_layout(metadata->vertex_input, standard_vertex_layout()))
-            continue;
-
-        auto mesh = assets.acquire(item.mesh, usage, request);
-        auto material = assets.acquire(item.material, usage, request);
-        if (!mesh || !mesh.view->is_valid() || !material.usable() || material.dependencies.empty())
-            continue;
-
-        const auto& opaque = material.dependencies.front();
-        const auto* pbr_parameters = material.get<PbrOpaqueMaterial>();
-        const auto* opaque_parameters = opaque.get<OpaqueMaterial>();
-        if (!pbr_parameters || !opaque_parameters || !opaque.usable())
-            continue;
-
-        const auto* opaque_set = bind_material<OpaqueMaterial>(*m_bindings, opaque, *context.resource_set_layouts.at(1),
-                                                               usage, m_material_sampler_ptr);
-        const auto* pbr_set = bind_material<PbrOpaqueMaterial>(*m_bindings, material,
-                                                               *context.resource_set_layouts.at(2), usage, nullptr);
-        if (opaque_set && pbr_set)
-            m_prepared.push_back({*mesh.view, item.model, *opaque_parameters, *pbr_parameters, opaque_set, pbr_set});
+        m_prepared.push_back({mesh, model, *opaque_parameters, *pbr_parameters, opaque_set, pbr_set});
     }
 }
 

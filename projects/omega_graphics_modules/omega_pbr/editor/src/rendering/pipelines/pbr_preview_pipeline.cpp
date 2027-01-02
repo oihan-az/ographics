@@ -91,32 +91,29 @@ void PbrPreviewPipeline::setup(PbrPreviewPipelineDesc& desc)
     ibl_settings.specular_intensity = preview_specular_intensity;
     const auto ibl = build_ibl(*this, desc.graphics, environment, ibl_settings);
 
-    omega::PbrOpaqueRenderFeatureDesc pbr_desc{
-        .irradiance_map = ibl.irradiance.image,
-        .irradiance_map_view = ibl.irradiance.view,
+    omega::PbrOpaqueRenderFeatureDesc pbr_desc{.irradiance_map = ibl.irradiance.image,
+                                               .irradiance_map_view = ibl.irradiance.view,
 
-        .environment_map = ibl.prefiltered.image,
-        .environment_map_view = ibl.prefiltered.view,
+                                               .environment_map = ibl.prefiltered.image,
+                                               .environment_map_view = ibl.prefiltered.view,
 
-        .brdf_lut = ibl.brdf_lut.image,
-        .brdf_lut_view = ibl.brdf_lut.view,
+                                               .brdf_lut = ibl.brdf_lut.image,
+                                               .brdf_lut_view = ibl.brdf_lut.view,
 
-        .lights = *light_data_feature,
-        .shadows = *shadow_data_feature,
-        .graphics = desc.graphics,
+                                               .lights = *light_data_feature,
+                                               .shadows = *shadow_data_feature,
+                                               .graphics = desc.graphics,
 
-        .frame_index = [&graphics = desc.graphics]() { return graphics.current_frame(); },
+                                               .frame_index = [&graphics = desc.graphics]()
+                                               { return graphics.current_frame(); },
 
-        .extent = [this]() { return extent(); },
+                                               .extent = [this]() { return extent(); },
 
-        .view = [this]() { return view(); },
+                                               .view = [this]() { return view(); },
 
-        .view_pose = [this]() { return view_pose(); },
+                                               .view_pose = [this]() { return view_pose(); },
 
-        .render_items = [this](std::vector<omega::RenderItem<omega::PbrOpaqueMaterial>>& items)
-        { items.insert(items.end(), m_items.begin(), m_items.end()); },
-
-        .clear_color = {0.0f, 0.0f, 0.0f, 0.0f}};
+                                               .clear_color = {0.0f, 0.0f, 0.0f, 0.0f}};
 
     m_pbr_opaque_feature = &add_feature<omega::PbrOpaqueRenderFeature>(pbr_desc, "PBR Opaque");
 
@@ -184,7 +181,23 @@ bool PbrPreviewPipeline::configure_scene(const PreviewScene& scene)
 
 bool PbrPreviewPipeline::prepare_scene(omega::AssetUsageContext& usage, omega::AssetPriority priority)
 {
-    m_pbr_opaque_feature->prepare(usage, {priority, false});
+    m_pbr_opaque_feature->begin_prepare();
+    auto& assets = m_graphics->assets();
+    const omega::AssetRequest request{priority, false};
+    omega::GraphicsAssetSystem::MaterialBatch materials(assets, usage, request);
+    const auto layout = omega::standard_vertex_layout();
+    for (const auto& item : m_items)
+    {
+        const auto* metadata = assets.metadata(item.mesh);
+        if (!metadata || !omega::same_layout(metadata->vertex_input, layout))
+            continue;
+
+        const auto mesh = assets.acquire(item.mesh, usage, request);
+        const auto& material = materials.acquire(item.material);
+        if (mesh)
+            m_pbr_opaque_feature->prepare_draw(usage, *mesh.view, item.model, material);
+    }
+
     return m_pbr_opaque_feature->prepared_draw_count() == m_items.size();
 }
 

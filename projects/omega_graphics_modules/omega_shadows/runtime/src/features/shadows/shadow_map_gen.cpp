@@ -20,7 +20,6 @@
 #include <omega_graphics/graphics_system.hpp>
 #include <omega_graphics/loader/loader.hpp>
 #include <omega_graphics/mesh/vertex.hpp>
-#include <omega_opaque_material/renderable/opaque_renderable.hpp>
 #include <omega_scene/transform/transform_system.hpp>
 #include <omega_opaque_material/material/materials/opaque_material.hpp>
 #include <omega_opaque_material/material/materials/opaque_material_gpu_traits.hpp>
@@ -1270,63 +1269,47 @@ uint32_t ShadowMapGen::local_shadow_resolution(const ShadowLodRegistry& registry
     return tile_resolution(configured_resolution, m_atlases.settings());
 }
 
-void ShadowMapGen::prepare(AssetUsageContext& usage)
-{
-    m_bindings->collect();
-    collect_shadow_casters(usage);
-}
-
-void ShadowMapGen::collect_shadow_casters(AssetUsageContext& usage)
+void ShadowMapGen::begin_prepare()
 {
     m_shadow_casters.clear();
+    m_bindings->collect();
+}
 
-    auto& assets = m_desc.graphics.assets();
+void ShadowMapGen::prepare_caster(AssetUsageContext& usage, const GpuMeshDrawData& mesh, const Matrix4& model,
+                                  const ResolvedMaterial& resolved)
+{
     auto& context = m_shadow_node->context();
 
-    for (Entity entity : m_desc.components.entities_with<ShadowCaster>())
-    {
-        const auto renderables = m_desc.components.get_derived<OpaqueRenderable>(entity);
+    const auto* material = resolved.get<OpaqueMaterial>();
 
-        for (const OpaqueRenderable* renderable : renderables)
-        {
-            if (!renderable)
-                continue;
+    if (!mesh.is_valid() || !resolved.usable() || !material)
+        return;
 
-            if (!renderable->mesh.is_valid())
-                continue;
+    const bool textured_mask = material->alpha_mask && material->base_color_texture.is_valid();
 
-            const auto* metadata = assets.metadata(renderable->mesh);
-            if (!metadata || !same_layout(metadata->vertex_input, standard_vertex_layout()))
-                continue;
-            const auto material_handle = renderable->opaque_material(assets);
-            auto mesh = assets.acquire(renderable->mesh, usage);
-            auto resolved = assets.acquire(material_handle, usage);
-            const auto* material = resolved.get<OpaqueMaterial>();
-            if (!mesh || !mesh.view->is_valid() || !resolved.usable() || !material)
-                continue;
-            const bool textured_mask = material->alpha_mask && material->base_color_texture.is_valid();
-            const auto* material_set = bind_material<OpaqueMaterial>(
-                *m_bindings, resolved, *context.resource_set_layouts.at(0), usage, m_material_sampler);
-            if (!material_set)
-                continue;
+    const auto* material_set = bind_material<OpaqueMaterial>(*m_bindings, resolved, *context.resource_set_layouts.at(0),
+                                                             usage, m_material_sampler);
 
-            ShadowCasterDraw draw{};
-            draw.mesh = *mesh.view;
-            draw.model = m_desc.transforms.get_world_matrix(entity);
-            draw.material_set = material_set;
+    if (!material_set)
+        return;
 
-            draw.alpha_factor = material->base_color_factor.a;
-            draw.alpha_cutoff = std::clamp(material->alpha_cutoff, 0.0f, 1.0f);
+    ShadowCasterDraw draw{};
 
-            if (material->alpha_mask)
-                draw.flags |= alpha_mask_enabled;
+    draw.mesh = mesh;
+    draw.model = model;
+    draw.material_set = material_set;
 
-            if (textured_mask)
-                draw.flags |= has_base_color;
+    draw.alpha_factor = material->base_color_factor.a;
 
-            m_shadow_casters.push_back(std::move(draw));
-        }
-    }
+    draw.alpha_cutoff = std::clamp(material->alpha_cutoff, 0.0f, 1.0f);
+
+    if (material->alpha_mask)
+        draw.flags |= alpha_mask_enabled;
+
+    if (textured_mask)
+        draw.flags |= has_base_color;
+
+    m_shadow_casters.push_back(std::move(draw));
 }
 
 } // namespace omega

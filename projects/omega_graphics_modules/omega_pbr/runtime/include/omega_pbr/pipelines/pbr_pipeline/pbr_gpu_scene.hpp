@@ -2,18 +2,12 @@
 #define OMEGA_PBR_GPU_SCENE_HPP
 
 #include <omega_graphics/gpu_scene/gpu_scene_batches.hpp>
-#include <omega_graphics/assets/residency/asset_request.hpp>
 #include <omega_pbr_surface/gpu_scene/pack_pbr_opaque_material.hpp>
 
 #include <vector>
 
 namespace omega
 {
-
-class AssetUsageContext;
-class ComponentSystem;
-class GraphicsAssetSystem;
-class TransformSystem;
 
 struct PbrGpuScene
 {
@@ -37,9 +31,6 @@ struct PbrGpuScene
         build_scene_batches(opaque_draws, opaque_batches, max_draw_indirect_count);
         build_scene_batches(shadow_draws, shadow_batches, max_draw_indirect_count);
     }
-
-    void collect(const ComponentSystem& components, TransformSystem& transforms, GraphicsAssetSystem& assets,
-                 AssetUsageContext& usage, AssetRequest request = {});
 
     void add_renderable(const Matrix4& model, const GpuSceneGeometryTable::Entry& geometry,
                         const ResolvedMaterial* surface, const ResolvedMaterial* caster_base)

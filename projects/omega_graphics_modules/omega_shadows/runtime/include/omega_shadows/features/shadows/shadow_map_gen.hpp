@@ -89,7 +89,9 @@ class ShadowMapGen : public orenderer::IRenderFeature
     ShadowMapGen(const ShadowMapGenDesc& desc);
 
     void build(orenderer::RenderFeatureContext& ctx) override;
-    void prepare(AssetUsageContext& usage);
+    void begin_prepare();
+    void prepare_caster(AssetUsageContext& usage, const GpuMeshDrawData& mesh, const Matrix4& model,
+                        const ResolvedMaterial& resolved);
 
     void set_camera(Entity camera, CameraType camera_type)
     {
@@ -287,7 +289,6 @@ class ShadowMapGen : public orenderer::IRenderFeature
         uint32_t flags = 0;
     };
     std::vector<ShadowCasterDraw> m_shadow_casters;
-    void collect_shadow_casters(AssetUsageContext& usage);
     std::unique_ptr<MaterialBindingCache> m_bindings;
     ogfx::Sampler* m_material_sampler = nullptr;
 };

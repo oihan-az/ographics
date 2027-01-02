@@ -3,6 +3,7 @@
 
 #include <omega_graphics/pipelines/scene_pipeline.hpp>
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_pipeline_configuration.hpp>
+#include <omega_pbr/pipelines/pbr_pipeline/pbr_gpu_scene.hpp>
 
 #include <string_view>
 
@@ -33,6 +34,11 @@ class PbrPipeline : public IScenePipeline
     ScenePipelineOutput output() const override;
 
   private:
+    PbrGpuScene m_scene{0, UINT32_MAX};
+    ComponentSystem* m_components = nullptr;
+    TransformSystem* m_transforms = nullptr;
+    GraphicsSystem* m_graphics = nullptr;
+
     PbrPipelineConfiguration m_configuration;
     Entity m_camera{};
     CameraType m_camera_type{};

@@ -15,7 +15,7 @@ target_sources(omega_pbr_surface PRIVATE
     src/asset_serializer/serializers/pbr_opaque_material_asset_persistence.cpp
     src/asset_serializer/serializers/pbr_opaque_material_serializer.cpp
     src/component_serializer/serializers/pbr_opaque_renderable_serializer.cpp
-    src/features/geometry/pbr_item_provider.cpp
+    
     src/features/geometry/pbr_opaque_feature.cpp
     src/pbr_surface_runtime.cpp
 )

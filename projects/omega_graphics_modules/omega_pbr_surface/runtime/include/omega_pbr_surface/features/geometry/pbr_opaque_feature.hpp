@@ -8,10 +8,10 @@
 #include <omega_pbr_surface/pbr_surface_settings.hpp>
 #include <omega_pbr_surface/material/materials/pbr_opaque_material.hpp>
 
+#include <omega/core/math/matrix4.hpp>
 #include <omega_graphics/render_extent.hpp>
 #include <omega_graphics/render_view.hpp>
 #include <omega_graphics/render_view_pose.hpp>
-#include <omega_graphics/render_item.hpp>
 
 #include <omega_graphics/assets/graphics_asset_system.hpp>
 #include <omega_graphics/assets/assets/material/material_binding_cache.hpp>
@@ -38,11 +38,6 @@ template <typename TContext> class RenderGraphNode;
 namespace omega
 {
 
-class ComponentSystem;
-class TransformSystem;
-using PbrItemProvider = std::function<void(std::vector<RenderItem<PbrOpaqueMaterial>>&)>;
-PbrItemProvider make_pbr_item_provider(ComponentSystem& components, TransformSystem& transforms);
-
 class GraphicsSystem;
 class ILightDataProvider;
 class IShadowDataProvider;
@@ -64,7 +59,6 @@ struct PbrOpaqueRenderFeatureDesc
     std::function<RenderExtent()> extent;
     std::function<RenderView()> view;
     std::function<RenderViewPose()> view_pose;
-    std::function<void(std::vector<RenderItem<PbrOpaqueMaterial>>&)> render_items;
 
     Vector4 clear_color{0.0f, 0.0f, 0.0f, 1.0f};
     PbrSurfaceSettings settings{};
@@ -81,7 +75,9 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
     PbrSurfaceSettings settings() const { return m_desc.settings; }
     void set_settings(PbrSurfaceSettings s) { m_desc.settings = validated_pbr_surface(s); }
 
-    void prepare(AssetUsageContext&, AssetRequest request = {});
+    void begin_prepare();
+    void prepare_draw(AssetUsageContext& usage, const GpuMeshDrawData& mesh, const Matrix4& model,
+                      const ResolvedMaterial& material);
     size_t prepared_draw_count() const { return m_prepared.size(); }
     bool has_prepared_draws() const { return !m_prepared.empty(); }
 
@@ -110,7 +106,6 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
         const ogfx::ResourceSet* opaque_set = nullptr;
         const ogfx::ResourceSet* pbr_set = nullptr;
     };
-    std::vector<RenderItem<PbrOpaqueMaterial>> m_render_items;
     std::vector<PreparedDraw> m_prepared;
     std::unique_ptr<MaterialBindingCache> m_bindings;
     orendergraph::ResourceHandle<ogfx::Sampler> m_material_sampler;

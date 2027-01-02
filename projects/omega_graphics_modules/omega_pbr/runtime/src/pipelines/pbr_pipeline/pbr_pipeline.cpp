@@ -64,6 +64,10 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
     if (m_pbr_opaque_feature)
         throw std::logic_error("PbrPipeline has already been built");
 
+    m_components = &desc.components;
+    m_transforms = &desc.transforms;
+    m_graphics = &desc.graphics;
+
     m_camera = desc.camera;
     m_camera_type = desc.camera_type;
 
@@ -122,9 +126,10 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
 
         [this, &cameras = desc.cameras]() { return make_render_view(m_camera, m_camera_type, cameras); },
 
-        [this, &transforms = desc.transforms]() { return make_render_view_pose(m_camera, transforms); },
-
-        make_pbr_item_provider(desc.components, desc.transforms)};
+        [this, &transforms = desc.transforms]()
+        {
+            return make_render_view_pose(m_camera, transforms);
+        }};
 
     pbr_opaque_desc.settings = m_configuration.surface;
     m_pbr_opaque_feature = &pipeline.add_feature<PbrOpaqueRenderFeature>(pbr_opaque_desc, "PBR Opaque");
@@ -185,12 +190,6 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
 
     dithering_desc.settings = m_configuration.dithering;
     m_dithering_feature = &pipeline.add_feature<DitheringFeature>(dithering_desc, "Dithering");
-}
-
-void PbrPipeline::prepare(AssetUsageContext& usage)
-{
-    m_shadow_map_gen->prepare(usage);
-    m_pbr_opaque_feature->prepare(usage);
 }
 
 void PbrPipeline::update(const SceneFrameContext& frame)
