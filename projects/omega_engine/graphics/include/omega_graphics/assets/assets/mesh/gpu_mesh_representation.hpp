@@ -11,6 +11,11 @@
 namespace omega
 {
 
+namespace asset_detail
+{
+struct MeshAllocation;
+} // namespace asset_detail
+
 struct GpuMeshVertexBinding
 {
     const ogfx::Buffer* buffer = nullptr;
@@ -38,7 +43,7 @@ struct GpuMeshRepresentation
     GpuMeshDrawData draw;
     uint64_t version = 0;
     uint64_t bytes = 0;
-    std::shared_ptr<const void> allocation;
+    std::shared_ptr<const asset_detail::MeshAllocation> allocation;
 };
 
 } // namespace omega

@@ -4,32 +4,25 @@
 
 #include <algorithm>
 #include <stdexcept>
-#include <numeric>
+#include <limits>
 
 namespace omega::asset_detail
 {
 
 namespace
 {
-uint64_t aligned(uint64_t value, uint64_t alignment = 4)
+
+uint64_t aligned(uint64_t value)
 {
-    const uint64_t remainder = value % alignment;
-    return remainder == 0 ? value : add(value, alignment - remainder);
+    return add(value, 3) & ~uint64_t(3);
 }
 
-uint64_t mesh_alignment(const MeshMetadata& meta)
+uint32_t page_capacity(uint32_t required, uint64_t unit_bytes, uint64_t target_bytes, uint64_t max_units)
 {
-    const auto& bindings = meta.vertex_input.bindings;
+    if (required > max_units)
+        throw std::overflow_error("Mesh exceeds page addressing limits");
 
-    // Multiple vertex streams require independent binding offsets
-    if (bindings.size() != 1)
-        return 4;
-
-    const auto& binding = bindings.front();
-    if (binding.input_rate != ogfx::VertexInputRate::Vertex || binding.stride == 0)
-        throw std::invalid_argument("Invalid mesh vertex binding");
-
-    return std::lcm<uint64_t>(4, binding.stride);
+    return static_cast<uint32_t>(std::clamp<uint64_t>(target_bytes / unit_bytes, required, max_units));
 }
 
 constexpr ogfx::MemoryBarrierInfo mesh_barrier{
@@ -38,104 +31,129 @@ constexpr ogfx::MemoryBarrierInfo mesh_barrier{
 
 } // namespace
 
-std::shared_ptr<MeshBackend::Range> MeshBackend::allocate(uint64_t size, uint64_t alignment, uint64_t budget)
+std::shared_ptr<MeshAllocation> MeshBackend::allocate(const MeshMetadata& meta, const VertexPageLayout& layout,
+                                                      uint64_t budget, uint64_t target_bytes)
 {
-    for (auto& page : m_pages)
+    auto allocation = std::make_shared<MeshAllocation>();
+    auto& vertices = allocation->vertices;
+    auto& indices = allocation->indices;
+
+    VertexPoolEntry* entry = nullptr;
+    for (auto& candidate : m_vertex_pages)
     {
-        std::erase_if(page->ranges, [](const auto& range) { return range.expired(); });
-
-        std::vector<std::shared_ptr<Range>> live;
-
-        for (auto& weak : page->ranges)
-            if (auto range = weak.lock())
-                live.push_back(std::move(range));
-
-        std::sort(live.begin(), live.end(), [](const auto& a, const auto& b) { return a->offset < b->offset; });
-
-        uint64_t offset = 0;
-
-        for (const auto& range : live)
+        if (candidate.page->layout == layout && vertices.try_allocate(candidate.page, meta.vertex_count))
         {
-            if (offset <= range->offset && size <= range->offset - offset)
-                break;
-
-            offset = aligned(add(range->offset, range->size), alignment);
-        }
-
-        if (offset <= page->buffer->size() && size <= page->buffer->size() - offset)
-        {
-            auto range = std::make_shared<Range>(Range{page, offset, size});
-
-            page->ranges.push_back(range);
-
-            return range;
+            entry = &candidate;
+            break;
         }
     }
 
-    const uint64_t capacity = std::min(std::max(m_page_size, size), budget);
+    std::shared_ptr<IndexPage> selected;
+    if (meta.index_count)
+    {
+        const auto preferred = entry ? entry->preferred_indices.lock() : nullptr;
+        if (preferred && indices.try_allocate(preferred, meta.index_count))
+            selected = preferred;
+        else
+        {
+            for (const auto& page : m_index_pages)
+                if (page != preferred && indices.try_allocate(page, meta.index_count))
+                {
+                    selected = page;
+                    break;
+                }
+        }
+    }
 
-    if (size > budget)
-        throw BudgetDeferred("Mesh page budget exhausted");
+    // Keep new pages local until both ranges are secured
+    std::shared_ptr<VertexPage> new_vertices;
+    const bool need_indices = meta.index_count && !indices.page();
+    const uint64_t index_min = need_indices ? IndexPage::byte_offset(meta.index_count) : 0;
+    if (index_min > budget)
+        throw BudgetDeferred("Index page exceeds budget");
 
-    auto page = std::make_shared<Page>();
+    const uint32_t new_pages = uint32_t(!entry) + uint32_t(need_indices);
+    if (new_pages)
+        target_bytes = std::min(target_bytes, budget / new_pages);
 
-    page->buffer =
-        std::make_unique<ogfx::Buffer>(m_physical, m_device,
-                                       ogfx::BufferDesc{capacity,
-                                                        ogfx::BufferUsage::Vertex | ogfx::BufferUsage::Index |
-                                                            ogfx::BufferUsage::Storage | ogfx::BufferUsage::TransferDst,
-                                                        ogfx::MemoryProperty::DeviceLocal});
+    if (!entry)
+    {
+        const uint64_t max_units = uint64_t((std::numeric_limits<int32_t>::max)()) / layout.granularity() + 1;
+        const auto units = page_capacity(layout.allocation_count(meta.vertex_count), layout.unit_size(),
+                                         std::min(target_bytes, budget - index_min), max_units);
+        new_vertices = std::make_shared<VertexPage>(m_physical, m_device, layout, units, budget - index_min);
+        if (!vertices.try_allocate(new_vertices, meta.vertex_count))
+            throw std::logic_error("Fresh vertex page cannot fit mesh");
 
-    page->buffer->allocate_memory();
-    page->buffer->bind_memory();
+        budget -= new_vertices->buffer().allocation_size();
+    }
 
-    if (page->buffer->allocation_size() > budget)
-        throw BudgetDeferred("Mesh allocation exceeds budget");
+    if (need_indices)
+    {
+        const auto capacity = page_capacity(meta.index_count, sizeof(uint32_t), std::min(target_bytes, budget),
+                                            (std::numeric_limits<uint32_t>::max)());
+        selected = std::make_shared<IndexPage>(m_physical, m_device, capacity, budget);
+        if (!indices.try_allocate(selected, meta.index_count))
+            throw std::logic_error("Fresh index page cannot fit mesh");
+    }
 
-    auto range = std::make_shared<Range>(Range{page, 0, size});
+    if (new_vertices)
+    {
+        m_vertex_pages.push_back({new_vertices, {}});
+        entry = &m_vertex_pages.back();
+    }
+    if (need_indices)
+        m_index_pages.push_back(selected);
+    if (selected)
+        entry->preferred_indices = selected;
 
-    page->ranges.push_back(range);
-    m_pages.push_back(std::move(page));
-
-    return range;
+    return allocation;
 }
 
 MeshUploadState MeshBackend::begin_upload(const MeshMetadata& meta, uint64_t version, uint64_t budget)
 {
-    uint64_t bytes = aligned(uint64_t(meta.index_count) * sizeof(uint32_t));
+    const VertexPageLayout layout(meta.vertex_input);
+    const auto& bindings = meta.vertex_input.bindings;
+    if (!meta.vertex_count || meta.vertex_stream_bytes.size() != bindings.size())
+        throw std::invalid_argument("Invalid mesh streams");
 
-    for (const auto stream_bytes : meta.vertex_stream_bytes)
+    for (size_t i = 0; i < bindings.size(); ++i)
     {
-        bytes = add(bytes, aligned(stream_bytes));
+        if (meta.vertex_stream_bytes[i] != mul(meta.vertex_count, bindings[i].stride))
+            throw std::invalid_argument("Invalid mesh stream size");
     }
-
-    const uint64_t alignment = mesh_alignment(meta);
-    auto range = allocate(bytes, alignment, budget);
 
     auto result = std::make_shared<GpuMeshRepresentation>();
-    result->allocation = range;
-    result->bytes = bytes;
     result->version = version;
-
-    auto& buffer = *range->page->buffer;
-    uint64_t offset = range->offset;
-
-    result->draw.vertex_bindings.reserve(meta.vertex_stream_bytes.size());
-
-    for (size_t i = 0; i < meta.vertex_stream_bytes.size(); ++i)
+    result->bytes =
+        add(layout.page_size(layout.allocation_count(meta.vertex_count)), IndexPage::byte_offset(meta.index_count));
+    auto& draw = result->draw;
+    draw.vertex_bindings.reserve(bindings.size());
+    try
     {
-        result->draw.vertex_bindings.push_back({&buffer, meta.vertex_input.bindings.at(i).binding, offset});
-
-        offset += aligned(meta.vertex_stream_bytes[i]);
+        result->allocation = allocate(meta, layout, budget, m_page_size);
+    }
+    catch (const BudgetDeferred&)
+    {
+        // Retry with only the required units, including device allocation padding
+        result->allocation = allocate(meta, layout, budget, 0);
     }
 
-    result->draw.vertex_count = meta.vertex_count;
-    result->draw.index_count = meta.index_count;
+    const auto& vertices = result->allocation->vertices;
+    const auto& page = *vertices.page();
+    for (const auto& binding : bindings)
+    {
+        const auto offset = add(page.stream_base(binding.binding), mul(vertices.first(), binding.stride));
+        draw.vertex_bindings.push_back({&page.buffer(), binding.binding, offset});
+    }
 
+    draw.vertex_count = meta.vertex_count;
+    draw.index_count = meta.index_count;
     if (meta.index_count)
     {
-        result->draw.index_buffer = &buffer;
-        result->draw.index_offset = offset;
+        const auto& indices = result->allocation->indices;
+        draw.index_buffer = &indices.page()->buffer();
+        draw.index_offset = IndexPage::byte_offset(indices.first());
     }
 
     return {std::move(result), {}};
@@ -203,40 +221,39 @@ void MeshBackend::record_chunk(const MeshUploadState& state, const UploadChunk& 
 
     batch.usage.protect(destination);
 
-    const auto range = std::static_pointer_cast<const Range>(destination->allocation);
-    auto& buffer = *range->page->buffer;
+    const auto& allocation = *destination->allocation;
+    const auto& draw = destination->draw;
+    const auto region = chunk.source_region;
 
-    uint64_t offset = 0;
-
-    if (chunk.source_region < destination->draw.vertex_bindings.size())
+    if (region < draw.vertex_bindings.size())
     {
-        offset = destination->draw.vertex_bindings[chunk.source_region].offset;
+        const auto& binding = draw.vertex_bindings[region];
+        batch.copy_buffer(bytes, allocation.vertices.page()->buffer(), add(binding.offset, chunk.source_offset),
+                          mesh_barrier);
+    }
+    else if (region == draw.vertex_bindings.size() && allocation.indices.page())
+    {
+        batch.copy_buffer(bytes, allocation.indices.page()->buffer(), add(draw.index_offset, chunk.source_offset),
+                          mesh_barrier);
     }
     else
-    {
-        if (!destination->draw.index_buffer)
-        {
-            throw std::logic_error("Missing mesh index allocation");
-        }
-
-        offset = destination->draw.index_offset;
-    }
-
-    batch.copy_buffer(bytes, buffer, offset + chunk.source_offset, mesh_barrier);
+        throw std::logic_error("Invalid mesh upload region");
 }
 
 uint64_t MeshBackend::committed_bytes() const
 {
     uint64_t result = 0;
-    for (const auto& page : m_pages)
-        result += page->buffer->allocation_size();
-
+    for (const auto& entry : m_vertex_pages)
+        result = add(result, entry.page->buffer().allocation_size());
+    for (const auto& page : m_index_pages)
+        result = add(result, page->buffer().allocation_size());
     return result;
 }
 
 void MeshBackend::trim()
 {
-    std::erase_if(m_pages, [](const auto& page) { return page.use_count() == 1; });
+    std::erase_if(m_vertex_pages, [](const auto& entry) { return entry.page.use_count() == 1; });
+    std::erase_if(m_index_pages, [](const auto& page) { return page.use_count() == 1; });
 }
 
 } // namespace omega::asset_detail

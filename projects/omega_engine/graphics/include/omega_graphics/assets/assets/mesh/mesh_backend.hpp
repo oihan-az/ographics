@@ -1,6 +1,7 @@
 #ifndef OMEGA_GRAPHICS_ASSET_MESH_BACKEND_HPP
 #define OMEGA_GRAPHICS_ASSET_MESH_BACKEND_HPP
 
+#include <omega_graphics/assets/assets/mesh/mesh_allocation.hpp>
 #include <omega_graphics/assets/assets/mesh/mesh_metadata.hpp>
 #include <omega_graphics/assets/assets/mesh/gpu_mesh_representation.hpp>
 #include <omega_graphics/assets/assets/mesh/mesh_upload_state.hpp>
@@ -11,17 +12,10 @@ namespace omega::asset_detail
 
 class MeshBackend
 {
-    struct Page;
-    struct Range
+    struct VertexPoolEntry
     {
-        std::shared_ptr<Page> page;
-        uint64_t offset = 0;
-        uint64_t size = 0;
-    };
-    struct Page
-    {
-        std::unique_ptr<ogfx::Buffer> buffer;
-        std::vector<std::weak_ptr<Range>> ranges;
+        std::shared_ptr<VertexPage> page;
+        std::weak_ptr<IndexPage> preferred_indices;
     };
 
   public:
@@ -39,12 +33,14 @@ class MeshBackend
     void trim();
 
   private:
-    std::shared_ptr<Range> allocate(uint64_t size, uint64_t alignment, uint64_t budget);
+    std::shared_ptr<MeshAllocation> allocate(const MeshMetadata& meta, const VertexPageLayout& layout, uint64_t budget,
+                                             uint64_t target_bytes);
 
     const ogfx::PhysicalDevice& m_physical;
     const ogfx::Device& m_device;
     uint64_t m_page_size;
-    std::vector<std::shared_ptr<Page>> m_pages;
+    std::vector<VertexPoolEntry> m_vertex_pages;
+    std::vector<std::shared_ptr<IndexPage>> m_index_pages;
 };
 
 } // namespace omega::asset_detail
