@@ -4,6 +4,7 @@
 #include <orenderer/render_feature_context.hpp>
 #include <ogfx/device.hpp>
 
+#include <cstddef>
 #include <stdexcept>
 
 namespace omega
@@ -26,6 +27,23 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
     camera_desc.usage = ogfx::BufferUsage::Uniform;
     camera_desc.memory_properties = ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent;
 
+    using Stage = ogfx::ShaderStageFlags;
+    using Type = ogfx::ResourceType;
+
+    ogfx::ResourceSetLayoutDesc layout_desc{};
+    layout_desc.bindings = {
+        {Camera, Type::UniformBuffer, 1, Stage::Vertex | Stage::Fragment | Stage::Compute},
+        {Geometries, Type::StorageBuffer, 1, Stage::Compute},
+        {Instances, Type::StorageBuffer, 1, Stage::Vertex | Stage::Compute},
+        {References, Type::StorageBuffer, 1, Stage::Fragment},
+        {Opaque, Type::StorageBuffer, 1, Stage::Fragment},
+        {Pbr, Type::StorageBuffer, 1, Stage::Fragment},
+    };
+
+    orendergraph::ResourceSetContext::Desc sets{};
+    sets.resource_set_layouts_desc.push_back(layout_desc);
+    sets.resource_sets_desc.resize(m_frame_count, orendergraph::ResourceSetDesc{0});
+
     std::vector<FrameResources> frames(m_frame_count);
 
     try
@@ -39,9 +57,13 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
                 throw std::runtime_error("Failed to create PBR scene buffers");
             }
         }
+
+        m_sets.create(graph, sets);
     }
     catch (...)
     {
+        m_sets.release(graph);
+
         for (auto& frame : frames)
         {
             frame.camera.release(graph);
@@ -82,6 +104,47 @@ void PbrSceneDataFeature::upload(uint32_t slot, const PbrGpuScene& scene, const 
     resources.opaque.upload(*m_graph, scene.opaque.records());
 
     resources.pbr.upload(*m_graph, scene.pbr.records());
+
+    update_descriptors(slot);
+}
+
+void PbrSceneDataFeature::update_descriptors(uint32_t slot)
+{
+    auto& frame = m_frames.at(slot);
+    auto revisions = frame.bound_revisions;
+
+    orendergraph::ResourceWriteDesc write{};
+    write.resource_set_idx = slot;
+    auto& buffers = write.write_info.buffers;
+
+    // The camera allocation stays fixed for the lifetime of this slot
+    if (revisions[Camera] == 0)
+    {
+        buffers.push_back({Camera, 0, frame.camera.get_handle(), 0, sizeof(GpuCamera)});
+        revisions[Camera] = 1;
+    }
+
+    const auto append = [&](Binding binding, const auto& table)
+    {
+        const auto revision = table.binding_revision();
+        if (revisions[binding] == revision)
+            return;
+
+        buffers.push_back({binding, 0, table.get_handle(), 0, static_cast<std::size_t>(table.descriptor_range())});
+        revisions[binding] = revision;
+    };
+
+    append(Geometries, frame.geometries);
+    append(Instances, frame.instances);
+    append(References, frame.references);
+    append(Opaque, frame.opaque);
+    append(Pbr, frame.pbr);
+
+    if (buffers.empty())
+        return;
+
+    m_sets.update_resource_set(*m_graph, write);
+    frame.bound_revisions = revisions;
 }
 
 } // namespace omega

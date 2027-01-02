@@ -2,6 +2,7 @@
 #define OMEGA_PBR_SCENE_DATA_FEATURE_HPP
 
 #include <orenderer/render_feature.hpp>
+#include <orendergraph/node_context/resource_set_context.hpp>
 
 #include <omega_graphics/gpu_scene/gpu_camera.hpp>
 #include <omega_graphics/gpu_scene/gpu_geometry.hpp>
@@ -13,6 +14,7 @@
 #include <omega_opaque_material/gpu_scene/gpu_opaque_material.hpp>
 #include <omega_pbr_surface/gpu_scene/gpu_pbr_opaque_material.hpp>
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -24,6 +26,17 @@ struct PbrGpuScene;
 class PbrSceneDataFeature final : public orenderer::IRenderFeature
 {
   public:
+    enum Binding : uint32_t
+    {
+        Camera,
+        Geometries,
+        Instances,
+        References,
+        Opaque,
+        Pbr,
+        BindingCount
+    };
+
     struct FrameResources
     {
         DynamicBuffer camera;
@@ -34,6 +47,8 @@ class PbrSceneDataFeature final : public orenderer::IRenderFeature
         GpuSceneBuffer<GpuMaterialReference> references;
         GpuSceneBuffer<GpuOpaqueMaterial> opaque;
         GpuSceneBuffer<GpuPbrOpaqueMaterial> pbr;
+
+        std::array<uint64_t, BindingCount> bound_revisions{};
     };
 
     explicit PbrSceneDataFeature(uint32_t frame_count) : m_frame_count(frame_count) {}
@@ -44,7 +59,14 @@ class PbrSceneDataFeature final : public orenderer::IRenderFeature
 
     const FrameResources& frame(uint32_t slot) const { return m_frames.at(slot); }
 
+    const ogfx::ResourceSetLayout* layout() const { return m_sets.resource_set_layouts.at(0); }
+
+    ogfx::ResourceSet* resource_set(uint32_t slot) const { return m_sets.resource_sets.at(slot); }
+
   private:
+    void update_descriptors(uint32_t slot);
+    orendergraph::ResourceSetContext m_sets;
+
     orendergraph::RenderGraph* m_graph = nullptr;
     uint32_t m_frame_count;
 
