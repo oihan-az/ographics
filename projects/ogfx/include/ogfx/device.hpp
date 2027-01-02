@@ -27,6 +27,7 @@ struct ResourceLimits
     uint32_t max_resource_set_sampled_images = 0;
 
     uint32_t max_draw_indirect_count = 0;
+    uint32_t max_storage_buffer_range = 0;
 };
 
 enum class QueueType
