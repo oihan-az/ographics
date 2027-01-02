@@ -3,10 +3,12 @@
 
 #include <orenderer/render_feature.hpp>
 
+#include <omega_graphics/gpu_scene/gpu_camera.hpp>
 #include <omega_graphics/gpu_scene/gpu_geometry.hpp>
 #include <omega_graphics/gpu_scene/gpu_instance.hpp>
 #include <omega_graphics/gpu_scene/gpu_material_reference.hpp>
 #include <omega_graphics/gpu_scene/gpu_scene_buffer.hpp>
+#include <omega_graphics/resources/gpu_dynamic_buffer.hpp>
 
 #include <omega_opaque_material/gpu_scene/gpu_opaque_material.hpp>
 #include <omega_pbr_surface/gpu_scene/gpu_pbr_opaque_material.hpp>
@@ -24,6 +26,8 @@ class PbrSceneDataFeature final : public orenderer::IRenderFeature
   public:
     struct FrameResources
     {
+        DynamicBuffer camera;
+
         GpuSceneBuffer<GpuGeometry> geometries;
         GpuSceneBuffer<GpuInstance> instances;
 
@@ -36,7 +40,7 @@ class PbrSceneDataFeature final : public orenderer::IRenderFeature
 
     void build(orenderer::RenderFeatureContext& ctx) override;
 
-    void upload(uint32_t slot, const PbrGpuScene& scene);
+    void upload(uint32_t slot, const PbrGpuScene& scene, const GpuCamera& camera);
 
     const FrameResources& frame(uint32_t slot) const { return m_frames.at(slot); }
 

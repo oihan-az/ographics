@@ -21,17 +21,22 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
 
     const auto limit = graph.device().resource_limits().max_storage_buffer_range;
 
+    ogfx::BufferDesc camera_desc{};
+    camera_desc.size = sizeof(GpuCamera);
+    camera_desc.usage = ogfx::BufferUsage::Uniform;
+    camera_desc.memory_properties = ogfx::MemoryProperty::HostVisible | ogfx::MemoryProperty::HostCoherent;
+
     std::vector<FrameResources> frames(m_frame_count);
 
     try
     {
         for (auto& frame : frames)
         {
-            if (!frame.geometries.create(graph, limit) || !frame.instances.create(graph, limit) ||
-                !frame.references.create(graph, limit) || !frame.opaque.create(graph, limit) ||
-                !frame.pbr.create(graph, limit))
+            if (!frame.camera.create(graph, camera_desc) || !frame.geometries.create(graph, limit) ||
+                !frame.instances.create(graph, limit) || !frame.references.create(graph, limit) ||
+                !frame.opaque.create(graph, limit) || !frame.pbr.create(graph, limit))
             {
-                throw std::runtime_error("Failed to create PBR scene storage buffers");
+                throw std::runtime_error("Failed to create PBR scene buffers");
             }
         }
     }
@@ -39,6 +44,7 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
     {
         for (auto& frame : frames)
         {
+            frame.camera.release(graph);
             frame.geometries.release(graph);
             frame.instances.release(graph);
             frame.references.release(graph);
@@ -53,12 +59,19 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
     m_graph = &graph;
 }
 
-void PbrSceneDataFeature::upload(uint32_t slot, const PbrGpuScene& scene)
+void PbrSceneDataFeature::upload(uint32_t slot, const PbrGpuScene& scene, const GpuCamera& camera)
 {
     if (!m_graph)
         throw std::logic_error("PBR scene data has not been built");
 
     auto& resources = m_frames.at(slot);
+
+    ogfx::BufferWriteInfo write{};
+    write.data = &camera;
+    write.size = sizeof(GpuCamera);
+    const auto handle = resources.camera.get_handle();
+    m_graph->get_resource(handle)->write(write);
+    m_graph->mark_resource_modified(handle);
 
     resources.geometries.upload(*m_graph, scene.geometries.records());
 

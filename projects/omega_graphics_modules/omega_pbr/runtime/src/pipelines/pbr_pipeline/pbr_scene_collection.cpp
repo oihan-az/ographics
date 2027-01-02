@@ -119,7 +119,7 @@ void PbrPipeline::prepare(AssetUsageContext& usage)
         });
 
     m_scene.build_batches(m_graphics->device().resource_limits().max_draw_indirect_count);
-    m_scene_data->upload(m_graphics->current_frame(), m_scene);
+    m_scene_data->upload(m_graphics->current_frame(), m_scene, m_pbr_opaque_feature->camera());
 }
 
 } // namespace omega

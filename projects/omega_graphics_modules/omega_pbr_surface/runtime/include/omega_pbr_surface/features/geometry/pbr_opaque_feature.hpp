@@ -9,6 +9,7 @@
 #include <omega_pbr_surface/material/materials/pbr_opaque_material.hpp>
 
 #include <omega/core/math/matrix4.hpp>
+#include <omega_graphics/gpu_scene/gpu_camera.hpp>
 #include <omega_graphics/render_extent.hpp>
 #include <omega_graphics/render_view.hpp>
 #include <omega_graphics/render_view_pose.hpp>
@@ -76,6 +77,7 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
     void set_settings(PbrSurfaceSettings s) { m_desc.settings = validated_pbr_surface(s); }
 
     void begin_prepare();
+    const GpuCamera& camera() const { return m_camera; }
     void prepare_draw(AssetUsageContext& usage, const GpuMeshDrawData& mesh, const Matrix4& model,
                       const ResolvedMaterial& material);
     size_t prepared_draw_count() const { return m_prepared.size(); }
@@ -93,6 +95,7 @@ class PbrOpaqueRenderFeature : public orenderer::IRenderFeature
 
   private:
     PbrOpaqueRenderFeatureDesc m_desc;
+    GpuCamera m_camera{};
 
     RenderExtent m_extent;
     RenderExtent resolve_extent() const;

@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <filesystem>
 #include <limits>
 #include <stdexcept>
@@ -568,9 +569,7 @@ void PbrOpaqueRenderFeature::push_frame_constants(ogfx::CommandBuffer& cmd, cons
     push.data = &lights;
     cmd.set_inline_constants(push);
 
-    CameraConstants camera{};
-    camera.position = Vector4(source.m_desc.view_pose().position, 1.0f);
-    camera.forward = Vector4(source.m_desc.view_pose().forward, 0.0f);
+    const CameraConstants camera{source.m_camera.position, source.m_camera.forward};
     push.offset = sizeof(DrawConstants) + sizeof(GpuLightCounts) + sizeof(MaterialConstants);
     push.size = sizeof(camera);
     push.data = &camera;
@@ -581,6 +580,17 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd, const Pb
 {
     auto& ctx = m_geometry_node->context();
 
+    if (source.m_prepared.empty())
+        return;
+
+    ogfx::InlineConstantsInfo push{};
+    push.layout = ctx.pipeline_layout;
+    push.stages = ogfx::ShaderStageFlags::Vertex;
+    push.offset = offsetof(DrawConstants, view_projection);
+    push.size = sizeof(Matrix4);
+    push.data = &source.m_camera.view_projection;
+    cmd.set_inline_constants(push);
+
     for (const auto& item : source.m_prepared)
     {
         const auto& draw = item.mesh;
@@ -589,15 +599,10 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd, const Pb
         const auto* opaque_set = item.opaque_set;
         const auto* pbr_set = item.pbr_set;
 
-        DrawConstants draw_constants{};
-        draw_constants.model = item.model;
-        draw_constants.view_projection = source.m_desc.view().view_projection;
-        ogfx::InlineConstantsInfo push{};
-        push.layout = ctx.pipeline_layout;
         push.stages = ogfx::ShaderStageFlags::Vertex;
-        push.offset = 0;
-        push.size = sizeof(draw_constants);
-        push.data = &draw_constants;
+        push.offset = offsetof(DrawConstants, model);
+        push.size = sizeof(Matrix4);
+        push.data = &item.model;
         cmd.set_inline_constants(push);
 
         bind_set(cmd, ctx, 1, const_cast<ogfx::ResourceSet*>(opaque_set));
@@ -641,6 +646,7 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd, const Pb
 
 void PbrOpaqueRenderFeature::begin_prepare()
 {
+    m_camera = make_gpu_camera(m_desc.view(), m_desc.view_pose());
     m_prepared.clear();
     m_bindings->collect();
 }
@@ -683,12 +689,11 @@ void PbrOpaqueRenderFeature::execute_lighting(ogfx::CommandBuffer& cmd)
 {
     bind_frame_sets(cmd);
 
-    const auto pose = m_desc.view_pose();
     LightingConstants constants{};
-    constants.inverse_view_projection = omega::inverse(m_desc.view().view_projection);
+    constants.inverse_view_projection = m_camera.inverse_view_projection;
     constants.lights = m_desc.lights.light_counts(m_desc.frame_index());
-    constants.camera.position = Vector4(pose.position, 1.0f);
-    constants.camera.forward = Vector4(pose.forward, 0.0f);
+    constants.camera.position = m_camera.position;
+    constants.camera.forward = m_camera.forward;
     constants.clear_color = m_desc.clear_color;
 
     ogfx::InlineConstantsInfo push{};

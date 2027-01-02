@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
 #include <limits>
 #include <stdexcept>
@@ -929,6 +930,17 @@ void ShadowMapGen::draw_shadow_casters(ogfx::CommandBuffer& cmd, const Matrix4& 
 
     const ogfx::ResourceSet* bound_material = nullptr;
 
+    if (m_shadow_casters.empty())
+        return;
+
+    ogfx::InlineConstantsInfo push{};
+    push.layout = ctx.pipeline_layout;
+    push.stages = ogfx::ShaderStageFlags::Vertex;
+    push.offset = offsetof(ShadowDrawConstants, light_view_projection);
+    push.size = sizeof(Matrix4);
+    push.data = &view_projection;
+    cmd.set_inline_constants(push);
+
     for (const ShadowCasterDraw& caster : m_shadow_casters)
     {
         const GpuMeshDrawData& draw_data = caster.mesh;
@@ -947,18 +959,11 @@ void ShadowMapGen::draw_shadow_casters(ogfx::CommandBuffer& cmd, const Matrix4& 
             bound_material = caster.material_set;
         }
 
-        // Vertex constants
-        ShadowDrawConstants constants{};
-        constants.model = caster.model;
-        constants.light_view_projection = view_projection;
-
-        ogfx::InlineConstantsInfo push{};
-        push.layout = ctx.pipeline_layout;
+        // Constants
         push.stages = ogfx::ShaderStageFlags::Vertex;
-        push.offset = 0;
-        push.size = sizeof(constants);
-        push.data = &constants;
-
+        push.offset = offsetof(ShadowDrawConstants, model);
+        push.size = sizeof(Matrix4);
+        push.data = &caster.model;
         cmd.set_inline_constants(push);
 
         // Fragment constants
