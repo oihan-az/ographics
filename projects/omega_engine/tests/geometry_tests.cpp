@@ -1,6 +1,6 @@
 #include <omega_graphics/assets/assets/mesh/mesh_backend.hpp>
 #include <omega_graphics/mesh/mesh_draw.hpp>
-#include <omega_graphics/assets/acquisition/asset_acquisition.hpp>
+#include <omega_graphics/gpu_scene/gpu_scene_batches.hpp>
 #include <omega_graphics/gpu_scene/gpu_scene_geometry_table.hpp>
 
 #include <algorithm>
@@ -121,12 +121,15 @@ void scene_geometry()
 
     unsigned calls = 0;
     bool ready = false;
-    auto acquire = [&](MeshHandle handle) -> AssetAcquisition<GpuMeshDrawData>
+    ogfx::VertexInputStateDesc layout{};
+    layout.bindings = {{0, 12}};
+    layout.attributes = {{0, 0, ogfx::Format::RGB32_FLOAT, 0}};
+    auto acquire = [&](MeshHandle handle) -> GpuSceneGeometryTable::Source
     {
         ++calls;
         if (handle == pending && !ready)
             return {};
-        return {AssetAvailability::Ready, handle == mesh ? &first : &second};
+        return {handle == mesh ? &first : &second, &layout};
     };
 
     check(!table.resolve({}, acquire) && calls == 0, "Invalid mesh requested");
@@ -137,14 +140,63 @@ void scene_geometry()
     check(other && other->geometry_index == 1 && other->draw == &second, "Generations merged");
     check(!table.resolve(pending, acquire) && !table.resolve(pending, acquire) && calls == 3,
           "Unavailable mesh requested repeatedly");
-    check(table.records().size() == 2 && table.records()[0].first_vertex == 8, "Incorrect dense table");
+    check(entry->layout_index == other->layout_index, "Equal layouts split");
+    layout.attributes[0].location = 1;
+    const auto* different = table.resolve({8, 1}, acquire);
+    check(different && different->layout_index != entry->layout_index, "Attribute layouts merged");
+    check(table.layout(entry->layout_index).attributes[0].location == 0, "Borrowed layout");
+    check(table.records().size() == 3 && table.records()[0].first_vertex == 8, "Incorrect dense table");
 
     table.clear();
     ready = true;
     second.geometry.first_vertex = 20;
     const auto* retry = table.resolve(pending, acquire);
-    check(retry && retry->geometry_index == 0 && table.records()[0].first_vertex == 20 && calls == 4,
+    check(retry && retry->geometry_index == 0 && table.records()[0].first_vertex == 20 && calls == 5,
           "Mesh not refreshed on next preparation");
+}
+
+void scene_batches()
+{
+    std::array<ogfx::VertexBufferBindInfo, 2> page{};
+    page[1].binding = 4;
+    page[1].offset = 128;
+    auto other_page = page;
+    alignas(ogfx::Buffer) std::byte a[sizeof(ogfx::Buffer)], b[sizeof(ogfx::Buffer)];
+    GpuMeshDrawData first{};
+    first.vertex_bindings = page;
+    first.index_buffer = reinterpret_cast<const ogfx::Buffer*>(a);
+    first.geometry = {0, 3, 0, 3};
+    auto next = first;
+    next.geometry = {8, 5, 9, 12};
+    auto vertices = first;
+    vertices.vertex_bindings = other_page;
+    auto indices = first;
+    indices.index_buffer = reinterpret_cast<const ogfx::Buffer*>(b);
+    auto narrow = first;
+    narrow.index_type = ogfx::IndexType::UInt16;
+    auto direct = first;
+    direct.geometry.index_count = 0;
+    direct.index_buffer = nullptr;
+
+    std::vector<GpuSceneDraw> draws{{9, 0, &next},    {2, 1, &first},  {1, 0, &first},  {4, 0, &vertices},
+                                    {3, 0, &indices}, {7, 0, &direct}, {6, 0, &narrow}, {5, 0, &first}};
+    std::vector<GpuSceneBatch> batches;
+    build_scene_batches(draws, batches, 2);
+    check(batches.size() == 7, "Incompatible pages, layouts or index modes merged");
+    uint32_t cursor = 0;
+    for (const auto& batch : batches)
+    {
+        check(batch.first_draw == cursor && batch.draw_count > 0 && batch.draw_count <= 2, "Bad draw range");
+        if (batch.draw_count == 2)
+            check(draws[cursor].instance_index == 1 && draws[cursor + 1].instance_index == 5,
+                  "Incorrect firstInstance mapping");
+        cursor += batch.draw_count;
+    }
+    check(cursor == draws.size(), "Missing draws");
+    build_scene_batches(draws, batches, 32);
+    check(batches.size() == 6, "Per-mesh offsets split a page");
+    build_scene_batches({}, batches, 32);
+    check(batches.empty(), "Stale batches");
 }
 
 void chunk_boundaries()
@@ -209,6 +261,7 @@ int main()
         layouts();
         second_mesh();
         scene_geometry();
+        scene_batches();
         chunk_boundaries();
         lifetime();
     }

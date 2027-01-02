@@ -1,7 +1,7 @@
 #ifndef OMEGA_PBR_GPU_SCENE_HPP
 #define OMEGA_PBR_GPU_SCENE_HPP
 
-#include <omega_graphics/gpu_scene/gpu_scene_instance_table.hpp>
+#include <omega_graphics/gpu_scene/gpu_scene_batches.hpp>
 #include <omega_graphics/assets/residency/asset_request.hpp>
 #include <omega_pbr_surface/gpu_scene/pack_pbr_opaque_material.hpp>
 
@@ -30,6 +30,13 @@ struct PbrGpuScene
 
     std::vector<GpuSceneDraw> opaque_draws;
     std::vector<GpuSceneDraw> shadow_draws;
+    std::vector<GpuSceneBatch> opaque_batches;
+    std::vector<GpuSceneBatch> shadow_batches;
+    void build_batches(uint32_t max_draw_indirect_count)
+    {
+        build_scene_batches(opaque_draws, opaque_batches, max_draw_indirect_count);
+        build_scene_batches(shadow_draws, shadow_batches, max_draw_indirect_count);
+    }
 
     void collect(const ComponentSystem& components, TransformSystem& transforms, GraphicsAssetSystem& assets,
                  AssetUsageContext& usage, AssetRequest request = {});
@@ -68,6 +75,8 @@ struct PbrGpuScene
 
     void clear()
     {
+        opaque_batches.clear();
+        shadow_batches.clear();
         opaque_draws.clear();
         shadow_draws.clear();
 

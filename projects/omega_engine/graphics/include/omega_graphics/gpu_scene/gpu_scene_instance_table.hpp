@@ -15,6 +15,7 @@ namespace omega
 struct GpuSceneDraw
 {
     uint32_t instance_index;
+    uint32_t layout_index;
     const GpuMeshDrawData* mesh;
 };
 
@@ -36,7 +37,7 @@ class GpuSceneInstanceTable
 
         m_records.push_back(GpuInstance{model, geometry.geometry_index, material_reference_index});
 
-        return {index, geometry.draw};
+        return {index, geometry.layout_index, geometry.draw};
     }
 
     std::span<const GpuInstance> records() const { return m_records; }
