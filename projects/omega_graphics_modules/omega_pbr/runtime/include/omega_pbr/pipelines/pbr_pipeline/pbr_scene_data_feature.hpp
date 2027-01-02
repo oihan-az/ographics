@@ -9,6 +9,7 @@
 #include <omega_graphics/gpu_scene/gpu_instance.hpp>
 #include <omega_graphics/gpu_scene/gpu_material_reference.hpp>
 #include <omega_graphics/gpu_scene/gpu_scene_buffer.hpp>
+#include <omega_graphics/gpu_scene/gpu_scene_texture_table.hpp>
 #include <omega_graphics/resources/gpu_dynamic_buffer.hpp>
 
 #include <omega_opaque_material/gpu_scene/gpu_opaque_material.hpp>
@@ -60,6 +61,7 @@ class PbrSceneDataFeature final : public orenderer::IRenderFeature
         GpuSceneBuffer<GpuPbrOpaqueMaterial> pbr;
 
         std::array<uint64_t, BindingCount> bound_revisions{};
+        GpuSceneTextureTable::BindingState texture_bindings;
     };
 
     explicit PbrSceneDataFeature(uint32_t frame_count) : m_frame_count(frame_count) {}
@@ -86,6 +88,7 @@ class PbrSceneDataFeature final : public orenderer::IRenderFeature
     TextureBudget m_texture_budget{};
     orendergraph::ResourceSetContext m_sets;
     orendergraph::ResourceSetContext m_texture_sets;
+    orendergraph::ResourceHandle<ogfx::Sampler> m_material_sampler;
 
     orendergraph::RenderGraph* m_graph = nullptr;
     uint32_t m_frame_count;

@@ -9,13 +9,37 @@
 #include <functional>
 #include <stdexcept>
 #include <unordered_map>
+#include <vector>
 
 namespace omega
 {
 
 class GpuSceneTextureTable
 {
+    struct Identity
+    {
+        std::uintptr_t address;
+        uint64_t version;
+
+        bool operator==(const Identity&) const = default;
+    };
+
   public:
+    class BindingState
+    {
+        friend class GpuSceneTextureTable;
+
+        std::vector<Identity> images;
+        const ogfx::Sampler* sampler = nullptr;
+
+      public:
+        void reset()
+        {
+            images.clear();
+            sampler = nullptr;
+        }
+    };
+
     GpuSceneTextureTable(uint32_t binding, uint32_t capacity) : m_binding(binding), m_capacity(capacity) {}
 
     uint32_t index_for(const ResolvedTexture& texture)
@@ -31,12 +55,12 @@ class GpuSceneTextureTable
         if (const auto it = m_indices.find(key); it != m_indices.end())
             return it->second;
 
-        if (m_write.textures.size() >= m_capacity)
+        if (m_entries.size() >= m_capacity)
             throw std::length_error("GPU scene texture descriptor capacity exceeded");
 
-        const auto index = static_cast<uint32_t>(m_write.textures.size());
+        const auto index = static_cast<uint32_t>(m_entries.size());
 
-        m_write.textures.push_back({m_binding, index, key.view, ogfx::ImageState::ShaderRead});
+        m_entries.push_back(key);
 
         try
         {
@@ -44,21 +68,52 @@ class GpuSceneTextureTable
         }
         catch (...)
         {
-            m_write.textures.pop_back();
+            m_entries.pop_back();
             throw;
         }
 
         return index;
     }
 
-    uint32_t size() const { return static_cast<uint32_t>(m_write.textures.size()); }
+    uint32_t size() const { return static_cast<uint32_t>(m_entries.size()); }
 
-    const ogfx::ResourceSetWriteInfo& write_info() const { return m_write; }
+    void write_changes(ogfx::ResourceSet& set, BindingState& state, const ogfx::SamplerBinding& sampler) const
+    {
+        if (!sampler.sampler)
+            throw std::invalid_argument("GPU scene texture sampler is missing");
+        if (size() > set.variable_descriptor_count())
+            throw std::length_error("GPU scene texture set is too small");
+
+        ogfx::ResourceSetWriteInfo write{};
+        if (state.sampler != sampler.sampler)
+            write.samplers.push_back(sampler);
+
+        for (uint32_t i = 0; i < size(); ++i)
+        {
+            const auto& entry = m_entries[i];
+            if (i < state.images.size() && state.images[i] == entry.identity())
+                continue;
+
+            write.textures.push_back({m_binding, i, entry.view, ogfx::ImageState::ShaderRead});
+        }
+
+        // Reserve before writing so committing the successful update cannot allocate
+        state.images.reserve(size());
+        if (!write.samplers.empty() || !write.textures.empty())
+            set.write(write);
+
+        // Forget the inactive tail, even when shrinking requires no descriptor writes
+        state.images.resize(size());
+        for (const auto& image : write.textures)
+            state.images[image.array_element] = m_entries[image.array_element].identity();
+
+        state.sampler = sampler.sampler;
+    }
 
     void clear()
     {
         m_indices.clear();
-        m_write.textures.clear();
+        m_entries.clear();
     }
 
   private:
@@ -66,6 +121,8 @@ class GpuSceneTextureTable
     {
         const ogfx::ImageView* view;
         uint64_t version;
+
+        Identity identity() const { return {reinterpret_cast<std::uintptr_t>(view), version}; }
 
         bool operator==(const Key&) const = default;
     };
@@ -82,7 +139,7 @@ class GpuSceneTextureTable
     uint32_t m_capacity;
 
     std::unordered_map<Key, uint32_t, Hash> m_indices;
-    ogfx::ResourceSetWriteInfo m_write;
+    std::vector<Key> m_entries;
 };
 
 } // namespace omega

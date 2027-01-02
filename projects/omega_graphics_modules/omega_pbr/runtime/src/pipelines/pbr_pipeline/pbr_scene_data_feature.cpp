@@ -4,6 +4,7 @@
 #include <orenderer/render_feature_context.hpp>
 #include <ogfx/device.hpp>
 #include <ogfx/resource_set.hpp>
+#include <ogfx/sampler.hpp>
 #include <omega_pbr_surface/features/geometry/pbr_opaque_feature.hpp>
 
 #include <algorithm>
@@ -106,6 +107,9 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
 
         m_sets.create(graph, sets);
         m_texture_sets.create(graph, texture_sets);
+        m_material_sampler = graph.create_resource<ogfx::Sampler>(ogfx::SamplerDesc{});
+        if (!m_material_sampler.is_valid())
+            throw std::runtime_error("Failed to create the bindless material sampler");
     }
     catch (...)
     {
@@ -189,6 +193,9 @@ void PbrSceneDataFeature::upload(uint32_t slot, const PbrGpuScene& scene, const 
 
     update_descriptors(slot);
 
+    const ogfx::SamplerBinding sampler{PbrGpuScene::MaterialSampler, 0, m_graph->get_resource(m_material_sampler)};
+    scene.textures.write_changes(*texture_set(slot), resources.texture_bindings, sampler);
+
     m_texture_budget.required = scene.textures.size();
     m_texture_budget.peak = std::max(m_texture_budget.peak, m_texture_budget.required);
 }
@@ -210,6 +217,7 @@ void PbrSceneDataFeature::ensure_texture_capacity(uint32_t slot, uint32_t requir
         count = count > limit / 2 ? limit : count * 2;
 
     m_texture_sets.replace_resource_set(*m_graph, {0, count}, slot);
+    m_frames.at(slot).texture_bindings.reset();
 }
 
 void PbrSceneDataFeature::update_descriptors(uint32_t slot)
