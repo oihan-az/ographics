@@ -1,5 +1,6 @@
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_scene_data_feature.hpp>
 
+#include <omega_pbr/pipelines/pbr_pipeline/pbr_gpu_scene.hpp>
 #include <orenderer/render_feature_context.hpp>
 #include <ogfx/device.hpp>
 
@@ -49,6 +50,25 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
     }
 
     m_frames.swap(frames);
+    m_graph = &graph;
+}
+
+void PbrSceneDataFeature::upload(uint32_t slot, const PbrGpuScene& scene)
+{
+    if (!m_graph)
+        throw std::logic_error("PBR scene data has not been built");
+
+    auto& resources = m_frames.at(slot);
+
+    resources.geometries.upload(*m_graph, scene.geometries.records());
+
+    resources.instances.upload(*m_graph, scene.instances.records());
+
+    resources.references.upload(*m_graph, scene.references.records());
+
+    resources.opaque.upload(*m_graph, scene.opaque.records());
+
+    resources.pbr.upload(*m_graph, scene.pbr.records());
 }
 
 } // namespace omega

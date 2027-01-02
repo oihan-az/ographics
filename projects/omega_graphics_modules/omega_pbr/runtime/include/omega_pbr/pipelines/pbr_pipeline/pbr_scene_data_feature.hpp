@@ -17,6 +17,8 @@
 namespace omega
 {
 
+struct PbrGpuScene;
+
 class PbrSceneDataFeature final : public orenderer::IRenderFeature
 {
   public:
@@ -34,9 +36,12 @@ class PbrSceneDataFeature final : public orenderer::IRenderFeature
 
     void build(orenderer::RenderFeatureContext& ctx) override;
 
+    void upload(uint32_t slot, const PbrGpuScene& scene);
+
     const FrameResources& frame(uint32_t slot) const { return m_frames.at(slot); }
 
   private:
+    orendergraph::RenderGraph* m_graph = nullptr;
     uint32_t m_frame_count;
 
     std::vector<FrameResources> m_frames;

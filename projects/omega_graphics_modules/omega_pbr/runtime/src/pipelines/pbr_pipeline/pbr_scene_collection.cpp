@@ -1,4 +1,5 @@
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_pipeline.hpp>
+#include <omega_pbr/pipelines/pbr_pipeline/pbr_scene_data_feature.hpp>
 
 #include <ogfx/device.hpp>
 #include <omega_graphics/graphics_system.hpp>
@@ -118,6 +119,7 @@ void PbrPipeline::prepare(AssetUsageContext& usage)
         });
 
     m_scene.build_batches(m_graphics->device().resource_limits().max_draw_indirect_count);
+    m_scene_data->upload(m_graphics->current_frame(), m_scene);
 }
 
 } // namespace omega

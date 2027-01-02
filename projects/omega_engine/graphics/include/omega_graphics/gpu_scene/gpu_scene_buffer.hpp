@@ -32,11 +32,11 @@ template <typename T> class GpuSceneBuffer
             return false;
 
         m_max_range = max_storage_range;
+        ++m_binding_revision;
         return true;
     }
 
-    // True means the underlying allocation changed
-    [[nodiscard]] bool upload(orendergraph::RenderGraph& graph, std::span<const T> records)
+    void upload(orendergraph::RenderGraph& graph, std::span<const T> records)
     {
         if (!m_buffer.get_handle().is_valid())
             throw std::logic_error("GPU scene buffer has not been created");
@@ -47,7 +47,7 @@ template <typename T> class GpuSceneBuffer
         if (records.empty())
         {
             m_size = 0;
-            return false;
+            return;
         }
 
         const uint64_t bytes = uint64_t(records.size()) * sizeof(T);
@@ -58,6 +58,9 @@ template <typename T> class GpuSceneBuffer
             throw std::runtime_error("Failed to grow GPU scene buffer");
 
         const bool resized = previous_capacity != m_buffer.get_capacity();
+
+        if (resized)
+            ++m_binding_revision;
 
         const auto handle = m_buffer.get_handle();
 
@@ -71,9 +74,9 @@ template <typename T> class GpuSceneBuffer
             graph.mark_resource_modified(handle);
 
         m_size = static_cast<uint32_t>(records.size());
-
-        return resized;
     }
+
+    uint64_t binding_revision() const { return m_binding_revision; }
 
     uint32_t size() const { return m_size; }
 
@@ -83,6 +86,9 @@ template <typename T> class GpuSceneBuffer
 
     void release(orendergraph::RenderGraph& graph)
     {
+        if (m_buffer.get_handle().is_valid())
+            ++m_binding_revision;
+
         m_buffer.release(graph);
 
         m_size = 0;
@@ -92,6 +98,7 @@ template <typename T> class GpuSceneBuffer
   private:
     DynamicBuffer m_buffer;
 
+    uint64_t m_binding_revision = 0;
     uint64_t m_max_range = 0;
     uint32_t m_size = 0;
 };
