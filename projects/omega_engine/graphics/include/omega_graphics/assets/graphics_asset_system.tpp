@@ -262,11 +262,32 @@ ResolvedMaterial GraphicsAssetSystem::acquire(MaterialHandle<T> handle, AssetUsa
 }
 
 template <typename T>
-ResolvedMaterial GraphicsAssetSystem::resolve_material(MaterialHandle<T> handle, AssetUsageContext& ctx,
-                                                       AssetRequest request, bool allow_default)
+const ResolvedMaterial& GraphicsAssetSystem::MaterialBatch::resolve(MaterialHandle<T> handle, bool allow_default)
 {
     const auto id = ErasedHandle::from(handle);
-    auto result = resolve_material_impl(handle, ctx, request, allow_default);
+
+    // Only missing roots may substitute a default
+    // Dependencies must stay strict
+    auto& results = allow_default && !m_assets.inspect(id) ? m_missing_roots : m_results;
+
+    if (const auto it = results.find(id); it != results.end())
+    {
+        return it->second;
+    }
+
+    auto result = m_assets.resolve_material(handle, m_usage, m_request, allow_default, this);
+
+    return results.emplace(id, std::move(result)).first->second;
+}
+
+template <typename T>
+ResolvedMaterial GraphicsAssetSystem::resolve_material(MaterialHandle<T> handle, AssetUsageContext& ctx,
+                                                       AssetRequest request, bool allow_default, MaterialBatch* batch)
+{
+    const auto id = ErasedHandle::from(handle);
+
+    auto result = resolve_material_impl(handle, ctx, request, allow_default, batch);
+
     if (!inspect(id))
         return result;
 
@@ -275,8 +296,17 @@ ResolvedMaterial GraphicsAssetSystem::resolve_material(MaterialHandle<T> handle,
 
 template <typename T>
 ResolvedMaterial GraphicsAssetSystem::resolve_material_impl(MaterialHandle<T> handle, AssetUsageContext& ctx,
-                                                            AssetRequest request, bool allow_default)
+                                                            AssetRequest request, bool allow_default,
+                                                            MaterialBatch* batch)
 {
+    auto resolve_child = [&](auto child) -> ResolvedMaterial
+    {
+        if (batch)
+            return batch->resolve(child, false);
+
+        return resolve_material(child, ctx, request, false);
+    };
+
     ResolvedMaterial result;
     result.id = ErasedHandle::from(handle);
     auto* record = material_pool<T>().get(handle);
@@ -285,8 +315,7 @@ ResolvedMaterial GraphicsAssetSystem::resolve_material_impl(MaterialHandle<T> ha
         auto it = m_default_materials.find(typeid(MaterialHandle<T>));
         if (allow_default && it != m_default_materials.end() && it->second != result.id)
         {
-            auto fallback =
-                resolve_material(MaterialHandle<T>{it->second.index, it->second.generation}, ctx, request, false);
+            auto fallback = resolve_child(MaterialHandle<T>{it->second.index, it->second.generation});
             if (fallback.usable())
                 fallback.availability = AssetAvailability::Fallback;
             return fallback;
@@ -342,7 +371,7 @@ ResolvedMaterial GraphicsAssetSystem::resolve_material_impl(MaterialHandle<T> ha
     MaterialTraits<T>::visit_materials(record->value,
                                        [&](auto child)
                                        {
-                                           auto resolved = resolve_material(child, ctx, request, false);
+                                           auto resolved = resolve_child(child);
                                            if (!resolved.usable())
                                                result.availability = resolved.availability;
                                            else if (resolved.availability != AssetAvailability::Ready &&

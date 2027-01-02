@@ -66,6 +66,34 @@ class GraphicsAssetSystem
     template <typename T> using MaterialPool = asset_detail::Pool<MaterialHandle<T>, MaterialRecord<T>>;
 
   public:
+    class MaterialBatch
+    {
+      public:
+        MaterialBatch(GraphicsAssetSystem& assets, AssetUsageContext& usage, AssetRequest request = {})
+            : m_assets(assets), m_usage(usage), m_request(request)
+        {
+        }
+
+        template <typename T> const ResolvedMaterial& acquire(MaterialHandle<T> handle)
+        {
+            return resolve(handle, m_request.allow_fallback);
+        }
+
+      private:
+        friend class GraphicsAssetSystem;
+
+        template <typename T> const ResolvedMaterial& resolve(MaterialHandle<T> handle, bool allow_default);
+
+        GraphicsAssetSystem& m_assets;
+        AssetUsageContext& m_usage;
+        AssetRequest m_request;
+
+        using Results = std::unordered_map<ErasedHandle, ResolvedMaterial, ErasedHandleHash>;
+
+        Results m_results;
+        Results m_missing_roots;
+    };
+
     GraphicsAssetSystem(const ogfx::PhysicalDevice&, ogfx::Device&, GpuSubmissionTracker&, AssetBudget = {});
     ~GraphicsAssetSystem();
     GraphicsAssetSystem(const GraphicsAssetSystem&) = delete;
@@ -188,9 +216,11 @@ class GraphicsAssetSystem
     const asset_detail::IPool* find_pool(std::type_index) const;
     TextureHandle fallback_texture(MaterialTextureFallback);
     template <typename T>
-    ResolvedMaterial resolve_material(MaterialHandle<T>, AssetUsageContext&, AssetRequest, bool allow_default);
+    ResolvedMaterial resolve_material(MaterialHandle<T>, AssetUsageContext&, AssetRequest, bool allow_default,
+                                      MaterialBatch* batch = nullptr);
     template <typename T>
-    ResolvedMaterial resolve_material_impl(MaterialHandle<T>, AssetUsageContext&, AssetRequest, bool allow_default);
+    ResolvedMaterial resolve_material_impl(MaterialHandle<T>, AssetUsageContext&, AssetRequest, bool allow_default,
+                                           MaterialBatch* batch);
     void schedule_cpu();
     void schedule_gpu();
     void evict();
