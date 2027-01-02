@@ -84,17 +84,9 @@ struct VertexPage
     VertexPage(const ogfx::PhysicalDevice& physical, const ogfx::Device& device, VertexPageLayout input, uint32_t units,
                uint64_t budget)
         : layout(std::move(input)),
-          storage(physical, device, ogfx::BufferUsage::Vertex, units, checked_size(layout, units), budget)
+          storage(physical, device, ogfx::BufferUsage::Vertex, units, checked_size(layout, units), budget),
+          m_bindings(layout.make_bindings(storage.buffer.get(), units))
     {
-        const uint64_t vertices = layout.vertex_offset(units);
-
-        uint64_t base = 0;
-
-        for (const auto& stream : layout.streams())
-        {
-            m_bindings.push_back({storage.buffer.get(), stream.binding, base});
-            base = add(base, mul(vertices, stream.stride));
-        }
     }
 
     bool allocate(uint32_t vertex_count, uint32_t& first_vertex)
@@ -115,15 +107,6 @@ struct VertexPage
             return false;
 
         return storage.release(first_vertex / layout.granularity(), layout.allocation_count(vertex_count));
-    }
-
-    uint64_t stream_base(uint32_t binding) const
-    {
-        for (const auto& stream : m_bindings)
-            if (stream.binding == binding)
-                return stream.offset;
-
-        throw std::invalid_argument("Unknown vertex binding");
     }
 
     std::span<const ogfx::VertexBufferBindInfo> bindings() const { return m_bindings; }

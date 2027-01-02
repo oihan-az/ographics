@@ -1,0 +1,172 @@
+#include <omega_graphics/assets/assets/mesh/mesh_backend.hpp>
+#include <omega_graphics/mesh/mesh_draw.hpp>
+
+#include <algorithm>
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+#include <utility>
+
+namespace
+{
+using namespace omega;
+using namespace omega::asset_detail;
+
+void check(bool condition, const char* message)
+{
+    if (!condition)
+        throw std::runtime_error(message);
+}
+
+template <typename F> void expect_invalid(F operation, const char* message)
+{
+    try
+    {
+        operation();
+    }
+    catch (const std::invalid_argument&)
+    {
+        return;
+    }
+    throw std::runtime_error(message);
+}
+
+void layouts()
+{
+    ogfx::VertexInputStateDesc input{};
+    input.bindings = {{0, 44}};
+    const VertexPageLayout interleaved(input);
+    check(interleaved.granularity() == 1 && interleaved.page_size(100) == 4400, "Interleaved size");
+
+    input.bindings = {{0, 12}, {1, 8}, {2, 12}, {3, 12}};
+    const VertexPageLayout separate(input);
+    const auto streams = separate.make_bindings(nullptr, 100);
+    check(streams.size() == 4 && streams[0].offset == 0 && streams[1].offset == 1200 && streams[2].offset == 2000 &&
+              streams[3].offset == 3200,
+          "Separate stream bases");
+
+    input.bindings = {{0, 12}, {1, 8}, {2, 24}};
+    const VertexPageLayout hybrid(input);
+    check(hybrid != separate && hybrid != interleaved && hybrid.page_size(100) == 4400,
+          "Equal byte counts do not imply compatible layouts");
+    std::reverse(input.bindings.begin(), input.bindings.end());
+    check(VertexPageLayout(input) == hybrid, "Binding order changed storage compatibility");
+
+    input.bindings = {{1, 12}, {1, 8}};
+    expect_invalid([&] { (void)VertexPageLayout(input); }, "Duplicate binding accepted");
+    input.bindings = {{0, 0}};
+    expect_invalid([&] { (void)VertexPageLayout(input); }, "Zero stride accepted");
+}
+
+void second_mesh()
+{
+    ogfx::VertexInputStateDesc input{};
+    input.bindings = {{8, 3}, {0, 12}, {4, 6}};
+    const VertexPageLayout layout(input);
+    check(layout.granularity() == 4 && layout.allocation_count(5) == 2, "Incorrect transfer padding");
+
+    // Twelve allocation units hold 48 vertex slots. The first mesh occupies eight slots
+    const auto bindings = layout.make_bindings(nullptr, 12);
+    check(bindings.size() == 3 && bindings[0].binding == 0 && bindings[1].binding == 4 && bindings[2].binding == 8,
+          "Noncanonical page bindings");
+
+    GpuMeshDrawData mesh{};
+    mesh.vertex_bindings = bindings;
+    mesh.first_vertex = static_cast<uint32_t>(layout.vertex_offset(layout.allocation_count(5)));
+    mesh.vertex_count = 5;
+    mesh.first_index = 9;
+    mesh.index_count = 12;
+
+    // Expected bytes are independent of the production address calculation
+    const uint64_t expected[] = {888, 96, 624};
+    for (size_t i = 0; i < input.bindings.size(); ++i)
+        check(vertex_upload_offset(mesh, input.bindings[i]) == expected[i], "Incorrect stream destination");
+
+    expect_invalid([&] { (void)vertex_upload_offset(mesh, {2, 12}); }, "Missing binding accepted");
+    check(IndexPage::byte_offset(mesh.first_index) == 36, "Incorrect index destination");
+    static_assert(IndexPage::byte_offset(UINT32_MAX) == 17179869180ull);
+
+    const auto indexed = indexed_draw_arguments(mesh);
+    check(indexed.first_index == 9 && indexed.vertex_offset == 8 && indexed.index_count == 12 &&
+              indexed.instance_count == 1 && indexed.first_instance == 0,
+          "Incorrect indexed arguments");
+
+    mesh.index_count = 0;
+    mesh.first_index = 0;
+    const auto direct = draw_arguments(mesh);
+    check(direct.first_vertex == 8 && direct.vertex_count == 5 && direct.instance_count == 1,
+          "Incorrect non-indexed arguments");
+}
+
+void chunk_boundaries()
+{
+    MeshMetadata meta{};
+    meta.vertex_stream_bytes = {15, 60, 30};
+    meta.index_count = 9;
+    UploadCursor cursor{};
+    check(!MeshBackend::plan_chunk(meta, cursor, 3), "Sub-word transfer accepted");
+
+    uint64_t source = 0;
+    uint64_t transferred = 0;
+    for (unsigned i = 0; i < 19; ++i)
+    {
+        const auto chunk = MeshBackend::plan_chunk(meta, cursor, 9);
+        check(chunk && chunk.begin == cursor && chunk.source_region == cursor.region &&
+                  chunk.source_offset == cursor.offset && chunk.source_offset % 4 == 0 &&
+                  chunk.source_bytes <= chunk.transfer_bytes && chunk.transfer_bytes <= 8 &&
+                  chunk.transfer_bytes % 4 == 0 &&
+                  chunk.source_offset + chunk.source_bytes <= meta.region_size(cursor.region),
+              "Invalid chunk boundary");
+        source += chunk.source_bytes;
+        transferred += chunk.transfer_bytes;
+        cursor = chunk.next;
+    }
+    check(cursor.finished && source == 141 && transferred == 144, "Chunk totals or completion");
+    check(!MeshBackend::plan_chunk(meta, cursor, 8), "Extra chunk after completion");
+}
+
+void lifetime()
+{
+    // RangeAllocator implements the same allocate/release interface as both page types
+    using Range = PageRange<RangeAllocator>;
+    auto pool = std::make_shared<RangeAllocator>(12);
+    {
+        Range partial;
+        Range failed;
+        check(partial.try_allocate(pool, 8) && !failed.try_allocate(pool, 5), "Partial allocation");
+    }
+    check(pool->available() == 12, "Partial allocation failed to roll back");
+
+    Range first;
+    Range second;
+    check(first.try_allocate(pool, 4) && second.try_allocate(pool, 8), "Initial ranges");
+    auto owner = std::make_shared<Range>(std::move(second));
+    check(!second.page() && owner->first() == 4, "Move did not transfer ownership");
+    AssetUsageContext usage;
+    usage.protect(owner);
+    owner.reset();
+    Range replacement;
+    check(!replacement.try_allocate(pool, 8), "Protected range reused too early");
+    usage = AssetUsageContext{};
+    check(replacement.try_allocate(pool, 8) && replacement.first() == 4, "Released range not reused");
+}
+
+} // namespace
+
+int main()
+{
+    try
+    {
+        layouts();
+        second_mesh();
+        chunk_boundaries();
+        lifetime();
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << "Geometry test failed - " << error.what() << '\n';
+        return 1;
+    }
+    std::cout << "Geometry tests passed\n";
+    return 0;
+}

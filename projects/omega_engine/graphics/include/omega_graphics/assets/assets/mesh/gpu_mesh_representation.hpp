@@ -6,7 +6,6 @@
 #include <ogfx/commands/binding_commands.hpp>
 
 #include <cstdint>
-#include <vector>
 #include <memory>
 #include <span>
 
@@ -20,6 +19,7 @@ struct MeshAllocation;
 
 struct GpuMeshDrawData
 {
+    // Borrowed from the page while the mesh representation is protected
     std::span<const ogfx::VertexBufferBindInfo> vertex_bindings;
 
     const ogfx::Buffer* index_buffer = nullptr;

@@ -3,6 +3,7 @@
 
 #include <omega_graphics/assets/core/checked_size.hpp>
 
+#include <ogfx/commands/binding_commands.hpp>
 #include <ogfx/vertex_input.hpp>
 
 #include <algorithm>
@@ -55,6 +56,23 @@ class VertexPageLayout
         }
 
         m_unit_size = mul(m_vertex_size, m_granularity);
+    }
+
+    std::vector<ogfx::VertexBufferBindInfo> make_bindings(const ogfx::Buffer* buffer, uint32_t units) const
+    {
+        std::vector<ogfx::VertexBufferBindInfo> bindings;
+        bindings.reserve(m_streams.size());
+
+        const uint64_t vertices = vertex_offset(units);
+        uint64_t base = 0;
+
+        for (const auto& stream : m_streams)
+        {
+            bindings.push_back({buffer, stream.binding, base});
+            base = add(base, mul(vertices, stream.stride));
+        }
+
+        return bindings;
     }
 
     const std::vector<VertexStreamLayout>& streams() const { return m_streams; }

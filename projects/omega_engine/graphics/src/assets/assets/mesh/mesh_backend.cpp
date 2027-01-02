@@ -136,6 +136,9 @@ MeshUploadState MeshBackend::begin_upload(const MeshMetadata& meta, uint64_t ver
     }
     catch (const BudgetDeferred&)
     {
+        if (!budget || !m_page_size)
+            throw;
+
         // Retry with only the required units, including device allocation padding
         result->allocation = allocate(meta, layout, budget, 0);
     }
@@ -145,10 +148,7 @@ MeshUploadState MeshBackend::begin_upload(const MeshMetadata& meta, uint64_t ver
     draw.vertex_bindings = page.bindings();
     draw.first_vertex = vertices.first();
     for (const auto& binding : bindings)
-    {
-        const auto offset = add(page.stream_base(binding.binding), mul(vertices.first(), binding.stride));
-        vertex_offsets.push_back(offset);
-    }
+        vertex_offsets.push_back(vertex_upload_offset(draw, binding));
 
     draw.vertex_count = meta.vertex_count;
     draw.index_count = meta.index_count;

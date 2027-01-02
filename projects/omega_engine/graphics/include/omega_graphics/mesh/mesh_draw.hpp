@@ -35,6 +35,27 @@ inline bool bind_mesh_pages(ogfx::CommandBuffer& cmd, const GpuMeshDrawData& mes
     return true;
 }
 
+inline ogfx::DrawIndexedInfo indexed_draw_arguments(const GpuMeshDrawData& mesh)
+{
+    ogfx::DrawIndexedInfo draw{};
+
+    draw.index_count = mesh.index_count;
+    draw.first_index = mesh.first_index;
+    draw.vertex_offset = static_cast<int32_t>(mesh.first_vertex);
+
+    return draw;
+}
+
+inline ogfx::DrawInfo draw_arguments(const GpuMeshDrawData& mesh)
+{
+    ogfx::DrawInfo draw{};
+
+    draw.vertex_count = mesh.vertex_count;
+    draw.first_vertex = mesh.first_vertex;
+
+    return draw;
+}
+
 inline void draw_mesh(ogfx::CommandBuffer& cmd, const GpuMeshDrawData& mesh,
                       std::optional<uint32_t> only_binding = std::nullopt)
 {
@@ -42,22 +63,9 @@ inline void draw_mesh(ogfx::CommandBuffer& cmd, const GpuMeshDrawData& mesh,
         return;
 
     if (mesh.is_indexed())
-    {
-        ogfx::DrawIndexedInfo draw{};
-        draw.index_count = mesh.index_count;
-        draw.first_index = mesh.first_index;
-        draw.vertex_offset = static_cast<int32_t>(mesh.first_vertex);
-
-        cmd.draw_indexed(draw);
-    }
+        cmd.draw_indexed(indexed_draw_arguments(mesh));
     else
-    {
-        ogfx::DrawInfo draw{};
-        draw.vertex_count = mesh.vertex_count;
-        draw.first_vertex = mesh.first_vertex;
-
-        cmd.draw(draw);
-    }
+        cmd.draw(draw_arguments(mesh));
 }
 
 } // namespace omega

@@ -51,7 +51,7 @@ target_sources(
 
         src/platform/platform_system.cpp
 
-)
+ "tests/geometry_tests.cpp")
 
 find_package(Threads REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
