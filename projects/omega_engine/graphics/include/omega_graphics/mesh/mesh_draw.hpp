@@ -1,0 +1,65 @@
+#ifndef OMEGA_GRAPHICS_MESH_DRAW_HPP
+#define OMEGA_GRAPHICS_MESH_DRAW_HPP
+
+#include <omega_graphics/assets/assets/mesh/gpu_mesh_representation.hpp>
+#include <ogfx/command_buffer.hpp>
+
+#include <optional>
+
+namespace omega
+{
+
+inline bool bind_mesh_pages(ogfx::CommandBuffer& cmd, const GpuMeshDrawData& mesh,
+                            std::optional<uint32_t> only_binding = std::nullopt)
+{
+    if (!mesh.is_valid())
+        return false;
+
+    bool bound = false;
+
+    for (const auto& stream : mesh.vertex_bindings)
+    {
+        if (only_binding && stream.binding != *only_binding)
+            continue;
+
+        cmd.bind_vertex_buffer(stream);
+        bound = true;
+    }
+
+    if (!bound)
+        return false;
+
+    if (mesh.is_indexed())
+        cmd.bind_index_buffer({mesh.index_buffer, 0, mesh.index_type});
+
+    return true;
+}
+
+inline void draw_mesh(ogfx::CommandBuffer& cmd, const GpuMeshDrawData& mesh,
+                      std::optional<uint32_t> only_binding = std::nullopt)
+{
+    if (!bind_mesh_pages(cmd, mesh, only_binding))
+        return;
+
+    if (mesh.is_indexed())
+    {
+        ogfx::DrawIndexedInfo draw{};
+        draw.index_count = mesh.index_count;
+        draw.first_index = mesh.first_index;
+        draw.vertex_offset = static_cast<int32_t>(mesh.first_vertex);
+
+        cmd.draw_indexed(draw);
+    }
+    else
+    {
+        ogfx::DrawInfo draw{};
+        draw.vertex_count = mesh.vertex_count;
+        draw.first_vertex = mesh.first_vertex;
+
+        cmd.draw(draw);
+    }
+}
+
+} // namespace omega
+
+#endif // OMEGA_GRAPHICS_MESH_DRAW_HPP

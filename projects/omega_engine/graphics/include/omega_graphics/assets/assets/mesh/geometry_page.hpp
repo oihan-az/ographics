@@ -7,6 +7,7 @@
 #include <omega_graphics/assets/residency/budget_deferred.hpp>
 
 #include <ogfx/buffer.hpp>
+#include <ogfx/commands/binding_commands.hpp>
 
 #include <cstddef>
 #include <limits>
@@ -14,6 +15,7 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
+#include <span>
 
 namespace omega::asset_detail
 {
@@ -90,7 +92,7 @@ struct VertexPage
 
         for (const auto& stream : layout.streams())
         {
-            stream_bases.push_back(base);
+            m_bindings.push_back({storage.buffer.get(), stream.binding, base});
             base = add(base, mul(vertices, stream.stride));
         }
     }
@@ -117,15 +119,14 @@ struct VertexPage
 
     uint64_t stream_base(uint32_t binding) const
     {
-        const auto& streams = layout.streams();
-
-        for (std::size_t i = 0; i < streams.size(); ++i)
-            if (streams[i].binding == binding)
-                return stream_bases[i];
+        for (const auto& stream : m_bindings)
+            if (stream.binding == binding)
+                return stream.offset;
 
         throw std::invalid_argument("Unknown vertex binding");
     }
 
+    std::span<const ogfx::VertexBufferBindInfo> bindings() const { return m_bindings; }
     ogfx::Buffer& buffer() { return *storage.buffer; }
     const ogfx::Buffer& buffer() const { return *storage.buffer; }
 
@@ -134,7 +135,7 @@ struct VertexPage
   private:
     GeometryPage storage;
 
-    std::vector<uint64_t> stream_bases;
+    std::vector<ogfx::VertexBufferBindInfo> m_bindings;
 
     static uint64_t checked_size(const VertexPageLayout& layout, uint32_t units)
     {

@@ -17,6 +17,7 @@
 #include <omega/core/math/vector3.hpp>
 #include <omega/core/math/vector4.hpp>
 #include <omega_lights/resources/gpu_light_data.hpp>
+#include <omega_graphics/mesh/mesh_draw.hpp>
 #include <omega_graphics/loader/loader.hpp>
 #include <omega_graphics/mesh/vertex.hpp>
 #include <omega_graphics/graphics_system.hpp>
@@ -591,24 +592,6 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd, const Pb
         const auto* opaque_set = item.opaque_set;
         const auto* pbr_set = item.pbr_set;
 
-        for (const GpuMeshVertexBinding& vertex : draw.vertex_bindings)
-        {
-            ogfx::VertexBufferBindInfo bind{};
-            bind.buffer = vertex.buffer;
-            bind.binding = vertex.binding;
-            bind.offset = vertex.offset;
-            cmd.bind_vertex_buffer(bind);
-        }
-
-        if (draw.is_indexed())
-        {
-            ogfx::IndexBufferBindInfo bind{};
-            bind.buffer = draw.index_buffer;
-            bind.offset = draw.index_offset;
-            bind.index_type = draw.index_type;
-            cmd.bind_index_buffer(bind);
-        }
-
         DrawConstants draw_constants{};
         draw_constants.model = item.model;
         draw_constants.view_projection = source.m_desc.view().view_projection;
@@ -655,20 +638,7 @@ void PbrOpaqueRenderFeature::draw_renderables(ogfx::CommandBuffer& cmd, const Pb
         push.data = &material_constants;
         cmd.set_inline_constants(push);
 
-        if (draw.is_indexed())
-        {
-            ogfx::DrawIndexedInfo info{};
-            info.index_count = draw.index_count;
-            info.first_index = 0;
-            cmd.draw_indexed(info);
-        }
-        else
-        {
-            ogfx::DrawInfo info{};
-            info.vertex_count = draw.vertex_count;
-            info.first_vertex = 0;
-            cmd.draw(info);
-        }
+        draw_mesh(cmd, draw);
     }
 }
 

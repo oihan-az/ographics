@@ -128,7 +128,8 @@ MeshUploadState MeshBackend::begin_upload(const MeshMetadata& meta, uint64_t ver
     result->bytes =
         add(layout.page_size(layout.allocation_count(meta.vertex_count)), IndexPage::byte_offset(meta.index_count));
     auto& draw = result->draw;
-    draw.vertex_bindings.reserve(bindings.size());
+    std::vector<uint64_t> vertex_offsets;
+    vertex_offsets.reserve(bindings.size());
     try
     {
         result->allocation = allocate(meta, layout, budget, m_page_size);
@@ -141,10 +142,12 @@ MeshUploadState MeshBackend::begin_upload(const MeshMetadata& meta, uint64_t ver
 
     const auto& vertices = result->allocation->vertices;
     const auto& page = *vertices.page();
+    draw.vertex_bindings = page.bindings();
+    draw.first_vertex = vertices.first();
     for (const auto& binding : bindings)
     {
         const auto offset = add(page.stream_base(binding.binding), mul(vertices.first(), binding.stride));
-        draw.vertex_bindings.push_back({&page.buffer(), binding.binding, offset});
+        vertex_offsets.push_back(offset);
     }
 
     draw.vertex_count = meta.vertex_count;
@@ -153,10 +156,10 @@ MeshUploadState MeshBackend::begin_upload(const MeshMetadata& meta, uint64_t ver
     {
         const auto& indices = result->allocation->indices;
         draw.index_buffer = &indices.page()->buffer();
-        draw.index_offset = IndexPage::byte_offset(indices.first());
+        draw.first_index = indices.first();
     }
 
-    return {std::move(result), {}};
+    return {std::move(result), std::move(vertex_offsets), {}};
 }
 
 UploadChunk MeshBackend::plan_chunk(const MeshMetadata& meta, UploadCursor cursor, uint64_t byte_budget)
@@ -225,16 +228,15 @@ void MeshBackend::record_chunk(const MeshUploadState& state, const UploadChunk& 
     const auto& draw = destination->draw;
     const auto region = chunk.source_region;
 
-    if (region < draw.vertex_bindings.size())
+    if (region < state.vertex_offsets.size())
     {
-        const auto& binding = draw.vertex_bindings[region];
-        batch.copy_buffer(bytes, allocation.vertices.page()->buffer(), add(binding.offset, chunk.source_offset),
-                          mesh_barrier);
+        const auto offset = state.vertex_offsets[region];
+        batch.copy_buffer(bytes, allocation.vertices.page()->buffer(), add(offset, chunk.source_offset), mesh_barrier);
     }
-    else if (region == draw.vertex_bindings.size() && allocation.indices.page())
+    else if (region == state.vertex_offsets.size() && allocation.indices.page())
     {
-        batch.copy_buffer(bytes, allocation.indices.page()->buffer(), add(draw.index_offset, chunk.source_offset),
-                          mesh_barrier);
+        const auto offset = IndexPage::byte_offset(draw.first_index);
+        batch.copy_buffer(bytes, allocation.indices.page()->buffer(), add(offset, chunk.source_offset), mesh_barrier);
     }
     else
         throw std::logic_error("Invalid mesh upload region");

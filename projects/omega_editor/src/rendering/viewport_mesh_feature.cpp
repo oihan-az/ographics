@@ -2,6 +2,7 @@
 
 #include "viewport_renderables.hpp"
 
+#include <omega_graphics/mesh/mesh_draw.hpp>
 #include <omega_graphics/graphics_system.hpp>
 #include <omega_graphics/render_view_utils.hpp>
 #include <omega_graphics/assets/assets/mesh/mesh_metadata.hpp>
@@ -16,7 +17,6 @@
 #include <ogfx/image_view.hpp>
 #include <ogfx/device.hpp>
 
-#include <algorithm>
 #include <filesystem>
 #include <stdexcept>
 #include <utility>
@@ -307,11 +307,6 @@ void ViewportMeshRenderFeature::draw_pass(orendergraph::RenderGraph& rg, ogfx::C
     {
         const auto& mesh = item.mesh;
         const auto position_binding = item.vertex_input.bindings.front().binding;
-        const auto vertex =
-            std::find_if(mesh.vertex_bindings.begin(), mesh.vertex_bindings.end(),
-                         [position_binding](const auto& binding) { return binding.binding == position_binding; });
-        if (vertex == mesh.vertex_bindings.end() || !vertex->buffer)
-            continue;
 
         auto* pipeline = get_pipeline(rg, item.vertex_input, wireframe);
         if (pipeline != bound)
@@ -324,29 +319,7 @@ void ViewportMeshRenderFeature::draw_pass(orendergraph::RenderGraph& rg, ogfx::C
         constants.model = item.model;
         cmd.set_inline_constants(push);
 
-        ogfx::VertexBufferBindInfo vb{};
-        vb.buffer = vertex->buffer;
-        vb.binding = vertex->binding;
-        vb.offset = vertex->offset;
-        cmd.bind_vertex_buffer(vb);
-
-        if (mesh.is_indexed())
-        {
-            ogfx::IndexBufferBindInfo ib{};
-            ib.buffer = mesh.index_buffer;
-            ib.offset = mesh.index_offset;
-            ib.index_type = mesh.index_type;
-            cmd.bind_index_buffer(ib);
-            ogfx::DrawIndexedInfo draw{};
-            draw.index_count = mesh.index_count;
-            cmd.draw_indexed(draw);
-        }
-        else
-        {
-            ogfx::DrawInfo draw{};
-            draw.vertex_count = mesh.vertex_count;
-            cmd.draw(draw);
-        }
+        omega::draw_mesh(cmd, mesh, position_binding);
     }
 }
 

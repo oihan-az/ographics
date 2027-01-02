@@ -4,6 +4,7 @@
 #include <omega_graphics/graphics_system.hpp>
 #include <omega_graphics/loader/loader.hpp>
 
+#include <omega_graphics/mesh/mesh_draw.hpp>
 #include <omega_graphics/mesh/vertex.hpp>
 
 #include <omega_graphics/assets/graphics_asset_system.hpp>
@@ -23,7 +24,6 @@
 #include <filesystem>
 #include <limits>
 #include <stdexcept>
-#include <algorithm>
 
 namespace omega_editor
 {
@@ -468,48 +468,8 @@ void SelectionHighlightFeature::draw_lines(orendergraph::RenderGraph& rg, ogfx::
 void SelectionHighlightFeature::draw_mask_mesh(ogfx::CommandBuffer& cmd, const PreparedMesh& prepared)
 {
     const auto& mesh = prepared.mesh;
-
     const uint32_t position_binding = prepared.vertex_input.bindings.front().binding;
-
-    const auto vertex =
-        std::find_if(mesh.vertex_bindings.begin(), mesh.vertex_bindings.end(),
-                     [position_binding](const auto& binding) { return binding.binding == position_binding; });
-
-    if (vertex == mesh.vertex_bindings.end() || !vertex->buffer)
-    {
-        return;
-    }
-
-    ogfx::VertexBufferBindInfo vertex_bind{};
-
-    vertex_bind.buffer = vertex->buffer;
-    vertex_bind.binding = vertex->binding;
-    vertex_bind.offset = vertex->offset;
-
-    cmd.bind_vertex_buffer(vertex_bind);
-
-    if (mesh.is_indexed())
-    {
-        ogfx::IndexBufferBindInfo index_bind{};
-
-        index_bind.buffer = mesh.index_buffer;
-        index_bind.offset = mesh.index_offset;
-        index_bind.index_type = mesh.index_type;
-
-        cmd.bind_index_buffer(index_bind);
-
-        ogfx::DrawIndexedInfo draw{};
-        draw.index_count = mesh.index_count;
-
-        cmd.draw_indexed(draw);
-    }
-    else
-    {
-        ogfx::DrawInfo draw{};
-        draw.vertex_count = mesh.vertex_count;
-
-        cmd.draw(draw);
-    }
+    omega::draw_mesh(cmd, mesh, position_binding);
 }
 
 ogfx::GraphicsPipeline* SelectionHighlightFeature::get_mask_pipeline(orendergraph::RenderGraph& rg,

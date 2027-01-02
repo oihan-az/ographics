@@ -11,6 +11,8 @@ struct MeshUploadState
 {
     std::shared_ptr<GpuMeshRepresentation> destination;
 
+    std::vector<uint64_t> vertex_offsets;
+
     UploadCursor cursor;
 };
 

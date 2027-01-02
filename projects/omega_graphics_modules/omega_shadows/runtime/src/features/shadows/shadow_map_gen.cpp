@@ -12,6 +12,7 @@
 #include <ogfx/image.hpp>
 #include <ogfx/image_view.hpp>
 
+#include <omega_graphics/mesh/mesh_draw.hpp>
 #include <omega_graphics/camera/camera_system.hpp>
 #include <omega_ecs/component/component_system.hpp>
 #include <omega/core/math/matrix4.hpp>
@@ -933,26 +934,6 @@ void ShadowMapGen::draw_shadow_casters(ogfx::CommandBuffer& cmd, const Matrix4& 
     {
         const GpuMeshDrawData& draw_data = caster.mesh;
 
-        for (const GpuMeshVertexBinding& binding : draw_data.vertex_bindings)
-        {
-            ogfx::VertexBufferBindInfo bind{};
-            bind.buffer = binding.buffer;
-            bind.binding = binding.binding;
-            bind.offset = binding.offset;
-
-            cmd.bind_vertex_buffer(bind);
-        }
-
-        if (draw_data.is_indexed())
-        {
-            ogfx::IndexBufferBindInfo bind{};
-            bind.buffer = draw_data.index_buffer;
-            bind.offset = draw_data.index_offset;
-            bind.index_type = draw_data.index_type;
-
-            cmd.bind_index_buffer(bind);
-        }
-
         // Bind the opaque material resource set when necessary
         if (bound_material != caster.material_set)
         {
@@ -994,22 +975,7 @@ void ShadowMapGen::draw_shadow_casters(ogfx::CommandBuffer& cmd, const Matrix4& 
 
         cmd.set_inline_constants(push);
 
-        if (draw_data.is_indexed())
-        {
-            ogfx::DrawIndexedInfo draw{};
-            draw.index_count = draw_data.index_count;
-            draw.first_index = 0;
-
-            cmd.draw_indexed(draw);
-        }
-        else
-        {
-            ogfx::DrawInfo draw{};
-            draw.vertex_count = draw_data.vertex_count;
-            draw.first_vertex = 0;
-
-            cmd.draw(draw);
-        }
+        draw_mesh(cmd, draw_data);
     }
 }
 
