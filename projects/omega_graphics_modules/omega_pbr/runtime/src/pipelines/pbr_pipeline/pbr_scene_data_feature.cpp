@@ -81,6 +81,38 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
     m_graph = &graph;
 }
 
+void PbrSceneDataFeature::declare_reads(orendergraph::IRenderGraphNode& geometry,
+                                        orendergraph::IRenderGraphNode& lighting,
+                                        orendergraph::IRenderGraphNode& shadows) const
+{
+    if (!m_graph)
+        throw std::logic_error("PBR scene data has not been built");
+
+    using Access = ogfx::AccessFlags;
+    using Stage = ogfx::PipelineStage;
+
+    for (uint32_t slot = 0; slot < m_frame_count; ++slot)
+    {
+        const auto& frame = m_frames[slot];
+        const auto read = [slot](orendergraph::IRenderGraphNode& node, const auto& buffer, Access access, Stage stage)
+        {
+            node.read(buffer.get_handle(), {access, stage}).read_frame_slot = slot;
+        };
+
+        // Both raster passes resolve the instance and the common alpha-mask data
+        for (auto* node : {&geometry, &shadows})
+        {
+            read(*node, frame.instances, Access::ShaderRead, Stage::VertexShader);
+            read(*node, frame.references, Access::ShaderRead, Stage::FragmentShader);
+            read(*node, frame.opaque, Access::ShaderRead, Stage::FragmentShader);
+        }
+
+        read(geometry, frame.camera, Access::UniformRead, Stage::VertexShader);
+        read(geometry, frame.pbr, Access::ShaderRead, Stage::FragmentShader);
+        read(lighting, frame.camera, Access::UniformRead, Stage::ComputeShader);
+    }
+}
+
 void PbrSceneDataFeature::upload(uint32_t slot, const PbrGpuScene& scene, const GpuCamera& camera)
 {
     if (!m_graph)

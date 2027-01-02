@@ -55,6 +55,9 @@ class PbrSceneDataFeature final : public orenderer::IRenderFeature
 
     void build(orenderer::RenderFeatureContext& ctx) override;
 
+    void declare_reads(orendergraph::IRenderGraphNode& geometry, orendergraph::IRenderGraphNode& lighting,
+                       orendergraph::IRenderGraphNode& shadows) const;
+
     void upload(uint32_t slot, const PbrGpuScene& scene, const GpuCamera& camera);
 
     const FrameResources& frame(uint32_t slot) const { return m_frames.at(slot); }

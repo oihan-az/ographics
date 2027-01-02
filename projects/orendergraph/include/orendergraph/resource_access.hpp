@@ -5,6 +5,7 @@
 #include <orendergraph/resource_pool_registry.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <typeindex>
 #include <typeinfo>
 
@@ -14,6 +15,9 @@ namespace orendergraph
 struct IResourceAccess
 {
     virtual ~IResourceAccess() = default;
+
+    // Unset reads are shared across all frames in flight
+    std::optional<uint32_t> read_frame_slot;
 
     virtual uint32_t resource_id() const = 0;
     virtual std::type_index resource_type_idx() const = 0;

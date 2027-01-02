@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <queue>
+#include <typeindex>
 #include <unordered_map>
 
 namespace orendergraph
@@ -58,7 +59,10 @@ void RenderGraph::execute(ogfx::CommandBuffer& cmd, uint32_t frame_slot, uint64_
         m_profiler.begin_node(cmd, frame_slot, i);
 
         for (auto& access : node->reads())
-            access->transition(cmd, m_registry);
+        {
+            if (!access->read_frame_slot || *access->read_frame_slot == frame_slot)
+                access->transition(cmd, m_registry);
+        }
 
         for (auto& access : node->writes())
             access->transition(cmd, m_registry);
@@ -168,7 +172,9 @@ void RenderGraph::build_dependencies()
         std::vector<uint32_t> readers;
     };
 
-    std::unordered_map<uint32_t, ResourceDependency> resource_dependencies;
+    // Resource handles are indices into separate pools for each resource type
+    using PoolDependencies = std::unordered_map<uint32_t, ResourceDependency>;
+    std::unordered_map<std::type_index, PoolDependencies> resource_dependencies;
 
     // Add explicitly declared dependencies
     for (const auto& [from, to] : m_explicit_dependencies)
@@ -181,8 +187,7 @@ void RenderGraph::build_dependencies()
         // Reads
         for (auto& access : node->reads())
         {
-            uint32_t resource = access->resource_id();
-            auto& dependency = resource_dependencies[resource];
+            auto& dependency = resource_dependencies[access->resource_type_idx()][access->resource_id()];
 
             if (dependency.last_writer.has_value())
             {
@@ -195,8 +200,7 @@ void RenderGraph::build_dependencies()
         // Writes
         for (auto& access : node->writes())
         {
-            uint32_t resource = access->resource_id();
-            auto& dependency = resource_dependencies[resource];
+            auto& dependency = resource_dependencies[access->resource_type_idx()][access->resource_id()];
 
             if (dependency.last_writer.has_value())
             {

@@ -118,12 +118,7 @@ ResourceAccess<TResource>& RenderGraph::read(ResourceHandle<TResource> handle,
     if (!m_active_node)
         throw std::logic_error("Cannot declare resource access without an active node.");
 
-    auto access = std::make_unique<ResourceAccess<TResource>>(handle, requested_state, data);
-
-    auto& result = *access;
-    m_active_node->reads().push_back(std::move(access));
-
-    return result;
+    return m_active_node->read(handle, requested_state, data);
 }
 
 template <typename TResource>

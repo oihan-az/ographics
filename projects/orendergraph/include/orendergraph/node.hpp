@@ -6,6 +6,7 @@
 #include <orendergraph/node_execution_policy.hpp>
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <type_traits>
 #include <utility>
@@ -64,6 +65,16 @@ class IRenderGraphNode
     bool has_executed() const { return m_executed; }
     void mark_executed() { m_executed = true; }
     void reset_executed() { m_executed = false; }
+
+    template <typename T>
+    ResourceAccess<T>& read(ResourceHandle<T> handle, typename ResourceTraits<T>::StateType state,
+                            typename ResourceTraits<T>::DataType data = {})
+    {
+        auto access = std::make_unique<ResourceAccess<T>>(handle, state, data);
+        auto& result = *access;
+        m_reads.push_back(std::move(access));
+        return result;
+    }
 
     std::vector<std::unique_ptr<IResourceAccess>>& reads() { return m_reads; }
     std::vector<std::unique_ptr<IResourceAccess>>& writes() { return m_writes; }

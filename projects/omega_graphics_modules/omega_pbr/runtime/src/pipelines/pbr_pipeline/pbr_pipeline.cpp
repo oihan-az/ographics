@@ -137,6 +137,9 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
     pbr_opaque_desc.settings = m_configuration.surface;
     m_pbr_opaque_feature = &pipeline.add_feature<PbrOpaqueRenderFeature>(pbr_opaque_desc, "PBR Opaque");
 
+    m_scene_data->declare_reads(*m_pbr_opaque_feature->geometry_node(), *m_pbr_opaque_feature->node(),
+                                *m_shadow_map_gen->node());
+
     pipeline.render_graph().add_explicit_dependency(shadow_data_feature->node(), m_pbr_opaque_feature->node());
     pipeline.render_graph().add_explicit_dependency(light_data_feature->node(), m_pbr_opaque_feature->node());
 
