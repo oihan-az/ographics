@@ -13,7 +13,11 @@
     "omega_pbr_surface": "0.1.0"
   },
   "external": [
-    "glm"
+    "glm",
+    {
+      "name": "directx-dxc",
+      "host": true
+    }
   ],
   "example_internal": {},
   "example_external": []

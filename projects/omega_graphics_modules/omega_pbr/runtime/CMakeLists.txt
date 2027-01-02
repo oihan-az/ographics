@@ -34,5 +34,13 @@ target_link_libraries(omega_pbr PRIVATE glm::glm)
 
 include(GNUInstallDirs)
 
+include(cmake/Shaders.cmake)
+get_target_property(_graphics_shaders omega_graphics::omega_graphics OG_SHADER_SOURCE_DIR)
+og_compile_shaders(omega_pbr BACKEND VULKAN INCLUDE_DIRS "${_graphics_shaders}")
+get_target_property(_shader_output omega_pbr OG_SHADER_OUTPUT_DIR)
+install(DIRECTORY "${_shader_output}/" DESTINATION "${CMAKE_INSTALL_DATADIR}/omega_pbr/shaders/$<CONFIG>"
+        FILES_MATCHING PATTERN "*.spv")
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/" DESTINATION "${CMAKE_INSTALL_DATADIR}/omega_pbr/shader-source")
+
 og_install_library(omega_pbr)
 og_add_optional_targets()

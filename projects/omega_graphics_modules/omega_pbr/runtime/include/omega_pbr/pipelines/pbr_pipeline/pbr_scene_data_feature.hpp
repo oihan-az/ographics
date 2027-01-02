@@ -56,6 +56,7 @@ class PbrSceneDataFeature final : public orenderer::IRenderFeature
         GpuSceneBuffer<GpuGeometry> geometries;
         GpuSceneBuffer<GpuInstance> instances;
         GpuSceneBuffer<uint32_t> command_instances;
+        DynamicBuffer indirect_commands;
 
         GpuSceneBuffer<GpuMaterialReference> references;
         GpuSceneBuffer<GpuOpaqueMaterial> opaque;

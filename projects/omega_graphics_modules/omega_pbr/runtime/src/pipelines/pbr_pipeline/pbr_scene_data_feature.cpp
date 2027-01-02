@@ -5,6 +5,7 @@
 #include <ogfx/device.hpp>
 #include <ogfx/resource_set.hpp>
 #include <ogfx/sampler.hpp>
+#include <omega_graphics/gpu_scene/gpu_scene_batches.hpp>
 #include <omega_pbr_surface/features/geometry/pbr_opaque_feature.hpp>
 
 #include <algorithm>
@@ -47,6 +48,14 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
 
     const auto& limits = graph.device().resource_limits();
     const auto limit = limits.max_storage_buffer_range;
+
+    if (limit < scene_command_stride)
+        throw std::length_error("Storage buffer range cannot hold one scene command");
+
+    ogfx::BufferDesc command_desc{};
+    command_desc.size = scene_command_stride;
+    command_desc.usage = ogfx::BufferUsage::Storage | ogfx::BufferUsage::Indirect;
+    command_desc.memory_properties = ogfx::MemoryProperty::DeviceLocal;
 
     ogfx::BufferDesc camera_desc{};
     camera_desc.size = sizeof(GpuCamera);
@@ -100,7 +109,7 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
             if (!frame.camera.create(graph, camera_desc) || !frame.geometries.create(graph, limit) ||
                 !frame.instances.create(graph, limit) || !frame.references.create(graph, limit) ||
                 !frame.opaque.create(graph, limit) || !frame.pbr.create(graph, limit) ||
-                !frame.command_instances.create(graph, limit))
+                !frame.command_instances.create(graph, limit) || !frame.indirect_commands.create(graph, command_desc))
             {
                 throw std::runtime_error("Failed to create PBR scene buffers");
             }
@@ -123,6 +132,7 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
             frame.geometries.release(graph);
             frame.instances.release(graph);
             frame.command_instances.release(graph);
+            frame.indirect_commands.release(graph);
             frame.references.release(graph);
             frame.opaque.release(graph);
             frame.pbr.release(graph);
@@ -174,6 +184,16 @@ void PbrSceneDataFeature::upload(uint32_t slot, const PbrGpuScene& scene, const 
         throw std::logic_error("PBR scene data has not been built");
 
     auto& resources = m_frames.at(slot);
+    const auto count = scene.command_instances.size();
+    const auto limit = m_graph->device().resource_limits().max_storage_buffer_range;
+    if (count > limit / scene_command_stride)
+        throw std::length_error("Indirect commands exceed the storage buffer range");
+
+    // Compute writes the active prefix. An empty frame retains the allocation
+    const uint64_t bytes = uint64_t(count) * scene_command_stride;
+    if (bytes != 0 && !resources.indirect_commands.ensure_capacity(*m_graph, bytes))
+        throw std::runtime_error("Failed to grow the indirect command buffer");
+
     ensure_texture_capacity(slot, scene.textures.size());
 
     ogfx::BufferWriteInfo write{};
