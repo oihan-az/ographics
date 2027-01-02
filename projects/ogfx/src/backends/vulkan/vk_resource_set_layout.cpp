@@ -43,13 +43,11 @@ ResourceBindingFlags from_vk_resource_binding_flags(VkDescriptorBindingFlags fla
     return result;
 }
 
-ResourceSetLayout::ResourceSetLayout(const Device& device, const ResourceSetLayoutDesc& desc)
-    : m_desc(desc), m_impl(std::make_unique<Impl>())
+namespace
 {
-    m_impl->m_device = vulkan::VulkanAccess::device(device);
 
-    OGFX_LOG("Creating resource set layout:");
-
+template <typename F> auto with_layout_info(const ResourceSetLayoutDesc& desc, F callback)
+{
     std::vector<VkDescriptorSetLayoutBinding> bindings;
     std::vector<VkDescriptorBindingFlags> binding_flags;
 
@@ -87,8 +85,40 @@ ResourceSetLayout::ResourceSetLayout(const Device& device, const ResourceSetLayo
     create_info.pBindings = bindings.empty() ? nullptr : bindings.data();
     create_info.pNext = &binding_flags_info;
 
-    if (vkCreateDescriptorSetLayout(m_impl->m_device, &create_info, nullptr, &m_impl->m_descriptor_set_layout) !=
-        VK_SUCCESS)
+    return callback(create_info);
+}
+
+} // namespace
+
+uint32_t ResourceSetLayout::max_variable_descriptor_count(const Device& device, const ResourceSetLayoutDesc& desc)
+{
+    return with_layout_info(desc,
+                            [&](const VkDescriptorSetLayoutCreateInfo& info)
+                            {
+                                VkDescriptorSetVariableDescriptorCountLayoutSupport variable{};
+                                variable.sType =
+                                    VK_STRUCTURE_TYPE_DESCRIPTOR_SET_VARIABLE_DESCRIPTOR_COUNT_LAYOUT_SUPPORT;
+
+                                VkDescriptorSetLayoutSupport support{};
+                                support.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_SUPPORT;
+                                support.pNext = &variable;
+                                vkGetDescriptorSetLayoutSupport(vulkan::VulkanAccess::device(device), &info, &support);
+                                return support.supported ? variable.maxVariableDescriptorCount : 0u;
+                            });
+}
+
+ResourceSetLayout::ResourceSetLayout(const Device& device, const ResourceSetLayoutDesc& desc)
+    : m_desc(desc), m_impl(std::make_unique<Impl>())
+{
+    m_impl->m_device = vulkan::VulkanAccess::device(device);
+
+    OGFX_LOG("Creating resource set layout:");
+
+    const auto result = with_layout_info(
+        desc, [&](const VkDescriptorSetLayoutCreateInfo& info)
+        { return vkCreateDescriptorSetLayout(m_impl->m_device, &info, nullptr, &m_impl->m_descriptor_set_layout); });
+
+    if (result != VK_SUCCESS)
     {
         OGFX_LOG_ERROR("Failed to create resource set layout");
         throw std::runtime_error("Failed to create resource set layout");

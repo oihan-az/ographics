@@ -32,7 +32,8 @@ template <> struct ObjectTraits<ogfx::ResourceSetLayout>
             const auto& a = lhs.bindings[i];
             const auto& b = rhs.bindings[i];
 
-            if (a.binding != b.binding || a.type != b.type || a.array_count != b.array_count || a.stages != b.stages)
+            if (a.binding != b.binding || a.type != b.type || a.array_count != b.array_count || a.stages != b.stages ||
+                a.flags != b.flags)
                 return false;
         }
 

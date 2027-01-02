@@ -37,6 +37,8 @@ struct ResourceSetLayoutDesc
 class ResourceSetLayout
 {
   public:
+    static uint32_t max_variable_descriptor_count(const Device& device, const ResourceSetLayoutDesc& desc);
+
     ResourceSetLayout(const Device& device, const ResourceSetLayoutDesc& desc);
     ~ResourceSetLayout();
 

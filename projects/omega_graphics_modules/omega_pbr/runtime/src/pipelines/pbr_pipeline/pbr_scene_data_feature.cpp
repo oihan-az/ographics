@@ -3,6 +3,7 @@
 #include <omega_pbr/pipelines/pbr_pipeline/pbr_gpu_scene.hpp>
 #include <orenderer/render_feature_context.hpp>
 #include <ogfx/device.hpp>
+#include <ogfx/resource_set.hpp>
 #include <omega_pbr_surface/features/geometry/pbr_opaque_feature.hpp>
 
 #include <algorithm>
@@ -68,6 +69,27 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
     sets.resource_set_layouts_desc.push_back(layout_desc);
     sets.resource_sets_desc.resize(m_frame_count, orendergraph::ResourceSetDesc{0});
 
+    using Flags = ogfx::ResourceBindingFlags;
+    ogfx::ResourceSetLayoutDesc textures{};
+    textures.bindings = {
+        {PbrGpuScene::MaterialSampler, Type::Sampler, 1, Stage::Fragment},
+        {PbrGpuScene::MaterialImages, Type::SampledTexture, 1, Stage::Fragment,
+         Flags::PartiallyBound | Flags::VariableDescriptorCount},
+    };
+
+    // Probe with one image so the driver can report the actual layout maximum
+    const auto layout_limit = ogfx::ResourceSetLayout::max_variable_descriptor_count(graph.device(), textures);
+    const auto capacity = std::min(texture_capacity(limits, layout_desc), layout_limit);
+    if (capacity == 0)
+        throw std::runtime_error("PBR requires a supported variable-count material texture layout");
+
+    textures.bindings[PbrGpuScene::MaterialImages].array_count = capacity;
+
+    orendergraph::ResourceSetContext::Desc texture_sets{};
+    texture_sets.resource_set_layouts_desc.push_back(textures);
+    // OGFX interprets a zero variable count as the full layout maximum
+    texture_sets.resource_sets_desc.resize(m_frame_count, orendergraph::ResourceSetDesc{0, 1});
+
     std::vector<FrameResources> frames(m_frame_count);
 
     try
@@ -83,9 +105,11 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
         }
 
         m_sets.create(graph, sets);
+        m_texture_sets.create(graph, texture_sets);
     }
     catch (...)
     {
+        m_texture_sets.release(graph);
         m_sets.release(graph);
 
         for (auto& frame : frames)
@@ -101,7 +125,7 @@ void PbrSceneDataFeature::build(orenderer::RenderFeatureContext& ctx)
         throw;
     }
 
-    m_texture_budget.capacity = texture_capacity(limits, layout_desc);
+    m_texture_budget.capacity = capacity;
     m_frames.swap(frames);
     m_graph = &graph;
 }
@@ -144,6 +168,7 @@ void PbrSceneDataFeature::upload(uint32_t slot, const PbrGpuScene& scene, const 
         throw std::logic_error("PBR scene data has not been built");
 
     auto& resources = m_frames.at(slot);
+    ensure_texture_capacity(slot, scene.textures.size());
 
     ogfx::BufferWriteInfo write{};
     write.data = &camera;
@@ -166,6 +191,25 @@ void PbrSceneDataFeature::upload(uint32_t slot, const PbrGpuScene& scene, const 
 
     m_texture_budget.required = scene.textures.size();
     m_texture_budget.peak = std::max(m_texture_budget.peak, m_texture_budget.required);
+}
+
+void PbrSceneDataFeature::ensure_texture_capacity(uint32_t slot, uint32_t required)
+{
+    const auto limit = m_texture_budget.capacity;
+    if (required > limit)
+        throw std::length_error("PBR material texture count exceeds the layout capacity");
+
+    auto count = texture_set(slot)->variable_descriptor_count();
+    if (count == 0)
+        throw std::logic_error("PBR texture sets require an explicit allocation count");
+
+    if (count >= required)
+        return;
+
+    while (count < required)
+        count = count > limit / 2 ? limit : count * 2;
+
+    m_texture_sets.replace_resource_set(*m_graph, {0, count}, slot);
 }
 
 void PbrSceneDataFeature::update_descriptors(uint32_t slot)

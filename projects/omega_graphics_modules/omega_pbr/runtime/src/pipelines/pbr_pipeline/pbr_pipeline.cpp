@@ -84,6 +84,8 @@ void PbrPipeline::build(orenderer::RenderPipeline& pipeline, const ScenePipeline
 
     m_scene_data = &pipeline.add_feature<PbrSceneDataFeature>(desc.graphics.max_frames_in_flight(), "PBR Scene Data");
 
+    m_scene.textures = GpuSceneTextureTable{PbrGpuScene::MaterialImages, m_scene_data->texture_budget().capacity};
+
     ShadowMapGenDesc shadow_map_gen_desc{desc.camera,     desc.camera_type, desc.components, desc.events,
                                          desc.transforms, desc.cameras,     desc.graphics};
 

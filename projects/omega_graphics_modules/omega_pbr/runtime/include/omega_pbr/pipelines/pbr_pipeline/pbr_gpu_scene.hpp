@@ -11,7 +11,11 @@ namespace omega
 
 struct PbrGpuScene
 {
-    PbrGpuScene(uint32_t texture_binding, uint32_t texture_capacity) : textures(texture_binding, texture_capacity) {}
+    enum TextureBinding : uint32_t
+    {
+        MaterialSampler = 0,
+        MaterialImages = 1
+    };
 
     GpuSceneGeometryTable geometries;
     GpuSceneInstanceTable instances;
@@ -20,7 +24,7 @@ struct PbrGpuScene
     GpuSceneMaterialTable<GpuOpaqueMaterial> opaque;
     GpuSceneMaterialTable<GpuPbrOpaqueMaterial> pbr;
 
-    GpuSceneTextureTable textures;
+    GpuSceneTextureTable textures{MaterialImages, 0};
 
     std::vector<GpuSceneDraw> opaque_draws;
     std::vector<GpuSceneDraw> shadow_draws;

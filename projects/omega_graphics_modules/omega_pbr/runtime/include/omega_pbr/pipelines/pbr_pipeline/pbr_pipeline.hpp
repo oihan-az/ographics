@@ -35,7 +35,7 @@ class PbrPipeline : public IScenePipeline
     ScenePipelineOutput output() const override;
 
   private:
-    PbrGpuScene m_scene{0, UINT32_MAX};
+    PbrGpuScene m_scene{};
     ComponentSystem* m_components = nullptr;
     TransformSystem* m_transforms = nullptr;
     GraphicsSystem* m_graphics = nullptr;

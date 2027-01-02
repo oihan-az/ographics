@@ -77,10 +77,15 @@ class PbrSceneDataFeature final : public orenderer::IRenderFeature
 
     ogfx::ResourceSet* resource_set(uint32_t slot) const { return m_sets.resource_sets.at(slot); }
 
+    const ogfx::ResourceSetLayout* texture_layout() const { return m_texture_sets.resource_set_layouts.at(0); }
+    ogfx::ResourceSet* texture_set(uint32_t slot) const { return m_texture_sets.resource_sets.at(slot); }
+
   private:
+    void ensure_texture_capacity(uint32_t slot, uint32_t required);
     void update_descriptors(uint32_t slot);
     TextureBudget m_texture_budget{};
     orendergraph::ResourceSetContext m_sets;
+    orendergraph::ResourceSetContext m_texture_sets;
 
     orendergraph::RenderGraph* m_graph = nullptr;
     uint32_t m_frame_count;
